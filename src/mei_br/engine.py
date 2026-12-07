@@ -1,0 +1,92 @@
+"""Fachada principal do motor determinístico zero-PII `mei-br`."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from mei_br.models import (
+    CnaeLookupInput,
+    CnaeLookupResult,
+    ComprasPublicasInput,
+    ComprasPublicasResult,
+    DesenquadramentoInput,
+    DesenquadramentoResult,
+    FuncionarioMeiInput,
+    FuncionarioMeiResult,
+    PerdaoDividasInput,
+    PerdaoDividasResult,
+    PrecoNfseInput,
+    PrecoNfseResult,
+)
+from mei_br.params import load_anexo_xi_catalog, load_params
+from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
+from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
+from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
+from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
+from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
+from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
+
+
+def run_cnae_mei(
+    inp: CnaeLookupInput,
+    reference_date: date | None = None,
+) -> CnaeLookupResult:
+    """Executa a consulta ao Anexo XI oficial para a data de referência."""
+    params = load_params(reference_date)
+    catalog = load_anexo_xi_catalog()
+    return evaluate_cnae_mei(inp, params, catalog)
+
+
+def run_desenquadramento_mei(
+    inp: DesenquadramentoInput,
+    reference_date: date | None = None,
+) -> DesenquadramentoResult:
+    """Executa o termômetro de desenquadramento, regra dos 80% e comparativo MEI -> ME."""
+    params = load_params(reference_date)
+    return evaluate_desenquadramento_mei(inp, params, reference_date=reference_date)
+
+
+def run_perdao_dividas_mei(
+    inp: PerdaoDividasInput,
+    reference_date: date | None = None,
+) -> PerdaoDividasResult:
+    """Avalia o perdão federal de dívidas do MEI (LC 238/2026) e detector anti-golpe."""
+    params = load_params(reference_date)
+    return evaluate_perdao_dividas_mei(inp, params)
+
+
+def run_funcionario_mei(
+    inp: FuncionarioMeiInput,
+    reference_date: date | None = None,
+) -> FuncionarioMeiResult:
+    """Calcula custo real e conformidade legal de 1 ou 2 empregados no MEI."""
+    params = load_params(reference_date)
+    return evaluate_funcionario_mei(inp, params)
+
+
+def run_preco_nfse_mei(
+    inp: PrecoNfseInput,
+    reference_date: date | None = None,
+) -> PrecoNfseResult:
+    """Calcula precificação, ponto de equilíbrio, regras de NF-e/NFS-e e multa MAED."""
+    params = load_params(reference_date)
+    return evaluate_preco_nfse_mei(inp, params)
+
+
+def run_compras_publicas_mei(
+    inp: ComprasPublicasInput,
+    reference_date: date | None = None,
+) -> ComprasPublicasResult:
+    """Avalia enquadramento em compras públicas (Contrata+Brasil, LC 238, PNCP e art. 18-B)."""
+    params = load_params(reference_date)
+    return evaluate_compras_publicas_mei(inp, params)
+
+
+__all__ = [
+    "run_cnae_mei",
+    "run_compras_publicas_mei",
+    "run_desenquadramento_mei",
+    "run_funcionario_mei",
+    "run_perdao_dividas_mei",
+    "run_preco_nfse_mei",
+]

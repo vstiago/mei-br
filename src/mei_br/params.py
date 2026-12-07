@@ -1,0 +1,224 @@
+"""Carregador versionado dos parâmetros normativos TOML e catálogo Anexo XI."""
+
+from __future__ import annotations
+
+import json
+import tomllib
+from datetime import date
+from decimal import Decimal
+from functools import lru_cache
+from importlib.resources import files
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class MetaParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: str
+    effective_from: date
+    provisional: bool
+    description: str
+    legal_sources: list[str]
+
+
+class SalarioMinimoParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    valor: Decimal
+    legal_basis: str
+
+
+class MeiParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    limite_anual_geral: Decimal
+    limite_mensal_geral: Decimal
+    limite_anual_caminhoneiro: Decimal
+    limite_mensal_caminhoneiro: Decimal
+    tolerancia_excesso_pct: Decimal
+    limite_compras_pct: Decimal
+    inss_aliquota_geral: Decimal
+    inss_aliquota_caminhoneiro: Decimal
+    icms_fixo: Decimal
+    iss_fixo: Decimal
+    max_empregados: int = Field(ge=1)
+    empregado_inss_patronal: Decimal
+    empregado_fgts: Decimal
+    empregado_multa_fgts_rescisao: Decimal
+    empregado_vt_desconto_max: Decimal
+    art_18b_inss_tomador: Decimal
+    das_excesso_geral_sem_icms_iss: Decimal
+    das_excesso_geral_icms: Decimal
+    das_excesso_geral_iss: Decimal
+    das_excesso_caminhoneiro_sem_icms_iss: Decimal
+    das_excesso_caminhoneiro_icms: Decimal
+    das_excesso_caminhoneiro_iss: Decimal
+    maed_pct_mes: Decimal
+    maed_max_pct: Decimal
+    maed_minimo: Decimal
+    maed_reducao_espontanea: Decimal
+    transicao_cgsn_198_teto_2027: Decimal
+    legal_basis: str
+
+
+class PerdaoLc238Params(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    data_corte_vencimento: date
+    data_inicio_baixa_automatica: date
+    meses_adimplencia_obrigatoria: int = Field(ge=1)
+    legal_basis: str
+
+
+class NfRegrasParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    obriga_nf_pf: bool
+    permite_dasn_como_nf_pf: bool
+    permite_nf_consolidada_mensal_pf: bool
+    legal_basis: str
+
+
+class ComprasPublicasParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    limite_contratamais_brasil: Decimal
+    limite_dispensa_obras_art75_i: Decimal
+    limite_dispensa_bens_servicos_art75_ii: Decimal
+    limite_habilitacao_simplificada_art70_iii: Decimal
+    limite_exclusivo_me_epp_art48_i: Decimal
+    limite_exclusivo_mei_art48_iv: Decimal
+    cota_reservada_pct: Decimal
+    empate_ficto_pregao_pct: Decimal
+    empate_ficto_outras_pct: Decimal
+    cgsn_196_segregacao_pgdas_vigente: bool
+    legal_basis: str
+
+
+class SimplesFaixa(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    limite: Decimal
+    aliquota: Decimal
+    deducao: Decimal
+
+
+class SimplesNacionalParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    fator_r_minimo: Decimal
+    inss_pro_labore_aliquota: Decimal
+    teto_anual_simples: Decimal
+    sublimite_iss_icms: Decimal
+    anexo_1_faixas: list[SimplesFaixa]
+    anexo_2_faixas: list[SimplesFaixa]
+    anexo_3_faixas: list[SimplesFaixa]
+    anexo_5_faixas: list[SimplesFaixa]
+    legal_basis: str
+
+
+class StatutoryParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    meta: MetaParams
+    salario_minimo: SalarioMinimoParams
+    mei: MeiParams
+    perdao_lc238: PerdaoLc238Params
+    nf_regras: NfRegrasParams
+    compras_publicas: ComprasPublicasParams
+    simples_nacional: SimplesNacionalParams
+
+
+class AnexoXIOcupacao(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ocupacao: str
+    cnae: str
+    descricao_cnae: str
+    tabela: Literal["tabela_a", "tabela_b"]
+    iss: bool
+    icms: bool
+    art_18b_inss_20: bool
+    simples_anexo_referencia: Literal["anexo_1", "anexo_2", "anexo_3", "anexo_4", "misto"]
+    alvara_atencao: Literal["baixo_risco_provavel", "verificar_vigilancia_bombeiros"]
+
+
+class OcupacaoVedadaInfo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    termo: str
+    aliases: list[str]
+    motivo_vedacao: str
+    alternativa_legal: str
+
+
+class AnexoXICatalog(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    fonte: str
+    versao_normativa: str
+    total_ocupacoes: int
+    total_tabela_a: int
+    total_tabela_b: int
+    ocupacoes: list[AnexoXIOcupacao]
+    ocupacoes_vedadas: list[OcupacaoVedadaInfo]
+
+
+@lru_cache(maxsize=1)
+def load_all_parameter_versions() -> tuple[StatutoryParams, ...]:
+    """Carrega e ordena todas as tabelas TOML por `effective_from`."""
+    data_pkg = files("mei_br.data")
+    loaded: list[StatutoryParams] = []
+    for entry in sorted(data_pkg.iterdir(), key=lambda p: p.name):
+        if entry.name.endswith(".toml"):
+            raw = tomllib.loads(entry.read_text(encoding="utf-8"))
+            loaded.append(StatutoryParams.model_validate(raw))
+    loaded.sort(key=lambda item: item.meta.effective_from)
+    if not loaded:
+        raise RuntimeError("Nenhuma tabela TOML encontrada em `mei_br.data`.")
+    return tuple(loaded)
+
+
+def list_parameter_versions() -> list[MetaParams]:
+    """Retorna os metadados de todas as versões normativas disponíveis."""
+    return [item.meta for item in load_all_parameter_versions()]
+
+
+def load_params(reference_date: date | None = None) -> StatutoryParams:
+    """Seleciona a tabela normativa vigente na data de referência (ou mais recente aplicável)."""
+    ref = reference_date if reference_date is not None else date.today()
+    versions = load_all_parameter_versions()
+    selected = versions[0]
+    for candidate in versions:
+        if candidate.meta.effective_from <= ref:
+            selected = candidate
+    return selected
+
+
+@lru_cache(maxsize=1)
+def load_anexo_xi_catalog() -> AnexoXICatalog:
+    """Carrega o catálogo oficial Anexo XI (`src/mei_br/data/anexo_xi.json`)."""
+    raw = files("mei_br.data").joinpath("anexo_xi.json").read_text(encoding="utf-8")
+    return AnexoXICatalog.model_validate(json.loads(raw))
+
+
+__all__ = [
+    "AnexoXICatalog",
+    "AnexoXIOcupacao",
+    "ComprasPublicasParams",
+    "MeiParams",
+    "MetaParams",
+    "NfRegrasParams",
+    "OcupacaoVedadaInfo",
+    "PerdaoLc238Params",
+    "SalarioMinimoParams",
+    "SimplesFaixa",
+    "SimplesNacionalParams",
+    "StatutoryParams",
+    "list_parameter_versions",
+    "load_all_parameter_versions",
+    "load_anexo_xi_catalog",
+    "load_params",
+]

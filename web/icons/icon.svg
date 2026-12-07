@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="26" fill="#146341"/>
+  <rect x="14" y="14" width="100" height="100" rx="18" fill="none" stroke="#f0d39d" stroke-width="3" opacity="0.55"/>
+  <text x="64" y="64" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="38" fill="#ffffff">MEI</text>
+  <text x="64" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="700" font-size="22" letter-spacing="3" fill="#f3b354">BR</text>
+</svg>

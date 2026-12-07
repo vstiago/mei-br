@@ -1,0 +1,57 @@
+"""Testes das tabelas normativas TOML (2026-10, 2027-01, 2028-01) e do catálogo Anexo XI."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from mei_br.params import (
+    list_parameter_versions,
+    load_anexo_xi_catalog,
+    load_params,
+)
+
+
+def test_list_parameter_versions_order() -> None:
+    versions = list_parameter_versions()
+    assert [v.version for v in versions] == ["2026-10", "2027-01", "2028-01"]
+    assert versions[0].provisional is False
+    assert versions[1].provisional is True
+    assert versions[2].provisional is True
+
+
+def test_load_params_by_reference_date() -> None:
+    p26 = load_params(date(2026, 11, 15))
+    assert p26.meta.version == "2026-10"
+    assert p26.salario_minimo.valor == Decimal("1621.00")
+    assert p26.mei.limite_anual_geral == Decimal("81000.00")
+    assert p26.mei.max_empregados == 1
+    assert p26.nf_regras.obriga_nf_pf is False
+    assert p26.compras_publicas.limite_exclusivo_mei_art48_iv == Decimal("0.00")
+
+    p27 = load_params(date(2027, 3, 1))
+    assert p27.meta.version == "2027-01"
+    assert p27.salario_minimo.valor == Decimal("1744.00")
+    assert p27.mei.limite_anual_geral == Decimal("110000.00")
+    assert p27.mei.max_empregados == 2
+    assert p27.nf_regras.obriga_nf_pf is True
+    assert p27.compras_publicas.limite_exclusivo_me_epp_art48_i == Decimal("130984.20")
+    assert p27.compras_publicas.limite_exclusivo_mei_art48_iv == Decimal("32746.05")
+    assert p27.compras_publicas.cgsn_196_segregacao_pgdas_vigente is True
+
+    p28 = load_params(date(2028, 2, 1))
+    assert p28.meta.version == "2028-01"
+    assert p28.mei.limite_anual_geral == Decimal("140000.00")
+    assert p28.mei.max_empregados == 2
+
+
+def test_anexo_xi_catalog_exact_official_counts() -> None:
+    cat = load_anexo_xi_catalog()
+    assert cat.total_ocupacoes == 471
+    assert cat.total_tabela_a == 467
+    assert cat.total_tabela_b == 4
+    assert len(cat.ocupacoes) == 471
+    assert sum(1 for o in cat.ocupacoes if o.tabela == "tabela_a") == 467
+    assert sum(1 for o in cat.ocupacoes if o.tabela == "tabela_b") == 4
+    assert len(cat.ocupacoes_vedadas) >= 20
+    assert all(o.ocupacao and o.descricao_cnae and o.cnae for o in cat.ocupacoes)

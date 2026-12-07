@@ -1,0 +1,75 @@
+"""Testes da política estrita zero-PII em todos os modelos de entrada."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from mei_br.models import (
+    CnaeLookupInput,
+    ComprasPublicasInput,
+    DesenquadramentoInput,
+    FuncionarioMeiInput,
+    PerdaoDividasInput,
+    PrecoNfseInput,
+)
+
+
+@pytest.mark.parametrize(
+    "pii_key,pii_value",
+    [
+        ("cnpj", "12345678000195"),
+        ("cpf", "12345678900"),
+        ("razao_social", "Empresa Exemplo MEI"),
+        ("nome_fantasia", "Oficina do João"),
+        ("nome", "Maria Silva"),
+        ("email", "contato@exemplo.com.br"),
+        ("telefone", "11999990000"),
+        ("endereco", "Rua das Flores, 100"),
+        ("cep", "01001-000"),
+        ("chave_pix", "chave@pix.com.br"),
+        ("chave_nfe", "35261212345678000195550010000000011000000011"),
+        ("codigo_acesso_simples", "123456"),
+        ("esocial_codigo", "999999"),
+        ("senha", "segredo123"),
+    ],
+)
+def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> None:
+    payloads: list[tuple[type[object], dict[str, object]]] = [
+        (CnaeLookupInput, {"consulta": "eletricista", pii_key: pii_value}),
+        (DesenquadramentoInput, {"faturamento_acumulado_ano": "50000", pii_key: pii_value}),
+        (PerdaoDividasInput, {"valor_divida_inss_ate_corte": "1000", pii_key: pii_value}),
+        (FuncionarioMeiInput, {"quantidade_empregados": 1, pii_key: pii_value}),
+        (PrecoNfseInput, {"custo_direto_unitario": "50", pii_key: pii_value}),
+        (ComprasPublicasInput, {"valor_estimado_item_ou_contrato": "10000", pii_key: pii_value}),
+    ]
+    for model_cls, data in payloads:
+        with pytest.raises(ValidationError, match="zero-PII"):
+            model_cls.model_validate(data)  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "embedded_pii",
+    [
+        "12.345.678/0001-95",
+        "123.456.789-00",
+        "12345678000195",
+        "11998765432",
+        "dono@empresa.com.br",
+    ],
+)
+def test_string_value_rejects_embedded_cpf_cnpj_email(embedded_pii: str) -> None:
+    with pytest.raises(ValidationError, match="zero-PII"):
+        CnaeLookupInput.model_validate({"consulta": f"buscar {embedded_pii}"})
+
+
+def test_extra_forbid_rejects_unknown_fields() -> None:
+    with pytest.raises(ValidationError):
+        DesenquadramentoInput.model_validate(
+            {"faturamento_acumulado_ano": "10000", "campo_desconhecido": "valor"}
+        )
+
+
+def test_cnae_format_is_not_falsely_flagged_as_pii() -> None:
+    model = CnaeLookupInput.model_validate({"consulta": "4321-5/00"})
+    assert model.consulta == "4321-5/00"

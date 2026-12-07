@@ -1,0 +1,19 @@
+{
+  "name": "mei-br — Radar e Calculadoras Zero-PII para MEI e ME",
+  "short_name": "mei-br",
+  "description": "Hub gratuito, offline e zero-PII para CNAE/Anexo XI, teto LC 238/2026, perdão de dívidas, 2 funcionários, precificação/NFS-e e compras públicas.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "pt-BR",
+  "background_color": "#faf8f3",
+  "theme_color": "#146341",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+"""Gerador OpenAPI 3.1 e renderizador `/docs` para a API REST zero-PII `mei-br`."""
+
+from __future__ import annotations
+
+import html
+from typing import Any
+
+from mei_br.models import (
+    CnaeLookupInput,
+    CnaeLookupResult,
+    ComprasPublicasInput,
+    ComprasPublicasResult,
+    DesenquadramentoInput,
+    DesenquadramentoResult,
+    FuncionarioMeiInput,
+    FuncionarioMeiResult,
+    PerdaoDividasInput,
+    PerdaoDividasResult,
+    PrecoNfseInput,
+    PrecoNfseResult,
+)
+
+
+def build_openapi_schema(version: str) -> dict[str, Any]:
+    """Constrói especificação OpenAPI 3.1.0 completa com schemas Pydantic v2."""
+    models: list[type[Any]] = [
+        CnaeLookupInput,
+        CnaeLookupResult,
+        DesenquadramentoInput,
+        DesenquadramentoResult,
+        PerdaoDividasInput,
+        PerdaoDividasResult,
+        FuncionarioMeiInput,
+        FuncionarioMeiResult,
+        PrecoNfseInput,
+        PrecoNfseResult,
+        ComprasPublicasInput,
+        ComprasPublicasResult,
+    ]
+    schemas: dict[str, Any] = {}
+    for model in models:
+        raw = model.model_json_schema(ref_template="#/components/schemas/{model}")
+        defs = raw.pop("$defs", {})
+        schemas.update(defs)
+        schemas[model.__name__] = raw
+
+    def _post_op(
+        summary: str,
+        req_cls: str,
+        resp_cls: str,
+    ) -> dict[str, Any]:
+        return {
+            "summary": summary,
+            "parameters": [
+                {
+                    "name": "data_referencia",
+                    "in": "query",
+                    "required": False,
+                    "schema": {"type": "string", "format": "date"},
+                    "description": "Data ISO YYYY-MM-DD (ex.: 2026-10-25, 2027-01-15, 2028-01-15).",
+                }
+            ],
+            "requestBody": {
+                "required": True,
+                "content": {
+                    "application/json": {"schema": {"$ref": f"#/components/schemas/{req_cls}"}}
+                },
+            },
+            "responses": {
+                "200": {
+                    "description": "Resultado determinístico e zero-PII",
+                    "content": {
+                        "application/json": {"schema": {"$ref": f"#/components/schemas/{resp_cls}"}}
+                    },
+                },
+                "422": {"description": "Erro de validação ou PII rejeitado"},
+            },
+        }
+
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "mei-br API (Zero-PII)",
+            "version": version,
+            "description": (
+                "API determinística e zero-PII para regras do MEI e ME (LC 123/2006, LC 238/2026, "
+                "CGSN 190/195/196/198). Jamais envie CPF, CNPJ, razão social ou e-mail."
+            ),
+        },
+        "paths": {
+            "/health": {
+                "get": {
+                    "summary": "Health check",
+                    "responses": {"200": {"description": "Serviço ativo"}},
+                }
+            },
+            "/api/v1/params": {
+                "get": {
+                    "summary": "Parâmetros normativos vigentes e lista de versões",
+                    "parameters": [
+                        {
+                            "name": "data_referencia",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string", "format": "date"},
+                        }
+                    ],
+                    "responses": {"200": {"description": "Parâmetros vigentes"}},
+                }
+            },
+            "/api/v1/cnae": {
+                "post": _post_op(
+                    "Consultar CNAE e Anexo XI (471 ocupações + vedadas + art. 18-B)",
+                    "CnaeLookupInput",
+                    "CnaeLookupResult",
+                )
+            },
+            "/api/v1/desenquadramento": {
+                "post": _post_op(
+                    "Simular limite MEI, 80% de compras e comparativo MEI vs ME",
+                    "DesenquadramentoInput",
+                    "DesenquadramentoResult",
+                )
+            },
+            "/api/v1/perdao": {
+                "post": _post_op(
+                    "Avaliar perdão federal MEI (LC 238/2026) e detector anti-golpe",
+                    "PerdaoDividasInput",
+                    "PerdaoDividasResult",
+                )
+            },
+            "/api/v1/funcionario": {
+                "post": _post_op(
+                    "Calcular custo real de 1 ou 2 empregados no MEI (art. 18-C)",
+                    "FuncionarioMeiInput",
+                    "FuncionarioMeiResult",
+                )
+            },
+            "/api/v1/preco-nfse": {
+                "post": _post_op(
+                    "Simular formação de preço, regras de NFS-e/NF-e e multa MAED",
+                    "PrecoNfseInput",
+                    "PrecoNfseResult",
+                )
+            },
+            "/api/v1/compras-publicas": {
+                "post": _post_op(
+                    "Avaliar venda para o governo como MEI/ME (Contrata+Brasil & PNCP)",
+                    "ComprasPublicasInput",
+                    "ComprasPublicasResult",
+                )
+            },
+        },
+        "components": {"schemas": schemas},
+    }
+
+
+def render_docs_html(version: str) -> str:
+    """Renderiza página simples e offline de documentação interativa das rotas REST e MCP."""
+    safe_ver = html.escape(version)
+    return f"""<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mei-br API Docs (v{safe_ver})</title>
+    <style>
+      body {{
+        font-family: system-ui, -apple-system, sans-serif; max-width: 860px;
+        margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #182430;
+      }}
+      code {{ background: #f3efe6; padding: 0.15rem 0.4rem; border-radius: 4px; }}
+      li {{ margin: 0.45rem 0; }}
+    </style>
+  </head>
+  <body>
+    <h1>mei-br — API REST &amp; MCP Streamable HTTP (v{safe_ver})</h1>
+    <p>Motor determinístico e estritamente <strong>zero-PII</strong> (nunca envie CNPJ ou CPF).</p>
+    <ul>
+      <li><code>GET /health</code> — status e metadados</li>
+      <li><code>GET /api/v1/params?data_referencia=YYYY-MM-DD</code> — parâmetros normativos</li>
+      <li><code>POST /api/v1/cnae</code> — Buscador CNAE / Anexo XI</li>
+      <li><code>POST /api/v1/desenquadramento</code> — Termômetro de Limite &amp; MEI → ME</li>
+      <li><code>POST /api/v1/perdao</code> — Perdão de Dívidas LC 238/2026 &amp; Anti-Golpe</li>
+      <li><code>POST /api/v1/funcionario</code> — Custo de 1 ou 2 Empregados</li>
+      <li><code>POST /api/v1/preco-nfse</code> — Formação de Preço, NFS-e &amp; MAED</li>
+      <li><code>POST /api/v1/compras-publicas</code> — Contrata+Brasil / PNCP</li>
+      <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
+      <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>
+    </ul>
+  </body>
+</html>
+"""
+
+
+__all__ = ["build_openapi_schema", "render_docs_html"]

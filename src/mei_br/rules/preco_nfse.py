@@ -1,0 +1,226 @@
+"""Ferramenta 5: Formação de Preço, Equilíbrio, Nota Fiscal (CGSN 190/195/196) e MAED."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Literal
+
+from mei_br.core.citations import AVISO_LEGAL_MEI, ActionStep, LegalCitation
+from mei_br.core.money import CEM, CENTAVOS, ZERO, format_brl, quantize_brl
+from mei_br.models import PrecoNfseInput, PrecoNfseResult
+from mei_br.params import StatutoryParams
+from mei_br.rules.desenquadramento import compute_mei_monthly_das
+
+
+def evaluate_preco_nfse_mei(
+    inp: PrecoNfseInput,
+    params: StatutoryParams,
+) -> PrecoNfseResult:
+    """Calcula preço mínimo de venda, ponto de equilíbrio, regras de NF-e/NFS-e e multa MAED."""
+    das_mensal = compute_mei_monthly_das(inp.categoria_mei, params)
+    das_anual = quantize_brl(das_mensal * Decimal("12"))
+    cf_outros = quantize_brl(inp.custo_fixo_mensal_outros)
+    cf_total = quantize_brl(cf_outros + das_mensal)
+    cf_unit = quantize_brl(cf_total / Decimal(inp.volume_mensal_estimado))
+
+    custo_direto = quantize_brl(inp.custo_direto_unitario)
+    taxa_pgto = quantize_brl(inp.taxa_meio_pagamento_pct)
+    taxa_mkt = quantize_brl(inp.taxa_marketplace_pct)
+    margem = quantize_brl(inp.margem_lucro_desejada_pct)
+    soma_pct = quantize_brl(taxa_pgto + taxa_mkt + margem)
+    viavel = soma_pct <= Decimal("95.00")
+
+    taxas_var_pct = quantize_brl(taxa_pgto + taxa_mkt)
+
+    if viavel:
+        divisor = Decimal("1") - (soma_pct / CEM)
+        preco_sugerido = quantize_brl((custo_direto + cf_unit) / divisor)
+        taxas_unit = quantize_brl((preco_sugerido * taxas_var_pct) / CEM)
+        lucro_unit = quantize_brl(preco_sugerido - custo_direto - cf_unit - taxas_unit)
+        receita_mensal = quantize_brl(preco_sugerido * Decimal(inp.volume_mensal_estimado))
+        receita_anual = quantize_brl(receita_mensal * Decimal("12"))
+        mc_unit = quantize_brl(preco_sugerido - custo_direto - taxas_unit)
+        if mc_unit > ZERO:
+            cf_cents = int((cf_total / CENTAVOS).to_integral_value())
+            mc_cents = int((mc_unit / CENTAVOS).to_integral_value())
+            ponto_eq: int | None = (cf_cents + mc_cents - 1) // mc_cents
+        else:
+            ponto_eq = None
+    else:
+        preco_sugerido = ZERO
+        taxas_unit = ZERO
+        lucro_unit = ZERO
+        receita_mensal = ZERO
+        receita_anual = ZERO
+        mc_unit = ZERO
+        ponto_eq = None
+
+    teto_mei = (
+        params.mei.limite_anual_caminhoneiro
+        if inp.categoria_mei.startswith("caminhoneiro_")
+        else params.mei.limite_anual_geral
+    )
+    estoura_teto = receita_anual > teto_mei
+
+    if inp.tipo_operacao == "servicos_iss":
+        doc_base = "NFS-e Padrão Nacional (Emissor Nacional do MEI)"
+        portal_url = "https://www.nfse.gov.br/EmissorNacional"
+    elif inp.tipo_operacao == "comercio_industria_icms":
+        doc_base = "NF-e / NFA-e (Nota Fiscal Avulsa Eletrônica ou própria via SEFAZ estadual)"
+        portal_url = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei/nota-fiscal"
+    else:
+        doc_base = "CT-e / MDF-e ou NFA-e de transporte intermunicipal/interestadual (SEFAZ)"
+        portal_url = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/mei-caminhoneiro"
+
+    opcoes_pf_2027: list[str] = []
+    modalidade_nf: Literal[
+        "obrigatoria_individual",
+        "obrigatoria_por_solicitacao",
+        "dispensada_pf_2026",
+        "obrigatoria_com_opcoes_simplificadas_2027",
+    ]
+    if inp.tipo_cliente in {"pessoa_juridica", "orgao_publico"}:
+        emissao_obr = True
+        modalidade_nf = "obrigatoria_individual"
+    else:
+        if params.nf_regras.obriga_nf_pf:
+            emissao_obr = True
+            modalidade_nf = "obrigatoria_com_opcoes_simplificadas_2027"
+            opcoes_pf_2027 = [
+                "Opção 1: emitir nota fiscal individual normalmente para cada operação PF.",
+                (
+                    "Opção 2: utilizar a própria DASN-SIMEI anual como documento fiscal nas vendas "
+                    "a PF sem CNPJ (art. 106-C, Res. CGSN nº 195/2026)."
+                ),
+                (
+                    "Opção 3: emitir nota fiscal consolidada mensal até o último dia do mês sem "
+                    "identificar cada comprador PF (art. 106-C, parágrafo único, "
+                    "Res. CGSN nº 196/2026)."
+                ),
+            ]
+        elif inp.cliente_pf_solicitou_nf:
+            emissao_obr = True
+            modalidade_nf = "obrigatoria_por_solicitacao"
+        else:
+            emissao_obr = False
+            modalidade_nf = "dispensada_pf_2026"
+
+    if inp.meses_atraso_dasn > 0:
+        pct_maed = min(
+            params.mei.maed_max_pct,
+            params.mei.maed_pct_mes * Decimal(inp.meses_atraso_dasn),
+        )
+        multa_maed_cheia = max(params.mei.maed_minimo, quantize_brl(das_anual * pct_maed))
+        multa_maed_espontanea = quantize_brl(multa_maed_cheia * params.mei.maed_reducao_espontanea)
+    else:
+        multa_maed_cheia = ZERO
+        multa_maed_espontanea = ZERO
+
+    alertas: list[str] = []
+    if not viavel:
+        alertas.append(
+            f"SOMA DE TAXAS + MARGEM INVÁLIDA ({soma_pct}%): a soma de meio de pagamento, "
+            "marketplace e margem desejada ultrapassou o limite de 95,00% do preço de venda. "
+            "Reduza taxas ou margem para viabilizar o cálculo."
+        )
+    if estoura_teto:
+        alertas.append(
+            f"Receita anual projetada ({format_brl(receita_anual)}) supera o teto da categoria "
+            f"MEI ({format_brl(teto_mei)}). Avalie transição planejada para ME antes de escalar "
+            "o volume."
+        )
+    if modalidade_nf == "obrigatoria_com_opcoes_simplificadas_2027":
+        alertas.append(
+            "Regra 2027 para Pessoa Física (Res. CGSN nº 190/195/196/2026, arts. 106 e 106-C): "
+            "passa a ser exigido documento fiscal em todas as operações, porém o MEI pode optar "
+            "por nota individual, nota mensal consolidada sem CPF do comprador ou uso da "
+            "DASN-SIMEI."
+        )
+    if inp.cliente_pj_regime_regular_ibs_cbs:
+        alertas.append(
+            "Fricção B2B na Reforma Tributária (LC nº 214/2025): as notas emitidas pelo MEI não "
+            "geram crédito padrão de IBS/CBS ao comprador do Lucro Presumido/Real (salvo previsão "
+            "específica do adquirente não contribuinte/art. 169). Considere isso ao negociar "
+            "margem B2B."
+        )
+    if inp.meses_atraso_dasn > 0:
+        alertas.append(
+            f"Multa MAED por atraso de {inp.meses_atraso_dasn} mês(es) na DASN-SIMEI: "
+            f"{format_brl(multa_maed_cheia)} cheia (ou {format_brl(multa_maed_espontanea)} à vista "
+            "com redução de 50% até o vencimento da notificação; DARF código 1506)."
+        )
+
+    passos = [
+        ActionStep(
+            ordem=1,
+            canal="Emissor Nacional / SEFAZ Estadual",
+            acao=(
+                f"Emitir {doc_base} sempre que vender/prestar serviço para PJ ou órgão público "
+                "(e observar as simplificações de PF em 2027)."
+            ),
+            documentos_sugeridos=["Conta gov.br ou Certificado Digital A1"],
+            url_oficial=portal_url,
+        ),
+        ActionStep(
+            ordem=2,
+            canal="Controle Mensal (Res. CGSN nº 140/2018, art. 106)",
+            acao=(
+                "Preencher até o dia 20 de cada mês o Relatório Mensal de Receitas Brutas "
+                "separando comércio/indústria de serviços e arquivar as notas por 5 anos."
+            ),
+            documentos_sugeridos=[
+                "Relatório Mensal de Receitas Brutas",
+                "Extratos e XML/PDF das notas",
+            ],
+            url_oficial="https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei",
+        ),
+    ]
+
+    return PrecoNfseResult(
+        versao_tabela=params.meta.version,
+        provisorio=params.meta.provisional,
+        viavel=viavel,
+        das_mensal=das_mensal,
+        das_anual=das_anual,
+        custo_fixo_total_mensal=cf_total,
+        custo_fixo_unitario=cf_unit,
+        soma_percentuais_pct=soma_pct,
+        preco_venda_sugerido=preco_sugerido,
+        taxas_por_unidade=taxas_unit,
+        lucro_liquido_unitario=lucro_unit,
+        margem_contribuicao_unitaria=mc_unit,
+        ponto_equilibrio_unidades=ponto_eq,
+        receita_mensal_projetada=receita_mensal,
+        receita_anual_projetada=receita_anual,
+        teto_mei_categoria=teto_mei,
+        estoura_teto_mei=estoura_teto,
+        emissao_nf_obrigatoria=emissao_obr,
+        modalidade_nf=modalidade_nf,
+        documento_fiscal_indicado=doc_base,
+        portal_emissao_url=portal_url,
+        opcoes_pf_2027=opcoes_pf_2027,
+        multa_maed_cheia=multa_maed_cheia,
+        multa_maed_espontanea=multa_maed_espontanea,
+        alertas=alertas,
+        passos_praticos=passos,
+        fundamento_legal=[
+            LegalCitation(
+                norma="Resolução CGSN nº 140/2018 (redação CGSN nº 190, 195 e 196/2026)",
+                dispositivo="Arts. 106, 106-C e 118",
+                url_oficial="https://www8.receita.fazenda.gov.br/SimplesNacional/",
+                resumo="Obrigações de nota fiscal para PJ/PF, nota mensal consolidada e MAED.",
+            ),
+            LegalCitation(
+                norma="LC nº 214/2025",
+                dispositivo="Arts. 169, 516 e 517 (Reforma Tributária IBS/CBS)",
+                url_oficial="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
+                resumo=(
+                    "Preservação do SIMEI e efeitos na tomada de crédito IBS/CBS em operações B2B."
+                ),
+            ),
+        ],
+        aviso_legal=AVISO_LEGAL_MEI,
+    )
+
+
+__all__ = ["evaluate_preco_nfse_mei"]

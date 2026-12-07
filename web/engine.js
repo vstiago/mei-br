@@ -1,0 +1,1500 @@
+/**
+ * Motor determinístico, zero-PII e em aritmética exata de centavos (BigInt) do `mei-br`.
+ * Espelha campo a campo e centavo a centavo o motor Python (`Decimal` + `ROUND_HALF_UP`).
+ */
+
+export const AVISO_LEGAL_MEI =
+  "Resultado informativo baseado exclusivamente na legislação federal vigente aplicável ao MEI " +
+  "e à Microempresa (LC nº 123/2006, LC nº 238/2026, Lei nº 14.133/2021, Resoluções CGSN nº " +
+  "140/2018, 182/2025, 190/2026, 195/2026, 196/2026 e 198/2026 e Portaria Conjunta RFB/PGFN " +
+  "nº 740/2026) e nos dados anônimos informados. Regras estaduais/municipais (alvará, " +
+  "vigilância sanitária, ICMS/ST, ISS local), acordos/convenções coletivas (piso sindical) e " +
+  "situações cadastrais concretas devem ser confirmadas nos portais oficiais (Portal do " +
+  "Empreendedor, Receita Federal/PGMEI, PGFN Regularize, eSocial, Sebrae ou PNCP). Não " +
+  "constitui parecer contábil nem jurídico.";
+
+function parseDecimalParts(raw) {
+  const str = String(raw ?? "0").trim().replace(",", ".");
+  const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(str);
+  if (!m) {
+    throw new Error(`Número decimal inválido: '${raw}'`);
+  }
+  const sign = m[1] === "-" ? -1n : 1n;
+  const intPart = m[2];
+  const fracPart = m[3] ?? "";
+  return {
+    sign,
+    intVal: BigInt(intPart + fracPart),
+    scale: fracPart.length,
+  };
+}
+
+export function divHalfUpBigInt(numerator, denominator) {
+  if (denominator <= 0n) {
+    throw new Error("Divisor deve ser positivo.");
+  }
+  if (numerator === 0n) {
+    return 0n;
+  }
+  const negative = numerator < 0n;
+  const absNum = negative ? -numerator : numerator;
+  const q = absNum / denominator;
+  const r = absNum % denominator;
+  const rounded = r * 2n >= denominator ? q + 1n : q;
+  return negative ? -rounded : rounded;
+}
+
+export function toCents(raw) {
+  if (typeof raw === "bigint") {
+    return raw;
+  }
+  const { sign, intVal, scale } = parseDecimalParts(raw);
+  if (scale === 2) {
+    return sign * intVal;
+  }
+  if (scale < 2) {
+    return sign * intVal * 10n ** BigInt(2 - scale);
+  }
+  const denom = 10n ** BigInt(scale - 2);
+  return sign * divHalfUpBigInt(intVal, denom);
+}
+
+export function mulScaledHalfUp(cents, rawDecimal) {
+  const { sign, intVal, scale } = parseDecimalParts(rawDecimal);
+  const denom = 10n ** BigInt(scale);
+  return divHalfUpBigInt(cents * sign * intVal, denom);
+}
+
+export function centsToFixed(cents) {
+  const negative = cents < 0n;
+  const abs = negative ? -cents : cents;
+  const intPart = abs / 100n;
+  const fracPart = abs % 100n;
+  const fracStr = String(fracPart).padStart(2, "0");
+  return `${negative ? "-" : ""}${intPart}.${fracStr}`;
+}
+
+export function formatBrlFromCents(cents) {
+  const negative = cents < 0n;
+  const abs = negative ? -cents : cents;
+  const intStr = String(abs / 100n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const fracStr = String(abs % 100n).padStart(2, "0");
+  return `${negative ? "-" : ""}R$ ${intStr},${fracStr}`;
+}
+
+function clampInt(val, fallback, minVal, maxVal) {
+  if (val === undefined || val === null || val === "") {
+    return fallback;
+  }
+  const parsed = Number.parseInt(String(val), 10);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return Math.max(minVal, Math.min(maxVal, parsed));
+}
+
+function normalizeNonNegCents(val, fallbackStr = "0.00") {
+  if (val === undefined || val === null || val === "") {
+    return toCents(fallbackStr);
+  }
+  const c = toCents(val);
+  return c < 0n ? 0n : c;
+}
+
+function todayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function resolveRefIso(referenceDate) {
+  if (!referenceDate) {
+    return todayIso();
+  }
+  const s = String(referenceDate).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    throw new Error(`Data de referência inválida: '${referenceDate}'.`);
+  }
+  return s;
+}
+
+export function selectParams(paramsPayload, referenceDate = null) {
+  const refIso = resolveRefIso(referenceDate);
+  const versions = [...(paramsPayload?.versions ?? [])].sort((a, b) =>
+    a.meta.effective_from < b.meta.effective_from ? -1 : a.meta.effective_from > b.meta.effective_from ? 1 : 0,
+  );
+  if (versions.length === 0) {
+    throw new Error("Nenhuma versão de parâmetros carregada.");
+  }
+  let selected = versions[0];
+  for (const cand of versions) {
+    if (cand.meta.effective_from <= refIso) {
+      selected = cand;
+    }
+  }
+  return selected;
+}
+
+export function normalizeSearchText(text) {
+  return String(text ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function scorePermitted(qNorm, qCompact, qTokens, ocupacao, cnae, descricaoCnae) {
+  const cnaeCompact = normalizeSearchText(cnae).replace(/\s+/g, "");
+  if (qCompact.length >= 4 && qCompact === cnaeCompact) {
+    return 1000;
+  }
+  if (qCompact.length >= 4 && cnaeCompact.startsWith(qCompact)) {
+    return 850;
+  }
+  const occNorm = normalizeSearchText(ocupacao);
+  const descNorm = normalizeSearchText(descricaoCnae);
+  const combinedNorm = `${occNorm} ${descNorm}`;
+
+  if (qNorm === occNorm) return 800;
+  if (occNorm.startsWith(qNorm)) return 600;
+  if (occNorm.includes(qNorm)) return 450;
+  if (descNorm.includes(qNorm)) return 350;
+  if (qTokens.length === 0) return 0;
+
+  let matched = 0;
+  for (const tok of qTokens) {
+    if (combinedNorm.includes(tok)) {
+      matched += 1;
+    }
+  }
+  if (matched === qTokens.length) {
+    return 300 + Math.min(50, matched * 10);
+  }
+  if (matched >= 1) {
+    return 100 * matched;
+  }
+  return 0;
+}
+
+function scoreVedada(qNorm, qTokens, termo, aliases) {
+  const termNorm = normalizeSearchText(termo);
+  const aliasNorms = aliases.map((a) => normalizeSearchText(a));
+  if (qNorm === termNorm || aliasNorms.includes(qNorm)) {
+    return 900;
+  }
+  for (const cand of [termNorm, ...aliasNorms]) {
+    if (cand && (cand.includes(qNorm) || qNorm.includes(cand))) {
+      return 650;
+    }
+  }
+  const combined = `${termNorm} ${aliasNorms.join(" ")}`;
+  let matched = 0;
+  for (const tok of qTokens) {
+    if (combined.includes(tok)) {
+      matched += 1;
+    }
+  }
+  if (qTokens.length > 0 && matched === qTokens.length) {
+    return 300 * matched;
+  }
+  if (matched >= 1) {
+    return 100 * matched;
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Ferramenta 1: Buscador CNAE & Anexo XI
+// ---------------------------------------------------------------------------
+export function evaluateCnaeMei(input, paramsPayload, catalog, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const consulta = String(input?.consulta ?? "").trim();
+  const limiteResultados = clampInt(input?.limite_resultados, 10, 1, 50);
+
+  const qNorm = normalizeSearchText(consulta);
+  const qCompact = qNorm.replace(/\s+/g, "");
+  const qTokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+
+  const smCents = toCents(params.salario_minimo.valor);
+  const inssGeralCents = mulScaledHalfUp(smCents, params.mei.inss_aliquota_geral);
+  const inssCamCents = mulScaledHalfUp(smCents, params.mei.inss_aliquota_caminhoneiro);
+  const icmsFixoCents = toCents(params.mei.icms_fixo);
+  const issFixoCents = toCents(params.mei.iss_fixo);
+  const tetoGeral = centsToFixed(toCents(params.mei.limite_anual_geral));
+  const tetoCam = centsToFixed(toCents(params.mei.limite_anual_caminhoneiro));
+
+  const scoredRows = [];
+  if (qNorm) {
+    for (const row of catalog.ocupacoes) {
+      const score = scorePermitted(
+        qNorm,
+        qCompact,
+        qTokens,
+        row.ocupacao,
+        row.cnae,
+        row.descricao_cnae,
+      );
+      if (score <= 0) continue;
+      const isCam = row.tabela === "tabela_b";
+      const dasInss = isCam ? inssCamCents : inssGeralCents;
+      const dasIcms = row.icms ? icmsFixoCents : 0n;
+      const dasIss = row.iss ? issFixoCents : 0n;
+      const dasTotal = dasInss + dasIcms + dasIss;
+      scoredRows.push({
+        score,
+        item: {
+          ocupacao: row.ocupacao,
+          cnae: row.cnae,
+          descricao_cnae: row.descricao_cnae,
+          tabela: row.tabela,
+          iss: Boolean(row.iss),
+          icms: Boolean(row.icms),
+          art_18b_inss_20: Boolean(row.art_18b_inss_20),
+          simples_anexo_referencia: row.simples_anexo_referencia,
+          alvara_atencao: row.alvara_atencao,
+          das_mensal_estimado: centsToFixed(dasTotal),
+          das_inss: centsToFixed(dasInss),
+          das_icms: centsToFixed(dasIcms),
+          das_iss: centsToFixed(dasIss),
+          teto_anual_aplicavel: isCam ? tetoCam : tetoGeral,
+          relevancia_score: score,
+        },
+      });
+    }
+  }
+
+  scoredRows.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.item.tabela !== b.item.tabela) return a.item.tabela < b.item.tabela ? -1 : 1;
+    if (a.item.ocupacao !== b.item.ocupacao) return a.item.ocupacao < b.item.ocupacao ? -1 : 1;
+    return a.item.cnae < b.item.cnae ? -1 : a.item.cnae > b.item.cnae ? 1 : 0;
+  });
+
+  const topResultados = scoredRows.slice(0, limiteResultados).map((pair) => pair.item);
+
+  const scoredVedadas = [];
+  if (qNorm) {
+    for (const v of catalog.ocupacoes_vedadas ?? []) {
+      const sv = scoreVedada(qNorm, qTokens, v.termo, v.aliases ?? []);
+      if (sv >= 100) {
+        scoredVedadas.push({
+          score: sv,
+          item: {
+            termo: v.termo,
+            motivo_vedacao: v.motivo_vedacao,
+            alternativa_legal: v.alternativa_legal,
+            relevancia_score: sv,
+          },
+        });
+      }
+    }
+  }
+  scoredVedadas.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.item.termo < b.item.termo ? -1 : a.item.termo > b.item.termo ? 1 : 0;
+  });
+  const topVedadas = scoredVedadas.slice(0, 3).map((pair) => pair.item);
+
+  const topPermScore = scoredRows.length > 0 ? scoredRows[0].score : 0;
+  const topVedScore = scoredVedadas.length > 0 ? scoredVedadas[0].score : 0;
+  const provavelVedado = topVedadas.length > 0 && (topResultados.length === 0 || topVedScore > topPermScore);
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela normativa provisória (${params.meta.version}): salário mínimo e teto projetados aguardam confirmação oficial anual/orçamentária.`,
+    );
+  }
+  if (provavelVedado) {
+    alertas.push(
+      `Atenção: '${topVedadas[0].termo}' é atividade vedada ao MEI. Avalie abertura como Microempresa (SLU/LTDA) no Simples Nacional antes de emitir notas com CNAE incompatível.`,
+    );
+  }
+  if (topResultados.length > 0) {
+    const dest = topResultados[0];
+    if (dest.tabela === "tabela_b") {
+      alertas.push(
+        `MEI Caminhoneiro (Tabela B): teto de ${formatBrlFromCents(toCents(dest.teto_anual_aplicavel))} e INSS de 12% sobre o salário mínimo exigem exercício exclusivo de ocupações da Tabela B (Res. CGSN nº 140/2018, art. 100, § 1º-A).`,
+      );
+    }
+    if (dest.art_18b_inss_20) {
+      alertas.push(
+        "Alerta art. 18-B da LC nº 123/2006: na contratação por pessoa jurídica ou órgão público para hidráulica, eletricidade, pintura, alvenaria, carpintaria ou manutenção de veículos, o contratante deve recolher 20% de INSS patronal sobre o serviço prestado (e compara o preço acrescido de 20% em licitações).",
+      );
+    }
+    if (dest.alvara_atencao === "verificar_vigilancia_bombeiros") {
+      alertas.push(
+        "Atenção a licenciamento local: atividade com possível exigência de Vigilância Sanitária, Corpo de Bombeiros ou zoneamento municipal (verifique a consulta de viabilidade da prefeitura mesmo havendo dispensa de alvará de baixo risco).",
+      );
+    }
+  } else if (topVedadas.length === 0) {
+    alertas.push(
+      "Nenhuma ocupação oficial correspondente encontrada para a busca informada. Tente termos genéricos (ex.: 'eletricista', 'cabeleireiro', 'artesão', 'comércio') ou o código CNAE no formato 4321-5/00.",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    consulta,
+    total_catalogo_oficial: catalog.total_ocupacoes,
+    total_encontrados: scoredRows.length,
+    resultados: topResultados,
+    vedadas_relacionadas: topVedadas,
+    provavel_vedado: provavelVedado,
+    alertas,
+    fundamento_legal: [
+      {
+        norma: "Resolução CGSN nº 140/2018 (redação Res. CGSN nº 182/2025)",
+        dispositivo: "Arts. 100, 101 e Anexo XI (Tabelas A e B)",
+        url_oficial: "https://www8.receita.fazenda.gov.br/simplesnacional/arquivos/manual/anexo_xi.pdf",
+        resumo: "Rol taxativo das 471 ocupações permitidas ao MEI e alíquotas ISS/ICMS.",
+      },
+      {
+        norma: "Lei Complementar nº 123/2006",
+        dispositivo: "Art. 18-A, Art. 18-B e Art. 18-F",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+        resumo: "Regime SIMEI, contribuição patronal do contratante (20%) e MEI Caminhoneiro.",
+      },
+      {
+        norma: "Resolução CGSIM nº 51/2019 (redação CGSIM nº 59/2020)",
+        dispositivo: "Art. 2º e Anexo I",
+        url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor",
+        resumo: "Dispensa de alvará e licença de funcionamento para atividades de baixo risco.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Auxiliares compartilhados: DAS mensal MEI
+// ---------------------------------------------------------------------------
+export function computeMeiMonthlyDasCents(categoria, params) {
+  const isCam = String(categoria).startsWith("caminhoneiro_");
+  const smCents = toCents(params.salario_minimo.valor);
+  const inssRate = isCam ? params.mei.inss_aliquota_caminhoneiro : params.mei.inss_aliquota_geral;
+  const inssCents = mulScaledHalfUp(smCents, inssRate);
+  const hasIcms = new Set([
+    "comercio_industria",
+    "comercio_e_servicos",
+    "caminhoneiro_icms",
+    "caminhoneiro_ambos",
+  ]).has(categoria);
+  const hasIss = new Set([
+    "servicos",
+    "comercio_e_servicos",
+    "caminhoneiro_iss",
+    "caminhoneiro_ambos",
+  ]).has(categoria);
+  const icms = hasIcms ? toCents(params.mei.icms_fixo) : 0n;
+  const iss = hasIss ? toCents(params.mei.iss_fixo) : 0n;
+  return inssCents + icms + iss;
+}
+
+export function computeMeiMonthlyDas(categoria, params) {
+  return centsToFixed(computeMeiMonthlyDasCents(categoria, params));
+}
+
+function selectSimplesBracket(rbt12Cents, anexo, params) {
+  const sn = params.simples_nacional;
+  const map = {
+    anexo_1: sn.anexo_1_faixas,
+    anexo_2: sn.anexo_2_faixas,
+    anexo_3: sn.anexo_3_faixas,
+    anexo_5: sn.anexo_5_faixas,
+  };
+  const brackets = map[anexo];
+  for (const fx of brackets) {
+    if (rbt12Cents <= toCents(fx.limite)) {
+      return fx;
+    }
+  }
+  return brackets[brackets.length - 1];
+}
+
+function computeDasExcessoCents(excedenteCents, categoria, params) {
+  if (excedenteCents <= 0n) return 0n;
+  const mei = params.mei;
+  if (categoria === "sem_icms_iss") {
+    return mulScaledHalfUp(excedenteCents, mei.das_excesso_geral_sem_icms_iss);
+  }
+  if (categoria === "comercio_industria") {
+    return mulScaledHalfUp(excedenteCents, mei.das_excesso_geral_icms);
+  }
+  if (categoria === "servicos") {
+    return mulScaledHalfUp(excedenteCents, mei.das_excesso_geral_iss);
+  }
+  if (categoria === "comercio_e_servicos") {
+    const half = divHalfUpBigInt(excedenteCents, 2n);
+    const rem = excedenteCents - half;
+    const pIcms = mulScaledHalfUp(half, mei.das_excesso_geral_icms);
+    const pIss = mulScaledHalfUp(rem, mei.das_excesso_geral_iss);
+    return pIcms + pIss;
+  }
+  if (categoria === "caminhoneiro_icms") {
+    return mulScaledHalfUp(excedenteCents, mei.das_excesso_caminhoneiro_icms);
+  }
+  if (categoria === "caminhoneiro_iss") {
+    return mulScaledHalfUp(excedenteCents, mei.das_excesso_caminhoneiro_iss);
+  }
+  const half = divHalfUpBigInt(excedenteCents, 2n);
+  const rem = excedenteCents - half;
+  const pIcms = mulScaledHalfUp(half, mei.das_excesso_caminhoneiro_icms);
+  const pIss = mulScaledHalfUp(rem, mei.das_excesso_caminhoneiro_iss);
+  return pIcms + pIss;
+}
+
+function firstExceedMonth(capCents, paceCents, maxMonths) {
+  if (paceCents <= 0n) return null;
+  const months = Number(capCents / paceCents) + 1;
+  return months <= maxMonths ? months : null;
+}
+
+// ---------------------------------------------------------------------------
+// Ferramenta 2: Termômetro de Desenquadramento & MEI -> ME
+// ---------------------------------------------------------------------------
+export function evaluateDesenquadramentoMei(input, paramsPayload, referenceDate = null) {
+  const refIso = resolveRefIso(referenceDate);
+  const refYear = Number.parseInt(refIso.slice(0, 4), 10);
+  const params = selectParams(paramsPayload, refIso);
+  const mei = params.mei;
+  const sn = params.simples_nacional;
+  const smCents = toCents(params.salario_minimo.valor);
+
+  const categoria = input?.categoria ?? "servicos";
+  const mesesAtividade = clampInt(input?.meses_atividade_no_ano, 12, 1, 12);
+  const anoAbertura = Boolean(input?.ano_abertura ?? false);
+  const fatCents = normalizeNonNegCents(input?.faturamento_acumulado_ano, "0.00");
+  const mesesDecorridos = clampInt(input?.meses_decorridos, 12, 1, 12);
+  const comprasCents = normalizeNonNegCents(input?.compras_mercadorias_ano, "0.00");
+  const despesasCents = normalizeNonNegCents(input?.despesas_operacionais_anuais, "0.00");
+  const anexoDestino = input?.anexo_me_destino ?? "anexo_3";
+  const fatorRAtingivel = input?.fator_r_atingivel !== undefined ? Boolean(input.fator_r_atingivel) : true;
+  const custoContabMensalCents = normalizeNonNegCents(input?.custo_contabilidade_mensal_me, "350.00");
+
+  const isCam = String(categoria).startsWith("caminhoneiro_");
+  let limiteIntegralCents;
+  let limitePropCents;
+  if (isCam) {
+    limiteIntegralCents = toCents(mei.limite_anual_caminhoneiro);
+    if (anoAbertura && mesesAtividade < 12) {
+      limitePropCents = toCents(mei.limite_mensal_caminhoneiro) * BigInt(mesesAtividade);
+    } else {
+      limitePropCents = limiteIntegralCents;
+    }
+  } else {
+    limiteIntegralCents = toCents(mei.limite_anual_geral);
+    limitePropCents = divHalfUpBigInt(limiteIntegralCents * BigInt(mesesAtividade), 12n);
+  }
+
+  const tolFactorParts = parseDecimalParts(mei.tolerancia_excesso_pct);
+  const onePlusTolNum = 10n ** BigInt(tolFactorParts.scale) + tolFactorParts.intVal;
+  const limiteTol20Cents = divHalfUpBigInt(
+    limitePropCents * onePlusTolNum,
+    10n ** BigInt(tolFactorParts.scale),
+  );
+
+  const mesesDecorridosEfetivos = Math.min(mesesDecorridos, mesesAtividade);
+  const ritmoMensalCents = divHalfUpBigInt(fatCents, BigInt(mesesDecorridosEfetivos));
+  const fatProjCents = divHalfUpBigInt(
+    fatCents * BigInt(mesesAtividade),
+    BigInt(mesesDecorridosEfetivos),
+  );
+  const percLimiteCents =
+    limitePropCents > 0n ? divHalfUpBigInt(fatCents * 10000n, limitePropCents) : 0n;
+  const excedenteCents = fatCents > limitePropCents ? fatCents - limitePropCents : 0n;
+
+  const mes100 = firstExceedMonth(limitePropCents, ritmoMensalCents, mesesAtividade);
+  const mes120 = firstExceedMonth(limiteTol20Cents, ritmoMensalCents, mesesAtividade);
+
+  const dasMensalCents = computeMeiMonthlyDasCents(categoria, params);
+  const dasAnualCents = dasMensalCents * BigInt(mesesAtividade);
+
+  let status;
+  let dasExcessoCents;
+  if (fatCents <= limitePropCents) {
+    status = "regular";
+    dasExcessoCents = 0n;
+  } else if (fatCents <= limiteTol20Cents) {
+    status = "excesso_ate_20_porcento";
+    dasExcessoCents = computeDasExcessoCents(excedenteCents, categoria, params);
+  } else {
+    status = "desenquadramento_retroativo";
+    dasExcessoCents = 0n;
+  }
+
+  const anexoEfetivo = anexoDestino === "anexo_5" && fatorRAtingivel ? "anexo_3" : anexoDestino;
+
+  let estRetroCents = 0n;
+  if (status === "desenquadramento_retroativo" && fatCents > 0n) {
+    const fxRetro = selectSimplesBracket(fatCents, anexoEfetivo, params);
+    const brutoRetro = mulScaledHalfUp(fatCents, fxRetro.aliquota);
+    const difRetro = brutoRetro - toCents(fxRetro.deducao);
+    estRetroCents = difRetro > 0n ? difRetro : 0n;
+  }
+
+  let transicaoCgsn198 = "nao_aplicavel";
+  if (refYear === 2026 && !isCam) {
+    const teto2027Cents = toCents(mei.transicao_cgsn_198_teto_2027);
+    if (fatCents <= limitePropCents) {
+      transicaoCgsn198 = "regular";
+    } else if (fatCents <= limiteTol20Cents) {
+      transicaoCgsn198 = "permanece_mei_2027_automatico";
+    } else if (fatCents <= teto2027Cents) {
+      transicaoCgsn198 = "desenquadra_2026_pode_reoptar_jan_2027";
+    } else {
+      transicaoCgsn198 = "desenquadra_2026_segue_me_2027";
+    }
+  }
+
+  const limiteComprasCents = mulScaledHalfUp(fatCents, mei.limite_compras_pct);
+  const percComprasCents = fatCents > 0n ? divHalfUpBigInt(comprasCents * 10000n, fatCents) : null;
+  const trava80 =
+    !anoAbertura &&
+    ((fatCents > 0n && comprasCents > limiteComprasCents) || (fatCents === 0n && comprasCents > 0n));
+
+  const baseCompCents = fatCents > fatProjCents ? fatCents : fatProjCents;
+  const fxMe = selectSimplesBracket(baseCompCents, anexoEfetivo, params);
+  let dasSimplesMeCents = 0n;
+  if (baseCompCents > 0n) {
+    const rawMe = mulScaledHalfUp(baseCompCents, fxMe.aliquota) - toCents(fxMe.deducao);
+    dasSimplesMeCents = rawMe > 0n ? rawMe : 0n;
+  }
+  const aliqEfetivaPctCents =
+    baseCompCents > 0n ? divHalfUpBigInt(dasSimplesMeCents * 10000n, baseCompCents) : 0n;
+
+  let proLaboreMensalCents = smCents;
+  if (anexoDestino === "anexo_5" && fatorRAtingivel && baseCompCents > 0n) {
+    const baseMesCents = divHalfUpBigInt(baseCompCents, 12n);
+    const fatorRMensalCents = mulScaledHalfUp(baseMesCents, sn.fator_r_minimo);
+    if (fatorRMensalCents > proLaboreMensalCents) {
+      proLaboreMensalCents = fatorRMensalCents;
+    }
+  }
+  const proLaboreAnualCents = proLaboreMensalCents * 12n;
+  const inssProLaboreAnualCents = mulScaledHalfUp(proLaboreAnualCents, sn.inss_pro_labore_aliquota);
+  const contabAnualCents = custoContabMensalCents * 12n;
+
+  const custoMeiTotalCents = dasAnualCents + dasExcessoCents;
+  const custoMeTotalCents = dasSimplesMeCents + inssProLaboreAnualCents + contabAnualCents;
+
+  const lucroMeiCents = baseCompCents - comprasCents - despesasCents - custoMeiTotalCents;
+  const lucroMeCents = baseCompCents - comprasCents - despesasCents - custoMeTotalCents;
+  const difMeMenosMeiCents = lucroMeCents - lucroMeiCents;
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Parâmetros provisórios (${params.meta.version}): a ampliação para ${formatBrlFromCents(limiteIntegralCents)} prevista na LC nº 238/2026 depende de previsão na LOA federal (art. 3º da LC 238 / LRF).`,
+    );
+  }
+  if (status === "excesso_ate_20_porcento") {
+    alertas.push(
+      `Excesso de até 20% (${formatBrlFromCents(excedenteCents)} acima de ${formatBrlFromCents(limitePropCents)}): DAS complementar estimado em ${formatBrlFromCents(dasExcessoCents)} (Manual DASN-SIMEI 4.7.1).`,
+    );
+  } else if (status === "desenquadramento_retroativo") {
+    alertas.push(
+      `ALERTA CRÍTICO: faturamento acima de 120% do teto (${formatBrlFromCents(limiteTol20Cents)}) gera desenquadramento retroativo ao início do ano (ou à data de abertura), recalculando todo o período no Simples Nacional (estimativa base de DAS Simples: ${formatBrlFromCents(estRetroCents)}, sem contar juros SELIC/INSS pró-labore).`,
+    );
+  }
+  if (transicaoCgsn198 === "permanece_mei_2027_automatico") {
+    alertas.push(
+      "Regra de transição 2026->2027 (Res. CGSN nº 198/2026, art. 144-G, I): com o novo teto de R$ 110.000,00 em 2027, quem excedeu em até 20% em 2026 paga o DAS do excesso e PERMANECE automaticamente no MEI em 2027.",
+    );
+  } else if (transicaoCgsn198 === "desenquadra_2026_pode_reoptar_jan_2027") {
+    alertas.push(
+      "Regra de transição 2026->2027 (Res. CGSN nº 198/2026, art. 144-G, II): acima de R$ 97.200,00 em 2026 há desenquadramento retroativo em 2026, mas quem ficou até R$ 110.000,00 pode solicitar nova opção pelo SIMEI em janeiro de 2027.",
+    );
+  }
+  if (trava80) {
+    alertas.push(
+      `ARMADILHA DOS 80% DE COMPRAS (Res. CGSN nº 140/2018, art. 105, III): as compras de mercadorias (${formatBrlFromCents(comprasCents)}) ultrapassaram 80% do faturamento no ano (exceção apenas no ano de abertura), gerando desenquadramento obrigatório do MEI!`,
+    );
+  }
+  if (fatProjCents > limitePropCents && status === "regular") {
+    alertas.push(
+      `Ritmo mensal atual (${formatBrlFromCents(ritmoMensalCents)}/mês) projeta ${formatBrlFromCents(fatProjCents)} no ano e tende a atingir 100% do teto no mês ${mes100 ?? 12}.`,
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    categoria,
+    limite_anual_integral: centsToFixed(limiteIntegralCents),
+    limite_proporcional_ano: centsToFixed(limitePropCents),
+    limite_tolerancia_20: centsToFixed(limiteTol20Cents),
+    faturamento_acumulado_ano: centsToFixed(fatCents),
+    ritmo_mensal_atual: centsToFixed(ritmoMensalCents),
+    faturamento_projetado_ano: centsToFixed(fatProjCents),
+    percentual_limite_atingido: centsToFixed(percLimiteCents),
+    excedente_sobre_limite: centsToFixed(excedenteCents),
+    mes_previsto_estouro_100: mes100,
+    mes_previsto_estouro_120: mes120,
+    das_mensal_mei: centsToFixed(dasMensalCents),
+    das_anual_mei: centsToFixed(dasAnualCents),
+    das_excesso_estimado: centsToFixed(dasExcessoCents),
+    estimativa_simples_retroativo: centsToFixed(estRetroCents),
+    status,
+    transicao_cgsn_198: transicaoCgsn198,
+    percentual_compras_sobre_receita: percComprasCents !== null ? centsToFixed(percComprasCents) : null,
+    trava_80_compras_violada: trava80,
+    comparativo_mei_vs_me: {
+      base_faturamento_anual: centsToFixed(baseCompCents),
+      anexo_simples_efetivo: anexoEfetivo,
+      aliquota_efetiva_simples_pct: centsToFixed(aliqEfetivaPctCents),
+      das_anual_mei: centsToFixed(dasAnualCents),
+      das_simples_anual_me: centsToFixed(dasSimplesMeCents),
+      pro_labore_anual_me: centsToFixed(proLaboreAnualCents),
+      inss_pro_labore_anual_me: centsToFixed(inssProLaboreAnualCents),
+      contabilidade_anual_me: centsToFixed(contabAnualCents),
+      custo_tributario_total_mei: centsToFixed(custoMeiTotalCents),
+      custo_tributario_burocratico_total_me: centsToFixed(custoMeTotalCents),
+      lucro_liquido_estimado_mei: centsToFixed(lucroMeiCents),
+      lucro_liquido_estimado_me: centsToFixed(lucroMeCents),
+      diferenca_anual_me_menos_mei: centsToFixed(difMeMenosMeiCents),
+    },
+    alertas,
+    prazos: [
+      {
+        descricao: "Comunicação obrigatória de desenquadramento do SIMEI (quando aplicável)",
+        prazo_quantidade: 1,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Resolução CGSN nº 140/2018, art. 115, § 2º (último dia útil do mês seguinte)",
+      },
+      {
+        descricao: "Entrega anual da DASN-SIMEI do exercício anterior (até 31 de maio)",
+        prazo_quantidade: 5,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Resolução CGSN nº 140/2018, art. 109",
+      },
+      {
+        descricao: "Janela de opção/reingresso anual no SIMEI (até o último dia útil de janeiro)",
+        prazo_quantidade: 31,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "LC nº 123/2006, art. 18-A, § 1º; Res. CGSN nº 140/2018, arts. 102 e 144-G",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Portal do Simples Nacional — SIMEI",
+        acao: "Acompanhar mensalmente o Relatório Mensal de Receitas Brutas, NF-es emitidas e entradas de mercadorias (para não infringir o teto de 80% de compras).",
+        documentos_sugeridos: ["Relatório Mensal de Receitas Brutas", "Notas Fiscais emitidas e de entrada"],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+      },
+      {
+        ordem: 2,
+        canal: "DASN-SIMEI / Comunicação SIMEI",
+        acao: "Caso exceda até 20%, declarar na DASN-SIMEI e quitar o DAS de excesso no vencimento de janeiro; acima de 20%, providenciar apuração no PGDAS-D como ME.",
+        documentos_sugeridos: ["Conta gov.br Prata/Ouro", "Apuração mensal PGDAS-D se desenquadrado"],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/Servicos/Grupo.aspx?grp=t&area=2",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "Lei Complementar nº 238/2026",
+        dispositivo: "Arts. 1º, 2º, 3º e 10",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm",
+        resumo: "Fixa teto do MEI em R$ 110 mil (2027) e R$ 140 mil (2028+), condicionado à LOA.",
+      },
+      {
+        norma: "Resolução CGSN nº 140/2018 (redação Res. CGSN nº 198/2026)",
+        dispositivo: "Arts. 100, 105 (III), 115 e 144-G",
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+        resumo: "Regra dos 80% de compras, efeitos do excesso de até/acima de 20% e transição 2026->2027.",
+      },
+      {
+        norma: "Manual da DASN-SIMEI (RFB, set/2024)",
+        dispositivo: "Item 4.7.1",
+        url_oficial: "https://www8.receita.fazenda.gov.br/simplesnacional/arquivos/manual/manual_dasn-simei.pdf",
+        resumo: "Alíquotas exatas do DAS de excesso (1,66%, 3,02%, 4,61% e tabela Caminhoneiro).",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ferramenta 3: Perdão de Dívidas MEI (LC 238/2026 art. 5º) & Anti-Golpe
+// ---------------------------------------------------------------------------
+function nextBusinessDayWeekendOnlyUtc(year, month1Based, day) {
+  const dt = new Date(Date.UTC(year, month1Based - 1, day));
+  const wd = dt.getUTCDay();
+  if (wd === 6) {
+    dt.setUTCDate(dt.getUTCDate() + 2);
+  } else if (wd === 0) {
+    dt.setUTCDate(dt.getUTCDate() + 1);
+  }
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dt.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function evaluatePerdaoDividasMei(input, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const pCfg = params.perdao_lc238;
+
+  const situacao = input?.situacao_atual_cnpj ?? "mei_ativo";
+  const eraMei = input?.era_mei_no_vencimento !== undefined ? Boolean(input.era_mei_no_vencimento) : true;
+  const dividaInssCents = normalizeNonNegCents(input?.valor_divida_inss_ate_corte, "0.00");
+  const mesesAtraso = clampInt(input?.meses_em_atraso_ate_corte, 0, 0, 240);
+  const temIcms = Boolean(input?.possui_icms_no_das ?? false);
+  const temIss = input?.possui_iss_no_das !== undefined ? Boolean(input.possui_iss_no_das) : true;
+  const dividaAposCents = normalizeNonNegCents(input?.valor_divida_apos_corte, "0.00");
+  const naoApurados = Boolean(input?.possui_meses_nao_apurados_pgmei ?? false);
+  const dasnPendente = Boolean(input?.possui_dasn_pendente ?? false);
+  const acaoJudicial = Boolean(input?.possui_acao_judicial_divida ?? false);
+  const parcelamentoAtivo = Boolean(input?.possui_parcelamento_ativo ?? false);
+  const cobrancaSuspeita = input?.cobranca_suspeita ?? "nenhum";
+
+  const elegivel = eraMei && dividaInssCents > 0n;
+  const perdoadoCents = elegivel ? dividaInssCents : 0n;
+  const residualUnitCents =
+    (temIcms ? toCents(params.mei.icms_fixo) : 0n) + (temIss ? toCents(params.mei.iss_fixo) : 0n);
+  const residualCents = residualUnitCents * BigInt(mesesAtraso);
+  const foraCents = dividaAposCents + residualCents;
+  const pendenciasPre = naoApurados || dasnPendente;
+
+  let modalidade;
+  if (!elegivel) {
+    modalidade = "inelegivel";
+  } else if (acaoJudicial) {
+    modalidade = "requer_desistencia_acao_judicial";
+  } else if (pendenciasPre) {
+    modalidade = "automatica_apos_apuracao_pgmei";
+  } else {
+    modalidade = "automatica";
+  }
+
+  const exige6 = elegivel && situacao === "mei_ativo";
+  const cronograma = [];
+  for (let mesComp = 1; mesComp <= pCfg.meses_adimplencia_obrigatoria; mesComp += 1) {
+    const dueMonth = mesComp + 1;
+    cronograma.push({
+      competencia: `2027-${String(mesComp).padStart(2, "0")}`,
+      data_vencimento: nextBusinessDayWeekendOnlyUtc(2027, dueMonth, 20),
+      obrigatorio: exige6,
+    });
+  }
+
+  let riscoGolpe = "nenhum";
+  let alertaGolpe = null;
+  if (cobrancaSuspeita === "taxa_associativa_sindical") {
+    riscoGolpe = "golpe_provavel";
+    alertaGolpe =
+      "GOLPE/BOLETO FACULTATIVO: entidades privadas enviam boletos simulando guias oficiais (ex.: 'Taxa Associativa', 'Contribuição Sindical/Cadastral MEI'). O pagamento NÃO é obrigatório. O MEI paga apenas o DAS oficial no PGMEI (gov.br/mei).";
+  } else if (cobrancaSuspeita === "renovacao_cnpj") {
+    riscoGolpe = "golpe_provavel";
+    alertaGolpe =
+      "GOLPE PROVÁVEL: não existe taxa anual de 'Renovação ou Manutenção de CNPJ' do MEI. Nunca pague boletos ou Pix cobrando revalidação de cadastro.";
+  } else if (cobrancaSuspeita === "site_pago_abertura_dasn") {
+    riscoGolpe = "golpe_provavel";
+    alertaGolpe =
+      "COBRANÇA INDEVIDA / SITE PRIVADO: abertura de MEI, alteração cadastral, emissão de DAS e entrega da DASN-SIMEI são 100% GRATUITOS nos portais oficiais `.gov.br`.";
+  } else if (cobrancaSuspeita === "divida_municipal_estadual") {
+    riscoGolpe = "atencao_cobranca_devida";
+    alertaGolpe =
+      "ATENÇÃO (NÃO ENTRA NO PERDÃO FEDERAL): a LC nº 238/2026 perdoa apenas a parcela do INSS federal no DAS-MEI. Parcelas de ICMS (R$ 1,00/mês) e ISS (R$ 5,00/mês), bem como taxas municipais ou débitos estaduais legítimos na prefeitura/SEFAZ, continuam devidos — confira o boleto diretamente no portal oficial da prefeitura ou Fazenda estadual.";
+  }
+
+  const alertas = [];
+  if (!eraMei) {
+    alertas.push(
+      "A remissão da LC nº 238/2026 (art. 5º) abrange somente débitos de competências em que o empreendedor estava regularmente enquadrado como MEI na data do vencimento (ME, EPP e demais empresas ficam fora).",
+    );
+  }
+  if (elegivel) {
+    if (pendenciasPre) {
+      alertas.push(
+        "URGENTE ANTES DE 31/12/2026: meses com 'Apurado = Não' no PGMEI ou anos sem DASN-SIMEI ainda NÃO viraram dívida lançada na Receita Federal! Entregue as DASN-SIMEI pendentes e clique em 'Apurar/Gerar DAS' no PGMEI para os meses até 13/10/2026 passarem a 'Apurado = Sim'.",
+      );
+    }
+    if (acaoJudicial) {
+      alertas.push(
+        "Ação judicial em andamento: a baixa NÃO é automática — é obrigatório protocolar pedido com desistência da ação e renúncia ao direito sobre o débito remitido no Portal da RFB ou Regularize/PGFN (sem honorários advocatícios, art. 6º LC 238).",
+      );
+    }
+    if (parcelamentoAtivo) {
+      alertas.push(
+        "Parcelamentos/acordos contendo apenas INSS MEI vencido até 13/10/2026 serão encerrados em 01/01/2027 (o já pago é abatido, sem restituição); acordos mistos serão revisados automaticamente pela RFB/PGFN.",
+      );
+    }
+    if (exige6) {
+      alertas.push(
+        "ARMADILHA DOS 6 MESES (LC 238/2026 art. 5º, § 4º e Portaria 740/2026 art. 10): o MEI ativo deve pagar rigorosamente EM DIA todos os 6 DAS de janeiro a junho de 2027 (vencimentos de fevereiro a julho/2027). Atrasar qualquer guia cancela integralmente o perdão e restaura a dívida!",
+      );
+    } else {
+      alertas.push(
+        "CNPJ baixado ou desenquadrado após o vencimento: segundo o guia da PGFN/Sebrae, mantém direito ao perdão sobre competências MEI até 13/10/2026 (desde que não haja desenquadramento retroativo) e NÃO precisa cumprir a condição dos 6 DAS de 2027.",
+      );
+    }
+    if (residualCents > 0n) {
+      alertas.push(
+        `Parcelas não perdoadas: o perdão NÃO alcança ICMS (R$ 1,00) e ISS (R$ 5,00) do DAS — saldo residual estimado de ${formatBrlFromCents(residualCents)} sobre os ${mesesAtraso} meses informados segue devido.`,
+      );
+    }
+    alertas.push(
+      "Impacto previdenciário (INSS): a PGFN/RFB informarão ao INSS as competências perdoadas; cabe ao INSS definir eventual reflexo na contagem de tempo de contribuição e carência antes da aposentadoria.",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    data_corte_vencimento: pCfg.data_corte_vencimento,
+    data_inicio_baixa_automatica: pCfg.data_inicio_baixa_automatica,
+    elegivel_remissao: elegivel,
+    modalidade_remissao: modalidade,
+    pendencias_pre_31_12_2026: pendenciasPre,
+    exige_6_meses_em_dia_2027: exige6,
+    valor_estimado_perdoado: centsToFixed(perdoadoCents),
+    valor_residual_icms_iss_nao_perdoado: centsToFixed(residualCents),
+    valor_fora_do_perdao: centsToFixed(foraCents),
+    cronograma_6_meses_2027: cronograma,
+    risco_golpe: riscoGolpe,
+    alerta_golpe: alertaGolpe,
+    alertas,
+    prazos: [
+      {
+        descricao: "Data de corte das dívidas federais do MEI abrangidas pela remissão",
+        prazo_quantidade: 0,
+        unidade: "dias_corridos",
+        data_limite: pCfg.data_corte_vencimento,
+        base_legal: "LC nº 238/2026, art. 5º; Portaria Conjunta RFB/PGFN nº 740/2026",
+      },
+      {
+        descricao: "Prazo recomendado para entregar DASN-SIMEI atrasadas e apurar meses no PGMEI",
+        prazo_quantidade: 0,
+        unidade: "dias_corridos",
+        data_limite: "2026-12-31",
+        base_legal: "Orientação Sebrae/PGFN antes da baixa automática de 01/01/2027",
+      },
+      {
+        descricao: "Início do cancelamento automático nos sistemas da RFB e da PGFN",
+        prazo_quantidade: 0,
+        unidade: "dias_corridos",
+        data_limite: pCfg.data_inicio_baixa_automatica,
+        base_legal: "Portaria Conjunta RFB/PGFN nº 740/2026",
+      },
+      {
+        descricao: "Manutenção dos 6 DAS mensais em dia em 2027 (competências 01 a 06/2027)",
+        prazo_quantidade: pCfg.meses_adimplencia_obrigatoria,
+        unidade: "meses",
+        data_limite: cronograma[cronograma.length - 1].data_vencimento,
+        base_legal: "LC nº 238/2026, art. 5º, § 4º; Portaria Conjunta RFB/PGFN nº 740/2026, art. 10",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Portal do Empreendedor / PGMEI",
+        acao: "Consultar todas as competências até 13/10/2026: entregar DASN-SIMEI de anos em aberto e marcar 'Apurar/Gerar DAS' em qualquer mês com 'Apurado = Não'.",
+        documentos_sugeridos: ["Conta gov.br Prata ou Ouro"],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/pgmei.app/Identificacao",
+      },
+      {
+        ordem: 2,
+        canal: "Portal Regularize — PGFN (se inscrito em Dívida Ativa)",
+        acao: "Conferir débitos inscritos em Dívida Ativa da União e protocolar desistência de eventual ação judicial sobre os créditos remitidos.",
+        documentos_sugeridos: ["Conta gov.br", "Número do processo judicial se houver"],
+        url_oficial: "https://www.regularize.pgfn.gov.br/",
+      },
+      {
+        ordem: 3,
+        canal: "PGMEI / App MEI (Janeiro a Junho de 2027)",
+        acao: "Ativar lembretes no calendário para pagar pontualmente os 6 DAS de 2027 (vencimentos em 22/02, 22/03, 20/04, 20/05, 21/06 e 20/07) e quitar eventuais saldos residuais de ICMS/ISS.",
+        documentos_sugeridos: ["Guias DAS mensais emitidas exclusivamente em gov.br/mei"],
+        url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "Lei Complementar nº 238/2026",
+        dispositivo: "Arts. 5º e 6º",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm",
+        resumo: "Remissão integral dos créditos federais do MEI até 13/10/2026 e condição de 6 meses.",
+      },
+      {
+        norma: "Portaria Conjunta RFB/PGFN nº 740/2026",
+        dispositivo: "Regulamentação integral (22/10/2026)",
+        url_oficial: "https://www.gov.br/pgfn/pt-br/servicos/perguntas-frequentes/perguntas-frequentes-perdao-do-mei",
+        resumo: "Baixa automática a partir de 01/01/2027, exclusão de ICMS/ISS e regra dos 6 DAS.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ferramenta 4: Custo Real de 1 ou 2 Funcionários no MEI (LC 238 art. 18-C)
+// ---------------------------------------------------------------------------
+export function evaluateFuncionarioMei(input, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const mei = params.mei;
+  const smCents = toCents(params.salario_minimo.valor);
+
+  const qtd = clampInt(input?.quantidade_empregados, 1, 1, 5);
+  const salarioBaseCents = normalizeNonNegCents(input?.salario_base_por_empregado, "1744.00");
+  const pisoCents =
+    input?.piso_salarial_categoria !== undefined && input?.piso_salarial_categoria !== null
+      ? normalizeNonNegCents(input.piso_salarial_categoria, "0.00")
+      : 0n;
+  const vtBrutoCents = normalizeNonNegCents(input?.vale_transporte_mensal_por_empregado, "0.00");
+  const outrosBenCents = normalizeNonNegCents(input?.outros_beneficios_mensais_por_empregado, "0.00");
+  const incluir40 =
+    input?.incluir_provisao_rescisoria_40_fgts !== undefined
+      ? Boolean(input.incluir_provisao_rescisoria_40_fgts)
+      : true;
+  const fatMensalCents = normalizeNonNegCents(input?.faturamento_mensal_estimado, "0.00");
+
+  const limiteQtd = mei.max_empregados;
+  const excedeQtd = qtd > limiteQtd;
+  const tetoSalarialCents = pisoCents > smCents ? pisoCents : smCents;
+  const abaixoSm = salarioBaseCents < smCents;
+  const violacaoTeto = salarioBaseCents > tetoSalarialCents;
+
+  const inssUnit = mulScaledHalfUp(salarioBaseCents, mei.empregado_inss_patronal);
+  const fgtsUnit = mulScaledHalfUp(salarioBaseCents, mei.empregado_fgts);
+  const vtDescUnit = mulScaledHalfUp(salarioBaseCents, mei.empregado_vt_desconto_max);
+  const vtEmpUnit = vtBrutoCents > vtDescUnit ? vtBrutoCents - vtDescUnit : 0n;
+  const caixaUnit = salarioBaseCents + inssUnit + fgtsUnit + vtEmpUnit + outrosBenCents;
+
+  // Soma exata de empregado_inss_patronal + empregado_fgts em fração
+  const pInss = parseDecimalParts(mei.empregado_inss_patronal);
+  const pFgts = parseDecimalParts(mei.empregado_fgts);
+  const maxScale = Math.max(pInss.scale, pFgts.scale);
+  const sumInt =
+    pInss.intVal * 10n ** BigInt(maxScale - pInss.scale) +
+    pFgts.intVal * 10n ** BigInt(maxScale - pFgts.scale);
+  const sumDenom = 10n ** BigInt(maxScale);
+
+  const base13 = divHalfUpBigInt(salarioBaseCents, 12n);
+  const encargos13 = divHalfUpBigInt(base13 * sumInt, sumDenom);
+  const prov13Unit = base13 + encargos13;
+
+  const baseTerco = divHalfUpBigInt(salarioBaseCents, 36n);
+  const encargosTerco = divHalfUpBigInt(baseTerco * sumInt, sumDenom);
+  const provTercoUnit = baseTerco + encargosTerco;
+
+  let prov40Unit = 0n;
+  if (incluir40) {
+    const fgtsMensalComProv = mulScaledHalfUp(salarioBaseCents + base13 + baseTerco, mei.empregado_fgts);
+    prov40Unit = mulScaledHalfUp(fgtsMensalComProv, mei.empregado_multa_fgts_rescisao);
+  }
+
+  const custoRealUnit = caixaUnit + prov13Unit + provTercoUnit + prov40Unit;
+  const qtdBig = BigInt(qtd);
+  const caixaTotal = caixaUnit * qtdBig;
+  const custoRealMensalTotal = custoRealUnit * qtdBig;
+  const custoRealAnualTotal = custoRealMensalTotal * 12n;
+
+  const pctFolhaCents =
+    fatMensalCents > 0n ? divHalfUpBigInt(custoRealMensalTotal * 10000n, fatMensalCents) : null;
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisória (${params.meta.version}): salário mínimo estimado em ${formatBrlFromCents(smCents)} e permissão de até ${limiteQtd} empregados a partir de 01/01/2027 (LC nº 238/2026 e Res. CGSN nº 198/2026).`,
+    );
+  }
+  if (excedeQtd) {
+    alertas.push(
+      `DESENQUADRAMENTO OBRIGATÓRIO: na vigência ${params.meta.version}, o MEI pode ter no máximo ${limiteQtd} empregado(s) (LC nº 123/2006 art. 18-C). Contratar ${qtd} empregados exige migração para Microempresa (ME).`,
+    );
+  }
+  if (abaixoSm) {
+    alertas.push(
+      `Salário base (${formatBrlFromCents(salarioBaseCents)}) inferior ao salário mínimo vigente (${formatBrlFromCents(smCents)}): salvo jornada parcial proporcional permitida em convenção, verifique conformidade trabalhista.`,
+    );
+  }
+  if (violacaoTeto) {
+    alertas.push(
+      `VIOLAÇÃO DO ART. 18-C (DESENQUADRAMENTO): o empregado do MEI só pode receber exclusivamente 1 salário mínimo (${formatBrlFromCents(smCents)}) ou o piso salarial da categoria (teto aplicável aqui: ${formatBrlFromCents(tetoSalarialCents)}). Pagar acima obriga sair do MEI (obs.: horas extras e adicionais legais sobre o piso são admitidos à parte).`,
+    );
+  }
+  if (pctFolhaCents !== null && pctFolhaCents > 6000n) {
+    alertas.push(
+      `Peso elevado da folha: o custo real mensal provisionado (${formatBrlFromCents(custoRealMensalTotal)}) consome ${centsToFixed(pctFolhaCents)}% do faturamento mensal informado (${formatBrlFromCents(fatMensalCents)}).`,
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    quantidade_empregados: qtd,
+    limite_empregados_vigente: limiteQtd,
+    excede_limite_empregados: excedeQtd,
+    salario_minimo_vigente: centsToFixed(smCents),
+    teto_salarial_permitido: centsToFixed(tetoSalarialCents),
+    salario_base_por_empregado: centsToFixed(salarioBaseCents),
+    abaixo_salario_minimo: abaixoSm,
+    violacao_teto_salarial: violacaoTeto,
+    inss_patronal_unitario: centsToFixed(inssUnit),
+    fgts_unitario: centsToFixed(fgtsUnit),
+    vt_desconto_empregado_unitario: centsToFixed(vtDescUnit),
+    vt_custo_empregador_unitario: centsToFixed(vtEmpUnit),
+    desembolso_mensal_caixa_unitario: centsToFixed(caixaUnit),
+    provisao_13_mensal_unitario: centsToFixed(prov13Unit),
+    provisao_terco_ferias_mensal_unitario: centsToFixed(provTercoUnit),
+    provisao_multa_fgts_mensal_unitario: centsToFixed(prov40Unit),
+    custo_real_mensal_unitario: centsToFixed(custoRealUnit),
+    desembolso_mensal_caixa_total: centsToFixed(caixaTotal),
+    custo_real_mensal_total: centsToFixed(custoRealMensalTotal),
+    custo_real_anual_total: centsToFixed(custoRealAnualTotal),
+    percentual_folha_sobre_faturamento: pctFolhaCents !== null ? centsToFixed(pctFolhaCents) : null,
+    alertas,
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "eSocial Simplificado — Módulo Empregador MEI",
+        acao: "Realizar o registro prévio da admissão (até o dia anterior ao início do trabalho), exame admissional (ASO) e fechamento mensal da folha para emissão da guia DAE.",
+        documentos_sugeridos: ["Conta gov.br Prata/Ouro", "ASO admissional", "Dados contratuais do empregado"],
+        url_oficial: "https://www.gov.br/esocial/pt-br/empresas/microempreendedor-individual",
+      },
+      {
+        ordem: 2,
+        canal: "Convenção Coletiva do Sindicato (CCT) & Caixa FGTS Digital",
+        acao: "Confirmar o piso salarial da categoria no sindicato local e conferir vencimento da guia DAE mensal (3% INSS patronal + 8% FGTS + INSS retido do empregado).",
+        documentos_sugeridos: ["CCT vigente da categoria"],
+        url_oficial: "https://fgtsdigital.sistema.gov.br/",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "LC nº 123/2006 (redação LC nº 238/2026)",
+        dispositivo: "Art. 18-C (caput e §§ 1º a 3º)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm",
+        resumo: "1 empregado até 31/12/2026 e até 2 empregados a partir de 01/01/2027 com 3% INSS + 8% FGTS.",
+      },
+      {
+        norma: "Resolução CGSN nº 140/2018 (redação Res. CGSN nº 198/2026)",
+        dispositivo: "Art. 105",
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+        resumo: "Regulamentação da contratação de até 2 empregados e substituição em afastamentos.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ferramenta 5: Formação de Preço, Margem & Nota Fiscal
+// ---------------------------------------------------------------------------
+export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const categoria = input?.categoria_mei ?? "servicos";
+  const tipoOp = input?.tipo_operacao ?? "servicos_iss";
+  const tipoCliente = input?.tipo_cliente ?? "pessoa_juridica";
+  const pfSolicitou = Boolean(input?.cliente_pf_solicitou_nf ?? false);
+  const pjRegimeRegular = Boolean(input?.cliente_pj_regime_regular_ibs_cbs ?? false);
+  const custoDiretoCents = normalizeNonNegCents(input?.custo_direto_unitario, "50.00");
+  const cfOutrosCents = normalizeNonNegCents(input?.custo_fixo_mensal_outros, "200.00");
+  const volume = clampInt(input?.volume_mensal_estimado, 30, 1, 1000000);
+  const taxaPgtoCents = normalizeNonNegCents(input?.taxa_meio_pagamento_pct, "3.50");
+  const taxaMktCents = normalizeNonNegCents(input?.taxa_marketplace_pct, "0.00");
+  const margemCents = normalizeNonNegCents(input?.margem_lucro_desejada_pct, "30.00");
+  const mesesAtrasoDasn = clampInt(input?.meses_atraso_dasn, 0, 0, 60);
+
+  const dasMensalCents = computeMeiMonthlyDasCents(categoria, params);
+  const dasAnualCents = dasMensalCents * 12n;
+  const cfTotalCents = cfOutrosCents + dasMensalCents;
+  const cfUnitCents = divHalfUpBigInt(cfTotalCents, BigInt(volume));
+  const somaPctCents = taxaPgtoCents + taxaMktCents + margemCents;
+  const viavel = somaPctCents <= 9500n;
+  const taxasVarPctCents = taxaPgtoCents + taxaMktCents;
+
+  let precoSugeridoCents = 0n;
+  let taxasUnitCents = 0n;
+  let lucroUnitCents = 0n;
+  let receitaMensalCents = 0n;
+  let receitaAnualCents = 0n;
+  let mcUnitCents = 0n;
+  let pontoEq = null;
+
+  if (viavel) {
+    const divisorBps = 10000n - somaPctCents;
+    precoSugeridoCents = divHalfUpBigInt((custoDiretoCents + cfUnitCents) * 10000n, divisorBps);
+    taxasUnitCents = divHalfUpBigInt(precoSugeridoCents * taxasVarPctCents, 10000n);
+    lucroUnitCents = precoSugeridoCents - custoDiretoCents - cfUnitCents - taxasUnitCents;
+    receitaMensalCents = precoSugeridoCents * BigInt(volume);
+    receitaAnualCents = receitaMensalCents * 12n;
+    mcUnitCents = precoSugeridoCents - custoDiretoCents - taxasUnitCents;
+    if (mcUnitCents > 0n) {
+      pontoEq = Number((cfTotalCents + mcUnitCents - 1n) / mcUnitCents);
+    }
+  }
+
+  const tetoMeiCents = String(categoria).startsWith("caminhoneiro_")
+    ? toCents(params.mei.limite_anual_caminhoneiro)
+    : toCents(params.mei.limite_anual_geral);
+  const estouraTeto = receitaAnualCents > tetoMeiCents;
+
+  let docBase;
+  let portalUrl;
+  if (tipoOp === "servicos_iss") {
+    docBase = "NFS-e Padrão Nacional (Emissor Nacional do MEI)";
+    portalUrl = "https://www.nfse.gov.br/EmissorNacional";
+  } else if (tipoOp === "comercio_industria_icms") {
+    docBase = "NF-e / NFA-e (Nota Fiscal Avulsa Eletrônica ou própria via SEFAZ estadual)";
+    portalUrl = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei/nota-fiscal";
+  } else {
+    docBase = "CT-e / MDF-e ou NFA-e de transporte intermunicipal/interestadual (SEFAZ)";
+    portalUrl = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/mei-caminhoneiro";
+  }
+
+  let emissaoObr;
+  let modalidadeNf;
+  const opcoesPf2027 = [];
+  if (tipoCliente === "pessoa_juridica" || tipoCliente === "orgao_publico") {
+    emissaoObr = true;
+    modalidadeNf = "obrigatoria_individual";
+  } else if (params.nf_regras.obriga_nf_pf) {
+    emissaoObr = true;
+    modalidadeNf = "obrigatoria_com_opcoes_simplificadas_2027";
+    opcoesPf2027.push(
+      "Opção 1: emitir nota fiscal individual normalmente para cada operação PF.",
+      "Opção 2: utilizar a própria DASN-SIMEI anual como documento fiscal nas vendas a PF sem CNPJ (art. 106-C, Res. CGSN nº 195/2026).",
+      "Opção 3: emitir nota fiscal consolidada mensal até o último dia do mês sem identificar cada comprador PF (art. 106-C, parágrafo único, Res. CGSN nº 196/2026).",
+    );
+  } else if (pfSolicitou) {
+    emissaoObr = true;
+    modalidadeNf = "obrigatoria_por_solicitacao";
+  } else {
+    emissaoObr = false;
+    modalidadeNf = "dispensada_pf_2026";
+  }
+
+  let multaCheiaCents = 0n;
+  let multaEspontCents = 0n;
+  if (mesesAtrasoDasn > 0) {
+    const pMax = parseDecimalParts(params.mei.maed_max_pct);
+    const pStep = parseDecimalParts(params.mei.maed_pct_mes);
+    const maxBp = pMax.intVal * 10n ** BigInt(4 - pMax.scale);
+    const stepBp = pStep.intVal * 10n ** BigInt(4 - pStep.scale);
+    const rawBp = stepBp * BigInt(mesesAtrasoDasn);
+    const pctBp = rawBp < maxBp ? rawBp : maxBp;
+    const rawMulta = divHalfUpBigInt(dasAnualCents * pctBp, 10000n);
+    const maedMinCents = toCents(params.mei.maed_minimo);
+    multaCheiaCents = rawMulta > maedMinCents ? rawMulta : maedMinCents;
+    multaEspontCents = mulScaledHalfUp(multaCheiaCents, params.mei.maed_reducao_espontanea);
+  }
+
+  const alertas = [];
+  if (!viavel) {
+    alertas.push(
+      `SOMA DE TAXAS + MARGEM INVÁLIDA (${centsToFixed(somaPctCents)}%): a soma de meio de pagamento, marketplace e margem desejada ultrapassou o limite de 95,00% do preço de venda. Reduza taxas ou margem para viabilizar o cálculo.`,
+    );
+  }
+  if (estouraTeto) {
+    alertas.push(
+      `Receita anual projetada (${formatBrlFromCents(receitaAnualCents)}) supera o teto da categoria MEI (${formatBrlFromCents(tetoMeiCents)}). Avalie transição planejada para ME antes de escalar o volume.`,
+    );
+  }
+  if (modalidadeNf === "obrigatoria_com_opcoes_simplificadas_2027") {
+    alertas.push(
+      "Regra 2027 para Pessoa Física (Res. CGSN nº 190/195/196/2026, arts. 106 e 106-C): passa a ser exigido documento fiscal em todas as operações, porém o MEI pode optar por nota individual, nota mensal consolidada sem CPF do comprador ou uso da DASN-SIMEI.",
+    );
+  }
+  if (pjRegimeRegular) {
+    alertas.push(
+      "Fricção B2B na Reforma Tributária (LC nº 214/2025): as notas emitidas pelo MEI não geram crédito padrão de IBS/CBS ao comprador do Lucro Presumido/Real (salvo previsão específica do adquirente não contribuinte/art. 169). Considere isso ao negociar margem B2B.",
+    );
+  }
+  if (mesesAtrasoDasn > 0) {
+    alertas.push(
+      `Multa MAED por atraso de ${mesesAtrasoDasn} mês(es) na DASN-SIMEI: ${formatBrlFromCents(multaCheiaCents)} cheia (ou ${formatBrlFromCents(multaEspontCents)} à vista com redução de 50% até o vencimento da notificação; DARF código 1506).`,
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    viavel,
+    das_mensal: centsToFixed(dasMensalCents),
+    das_anual: centsToFixed(dasAnualCents),
+    custo_fixo_total_mensal: centsToFixed(cfTotalCents),
+    custo_fixo_unitario: centsToFixed(cfUnitCents),
+    soma_percentuais_pct: centsToFixed(somaPctCents),
+    preco_venda_sugerido: centsToFixed(precoSugeridoCents),
+    taxas_por_unidade: centsToFixed(taxasUnitCents),
+    lucro_liquido_unitario: centsToFixed(lucroUnitCents),
+    margem_contribuicao_unitaria: centsToFixed(mcUnitCents),
+    ponto_equilibrio_unidades: pontoEq,
+    receita_mensal_projetada: centsToFixed(receitaMensalCents),
+    receita_anual_projetada: centsToFixed(receitaAnualCents),
+    teto_mei_categoria: centsToFixed(tetoMeiCents),
+    estoura_teto_mei: estouraTeto,
+    emissao_nf_obrigatoria: emissaoObr,
+    modalidade_nf: modalidadeNf,
+    documento_fiscal_indicado: docBase,
+    portal_emissao_url: portalUrl,
+    opcoes_pf_2027: opcoesPf2027,
+    multa_maed_cheia: centsToFixed(multaCheiaCents),
+    multa_maed_espontanea: centsToFixed(multaEspontCents),
+    alertas,
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Emissor Nacional / SEFAZ Estadual",
+        acao: `Emitir ${docBase} sempre que vender/prestar serviço para PJ ou órgão público (e observar as simplificações de PF em 2027).`,
+        documentos_sugeridos: ["Conta gov.br ou Certificado Digital A1"],
+        url_oficial: portalUrl,
+      },
+      {
+        ordem: 2,
+        canal: "Controle Mensal (Res. CGSN nº 140/2018, art. 106)",
+        acao: "Preencher até o dia 20 de cada mês o Relatório Mensal de Receitas Brutas separando comércio/indústria de serviços e arquivar as notas por 5 anos.",
+        documentos_sugeridos: ["Relatório Mensal de Receitas Brutas", "Extratos e XML/PDF das notas"],
+        url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "Resolução CGSN nº 140/2018 (redação CGSN nº 190, 195 e 196/2026)",
+        dispositivo: "Arts. 106, 106-C e 118",
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+        resumo: "Obrigações de nota fiscal para PJ/PF, nota mensal consolidada e MAED.",
+      },
+      {
+        norma: "LC nº 214/2025",
+        dispositivo: "Arts. 169, 516 e 517 (Reforma Tributária IBS/CBS)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
+        resumo: "Preservação do SIMEI e efeitos na tomada de crédito IBS/CBS em operações B2B.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ferramenta 6: Vender para o Governo (Compras Públicas MEI/ME)
+// ---------------------------------------------------------------------------
+export function evaluateComprasPublicasMei(input, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const cp = params.compras_publicas;
+  const mei = params.mei;
+
+  const porte = input?.porte_empresa ?? "mei";
+  const objeto = input?.objeto ?? "servicos_comuns";
+  const modalidade = input?.modalidade ?? "nao_sei";
+  const valorCents = normalizeNonNegCents(input?.valor_estimado_item_ou_contrato, "25000.00");
+  const fatAcumCents = normalizeNonNegCents(input?.faturamento_acumulado_ano, "0.00");
+  const mesesAtividade = clampInt(input?.meses_atividade_no_ano, 12, 1, 12);
+  const divisivel = Boolean(input?.objeto_divisivel_bens ?? false);
+  const custoExecCents = normalizeNonNegCents(input?.custo_execucao_estimado, "0.00");
+
+  const isMei = porte === "mei" || porte === "mei_caminhoneiro";
+
+  const limContrataCents = toCents(cp.limite_contratamais_brasil);
+  const limExclMeiCents = toCents(cp.limite_exclusivo_mei_art48_iv);
+  const limExclMeEppCents = toCents(cp.limite_exclusivo_me_epp_art48_i);
+  const limDispObrasCents = toCents(cp.limite_dispensa_obras_art75_i);
+  const limDispBensCents = toCents(cp.limite_dispensa_bens_servicos_art75_ii);
+  const limHabSimpCents = toCents(cp.limite_habilitacao_simplificada_art70_iii);
+
+  const elegivelContrata = isMei && objeto !== "obras_engenharia" && valorCents <= limContrataCents;
+  const enquadraExclMei = limExclMeiCents > 0n && valorCents <= limExclMeiCents;
+  const enquadraExclMeEpp = valorCents <= limExclMeEppCents;
+  const enquadraCota25 = !enquadraExclMeEpp && divisivel;
+
+  const empateRaw =
+    modalidade === "pregao_eletronico" || modalidade === "nao_sei"
+      ? cp.empate_ficto_pregao_pct
+      : cp.empate_ficto_outras_pct;
+  const empatePctCents = mulScaledHalfUp(10000n, empateRaw);
+
+  const limDispensaCents = objeto === "obras_engenharia" ? limDispObrasCents : limDispBensCents;
+  const enquadraDispensa = valorCents <= limDispensaCents;
+  const habSimp = valorCents < limHabSimpCents;
+
+  let valorCompCents = valorCents;
+  if (isMei && objeto === "servicos_art_18b") {
+    const p18b = parseDecimalParts(mei.art_18b_inss_tomador);
+    const num18b = 10n ** BigInt(p18b.scale) + p18b.intVal;
+    valorCompCents = divHalfUpBigInt(valorCents * num18b, 10n ** BigInt(p18b.scale));
+  }
+  const acrescimo18bCents = valorCompCents - valorCents;
+
+  let tetoPropCents = null;
+  let fatPosCents = null;
+  let impactoTeto = "nao_aplicavel_me_epp";
+  if (isMei) {
+    if (porte === "mei_caminhoneiro") {
+      tetoPropCents =
+        mesesAtividade < 12
+          ? toCents(mei.limite_mensal_caminhoneiro) * BigInt(mesesAtividade)
+          : toCents(mei.limite_anual_caminhoneiro);
+    } else {
+      tetoPropCents = divHalfUpBigInt(toCents(mei.limite_anual_geral) * BigInt(mesesAtividade), 12n);
+    }
+    const tolParts = parseDecimalParts(mei.tolerancia_excesso_pct);
+    const tolNum = 10n ** BigInt(tolParts.scale) + tolParts.intVal;
+    const tetoTol20 = divHalfUpBigInt(tetoPropCents * tolNum, 10n ** BigInt(tolParts.scale));
+    fatPosCents = fatAcumCents + valorCents;
+    if (fatPosCents <= tetoPropCents) {
+      impactoTeto = "dentro_teto";
+    } else if (fatPosCents <= tetoTol20) {
+      impactoTeto = "excede_ate_20_porcento";
+    } else {
+      impactoTeto = "desenquadramento_retroativo";
+    }
+  }
+
+  const margemBrutaCents = custoExecCents > 0n ? valorCents - custoExecCents : null;
+  const exigeCgsn196 = !isMei && Boolean(cp.cgsn_196_segregacao_pgdas_vigente);
+
+  let rota;
+  if (elegivelContrata) {
+    rota = `Contrata+Brasil + Dispensa/Simplificada: item de ${formatBrlFromCents(valorCents)} cabe no teto de ${formatBrlFromCents(limContrataCents)} (art. 95, § 2º, Lei 14.133) para contratação direta simplificada de MEI com alertas gratuitos no WhatsApp.`;
+  } else if (enquadraExclMei) {
+    rota = `Exclusividade facultativa para MEI (LC nº 123 art. 48, IV — LC nº 238/2026) + Dispensa/Exclusiva ME/EPP até ${formatBrlFromCents(limExclMeEppCents)}.`;
+  } else if (enquadraExclMeEpp) {
+    rota =
+      `Licitação/item exclusivo para MEI, ME e EPP (LC nº 123 art. 48, I até ${formatBrlFromCents(limExclMeEppCents)})` +
+      (enquadraDispensa ? " — também elegível à Dispensa por Valor (art. 75)." : ".");
+  } else if (enquadraCota25) {
+    rota = `Ampla concorrência com Cota Reservada de até 25% para MEI/ME/EPP (art. 48, III) e empate ficto de ${centsToFixed(empatePctCents)}%.`;
+  } else {
+    rota = `Ampla concorrência com benefício de empate ficto (${centsToFixed(empatePctCents)}% sobre o lance de média/grande empresa, LC nº 123 art. 44) e regularidade fiscal tardia (art. 43).`;
+  }
+
+  const obsArt70 = habSimp ? "dispensavel_ate_quarto_art75_ii" : "obrigatorio";
+  const checklist = [
+    {
+      item: `Cadastro no Contrata+Brasil (prioritário para MEI até ${formatBrlFromCents(limContrataCents)})`,
+      orgao_sistema: "MGI / Gov.br",
+      obrigatoriedade: isMei ? "recomendado" : "obrigatorio",
+      url_oficial: "https://www.gov.br/contratamaisbrasil",
+    },
+    {
+      item: "Credenciamento no SICAF / Compras.gov.br (para dispensas e pregões)",
+      orgao_sistema: "Compras.gov.br (MGI)",
+      obrigatoriedade: "obrigatorio",
+      url_oficial: "https://www.gov.br/compras/pt-br/sistemas/sicaf-1",
+    },
+    {
+      item: "Certidão Negativa Federal (PGFN/RFB) + Regularidade FGTS (CRF/Caixa) + CNDT (TST)",
+      orgao_sistema: "RFB / Caixa / TST",
+      obrigatoriedade: obsArt70,
+      url_oficial: "https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/PJ/Emitir",
+    },
+    {
+      item: "Certidão Estadual (SEFAZ) e Municipal (Prefeitura) do domicílio do CNPJ",
+      orgao_sistema: "SEFAZ / Prefeitura",
+      obrigatoriedade: obsArt70,
+      url_oficial: null,
+    },
+    {
+      item: "CCMEI (Certificado da Condição de MEI) ou Contrato Social + Declarações Lei 14.133",
+      orgao_sistema: "Portal do Empreendedor / Junta Comercial",
+      obrigatoriedade: "obrigatorio",
+      url_oficial:
+        "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei/emissao-de-comprovante-ccmei",
+    },
+  ];
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisória (${params.meta.version}): valores de art. 75 e art. 95 § 2º mantidos com base no Decreto nº 12.807/2025 aguardando atualização anual via Portaria MGI.`,
+    );
+  }
+  if (impactoTeto === "excede_ate_20_porcento") {
+    alertas.push(
+      `IMPACTO NO TETO MEI: vencer este contrato eleva o faturamento anual para ${formatBrlFromCents(fatPosCents ?? 0n)}, excedendo o teto em até 20% — haverá DAS do excesso e transição conforme regra vigente.`,
+    );
+  } else if (impactoTeto === "desenquadramento_retroativo") {
+    alertas.push(
+      `RISCO DE DESENQUADRAMENTO RETROATIVO: somado ao acumulado, este contrato leva a ${formatBrlFromCents(fatPosCents ?? 0n)} (> 120% do teto de ${formatBrlFromCents(tetoPropCents ?? 0n)}), podendo desenquadrar o MEI desde janeiro! Considere migrar antes ou fracionar entregas.`,
+    );
+  }
+  if (acrescimo18bCents > 0n) {
+    alertas.push(
+      `DESVANTAGEM COMPARATIVA ART. 18-B: em serviços de hidráulica, eletricidade, pintura, alvenaria, carpintaria ou manutenção de veículos, o órgão público adiciona 20% de INSS patronal à sua proposta para julgamento (lance de ${formatBrlFromCents(valorCents)} compete como ${formatBrlFromCents(valorCompCents)}).`,
+    );
+  }
+  if (exigeCgsn196) {
+    alertas.push(
+      "Resolução CGSN nº 196/2026 (vigente em 2027+): ME/EPP optante pelo Simples Nacional deve segregar as receitas de vendas/serviços para a Administração Pública no PGDAS-D para destinação correta de IBS/CBS.",
+    );
+  } else if (isMei && cp.cgsn_196_segregacao_pgdas_vigente) {
+    alertas.push(
+      "Resolução CGSN nº 196/2026: enquanto enquadrado no SIMEI, o MEI mantém DAS mensal fixo e não faz apuração no PGDAS-D; caso desenquadre para ME, segregue receitas públicas.",
+    );
+  }
+  if (margemBrutaCents !== null && margemBrutaCents <= 0n) {
+    alertas.push(
+      `Margem bruta zerada ou negativa (${formatBrlFromCents(margemBrutaCents)}): verifique custos de entrega, frete e capital de giro antes de enviar lance (o pagamento público pode levar 30 dias após o ateste da nota fiscal).`,
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    porte_empresa: porte,
+    valor_estimado_item_ou_contrato: centsToFixed(valorCents),
+    elegivel_contratamais_brasil: elegivelContrata,
+    enquadra_exclusivo_mei_art48_iv: enquadraExclMei,
+    enquadra_exclusivo_me_epp_art48_i: enquadraExclMeEpp,
+    enquadra_cota_reservada_25_art48_iii: enquadraCota25,
+    margem_empate_ficto_pct: centsToFixed(empatePctCents),
+    enquadra_dispensa_por_valor_art75: enquadraDispensa,
+    habilitacao_simplificada_art70_iii: habSimp,
+    valor_comparativo_orgao: centsToFixed(valorCompCents),
+    acrescimo_art_18b_inss: centsToFixed(acrescimo18bCents),
+    teto_mei_proporcional: tetoPropCents !== null ? centsToFixed(tetoPropCents) : null,
+    faturamento_pos_contrato: fatPosCents !== null ? centsToFixed(fatPosCents) : null,
+    impacto_teto_mei: impactoTeto,
+    margem_bruta_estimada: margemBrutaCents !== null ? centsToFixed(margemBrutaCents) : null,
+    exige_segregacao_pgdas_cgsn_196: exigeCgsn196,
+    rota_recomendada: rota,
+    checklist_habilitacao: checklist,
+    alertas,
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Portal Nacional de Contratações Públicas (PNCP) & Contrata+Brasil",
+        acao: `Monitorar oportunidades pelo CNAE/município no Contrata+Brasil (se MEI e item <= ${formatBrlFromCents(limContrataCents)}) ou nos avisos de dispensa/pregão do PNCP.`,
+        documentos_sugeridos: ["Conta gov.br Prata/Ouro", "CCMEI / Cartão CNPJ"],
+        url_oficial: "https://pncp.gov.br/app/editais",
+      },
+      {
+        ordem: 2,
+        canal: "Compras.gov.br / SICAF",
+        acao: "Manter certidões (RFB/PGFN, FGTS, CNDT, Estadual e Municipal) válidas no SICAF — MEI/ME/EPP têm prazo adicional de 5 dias úteis se houver restrição fiscal apenas na adjudicação (LC nº 123, art. 43, § 1º).",
+        documentos_sugeridos: ["CND Federal", "CRF FGTS", "CNDT", "Certidão Municipal/Estadual"],
+        url_oficial: "https://www.gov.br/compras/pt-br/sistemas/sicaf-1",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "LC nº 123/2006 (redação LC nº 238/2026 art. 8º)",
+        dispositivo: "Arts. 43, 44, 47 e 48 (I, III e IV)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm",
+        resumo: "Licitações exclusivas ME/EPP (art. 75, I) e exclusividade facultativa MEI (1/2 art. 75, II).",
+      },
+      {
+        norma: "Lei nº 14.133/2021 e Decreto nº 12.807/2025",
+        dispositivo: "Arts. 70 (III), 75 (I e II) e 95 (§ 2º)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm",
+        resumo: "Dispensa por valor, habilitação simplificada (<1/4 art. 75 II) e contrato verbal/Contrata+Brasil.",
+      },
+      {
+        norma: "Resolução CGSN nº 196/2026",
+        dispositivo: "Segregação de contratos públicos no PGDAS-D",
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+        resumo: "Obrigação de segregar receitas com Administração Pública para IBS/CBS em ME/EPP a partir de 2027.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

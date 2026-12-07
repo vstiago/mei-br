@@ -1,0 +1,151 @@
+"""Testes de integração da CLI (Click), servidor MCP (SDK v2) e servidor ASGI HTTP/REST."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+
+from click.testing import CliRunner
+from starlette.testclient import TestClient
+
+from mei_br import __version__
+from mei_br.cli import main as cli_main
+from mei_br.http_app import create_http_app
+from mei_br.mcp_server import MCP_TOOL_NAMES, create_mcp_server
+
+
+def test_cli_commands_and_json_output() -> None:
+    runner = CliRunner()
+
+    r_params = runner.invoke(cli_main, ["params", "--list", "--json"])
+    assert r_params.exit_code == 0
+    assert "2026-10" in r_params.output
+    assert "2027-01" in r_params.output
+
+    r_demo = runner.invoke(cli_main, ["demo", "--date", "2027-01-15", "--json"])
+    assert r_demo.exit_code == 0
+    demo_payload = json.loads(r_demo.output)
+    assert set(demo_payload.keys()) == {
+        "cnae_eletricista",
+        "desenquadramento",
+        "perdao_dividas",
+        "funcionario_mei",
+        "preco_nfse",
+        "compras_publicas",
+    }
+
+    for args in (
+        ["cnae", "4321-5/00", "--date", "2027-01-15", "--json"],
+        ["desenquadramento", "--faturamento", "88500", "--date", "2026-12-01", "--json"],
+        ["perdao", "--divida-inss", "2000", "--meses-atraso", "12", "--json"],
+        ["funcionario", "--qtd", "2", "--salario", "1744", "--date", "2027-01-15", "--json"],
+        ["preco-nfse", "--cliente", "pessoa_fisica", "--date", "2027-01-15", "--json"],
+        ["compras-publicas", "--valor", "30000", "--objeto", "servicos_art_18b", "--json"],
+    ):
+        res = runner.invoke(cli_main, args)
+        assert res.exit_code == 0, res.output
+        assert isinstance(json.loads(res.output), dict)
+
+
+def test_mcp_server_v2_tools_and_resources() -> None:
+    server = create_mcp_server()
+
+    async def _run() -> None:
+        tools = await server.list_tools()
+        names = [t.name for t in tools]
+        assert names == list(MCP_TOOL_NAMES)
+        for t in tools:
+            assert t.annotations is not None
+            assert t.annotations.read_only_hint is True
+
+        res1 = await server.call_tool(
+            "consultar_cnae_mei",
+            {"entrada": {"consulta": "eletricista"}, "data_referencia": "2027-01-15"},
+        )
+        assert res1 is not None
+
+        res2 = await server.call_tool(
+            "avaliar_venda_governo_mei",
+            {
+                "entrada": {
+                    "porte_empresa": "mei",
+                    "objeto": "servicos_art_18b",
+                    "valor_estimado_item_ou_contrato": "30000.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res2 is not None
+
+        resource_data = await server.read_resource("mei-br://params/2027-01")
+        text = "".join(getattr(part, "content", str(part)) for part in resource_data)
+        assert "110000.00" in text
+
+    asyncio.run(_run())
+
+
+def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
+    app = create_http_app(serve_web=True)
+    with TestClient(app) as client:
+        r_health = client.get("/health")
+        assert r_health.status_code == 200
+        assert r_health.json()["version"] == __version__
+        assert r_health.json()["zero_pii"] is True
+
+        r_openapi = client.get("/openapi.json")
+        assert r_openapi.status_code == 200
+        assert "/api/v1/cnae" in r_openapi.json()["paths"]
+
+        r_docs = client.get("/docs")
+        assert r_docs.status_code == 200
+
+        r_params = client.get("/api/v1/params?data_referencia=2027-01-15")
+        assert r_params.status_code == 200
+        assert r_params.json()["vigente"]["mei"]["limite_anual_geral"] == "110000.00"
+
+        endpoints_and_payloads: list[tuple[str, dict[str, object]]] = [
+            ("/api/v1/cnae", {"consulta": "4321-5/00"}),
+            ("/api/v1/desenquadramento", {"faturamento_acumulado_ano": "85000.00"}),
+            ("/api/v1/perdao", {"valor_divida_inss_ate_corte": "3000.00"}),
+            (
+                "/api/v1/funcionario",
+                {"quantidade_empregados": 2, "salario_base_por_empregado": "1744.00"},
+            ),
+            (
+                "/api/v1/preco-nfse",
+                {"custo_direto_unitario": "50.00", "volume_mensal_estimado": 30},
+            ),
+            ("/api/v1/compras-publicas", {"valor_estimado_item_ou_contrato": "28000.00"}),
+        ]
+        for path, body in endpoints_and_payloads:
+            resp = client.post(f"{path}?data_referencia=2027-01-15", json=body)
+            assert resp.status_code == 200, resp.text
+            assert resp.headers.get("cache-control") == "no-store"
+
+        # Garante rejeição zero-PII com status 422 e sem vazar o CNPJ na resposta
+        secret_cnpj = "12.345.678/0001-95"
+        r_pii = client.post(
+            "/api/v1/desenquadramento",
+            json={"faturamento_acumulado_ano": "50000.00", "cnpj": secret_cnpj},
+        )
+        assert r_pii.status_code == 422
+        assert secret_cnpj not in r_pii.text
+
+        # MCP Streamable HTTP endpoint
+        r_mcp = client.post(
+            "/mcp",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/list",
+                "params": {},
+            },
+        )
+        assert r_mcp.status_code == 200, r_mcp.text
+        tools_payload = r_mcp.json()
+        tool_names = [t["name"] for t in tools_payload["result"]["tools"]]
+        assert tool_names == list(MCP_TOOL_NAMES)

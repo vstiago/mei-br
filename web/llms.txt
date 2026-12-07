@@ -1,0 +1,27 @@
+# mei-br
+
+> Deterministic, offline-first, zero-PII Brazilian MEI (Microempreendedor Individual) and Microempresa (ME) statutory calculator engine, static PWA, CLI, REST API, and MCP Server (Official Python SDK v2).
+
+## Overview
+
+- **Live Web App (100% browser-side, zero PII):** https://vstiago.github.io/mei-br/
+- **Companion Citizen/Worker Hub:** https://vstiago.github.io/direitos-br/ (CPF social benefits, CLT payroll, CLT vs PJ comparators, INSS)
+- **Official Source Repository:** https://github.com/vstiago/mei-br
+- **License:** MIT
+- **Parity Guarantee:** Identical cent-for-cent results between Python (`Decimal`, `ROUND_HALF_UP`) and client-side JavaScript (`BigInt`) verified on every commit via Node.js parity tests.
+- **Zero-PII Policy:** Strictly rejects `cnpj`, `cpf`, `nis`, `pis`, `razao_social`, `nome`, `endereco`, `email`, `telefone`, `chave_pix`, `chave_nfe`, `codigo_acesso`, `senha`, `token`, and embedded CPF/CNPJ strings.
+
+## Normative Parameter Versions
+
+- `2026-10` (`effective_from = 2026-10-21`): Minimum wage R$ 1.621,00, MEI limit R$ 81.000,00 (R$ 251.600,00 MEI Caminhoneiro), max 1 employee, LC nº 238/2026 debt remission cutoff (2026-10-13) and Portaria Conjunta RFB/PGFN nº 740/2026, Resolução CGSN nº 198/2026 art. 144-G transition rules, Decreto nº 12.807/2025 procurement limits (Contrata+Brasil R$ 13.098,41).
+- `2027-01` (`effective_from = 2027-01-01`, `provisional = true`): LC nº 238/2026 MEI cap R$ 110.000,00 and max 2 employees (art. 18-C), PLOA provisional minimum wage R$ 1.744,00, mandatory PF invoice with simplified 2027 DASN/consolidated options (CGSN nº 190/195/196/2026), LC nº 238 art. 8º procurement tiers (ME/EPP exclusive R$ 130.984,20; optional MEI-exclusive R$ 32.746,05) and CGSN nº 196/2026 public-contract segregation.
+- `2028-01` (`effective_from = 2028-01-01`, `provisional = true`): LC nº 238/2026 art. 1º MEI general cap R$ 140.000,00.
+
+## 6 Read-Only MCP Tools (`mei-br-mcp`)
+
+1. `consultar_cnae_mei` — Full search across all 471 official Anexo XI occupations (467 Tabela A + 4 Tabela B Caminhoneiro) + common blocked activities, DAS calculation, and LC 123 art. 18-B 20% patronal INSS alert.
+2. `simular_desenquadramento_mei` — Proportional cap, 20% tolerance & exact RFB Manual DASN-SIMEI 4.7.1 DAS excesso, 80% purchases-to-revenue exclusion trap, CGSN 198 art. 144-G transition, and net MEI vs. ME comparison (Anexos I, II, III & V Fator R).
+3. `avaliar_perdao_dividas_mei` — Federal debt remission (LC 238/2026 art. 5º), PGMEI `Apurado = Não` blocker check, 2027 6-month on-time DAS survival schedule, non-remitted ICMS/ISS calculation, and scam/fake-boleto detector.
+4. `calcular_funcionario_mei` — Real monthly & annual cost for 1 or 2 employees (3% INSS, 8% FGTS, 13th/vacation/40% FGTS provisions) with art. 18-C headcount and wage compliance checks.
+5. `simular_preco_e_nf_mei` — Suggested selling price, break-even volume, 2026–2027 PF/PJ/Gov invoice router, B2B IBS/CBS credit note, and DASN MAED fine calculator.
+6. `avaliar_venda_governo_mei` — Public procurement router (Contrata+Brasil, 2027 MEI-exclusive art. 48 IV, ME/EPP-exclusive art. 48 I, 25% quota, 5%/10% tie-break, MEI cap explosion check, art. 18-B +20% comparison, CGSN 196 segregation & SICAF checklist).

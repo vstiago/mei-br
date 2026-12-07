@@ -1,0 +1,107 @@
+[meta]
+version = "2028-01"
+effective_from = "2028-01-01"
+provisional = true
+description = "Scaffold normativo de 2028 (provisório): elevação definitiva do teto geral do MEI para R$ 140.000,00 (LC nº 238/2026 art. 1º, condicionado à LOA 2027–2029 art. 3º LRF) e até 2 empregados."
+legal_sources = [
+  "LC nº 238/2026 (art. 1º — teto geral R$ 140.000,00 a partir de 2028, condicionado à LOA 2027–2029 art. 3º LRF; e art. 8º — LC 123 art. 48, I e IV)",
+  "TODO(2028-decreto-sm): Salário mínimo e valores da Lei nº 14.133/2021 mantidos no scaffold provisório até decretos/portarias de 2028",
+]
+
+[salario_minimo]
+valor = "1744.00"
+legal_basis = "Provisório (aguarda decretos de SM 2027/2028)"
+
+[mei]
+limite_anual_geral = "140000.00"
+limite_mensal_geral = "11666.67"
+limite_anual_caminhoneiro = "251600.00"
+limite_mensal_caminhoneiro = "20966.67"
+tolerancia_excesso_pct = "0.20"
+limite_compras_pct = "0.80"
+inss_aliquota_geral = "0.05"
+inss_aliquota_caminhoneiro = "0.12"
+icms_fixo = "1.00"
+iss_fixo = "5.00"
+max_empregados = 2
+empregado_inss_patronal = "0.03"
+empregado_fgts = "0.08"
+empregado_multa_fgts_rescisao = "0.40"
+empregado_vt_desconto_max = "0.06"
+art_18b_inss_tomador = "0.20"
+das_excesso_geral_sem_icms_iss = "0.0166"
+das_excesso_geral_icms = "0.0302"
+das_excesso_geral_iss = "0.0461"
+das_excesso_caminhoneiro_sem_icms_iss = "0.048608"
+das_excesso_caminhoneiro_icms = "0.073428"
+das_excesso_caminhoneiro_iss = "0.084448"
+maed_pct_mes = "0.02"
+maed_max_pct = "0.20"
+maed_minimo = "50.00"
+maed_reducao_espontanea = "0.50"
+transicao_cgsn_198_teto_2027 = "110000.00"
+legal_basis = "LC nº 238/2026 (art. 1º teto R$ 140 mil em 2028+ e até 2 empregados; art. 3º LRF)"
+
+[perdao_lc238]
+data_corte_vencimento = "2026-10-13"
+data_inicio_baixa_automatica = "2027-01-01"
+meses_adimplencia_obrigatoria = 6
+legal_basis = "LC nº 238/2026, arts. 5º e 6º; Portaria Conjunta RFB/PGFN nº 740/2026"
+
+[nf_regras]
+obriga_nf_pf = true
+permite_dasn_como_nf_pf = true
+permite_nf_consolidada_mensal_pf = true
+legal_basis = "LC nº 214/2025; Resolução CGSN nº 140/2018, arts. 106 e 106-C"
+
+[compras_publicas]
+limite_contratamais_brasil = "13098.41"
+limite_dispensa_obras_art75_i = "130984.20"
+limite_dispensa_bens_servicos_art75_ii = "65492.11"
+limite_habilitacao_simplificada_art70_iii = "16373.03"
+limite_exclusivo_me_epp_art48_i = "130984.20"
+limite_exclusivo_mei_art48_iv = "32746.05"
+cota_reservada_pct = "0.25"
+empate_ficto_pregao_pct = "0.05"
+empate_ficto_outras_pct = "0.10"
+cgsn_196_segregacao_pgdas_vigente = true
+legal_basis = "LC nº 238/2026 art. 8º (nova redação LC 123 art. 48, I e IV; scaffold provisório)"
+
+[simples_nacional]
+fator_r_minimo = "0.28"
+inss_pro_labore_aliquota = "0.11"
+teto_anual_simples = "4800000.00"
+sublimite_iss_icms = "3600000.00"
+anexo_1_faixas = [
+  { limite = "180000.00", aliquota = "0.040", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.073", deducao = "5940.00" },
+  { limite = "720000.00", aliquota = "0.095", deducao = "13860.00" },
+  { limite = "1800000.00", aliquota = "0.107", deducao = "22500.00" },
+  { limite = "3600000.00", aliquota = "0.143", deducao = "87300.00" },
+  { limite = "4800000.00", aliquota = "0.190", deducao = "378000.00" },
+]
+anexo_2_faixas = [
+  { limite = "180000.00", aliquota = "0.045", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.078", deducao = "5940.00" },
+  { limite = "720000.00", aliquota = "0.100", deducao = "13860.00" },
+  { limite = "1800000.00", aliquota = "0.112", deducao = "22500.00" },
+  { limite = "3600000.00", aliquota = "0.147", deducao = "85500.00" },
+  { limite = "4800000.00", aliquota = "0.300", deducao = "720000.00" },
+]
+anexo_3_faixas = [
+  { limite = "180000.00", aliquota = "0.060", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.112", deducao = "9360.00" },
+  { limite = "720000.00", aliquota = "0.135", deducao = "17640.00" },
+  { limite = "1800000.00", aliquota = "0.160", deducao = "35640.00" },
+  { limite = "3600000.00", aliquota = "0.210", deducao = "125640.00" },
+  { limite = "4800000.00", aliquota = "0.330", deducao = "648000.00" },
+]
+anexo_5_faixas = [
+  { limite = "180000.00", aliquota = "0.155", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.180", deducao = "4500.00" },
+  { limite = "720000.00", aliquota = "0.195", deducao = "9900.00" },
+  { limite = "1800000.00", aliquota = "0.205", deducao = "17100.00" },
+  { limite = "3600000.00", aliquota = "0.230", deducao = "62100.00" },
+  { limite = "4800000.00", aliquota = "0.305", deducao = "540000.00" },
+]
+legal_basis = "LC nº 123/2006 (Anexos I, II, III e V)"

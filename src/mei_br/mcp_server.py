@@ -1,0 +1,228 @@
+"""Servidor MCP (Official SDK v2 MCPServer) para o toolkit zero-PII `mei-br`."""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import date
+from typing import Any
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import ValidationError
+
+from mei_br import __version__
+from mei_br.engine import (
+    run_cnae_mei,
+    run_compras_publicas_mei,
+    run_desenquadramento_mei,
+    run_funcionario_mei,
+    run_perdao_dividas_mei,
+    run_preco_nfse_mei,
+)
+from mei_br.models import (
+    CnaeLookupInput,
+    ComprasPublicasInput,
+    DesenquadramentoInput,
+    FuncionarioMeiInput,
+    PerdaoDividasInput,
+    PrecoNfseInput,
+)
+from mei_br.params import list_parameter_versions, load_params
+
+logger = logging.getLogger(__name__)
+
+READ_ONLY_ANNOTATIONS = ToolAnnotations(
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=False,
+)
+
+MCP_TOOL_NAMES: tuple[str, ...] = (
+    "consultar_cnae_mei",
+    "simular_desenquadramento_mei",
+    "avaliar_perdao_dividas_mei",
+    "calcular_funcionario_mei",
+    "simular_preco_e_nf_mei",
+    "avaliar_venda_governo_mei",
+)
+
+_INSTRUCTIONS = (
+    "Use apenas dados anônimos (valores numéricos, categorias MEI, prazos e flags booleanas). "
+    "NUNCA envie CNPJ, CPF, NIS, PIS, nome, razão social, endereço, e-mail, telefone, chave Pix, "
+    "código de acesso do Simples/eSocial ou número de nota fiscal — solicitações com PII são "
+    "estritamente rejeitadas. Informe `data_referencia` (YYYY-MM-DD) para alternar entre "
+    "`2026-10`, `2027-01` (provisório LC 238 R$ 110 mil) e `2028-01` (provisório R$ 140 mil)."
+)
+
+
+def _parse_reference_date(data_referencia: str | None) -> date | None:
+    if data_referencia is None:
+        return None
+    try:
+        return date.fromisoformat(data_referencia)
+    except ValueError as exc:
+        raise ToolError(
+            f"Data de referência inválida: '{data_referencia}'. Use o formato ISO YYYY-MM-DD."
+        ) from exc
+
+
+def create_mcp_server() -> MCPServer:
+    """Constrói e registra as 6 ferramentas e o recurso de parâmetros no `MCPServer` (SDK v2)."""
+    server = MCPServer(
+        name="mei-br",
+        title="MEI Brasil (Zero-PII) — LC 238/2026 & CGSN 196/198",
+        description=(
+            "Motor determinístico, offline e zero-PII para Microempreendedor Individual (MEI) e "
+            "transição para ME: busca nas 471 ocupações do Anexo XI + art. 18-B, desenquadramento "
+            "e regra dos 80% de compras, perdão federal de dívidas (LC 238 art. 5º), custo de 1 "
+            "ou 2 empregados, precificação/NFS-e 2027 e vendas para o governo "
+            "(Contrata+Brasil & PNCP)."
+        ),
+        instructions=_INSTRUCTIONS,
+        version=__version__,
+        website_url="https://vstiago.github.io/mei-br/",
+    )
+
+    @server.tool(
+        title="Consultar CNAE e Ocupações do MEI (Anexo XI)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def consultar_cnae_mei(
+        entrada: CnaeLookupInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Pesquisa nas 471 ocupações do Anexo XI + vedações, calcula DAS e alerta art. 18-B."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_cnae_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Desenquadramento, 80% de Compras e MEI vs ME",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_desenquadramento_mei(
+        entrada: DesenquadramentoInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula teto proporcional, DAS do excesso, trava de 80%, CGSN 198 e comparativo ME."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_desenquadramento_mei(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Avaliar Perdão de Dívidas MEI (LC 238/2026) e Boletos",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def avaliar_perdao_dividas_mei(
+        entrada: PerdaoDividasInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Avalia remissão de INSS até 13/10/2026, 6 meses de 2027, ICMS/ISS residual e golpes."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_perdao_dividas_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Calcular Custo Real de 1 ou 2 Funcionários no MEI",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def calcular_funcionario_mei(
+        entrada: FuncionarioMeiInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula 3% INSS, 8% FGTS, provisões de 13º/férias/40% e teto da LC 238/2026 art. 18-C."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_funcionario_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Formação de Preço, Nota Fiscal e Multa MAED",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_preco_e_nf_mei(
+        entrada: PrecoNfseInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula preço mínimo sugerido, equilíbrio, roteador NF-e/NFS-e 2026-2027 e MAED."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_preco_nfse_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Avaliar Enquadramento para Vender ao Governo (MEI/ME)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def avaliar_venda_governo_mei(
+        entrada: ComprasPublicasInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Roteia Contrata+Brasil, art. 48 I/IV (LC 238), impacto no teto e art. 18-B."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_compras_publicas_mei(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.resource(
+        "mei-br://params/{version}",
+        name="parametros_normativos_mei",
+        title="Tabelas Normativas Versionadas MEI/ME",
+        description=(
+            "Retorna os parâmetros legais vigentes para `2026-10`, `2027-01`, `2028-01` ou `atual`."
+        ),
+        mime_type="application/json",
+    )
+    def get_params_resource(version: str) -> str:
+        ref_map = {
+            "atual": None,
+            "2026-10": date(2026, 10, 21),
+            "2027-01": date(2027, 1, 1),
+            "2028-01": date(2028, 1, 1),
+        }
+        if version not in ref_map:
+            available = ", ".join(m.version for m in list_parameter_versions())
+            raise ToolError(
+                f"Versão normativa desconhecida: '{version}'. Disponíveis: atual, {available}."
+            )
+        active = load_params(ref_map[version])
+        return json.dumps(active.model_dump(mode="json"), ensure_ascii=False, indent=2)
+
+    return server
+
+
+def run_stdio() -> None:
+    """Inicia o servidor MCP sobre transporte `stdio`."""
+    logging.basicConfig(level=logging.WARNING)
+    server = create_mcp_server()
+    server.run(transport="stdio")
+
+
+def run_stdio_cli() -> None:
+    """Ponto de entrada CLI `mei-br-mcp`."""
+    run_stdio()
+
+
+__all__ = [
+    "MCP_TOOL_NAMES",
+    "READ_ONLY_ANNOTATIONS",
+    "create_mcp_server",
+    "run_stdio",
+    "run_stdio_cli",
+]

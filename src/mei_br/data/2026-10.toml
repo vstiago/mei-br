@@ -1,0 +1,112 @@
+[meta]
+version = "2026-10"
+effective_from = "2026-10-21"
+provisional = false
+description = "Parâmetros federais vigentes em 2026 pós-publicação da LC nº 238/2026, Portaria Conjunta RFB/PGFN nº 740/2026, Resolução CGSN nº 198/2026 e Decreto nº 12.807/2025."
+legal_sources = [
+  "LC nº 123/2006 (Estatuto Nacional da ME e EPP; arts. 18-A, 18-B, 18-C, 18-F, 44, 47 e 48)",
+  "LC nº 238/2026 (Publicada em 21/10/2026 — remissão federal art. 5º/6º e efeitos gerais em 01/01/2027)",
+  "Portaria Conjunta RFB/PGFN nº 740/2026 (Regulamentação do perdão MEI de dívidas vencidas até 13/10/2026)",
+  "Resolução CGSN nº 140/2018 (arts. 40, 100-118, 144-G — redação Res. CGSN nº 182/2025 e nº 198/2026)",
+  "Decreto nº 12.797/2025 (Salário mínimo nacional de R$ 1.621,00 em 2026)",
+  "Decreto nº 12.807/2025 (Atualização anual dos valores da Lei nº 14.133/2021 para 2026)",
+  "Manual da DASN-SIMEI RFB (set/2024, item 4.7.1 — percentuais exatos do DAS de excesso e MAED)",
+]
+
+[salario_minimo]
+valor = "1621.00"
+legal_basis = "Decreto nº 12.797/2025 (SM vigente em 2026)"
+
+[mei]
+limite_anual_geral = "81000.00"
+limite_mensal_geral = "6750.00"
+limite_anual_caminhoneiro = "251600.00"
+limite_mensal_caminhoneiro = "20966.67"
+tolerancia_excesso_pct = "0.20"
+limite_compras_pct = "0.80"
+inss_aliquota_geral = "0.05"
+inss_aliquota_caminhoneiro = "0.12"
+icms_fixo = "1.00"
+iss_fixo = "5.00"
+max_empregados = 1
+empregado_inss_patronal = "0.03"
+empregado_fgts = "0.08"
+empregado_multa_fgts_rescisao = "0.40"
+empregado_vt_desconto_max = "0.06"
+art_18b_inss_tomador = "0.20"
+das_excesso_geral_sem_icms_iss = "0.0166"
+das_excesso_geral_icms = "0.0302"
+das_excesso_geral_iss = "0.0461"
+das_excesso_caminhoneiro_sem_icms_iss = "0.048608"
+das_excesso_caminhoneiro_icms = "0.073428"
+das_excesso_caminhoneiro_iss = "0.084448"
+maed_pct_mes = "0.02"
+maed_max_pct = "0.20"
+maed_minimo = "50.00"
+maed_reducao_espontanea = "0.50"
+transicao_cgsn_198_teto_2027 = "110000.00"
+legal_basis = "LC nº 123/2006 (arts. 18-A, 18-B, 18-C e 18-F); Res. CGSN nº 140/2018 e nº 198/2026; Manual DASN-SIMEI 4.7.1"
+
+[perdao_lc238]
+data_corte_vencimento = "2026-10-13"
+data_inicio_baixa_automatica = "2027-01-01"
+meses_adimplencia_obrigatoria = 6
+legal_basis = "LC nº 238/2026, arts. 5º e 6º; Portaria Conjunta RFB/PGFN nº 740/2026"
+
+[nf_regras]
+obriga_nf_pf = false
+permite_dasn_como_nf_pf = false
+permite_nf_consolidada_mensal_pf = false
+legal_basis = "LC nº 123/2006, art. 26, § 1º; Resolução CGSN nº 140/2018, art. 106 (regras de 2026)"
+
+[compras_publicas]
+limite_contratamais_brasil = "13098.41"
+limite_dispensa_obras_art75_i = "130984.20"
+limite_dispensa_bens_servicos_art75_ii = "65492.11"
+limite_habilitacao_simplificada_art70_iii = "16373.03"
+limite_exclusivo_me_epp_art48_i = "80000.00"
+limite_exclusivo_mei_art48_iv = "0.00"
+cota_reservada_pct = "0.25"
+empate_ficto_pregao_pct = "0.05"
+empate_ficto_outras_pct = "0.10"
+cgsn_196_segregacao_pgdas_vigente = false
+legal_basis = "Lei nº 14.133/2021 (arts. 70, III; 75, I-II; 95, § 2º); Decreto nº 12.807/2025; LC nº 123/2006 (arts. 44 e 48 vigentes em 2026)"
+
+[simples_nacional]
+fator_r_minimo = "0.28"
+inss_pro_labore_aliquota = "0.11"
+teto_anual_simples = "4800000.00"
+sublimite_iss_icms = "3600000.00"
+anexo_1_faixas = [
+  { limite = "180000.00", aliquota = "0.040", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.073", deducao = "5940.00" },
+  { limite = "720000.00", aliquota = "0.095", deducao = "13860.00" },
+  { limite = "1800000.00", aliquota = "0.107", deducao = "22500.00" },
+  { limite = "3600000.00", aliquota = "0.143", deducao = "87300.00" },
+  { limite = "4800000.00", aliquota = "0.190", deducao = "378000.00" },
+]
+anexo_2_faixas = [
+  { limite = "180000.00", aliquota = "0.045", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.078", deducao = "5940.00" },
+  { limite = "720000.00", aliquota = "0.100", deducao = "13860.00" },
+  { limite = "1800000.00", aliquota = "0.112", deducao = "22500.00" },
+  { limite = "3600000.00", aliquota = "0.147", deducao = "85500.00" },
+  { limite = "4800000.00", aliquota = "0.300", deducao = "720000.00" },
+]
+anexo_3_faixas = [
+  { limite = "180000.00", aliquota = "0.060", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.112", deducao = "9360.00" },
+  { limite = "720000.00", aliquota = "0.135", deducao = "17640.00" },
+  { limite = "1800000.00", aliquota = "0.160", deducao = "35640.00" },
+  { limite = "3600000.00", aliquota = "0.210", deducao = "125640.00" },
+  { limite = "4800000.00", aliquota = "0.330", deducao = "648000.00" },
+]
+anexo_5_faixas = [
+  { limite = "180000.00", aliquota = "0.155", deducao = "0.00" },
+  { limite = "360000.00", aliquota = "0.180", deducao = "4500.00" },
+  { limite = "720000.00", aliquota = "0.195", deducao = "9900.00" },
+  { limite = "1800000.00", aliquota = "0.205", deducao = "17100.00" },
+  { limite = "3600000.00", aliquota = "0.230", deducao = "62100.00" },
+  { limite = "4800000.00", aliquota = "0.305", deducao = "540000.00" },
+]
+legal_basis = "LC nº 123/2006 (Anexos I, II, III e V; art. 18, § 5º-J Fator R >= 28%); Resolução CGSN nº 140/2018"

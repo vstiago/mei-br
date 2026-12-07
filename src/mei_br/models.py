@@ -1,0 +1,443 @@
+"""Modelos Pydantic v2 estritamente tipados e zero-PII para as 6 ferramentas MEI/ME."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from mei_br.core.citations import ActionStep, LegalCitation, StatutoryDeadline
+from mei_br.core.money import ZERO
+from mei_br.core.zero_pii import StrictZeroPIIModel
+
+CategoriaMei = Literal[
+    "comercio_industria",
+    "servicos",
+    "comercio_e_servicos",
+    "sem_icms_iss",
+    "caminhoneiro_icms",
+    "caminhoneiro_iss",
+    "caminhoneiro_ambos",
+]
+
+AnexoSimplesMe = Literal["anexo_1", "anexo_2", "anexo_3", "anexo_5"]
+SituacaoCnpjMei = Literal["mei_ativo", "cnpj_baixado", "desenquadrado_me"]
+BoletoSuspeitoTipo = Literal[
+    "nenhum",
+    "taxa_associativa_sindical",
+    "renovacao_cnpj",
+    "site_pago_abertura_dasn",
+    "divida_municipal_estadual",
+]
+TipoOperacaoNf = Literal[
+    "servicos_iss",
+    "comercio_industria_icms",
+    "transporte_intermunicipal_cargas",
+]
+TipoClienteNf = Literal["pessoa_fisica", "pessoa_juridica", "orgao_publico"]
+ObjetoLicitacao = Literal[
+    "bens_comuns",
+    "servicos_comuns",
+    "servicos_art_18b",
+    "obras_engenharia",
+]
+ModalidadeLicitacao = Literal[
+    "dispensa_eletronica",
+    "pregao_eletronico",
+    "concorrencia",
+    "contratamais_brasil",
+    "nao_sei",
+]
+
+
+# ---------------------------------------------------------------------------
+# Tool 1: Buscador CNAE & Anexo XI
+# ---------------------------------------------------------------------------
+class CnaeLookupInput(StrictZeroPIIModel):
+    """Entrada anônima para consulta ao Anexo XI (ocupações permitidas e vedadas)."""
+
+    consulta: str = Field(
+        min_length=1,
+        max_length=120,
+        description="Código CNAE (ex.: 4321-5/00) ou palavra-chave da ocupação.",
+    )
+    limite_resultados: int = Field(
+        default=10,
+        ge=1,
+        le=50,
+        description="Máximo de ocupações permitidas retornadas.",
+    )
+
+
+class CnaeMatchItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ocupacao: str
+    cnae: str
+    descricao_cnae: str
+    tabela: Literal["tabela_a", "tabela_b"]
+    iss: bool
+    icms: bool
+    art_18b_inss_20: bool
+    simples_anexo_referencia: Literal["anexo_1", "anexo_2", "anexo_3", "anexo_4", "misto"]
+    alvara_atencao: Literal["baixo_risco_provavel", "verificar_vigilancia_bombeiros"]
+    das_mensal_estimado: Decimal
+    das_inss: Decimal
+    das_icms: Decimal
+    das_iss: Decimal
+    teto_anual_aplicavel: Decimal
+    relevancia_score: int
+
+
+class OcupacaoVedadaMatch(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    termo: str
+    motivo_vedacao: str
+    alternativa_legal: str
+    relevancia_score: int
+
+
+class CnaeLookupResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    consulta: str
+    total_catalogo_oficial: int
+    total_encontrados: int
+    resultados: list[CnaeMatchItem]
+    vedadas_relacionadas: list[OcupacaoVedadaMatch]
+    provavel_vedado: bool
+    alertas: list[str]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 2: Termômetro de Desenquadramento & MEI -> ME
+# ---------------------------------------------------------------------------
+class DesenquadramentoInput(StrictZeroPIIModel):
+    """Entrada anônima para simulação de limite, regra dos 80% de compras e MEI -> ME."""
+
+    categoria: CategoriaMei = "servicos"
+    meses_atividade_no_ano: int = Field(default=12, ge=1, le=12)
+    ano_abertura: bool = False
+    faturamento_acumulado_ano: Decimal = Field(ge=ZERO)
+    meses_decorridos: int = Field(default=12, ge=1, le=12)
+    compras_mercadorias_ano: Decimal = Field(default=ZERO, ge=ZERO)
+    despesas_operacionais_anuais: Decimal = Field(default=ZERO, ge=ZERO)
+    anexo_me_destino: AnexoSimplesMe = "anexo_3"
+    fator_r_atingivel: bool = True
+    custo_contabilidade_mensal_me: Decimal = Field(default=Decimal("350.00"), ge=ZERO)
+
+
+class ComparativoMeiVsMe(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    base_faturamento_anual: Decimal
+    anexo_simples_efetivo: AnexoSimplesMe
+    aliquota_efetiva_simples_pct: Decimal
+    das_anual_mei: Decimal
+    das_simples_anual_me: Decimal
+    pro_labore_anual_me: Decimal
+    inss_pro_labore_anual_me: Decimal
+    contabilidade_anual_me: Decimal
+    custo_tributario_total_mei: Decimal
+    custo_tributario_burocratico_total_me: Decimal
+    lucro_liquido_estimado_mei: Decimal
+    lucro_liquido_estimado_me: Decimal
+    diferenca_anual_me_menos_mei: Decimal
+
+
+class DesenquadramentoResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    categoria: CategoriaMei
+    limite_anual_integral: Decimal
+    limite_proporcional_ano: Decimal
+    limite_tolerancia_20: Decimal
+    faturamento_acumulado_ano: Decimal
+    ritmo_mensal_atual: Decimal
+    faturamento_projetado_ano: Decimal
+    percentual_limite_atingido: Decimal
+    excedente_sobre_limite: Decimal
+    mes_previsto_estouro_100: int | None
+    mes_previsto_estouro_120: int | None
+    das_mensal_mei: Decimal
+    das_anual_mei: Decimal
+    das_excesso_estimado: Decimal
+    estimativa_simples_retroativo: Decimal
+    status: Literal["regular", "excesso_ate_20_porcento", "desenquadramento_retroativo"]
+    transicao_cgsn_198: Literal[
+        "nao_aplicavel",
+        "regular",
+        "permanece_mei_2027_automatico",
+        "desenquadra_2026_pode_reoptar_jan_2027",
+        "desenquadra_2026_segue_me_2027",
+    ]
+    percentual_compras_sobre_receita: Decimal | None
+    trava_80_compras_violada: bool
+    comparativo_mei_vs_me: ComparativoMeiVsMe
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 3: Perdão de Dívidas MEI (LC 238/2026 art. 5º) & Anti-Golpe
+# ---------------------------------------------------------------------------
+class PerdaoDividasInput(StrictZeroPIIModel):
+    """Entrada anônima para análise de elegibilidade ao perdão federal do MEI."""
+
+    situacao_atual_cnpj: SituacaoCnpjMei = "mei_ativo"
+    era_mei_no_vencimento: bool = True
+    valor_divida_inss_ate_corte: Decimal = Field(default=ZERO, ge=ZERO)
+    meses_em_atraso_ate_corte: int = Field(default=0, ge=0, le=240)
+    possui_icms_no_das: bool = False
+    possui_iss_no_das: bool = True
+    valor_divida_apos_corte: Decimal = Field(default=ZERO, ge=ZERO)
+    possui_meses_nao_apurados_pgmei: bool = False
+    possui_dasn_pendente: bool = False
+    possui_acao_judicial_divida: bool = False
+    possui_parcelamento_ativo: bool = False
+    cobranca_suspeita: BoletoSuspeitoTipo = "nenhum"
+
+
+class CronogramaAdimplenciaItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    competencia: str
+    data_vencimento: date
+    obrigatorio: bool
+
+
+class PerdaoDividasResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    data_corte_vencimento: date
+    data_inicio_baixa_automatica: date
+    elegivel_remissao: bool
+    modalidade_remissao: Literal[
+        "inelegivel",
+        "automatica",
+        "automatica_apos_apuracao_pgmei",
+        "requer_desistencia_acao_judicial",
+    ]
+    pendencias_pre_31_12_2026: bool
+    exige_6_meses_em_dia_2027: bool
+    valor_estimado_perdoado: Decimal
+    valor_residual_icms_iss_nao_perdoado: Decimal
+    valor_fora_do_perdao: Decimal
+    cronograma_6_meses_2027: list[CronogramaAdimplenciaItem]
+    risco_golpe: Literal["nenhum", "golpe_provavel", "atencao_cobranca_devida"]
+    alerta_golpe: str | None
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 4: Custo Real de 1 ou 2 Funcionários (LC 238/2026 art. 18-C)
+# ---------------------------------------------------------------------------
+class FuncionarioMeiInput(StrictZeroPIIModel):
+    """Entrada anônima para cálculo de folha e encargos do MEI (1 ou 2 empregados)."""
+
+    quantidade_empregados: int = Field(default=1, ge=1, le=5)
+    salario_base_por_empregado: Decimal = Field(default=Decimal("1744.00"), gt=ZERO)
+    piso_salarial_categoria: Decimal | None = Field(default=None, ge=ZERO)
+    vale_transporte_mensal_por_empregado: Decimal = Field(default=ZERO, ge=ZERO)
+    outros_beneficios_mensais_por_empregado: Decimal = Field(default=ZERO, ge=ZERO)
+    incluir_provisao_rescisoria_40_fgts: bool = True
+    faturamento_mensal_estimado: Decimal = Field(default=ZERO, ge=ZERO)
+
+
+class FuncionarioMeiResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    quantidade_empregados: int
+    limite_empregados_vigente: int
+    excede_limite_empregados: bool
+    salario_minimo_vigente: Decimal
+    teto_salarial_permitido: Decimal
+    salario_base_por_empregado: Decimal
+    abaixo_salario_minimo: bool
+    violacao_teto_salarial: bool
+    inss_patronal_unitario: Decimal
+    fgts_unitario: Decimal
+    vt_desconto_empregado_unitario: Decimal
+    vt_custo_empregador_unitario: Decimal
+    desembolso_mensal_caixa_unitario: Decimal
+    provisao_13_mensal_unitario: Decimal
+    provisao_terco_ferias_mensal_unitario: Decimal
+    provisao_multa_fgts_mensal_unitario: Decimal
+    custo_real_mensal_unitario: Decimal
+    desembolso_mensal_caixa_total: Decimal
+    custo_real_mensal_total: Decimal
+    custo_real_anual_total: Decimal
+    percentual_folha_sobre_faturamento: Decimal | None
+    alertas: list[str]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 5: Formação de Preço, Margem & Nota Fiscal
+# ---------------------------------------------------------------------------
+class PrecoNfseInput(StrictZeroPIIModel):
+    """Entrada anônima para precificação, equilíbrio, regras de NF-e/NFS-e e MAED."""
+
+    categoria_mei: CategoriaMei = "servicos"
+    tipo_operacao: TipoOperacaoNf = "servicos_iss"
+    tipo_cliente: TipoClienteNf = "pessoa_juridica"
+    cliente_pf_solicitou_nf: bool = False
+    cliente_pj_regime_regular_ibs_cbs: bool = False
+    custo_direto_unitario: Decimal = Field(default=Decimal("50.00"), ge=ZERO)
+    custo_fixo_mensal_outros: Decimal = Field(default=Decimal("200.00"), ge=ZERO)
+    volume_mensal_estimado: int = Field(default=30, ge=1, le=1000000)
+    taxa_meio_pagamento_pct: Decimal = Field(default=Decimal("3.50"), ge=ZERO, le=Decimal("90.00"))
+    taxa_marketplace_pct: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("90.00"))
+    margem_lucro_desejada_pct: Decimal = Field(
+        default=Decimal("30.00"), ge=ZERO, le=Decimal("90.00")
+    )
+    meses_atraso_dasn: int = Field(default=0, ge=0, le=60)
+
+
+class PrecoNfseResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    viavel: bool
+    das_mensal: Decimal
+    das_anual: Decimal
+    custo_fixo_total_mensal: Decimal
+    custo_fixo_unitario: Decimal
+    soma_percentuais_pct: Decimal
+    preco_venda_sugerido: Decimal
+    taxas_por_unidade: Decimal
+    lucro_liquido_unitario: Decimal
+    margem_contribuicao_unitaria: Decimal
+    ponto_equilibrio_unidades: int | None
+    receita_mensal_projetada: Decimal
+    receita_anual_projetada: Decimal
+    teto_mei_categoria: Decimal
+    estoura_teto_mei: bool
+    emissao_nf_obrigatoria: bool
+    modalidade_nf: Literal[
+        "obrigatoria_individual",
+        "obrigatoria_por_solicitacao",
+        "dispensada_pf_2026",
+        "obrigatoria_com_opcoes_simplificadas_2027",
+    ]
+    documento_fiscal_indicado: str
+    portal_emissao_url: str
+    opcoes_pf_2027: list[str]
+    multa_maed_cheia: Decimal
+    multa_maed_espontanea: Decimal
+    alertas: list[str]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 6: Vender para o Governo (Compras Públicas MEI/ME)
+# ---------------------------------------------------------------------------
+class ComprasPublicasInput(StrictZeroPIIModel):
+    """Entrada anônima para enquadramento de MEI/ME em contratações públicas."""
+
+    porte_empresa: Literal["mei", "mei_caminhoneiro", "me", "epp"] = "mei"
+    categoria_mei: CategoriaMei = "servicos"
+    objeto: ObjetoLicitacao = "servicos_comuns"
+    modalidade: ModalidadeLicitacao = "nao_sei"
+    valor_estimado_item_ou_contrato: Decimal = Field(default=Decimal("25000.00"), gt=ZERO)
+    faturamento_acumulado_ano: Decimal = Field(default=ZERO, ge=ZERO)
+    meses_atividade_no_ano: int = Field(default=12, ge=1, le=12)
+    objeto_divisivel_bens: bool = False
+    custo_execucao_estimado: Decimal = Field(default=ZERO, ge=ZERO)
+
+
+class ChecklistHabilitacaoItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    item: str
+    orgao_sistema: str
+    obrigatoriedade: Literal["obrigatorio", "dispensavel_ate_quarto_art75_ii", "recomendado"]
+    url_oficial: str | None = None
+
+
+class ComprasPublicasResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    porte_empresa: Literal["mei", "mei_caminhoneiro", "me", "epp"]
+    valor_estimado_item_ou_contrato: Decimal
+    elegivel_contratamais_brasil: bool
+    enquadra_exclusivo_mei_art48_iv: bool
+    enquadra_exclusivo_me_epp_art48_i: bool
+    enquadra_cota_reservada_25_art48_iii: bool
+    margem_empate_ficto_pct: Decimal
+    enquadra_dispensa_por_valor_art75: bool
+    habilitacao_simplificada_art70_iii: bool
+    valor_comparativo_orgao: Decimal
+    acrescimo_art_18b_inss: Decimal
+    teto_mei_proporcional: Decimal | None
+    faturamento_pos_contrato: Decimal | None
+    impacto_teto_mei: Literal[
+        "nao_aplicavel_me_epp",
+        "dentro_teto",
+        "excede_ate_20_porcento",
+        "desenquadramento_retroativo",
+    ]
+    margem_bruta_estimada: Decimal | None
+    exige_segregacao_pgdas_cgsn_196: bool
+    rota_recomendada: str
+    checklist_habilitacao: list[ChecklistHabilitacaoItem]
+    alertas: list[str]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+__all__ = [
+    "AnexoSimplesMe",
+    "BoletoSuspeitoTipo",
+    "CategoriaMei",
+    "ChecklistHabilitacaoItem",
+    "CnaeLookupInput",
+    "CnaeLookupResult",
+    "CnaeMatchItem",
+    "ComparativoMeiVsMe",
+    "ComprasPublicasInput",
+    "ComprasPublicasResult",
+    "CronogramaAdimplenciaItem",
+    "DesenquadramentoInput",
+    "DesenquadramentoResult",
+    "FuncionarioMeiInput",
+    "FuncionarioMeiResult",
+    "ModalidadeLicitacao",
+    "ObjetoLicitacao",
+    "OcupacaoVedadaMatch",
+    "PerdaoDividasInput",
+    "PerdaoDividasResult",
+    "PrecoNfseInput",
+    "PrecoNfseResult",
+    "SituacaoCnpjMei",
+    "TipoClienteNf",
+    "TipoOperacaoNf",
+]

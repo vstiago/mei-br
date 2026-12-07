@@ -1,0 +1,433 @@
+"""Interface CLI (`mei-br`) construída com Click e saída opcional em JSON."""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+import click
+
+from mei_br import __version__
+from mei_br.core.money import format_brl
+from mei_br.engine import (
+    run_cnae_mei,
+    run_compras_publicas_mei,
+    run_desenquadramento_mei,
+    run_funcionario_mei,
+    run_perdao_dividas_mei,
+    run_preco_nfse_mei,
+)
+from mei_br.mcp_server import run_stdio
+from mei_br.models import (
+    AnexoSimplesMe,
+    BoletoSuspeitoTipo,
+    CategoriaMei,
+    CnaeLookupInput,
+    ComprasPublicasInput,
+    DesenquadramentoInput,
+    FuncionarioMeiInput,
+    ModalidadeLicitacao,
+    ObjetoLicitacao,
+    PerdaoDividasInput,
+    PrecoNfseInput,
+    SituacaoCnpjMei,
+    TipoClienteNf,
+    TipoOperacaoNf,
+)
+from mei_br.params import list_parameter_versions, load_params
+
+
+def _parse_date(raw: str | None) -> date | None:
+    if raw is None:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise click.BadParameter(f"Data inválida '{raw}'. Use o formato YYYY-MM-DD.") from exc
+
+
+def _parse_decimal(raw: str, label: str = "valor") -> Decimal:
+    try:
+        return Decimal(raw.replace(",", "."))
+    except InvalidOperation as exc:
+        raise click.BadParameter(f"Valor decimal inválido para {label}: '{raw}'.") from exc
+
+
+def _print_json(payload: Any) -> None:
+    click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+@click.group(help="Motor determinístico, offline e zero-PII para MEI e ME no Brasil.")
+@click.version_option(version=__version__, prog_name="mei-br")
+def main() -> None:
+    """Grupo principal da CLI `mei-br`."""
+
+
+@main.command(help="Lista ou inspeciona as tabelas normativas versionadas (2026-2028).")
+@click.option("--list", "list_all", is_flag=True, help="Lista todas as versões disponíveis.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
+def params(list_all: bool, ref_date_str: str | None, as_json: bool) -> None:
+    if list_all:
+        versions = [m.model_dump(mode="json") for m in list_parameter_versions()]
+        if as_json:
+            _print_json({"versoes": versions})
+            return
+        for item in versions:
+            prov = " [PROVISÓRIO]" if item["provisional"] else ""
+            click.echo(
+                f"{item['version']} (vigência: {item['effective_from']}){prov} — "
+                f"{item['description']}"
+            )
+        return
+
+    ref_date = _parse_date(ref_date_str)
+    active = load_params(ref_date)
+    if as_json:
+        _print_json(active.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Vigência: {active.meta.version} (desde {active.meta.effective_from}"
+        + (", PROVISÓRIO" if active.meta.provisional else "")
+        + ")"
+    )
+    click.echo(f"Salário mínimo: {format_brl(active.salario_minimo.valor)}")
+    click.echo(
+        f"Teto MEI geral: {format_brl(active.mei.limite_anual_geral)} | "
+        f"Caminhoneiro: {format_brl(active.mei.limite_anual_caminhoneiro)} | "
+        f"Máx. empregados: {active.mei.max_empregados}"
+    )
+
+
+@main.command(help="Executa cenários demonstrativos anônimos nas 6 ferramentas.")
+@click.option("--date", "ref_date_str", default="2027-01-15", help="Data de referência.")
+@click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
+def demo(ref_date_str: str, as_json: bool) -> None:
+    ref_date = _parse_date(ref_date_str)
+    cnae_res = run_cnae_mei(CnaeLookupInput(consulta="eletricista", limite_resultados=3), ref_date)
+    desenq_res = run_desenquadramento_mei(
+        DesenquadramentoInput(
+            categoria="servicos",
+            faturamento_acumulado_ano=Decimal("88500.00"),
+            meses_decorridos=12,
+        ),
+        reference_date=date(2026, 12, 1) if ref_date is None else ref_date,
+    )
+    perdao_res = run_perdao_dividas_mei(
+        PerdaoDividasInput(
+            valor_divida_inss_ate_corte=Decimal("3200.00"),
+            meses_em_atraso_ate_corte=24,
+            possui_meses_nao_apurados_pgmei=True,
+        ),
+        ref_date,
+    )
+    func_res = run_funcionario_mei(
+        FuncionarioMeiInput(
+            quantidade_empregados=2,
+            salario_base_por_empregado=load_params(ref_date).salario_minimo.valor,
+        ),
+        ref_date,
+    )
+    preco_res = run_preco_nfse_mei(
+        PrecoNfseInput(
+            categoria_mei="servicos",
+            tipo_operacao="servicos_iss",
+            tipo_cliente="pessoa_fisica",
+        ),
+        ref_date,
+    )
+    gov_res = run_compras_publicas_mei(
+        ComprasPublicasInput(
+            porte_empresa="mei",
+            objeto="servicos_art_18b",
+            valor_estimado_item_ou_contrato=Decimal("28000.00"),
+        ),
+        ref_date,
+    )
+    payload = {
+        "cnae_eletricista": cnae_res.model_dump(mode="json"),
+        "desenquadramento": desenq_res.model_dump(mode="json"),
+        "perdao_dividas": perdao_res.model_dump(mode="json"),
+        "funcionario_mei": func_res.model_dump(mode="json"),
+        "preco_nfse": preco_res.model_dump(mode="json"),
+        "compras_publicas": gov_res.model_dump(mode="json"),
+    }
+    if as_json:
+        _print_json(payload)
+        return
+    click.echo(f"== mei-br demo ({desenq_res.versao_tabela}) ==")
+    click.echo(
+        f"1) CNAE 'eletricista': {cnae_res.total_encontrados} resultados "
+        f"(top DAS={format_brl(cnae_res.resultados[0].das_mensal_estimado)}, "
+        f"art. 18-B={cnae_res.resultados[0].art_18b_inss_20})"
+    )
+    click.echo(
+        f"2) Desenquadramento R$ 88,5 mil: status={desenq_res.status}, "
+        f"teto={format_brl(desenq_res.limite_proporcional_ano)}"
+    )
+    click.echo(
+        f"3) Perdão LC 238: modalidade={perdao_res.modalidade_remissao}, "
+        f"perdoado={format_brl(perdao_res.valor_estimado_perdoado)}"
+    )
+    click.echo(
+        f"4) Funcionários ({func_res.quantidade_empregados}): "
+        f"custo real total={format_brl(func_res.custo_real_mensal_total)}/mês "
+        f"(excede={func_res.excede_limite_empregados})"
+    )
+    click.echo(
+        f"5) Preço & NF: sugerido={format_brl(preco_res.preco_venda_sugerido)}, "
+        f"modalidade_nf={preco_res.modalidade_nf}"
+    )
+    click.echo(
+        f"6) Vender para o Governo R$ 28 mil: excl_MEI={gov_res.enquadra_exclusivo_mei_art48_iv}, "
+        f"comp_art18B={format_brl(gov_res.valor_comparativo_orgao)}"
+    )
+
+
+@main.command(help="Ferramenta 1: Consulta ocupações permitidas (Anexo XI) e vedadas.")
+@click.argument("consulta")
+@click.option("--limite", default=10, type=int, help="Quantidade máxima de resultados (1-50).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def cnae(consulta: str, limite: int, ref_date_str: str | None, as_json: bool) -> None:
+    res = run_cnae_mei(
+        CnaeLookupInput(consulta=consulta, limite_resultados=limite),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(f"Consulta: '{res.consulta}' | Encontrados: {res.total_encontrados}")
+    for item in res.resultados:
+        flag18b = " [ART. 18-B: 20% INSS TOMADOR]" if item.art_18b_inss_20 else ""
+        click.echo(
+            f"- {item.ocupacao} ({item.cnae}) | {item.tabela.upper()} | "
+            f"DAS {format_brl(item.das_mensal_estimado)}{flag18b}"
+        )
+    if res.provavel_vedado and res.vedadas_relacionadas:
+        click.echo(f"VEDADO AO MEI: {res.vedadas_relacionadas[0].termo}")
+        click.echo(f"Motivo: {res.vedadas_relacionadas[0].motivo_vedacao}")
+
+
+@main.command(help="Ferramenta 2: Termômetro de desenquadramento, 80% de compras e MEI -> ME.")
+@click.option("--categoria", default="servicos", help="Categoria tributária MEI.")
+@click.option("--faturamento", required=True, help="Faturamento acumulado no ano (R$).")
+@click.option("--compras", default="0.00", help="Compras de mercadorias no ano (R$).")
+@click.option("--meses-atividade", default=12, type=int, help="Meses ativos no ano (1-12).")
+@click.option("--meses-decorridos", default=12, type=int, help="Meses já decorridos (1-12).")
+@click.option("--ano-abertura", is_flag=True, help="Marca ano de abertura do CNPJ.")
+@click.option("--anexo-me", default="anexo_3", help="Anexo destino no Simples (anexo_1/2/3/5).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def desenquadramento(
+    categoria: CategoriaMei,
+    faturamento: str,
+    compras: str,
+    meses_atividade: int,
+    meses_decorridos: int,
+    ano_abertura: bool,
+    anexo_me: AnexoSimplesMe,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    res = run_desenquadramento_mei(
+        DesenquadramentoInput(
+            categoria=categoria,
+            faturamento_acumulado_ano=_parse_decimal(faturamento, "faturamento"),
+            compras_mercadorias_ano=_parse_decimal(compras, "compras"),
+            meses_atividade_no_ano=meses_atividade,
+            meses_decorridos=meses_decorridos,
+            ano_abertura=ano_abertura,
+            anexo_me_destino=anexo_me,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Status: {res.status} | Limite prop.: {format_brl(res.limite_proporcional_ano)} | "
+        f"Uso: {res.percentual_limite_atingido}%"
+    )
+    click.echo(
+        f"DAS excesso: {format_brl(res.das_excesso_estimado)} | "
+        f"Trava 80% compras: {res.trava_80_compras_violada} | "
+        f"Transição CGSN 198: {res.transicao_cgsn_198}"
+    )
+
+
+@main.command(help="Ferramenta 3: Perdão de dívidas MEI (LC 238/2026) & detector anti-golpe.")
+@click.option("--divida-inss", default="0.00", help="Dívida de INSS vencida até 13/10/2026 (R$).")
+@click.option("--meses-atraso", default=0, type=int, help="Meses em atraso até 13/10/2026.")
+@click.option("--situacao", default="mei_ativo", help="mei_ativo | cnpj_baixado | desenquadrado_me")
+@click.option("--nao-apurado", is_flag=True, help="Possui meses com Apurado = Não no PGMEI.")
+@click.option("--acao-judicial", is_flag=True, help="Possui ação judicial sobre a dívida.")
+@click.option("--golpe", default="nenhum", help="Tipo de boleto/cobrança suspeita.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def perdao(
+    divida_inss: str,
+    meses_atraso: int,
+    situacao: SituacaoCnpjMei,
+    nao_apurado: bool,
+    acao_judicial: bool,
+    golpe: BoletoSuspeitoTipo,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    res = run_perdao_dividas_mei(
+        PerdaoDividasInput(
+            situacao_atual_cnpj=situacao,
+            valor_divida_inss_ate_corte=_parse_decimal(divida_inss, "divida_inss"),
+            meses_em_atraso_ate_corte=meses_atraso,
+            possui_meses_nao_apurados_pgmei=nao_apurado,
+            possui_acao_judicial_divida=acao_judicial,
+            cobranca_suspeita=golpe,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Elegível: {res.elegivel_remissao} | Modalidade: {res.modalidade_remissao} | "
+        f"Perdoado: {format_brl(res.valor_estimado_perdoado)}"
+    )
+    click.echo(f"Exige 6 DAS em dia em 2027: {res.exige_6_meses_em_dia_2027}")
+
+
+@main.command(help="Ferramenta 4: Custo real de 1 ou 2 empregados no MEI (art. 18-C).")
+@click.option("--qtd", default=1, type=int, help="Quantidade de empregados (1-5).")
+@click.option("--salario", default="1744.00", help="Salário base por empregado (R$).")
+@click.option("--piso", default=None, help="Piso salarial da categoria opcional (R$).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def funcionario(
+    qtd: int,
+    salario: str,
+    piso: str | None,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    res = run_funcionario_mei(
+        FuncionarioMeiInput(
+            quantidade_empregados=qtd,
+            salario_base_por_empregado=_parse_decimal(salario, "salario"),
+            piso_salarial_categoria=_parse_decimal(piso, "piso") if piso else None,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Empregados: {res.quantidade_empregados}/{res.limite_empregados_vigente} "
+        f"(excede={res.excede_limite_empregados}) | Caixa total: "
+        f"{format_brl(res.desembolso_mensal_caixa_total)} | Custo real total: "
+        f"{format_brl(res.custo_real_mensal_total)}/mês"
+    )
+
+
+@main.command(name="preco-nfse", help="Ferramenta 5: Formação de preço, NF-e/NFS-e e MAED.")
+@click.option("--categoria", default="servicos", help="Categoria MEI.")
+@click.option(
+    "--operacao",
+    default="servicos_iss",
+    help="servicos_iss | comercio_industria_icms | transporte_intermunicipal_cargas",
+)
+@click.option(
+    "--cliente", default="pessoa_juridica", help="pessoa_fisica | pessoa_juridica | orgao_publico"
+)
+@click.option("--custo-direto", default="50.00", help="Custo direto por unidade (R$).")
+@click.option("--volume", default=30, type=int, help="Volume mensal estimado.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def preco_nfse(
+    categoria: CategoriaMei,
+    operacao: TipoOperacaoNf,
+    cliente: TipoClienteNf,
+    custo_direto: str,
+    volume: int,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    res = run_preco_nfse_mei(
+        PrecoNfseInput(
+            categoria_mei=categoria,
+            tipo_operacao=operacao,
+            tipo_cliente=cliente,
+            custo_direto_unitario=_parse_decimal(custo_direto, "custo_direto"),
+            volume_mensal_estimado=volume,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Preço sugerido: {format_brl(res.preco_venda_sugerido)} | "
+        f"NF obrigatória: {res.emissao_nf_obrigatoria} ({res.modalidade_nf})"
+    )
+
+
+@main.command(name="compras-publicas", help="Ferramenta 6: Vender para o governo como MEI/ME.")
+@click.option("--porte", default="mei", help="mei | mei_caminhoneiro | me | epp")
+@click.option(
+    "--objeto",
+    default="servicos_comuns",
+    help="bens_comuns | servicos_comuns | servicos_art_18b | obras_engenharia",
+)
+@click.option(
+    "--modalidade",
+    default="nao_sei",
+    help="dispensa_eletronica | pregao_eletronico | concorrencia | contratamais_brasil | nao_sei",
+)
+@click.option("--valor", default="25000.00", help="Valor do item/contrato (R$).")
+@click.option("--acumulado", default="0.00", help="Faturamento acumulado no ano (R$).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def compras_publicas(
+    porte: str,
+    objeto: ObjetoLicitacao,
+    modalidade: ModalidadeLicitacao,
+    valor: str,
+    acumulado: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if porte not in {"mei", "mei_caminhoneiro", "me", "epp"}:
+        raise click.BadParameter(f"Porte inválido: {porte}")
+    res = run_compras_publicas_mei(
+        ComprasPublicasInput(
+            porte_empresa=porte,  # type: ignore[arg-type]
+            objeto=objeto,
+            modalidade=modalidade,
+            valor_estimado_item_ou_contrato=_parse_decimal(valor, "valor"),
+            faturamento_acumulado_ano=_parse_decimal(acumulado, "acumulado"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(f"Rota: {res.rota_recomendada}")
+    click.echo(
+        f"Contrata+Brasil={res.elegivel_contratamais_brasil} | "
+        f"Excl.MEI={res.enquadra_exclusivo_mei_art48_iv} | "
+        f"Excl.ME/EPP={res.enquadra_exclusivo_me_epp_art48_i} | "
+        f"Teto MEI={res.impacto_teto_mei}"
+    )
+
+
+@main.command(help="Inicia o servidor MCP sobre stdio.")
+def serve() -> None:
+    """Inicia o servidor MCP `mei-br` sobre stdio."""
+    if sys.stdin.isatty():
+        click.echo("Iniciando servidor MCP mei-br sobre stdio...", err=True)
+    run_stdio()
+
+
+__all__ = ["main"]

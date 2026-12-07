@@ -1,0 +1,680 @@
+import {
+  evaluateCnaeMei,
+  evaluateComprasPublicasMei,
+  evaluateDesenquadramentoMei,
+  evaluateFuncionarioMei,
+  evaluatePerdaoDividasMei,
+  evaluatePrecoNfseMei,
+  formatBrlFromCents,
+  selectParams,
+  toCents,
+} from "./engine.js";
+import {
+  buildAnnualMeiIcs,
+  buildPerdao2027Ics,
+  renderShareQrInto,
+  triggerIcsDownload,
+} from "./report-tools.js";
+import { parseShareFragment, serializeShareFragment } from "./share-state.js";
+import { registerWebMcpTools } from "./webmcp.js";
+
+const TOOL_IDS = [
+  "cnae",
+  "desenquadramento",
+  "perdao",
+  "funcionario",
+  "preco-nfse",
+  "compras-publicas",
+];
+
+let PARAMS_PAYLOAD = null;
+let ANEXO_CATALOG = null;
+let ACTIVE_TOOL = "cnae";
+let LAST_RESULT = null;
+let SEARCH_TIMER = null;
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function money(val) {
+  return formatBrlFromCents(toCents(val ?? "0.00"));
+}
+
+function getRefDate() {
+  return document.getElementById("ref-date-select").value || "2027-01-15";
+}
+
+function updateVersionBadge() {
+  const active = selectParams(PARAMS_PAYLOAD, getRefDate());
+  const badge = document.getElementById("active-version-badge");
+  badge.textContent =
+    `Tabela ${active.meta.version}` + (active.meta.provisional ? " [Provisório]" : " [Vigente]");
+  badge.className = `badge ${active.meta.provisional ? "badge-amber" : "badge-green"}`;
+}
+
+function switchTool(toolId) {
+  if (!TOOL_IDS.includes(toolId)) return;
+  ACTIVE_TOOL = toolId;
+  for (const id of TOOL_IDS) {
+    const tab = document.getElementById(`tab-${id}`);
+    const panel = document.getElementById(`form-panel-${id}`);
+    const selected = id === toolId;
+    tab.setAttribute("aria-selected", selected ? "true" : "false");
+    panel.hidden = !selected;
+  }
+  document.getElementById("share-panel").hidden = true;
+  runActiveTool();
+}
+
+function readToolInput(toolId) {
+  if (toolId === "cnae") {
+    return {
+      consulta: document.getElementById("cnae-consulta").value || "eletricista",
+      limite_resultados: Number(document.getElementById("cnae-limite").value || 10),
+    };
+  }
+  if (toolId === "desenquadramento") {
+    return {
+      categoria: document.getElementById("desenq-categoria").value,
+      faturamento_acumulado_ano: document.getElementById("desenq-faturamento").value || "0",
+      compras_mercadorias_ano: document.getElementById("desenq-compras").value || "0",
+      meses_atividade_no_ano: Number(document.getElementById("desenq-meses-ativo").value || 12),
+      meses_decorridos: Number(document.getElementById("desenq-meses-dec").value || 12),
+      despesas_operacionais_anuais: document.getElementById("desenq-despesas").value || "0",
+      anexo_me_destino: document.getElementById("desenq-anexo").value,
+      custo_contabilidade_mensal_me: document.getElementById("desenq-contab").value || "350",
+      ano_abertura: document.getElementById("desenq-abertura").checked,
+      fator_r_atingivel: document.getElementById("desenq-fator-r").checked,
+    };
+  }
+  if (toolId === "perdao") {
+    return {
+      situacao_atual_cnpj: document.getElementById("perdao-situacao").value,
+      era_mei_no_vencimento: document.getElementById("perdao-era-mei").checked,
+      valor_divida_inss_ate_corte: document.getElementById("perdao-inss").value || "0",
+      meses_em_atraso_ate_corte: Number(document.getElementById("perdao-meses").value || 0),
+      possui_icms_no_das: document.getElementById("perdao-icms").checked,
+      possui_iss_no_das: document.getElementById("perdao-iss").checked,
+      valor_divida_apos_corte: document.getElementById("perdao-pos").value || "0",
+      possui_meses_nao_apurados_pgmei: document.getElementById("perdao-nao-apurado").checked,
+      possui_dasn_pendente: document.getElementById("perdao-dasn").checked,
+      possui_acao_judicial_divida: document.getElementById("perdao-judicial").checked,
+      possui_parcelamento_ativo: document.getElementById("perdao-parcelamento").checked,
+      cobranca_suspeita: document.getElementById("perdao-golpe").value,
+    };
+  }
+  if (toolId === "funcionario") {
+    const pisoRaw = document.getElementById("func-piso").value.trim();
+    return {
+      quantidade_empregados: Number(document.getElementById("func-qtd").value || 1),
+      salario_base_por_empregado: document.getElementById("func-salario").value || "1744",
+      piso_salarial_categoria: pisoRaw !== "" ? pisoRaw : null,
+      vale_transporte_mensal_por_empregado: document.getElementById("func-vt").value || "0",
+      outros_beneficios_mensais_por_empregado:
+        document.getElementById("func-beneficios").value || "0",
+      faturamento_mensal_estimado: document.getElementById("func-fat").value || "0",
+      incluir_provisao_rescisoria_40_fgts: document.getElementById("func-prov40").checked,
+    };
+  }
+  if (toolId === "preco-nfse") {
+    return {
+      categoria_mei: document.getElementById("preco-cat").value,
+      tipo_operacao: document.getElementById("preco-op").value,
+      tipo_cliente: document.getElementById("preco-cliente").value,
+      custo_direto_unitario: document.getElementById("preco-custo").value || "0",
+      custo_fixo_mensal_outros: document.getElementById("preco-fixos").value || "0",
+      volume_mensal_estimado: Number(document.getElementById("preco-volume").value || 1),
+      taxa_meio_pagamento_pct: document.getElementById("preco-taxa-pgto").value || "0",
+      taxa_marketplace_pct: document.getElementById("preco-taxa-mkt").value || "0",
+      margem_lucro_desejada_pct: document.getElementById("preco-margem").value || "0",
+      meses_atraso_dasn: Number(document.getElementById("preco-atraso-dasn").value || 0),
+      cliente_pf_solicitou_nf: document.getElementById("preco-pf-pediu").checked,
+      cliente_pj_regime_regular_ibs_cbs: document.getElementById("preco-ibs-cbs").checked,
+    };
+  }
+  return {
+    porte_empresa: document.getElementById("gov-porte").value,
+    objeto: document.getElementById("gov-objeto").value,
+    modalidade: document.getElementById("gov-modalidade").value,
+    valor_estimado_item_ou_contrato: document.getElementById("gov-valor").value || "1",
+    faturamento_acumulado_ano: document.getElementById("gov-acumulado").value || "0",
+    meses_atividade_no_ano: Number(document.getElementById("gov-meses").value || 12),
+    custo_execucao_estimado: document.getElementById("gov-custo").value || "0",
+    objeto_divisivel_bens: document.getElementById("gov-divisivel").checked,
+  };
+}
+
+function applyToolState(toolId, refDate, formState) {
+  if (refDate && document.querySelector(`#ref-date-select option[value="${refDate}"]`)) {
+    document.getElementById("ref-date-select").value = refDate;
+    updateVersionBadge();
+  }
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v !== undefined && v !== null) el.value = String(v);
+  };
+  const setChk = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v !== undefined) el.checked = Boolean(v);
+  };
+
+  if (toolId === "cnae") {
+    setVal("cnae-consulta", formState.consulta);
+    setVal("cnae-limite", formState.limite_resultados);
+  } else if (toolId === "desenquadramento") {
+    setVal("desenq-categoria", formState.categoria);
+    setVal("desenq-faturamento", formState.faturamento_acumulado_ano);
+    setVal("desenq-compras", formState.compras_mercadorias_ano);
+    setVal("desenq-meses-ativo", formState.meses_atividade_no_ano);
+    setVal("desenq-meses-dec", formState.meses_decorridos);
+    setVal("desenq-despesas", formState.despesas_operacionais_anuais);
+    setVal("desenq-anexo", formState.anexo_me_destino);
+    setVal("desenq-contab", formState.custo_contabilidade_mensal_me);
+    setChk("desenq-abertura", formState.ano_abertura);
+    setChk("desenq-fator-r", formState.fator_r_atingivel);
+  } else if (toolId === "perdao") {
+    setVal("perdao-situacao", formState.situacao_atual_cnpj);
+    setVal("perdao-inss", formState.valor_divida_inss_ate_corte);
+    setVal("perdao-meses", formState.meses_em_atraso_ate_corte);
+    setVal("perdao-pos", formState.valor_divida_apos_corte);
+    setVal("perdao-golpe", formState.cobranca_suspeita);
+    setChk("perdao-era-mei", formState.era_mei_no_vencimento);
+    setChk("perdao-icms", formState.possui_icms_no_das);
+    setChk("perdao-iss", formState.possui_iss_no_das);
+    setChk("perdao-nao-apurado", formState.possui_meses_nao_apurados_pgmei);
+    setChk("perdao-dasn", formState.possui_dasn_pendente);
+    setChk("perdao-judicial", formState.possui_acao_judicial_divida);
+    setChk("perdao-parcelamento", formState.possui_parcelamento_ativo);
+  } else if (toolId === "funcionario") {
+    setVal("func-qtd", formState.quantidade_empregados);
+    setVal("func-salario", formState.salario_base_por_empregado);
+    setVal("func-piso", formState.piso_salarial_categoria ?? "");
+    setVal("func-vt", formState.vale_transporte_mensal_por_empregado);
+    setVal("func-beneficios", formState.outros_beneficios_mensais_por_empregado);
+    setVal("func-fat", formState.faturamento_mensal_estimado);
+    setChk("func-prov40", formState.incluir_provisao_rescisoria_40_fgts);
+  } else if (toolId === "preco-nfse") {
+    setVal("preco-cat", formState.categoria_mei);
+    setVal("preco-op", formState.tipo_operacao);
+    setVal("preco-cliente", formState.tipo_cliente);
+    setVal("preco-custo", formState.custo_direto_unitario);
+    setVal("preco-fixos", formState.custo_fixo_mensal_outros);
+    setVal("preco-volume", formState.volume_mensal_estimado);
+    setVal("preco-taxa-pgto", formState.taxa_meio_pagamento_pct);
+    setVal("preco-taxa-mkt", formState.taxa_marketplace_pct);
+    setVal("preco-margem", formState.margem_lucro_desejada_pct);
+    setVal("preco-atraso-dasn", formState.meses_atraso_dasn);
+    setChk("preco-pf-pediu", formState.cliente_pf_solicitou_nf);
+    setChk("preco-ibs-cbs", formState.cliente_pj_regime_regular_ibs_cbs);
+  } else if (toolId === "compras-publicas") {
+    setVal("gov-porte", formState.porte_empresa);
+    setVal("gov-objeto", formState.objeto);
+    setVal("gov-modalidade", formState.modalidade);
+    setVal("gov-valor", formState.valor_estimado_item_ou_contrato);
+    setVal("gov-acumulado", formState.faturamento_acumulado_ano);
+    setVal("gov-meses", formState.meses_atividade_no_ano);
+    setVal("gov-custo", formState.custo_execucao_estimado);
+    setChk("gov-divisivel", formState.objeto_divisivel_bens);
+  }
+  switchTool(toolId);
+}
+
+function renderAlertsAndFooter(res) {
+  const alertsHtml = (res.alertas ?? [])
+    .map((a) => {
+      const cls =
+        a.includes("CRÍTICO") || a.includes("GOLPE") || a.includes("ARMADILHA") || a.includes("DESENQUADRAMENTO")
+          ? "red"
+          : a.includes("provisór") || a.includes("18-B") || a.includes("Atenção")
+            ? "amber"
+            : "blue";
+      return `<div class="alert-box ${cls}">${esc(a)}</div>`;
+    })
+    .join("");
+
+  const passosHtml =
+    res.passos_praticos && res.passos_praticos.length
+      ? `<h3 style="margin:1rem 0 0.35rem;font-size:0.96rem;">Passos práticos oficiais</h3>
+         <ul class="cite-list">${res.passos_praticos
+           .map(
+             (p) =>
+               `<li><strong>${esc(p.canal)}:</strong> ${esc(p.acao)}${
+                 p.url_oficial
+                   ? ` — <a href="${esc(p.url_oficial)}" target="_blank" rel="noopener">Acessar portal ↗</a>`
+                   : ""
+               }</li>`,
+           )
+           .join("")}</ul>`
+      : "";
+
+  const citesHtml =
+    res.fundamento_legal && res.fundamento_legal.length
+      ? `<h3 style="margin:0.9rem 0 0.35rem;font-size:0.92rem;">Base legal</h3>
+         <ul class="cite-list">${res.fundamento_legal
+           .map(
+             (c) =>
+               `<li><strong>${esc(c.norma)} (${esc(c.dispositivo)}):</strong> ${esc(c.resumo ?? "")}</li>`,
+           )
+           .join("")}</ul>`
+      : "";
+
+  return `${alertsHtml}${passosHtml}${citesHtml}<p class="legal-disclaimer">${esc(res.aviso_legal)}</p>`;
+}
+
+function inferCategoryFromCnaeItem(item) {
+  if (item.tabela === "tabela_b") {
+    if (item.icms && item.iss) return "caminhoneiro_ambos";
+    return item.icms ? "caminhoneiro_icms" : "caminhoneiro_iss";
+  }
+  if (item.icms && item.iss) return "comercio_e_servicos";
+  if (item.icms) return "comercio_industria";
+  if (item.iss) return "servicos";
+  return "sem_icms_iss";
+}
+
+function renderCnaeResults(res) {
+  const vedadasHtml = res.vedadas_relacionadas.length
+    ? res.vedadas_relacionadas
+        .map(
+          (v) => `<div class="alert-box red">
+            <strong>Atividade vedada ao MEI: ${esc(v.termo)}</strong><br/>
+            <span>${esc(v.motivo_vedacao)}</span><br/>
+            <em>Alternativa legal: ${esc(v.alternativa_legal)}</em>
+          </div>`,
+        )
+        .join("")
+    : "";
+
+  const itemsHtml = res.resultados
+    .map((item, idx) => {
+      const cat = inferCategoryFromCnaeItem(item);
+      return `<div class="cnae-item">
+        <div class="cnae-item-head">
+          <strong>${esc(item.ocupacao)}</strong>
+          <span class="cnae-code">CNAE ${esc(item.cnae)}</span>
+        </div>
+        <div style="font-size:0.83rem;color:var(--ink-secondary);margin:0.2rem 0 0.45rem;">
+          ${esc(item.descricao_cnae)}
+        </div>
+        <div class="badges-row">
+          <span class="badge ${item.tabela === "tabela_b" ? "badge-amber" : "badge-green"}">
+            ${item.tabela === "tabela_b" ? "Tabela B (Caminhoneiro)" : "Tabela A (MEI Geral)"}
+          </span>
+          <span class="badge">DAS: ${money(item.das_mensal_estimado)}/mês</span>
+          <span class="badge">Teto: ${money(item.teto_anual_aplicavel)}/ano</span>
+          <span class="badge">ISS: ${item.iss ? "Sim" : "Não"} | ICMS: ${item.icms ? "Sim" : "Não"}</span>
+          ${item.art_18b_inss_20 ? '<span class="badge badge-amber">Art. 18-B: 20% INSS Tomador</span>' : ""}
+          ${
+            item.alvara_atencao === "verificar_vigilancia_bombeiros"
+              ? '<span class="badge badge-blue">Verificar Vigilância/Bombeiros</span>'
+              : '<span class="badge badge-green">Baixo Risco Provável</span>'
+          }
+          <button type="button" class="btn btn-sm no-print" data-use-cat="${esc(cat)}" data-index="${idx}">
+            Simular no Termômetro →
+          </button>
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  return `
+    <h2 class="card-title">Resultados no Anexo XI Oficial (${res.total_encontrados} encontrados de ${res.total_catalogo_oficial})</h2>
+    ${vedadasHtml}
+    <div class="cnae-list">${itemsHtml || "<p>Nenhuma ocupação permitida encontrada para essa busca.</p>"}</div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
+function renderDesenquadramentoResults(res) {
+  const pctNum = Math.min(130, Number(res.percentual_limite_atingido));
+  const fillCls = res.status === "desenquadramento_retroativo" ? "red" : res.status === "excesso_ate_20_porcento" ? "amber" : "";
+  const compPct = res.percentual_compras_sobre_receita !== null ? Number(res.percentual_compras_sobre_receita) : 0;
+  const comp = res.comparativo_mei_vs_me;
+
+  const statusLabel = {
+    regular: "Regular dentro do teto",
+    excesso_ate_20_porcento: "Excesso até 20% (DAS complementar)",
+    desenquadramento_retroativo: "Acima de 120% — Desenquadramento retroativo",
+  }[res.status];
+
+  return `
+    <h2 class="card-title">Diagnóstico de Faturamento, 80% de Compras &amp; MEI → ME</h2>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Status</span><span class="metric-val">${esc(statusLabel)}</span></div>
+      <div class="metric-box"><span class="metric-label">Teto proporcional</span><span class="metric-val">${money(res.limite_proporcional_ano)}</span></div>
+      <div class="metric-box"><span class="metric-label">Tolerância 20%</span><span class="metric-val">${money(res.limite_tolerancia_20)}</span></div>
+      <div class="metric-box"><span class="metric-label">Uso do teto</span><span class="metric-val">${esc(res.percentual_limite_atingido)}%</span></div>
+      <div class="metric-box"><span class="metric-label">DAS do excesso</span><span class="metric-val">${money(res.das_excesso_estimado)}</span></div>
+      <div class="metric-box"><span class="metric-label">Estouro 100% / 120%</span><span class="metric-val">${res.mes_previsto_estouro_100 ? `Mês ${res.mes_previsto_estouro_100}` : "Não"} / ${res.mes_previsto_estouro_120 ? `Mês ${res.mes_previsto_estouro_120}` : "Não"}</span></div>
+    </div>
+
+    <div class="gauge-wrap">
+      <div class="gauge-head">
+        <span>Termômetro do Teto Anual (100% em ${money(res.limite_proporcional_ano)} | 120% em ${money(res.limite_tolerancia_20)})</span>
+        <span>${esc(res.percentual_limite_atingido)}%</span>
+      </div>
+      <div class="gauge-track"><div class="gauge-fill ${fillCls}" style="width:${Math.min(100, (pctNum / 120) * 100).toFixed(1)}%"></div></div>
+    </div>
+
+    <div class="gauge-wrap">
+      <div class="gauge-head">
+        <span>Regra dos 80% de Compras / Faturamento (art. 105, III)</span>
+        <span>${res.percentual_compras_sobre_receita !== null ? `${esc(res.percentual_compras_sobre_receita)}%` : "Sem receita"}</span>
+      </div>
+      <div class="gauge-track"><div class="gauge-fill ${res.trava_80_compras_violada ? "red" : ""}" style="width:${Math.min(100, compPct).toFixed(1)}%"></div></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo Anual: Permanecer MEI vs. Migrar para ME (${esc(comp.anexo_simples_efetivo)} — ${esc(comp.aliquota_efetiva_simples_pct)}%)</h3>
+    <table class="data-table">
+      <thead><tr><th>Indicador (base ${money(comp.base_faturamento_anual)})</th><th>Como MEI</th><th>Como ME (Simples)</th></tr></thead>
+      <tbody>
+        <tr><td>DAS / Impostos diretos</td><td class="mono">${money(comp.custo_tributario_total_mei)}</td><td class="mono">${money(comp.das_simples_anual_me)}</td></tr>
+        <tr><td>INSS 11% s/ Pró-labore (${money(comp.pro_labore_anual_me)})</td><td class="mono">Incluso no DAS</td><td class="mono">${money(comp.inss_pro_labore_anual_me)}</td></tr>
+        <tr><td>Contabilidade anual</td><td class="mono">R$ 0,00</td><td class="mono">${money(comp.contabilidade_anual_me)}</td></tr>
+        <tr><td><strong>Lucro Líquido Estimado</strong></td><td class="mono"><strong>${money(comp.lucro_liquido_estimado_mei)}</strong></td><td class="mono"><strong>${money(comp.lucro_liquido_estimado_me)}</strong></td></tr>
+      </tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
+function renderPerdaoResults(res) {
+  const golpeBanner = res.alerta_golpe
+    ? `<div class="alert-box ${res.risco_golpe === "golpe_provavel" ? "red" : "amber"}">${esc(res.alerta_golpe)}</div>`
+    : "";
+  const cronoRows = res.cronograma_6_meses_2027
+    .map(
+      (c) => `<tr>
+        <td>${esc(c.competencia)}</td>
+        <td class="mono">${esc(c.data_vencimento)}</td>
+        <td>${c.obrigatorio ? '<span class="badge badge-red">Obrigatório em dia</span>' : '<span class="badge">Dispensado (baixado/ME)</span>'}</td>
+      </tr>`,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Análise do Perdão Federal (LC 238/2026 art. 5º)</h2>
+    ${golpeBanner}
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Elegibilidade</span><span class="metric-val">${res.elegivel_remissao ? "Elegível" : "Inelegível"}</span></div>
+      <div class="metric-box"><span class="metric-label">INSS perdoado estimado</span><span class="metric-val">${money(res.valor_estimado_perdoado)}</span></div>
+      <div class="metric-box"><span class="metric-label">ICMS/ISS residual</span><span class="metric-val">${money(res.valor_residual_icms_iss_nao_perdoado)}</span></div>
+      <div class="metric-box"><span class="metric-label">Fora do perdão</span><span class="metric-val">${money(res.valor_fora_do_perdao)}</span></div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-top:0.5rem;">
+      <h3 style="margin:0;font-size:0.96rem;">Cronograma Crítico: 6 DAS de 2027 (art. 5º, § 4º)</h3>
+      <button type="button" class="btn btn-sm no-print" id="btn-perdao-ics">Baixar Lembretes 2027 (.ics)</button>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Competência</th><th>Vencimento Oficial</th><th>Condição</th></tr></thead>
+      <tbody>${cronoRows}</tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
+function renderFuncionarioResults(res) {
+  return `
+    <h2 class="card-title">Custo de Folha e Conformidade (art. 18-C)</h2>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Empregados / Teto</span><span class="metric-val">${res.quantidade_empregados} / ${res.limite_empregados_vigente}</span></div>
+      <div class="metric-box"><span class="metric-label">Caixa mensal total</span><span class="metric-val">${money(res.desembolso_mensal_caixa_total)}</span></div>
+      <div class="metric-box"><span class="metric-label">Custo real c/ provisões</span><span class="metric-val">${money(res.custo_real_mensal_total)}/mês</span></div>
+      <div class="metric-box"><span class="metric-label">Custo anual total</span><span class="metric-val">${money(res.custo_real_anual_total)}</span></div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Rubrica (por empregado)</th><th>Valor Mensal</th></tr></thead>
+      <tbody>
+        <tr><td>Salário base (teto legal: ${money(res.teto_salarial_permitido)})</td><td class="mono">${money(res.salario_base_por_empregado)}</td></tr>
+        <tr><td>INSS patronal MEI (3%)</td><td class="mono">${money(res.inss_patronal_unitario)}</td></tr>
+        <tr><td>FGTS (8%)</td><td class="mono">${money(res.fgts_unitario)}</td></tr>
+        <tr><td>Vale-transporte custeado pelo MEI (desconto máx. 6% = ${money(res.vt_desconto_empregado_unitario)})</td><td class="mono">${money(res.vt_custo_empregador_unitario)}</td></tr>
+        <tr><td><strong>Desembolso mensal em caixa (1 empregado)</strong></td><td class="mono"><strong>${money(res.desembolso_mensal_caixa_unitario)}</strong></td></tr>
+        <tr><td>Provisão mensal 13º + encargos (1/12)</td><td class="mono">${money(res.provisao_13_mensal_unitario)}</td></tr>
+        <tr><td>Provisão mensal 1/3 férias + encargos (1/36)</td><td class="mono">${money(res.provisao_terco_ferias_mensal_unitario)}</td></tr>
+        <tr><td>Provisão mensal multa 40% FGTS</td><td class="mono">${money(res.provisao_multa_fgts_mensal_unitario)}</td></tr>
+        <tr><td><strong>Custo real mensal (1 empregado)</strong></td><td class="mono"><strong>${money(res.custo_real_mensal_unitario)}</strong></td></tr>
+      </tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
+function renderPrecoNfseResults(res) {
+  const pfList = res.opcoes_pf_2027.length
+    ? `<div class="alert-box blue"><strong>Opções simplificadas para Pessoa Física (CGSN 195/196):</strong><ul>${res.opcoes_pf_2027
+        .map((o) => `<li>${esc(o)}</li>`)
+        .join("")}</ul></div>`
+    : "";
+
+  return `
+    <h2 class="card-title">Precificação, Equilíbrio &amp; Emissão Fiscal</h2>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Preço sugerido</span><span class="metric-val">${res.viavel ? money(res.preco_venda_sugerido) : "Inviável"}</span></div>
+      <div class="metric-box"><span class="metric-label">Lucro líquido / unidade</span><span class="metric-val">${money(res.lucro_liquido_unitario)}</span></div>
+      <div class="metric-box"><span class="metric-label">Ponto de equilíbrio</span><span class="metric-val">${res.ponto_equilibrio_unidades !== null ? `${res.ponto_equilibrio_unidades} un./mês` : "—"}</span></div>
+      <div class="metric-box"><span class="metric-label">Receita anual proj.</span><span class="metric-val">${money(res.receita_anual_projetada)}</span></div>
+      <div class="metric-box"><span class="metric-label">DAS mensal MEI</span><span class="metric-val">${money(res.das_mensal)}</span></div>
+      <div class="metric-box"><span class="metric-label">NF obrigatória?</span><span class="metric-val">${res.emissao_nf_obrigatoria ? "Sim" : "Dispensada (PF 2026)"}</span></div>
+    </div>
+    <p style="font-size:0.86rem;"><strong>Documento indicado:</strong> ${esc(res.documento_fiscal_indicado)} — <a href="${esc(res.portal_emissao_url)}" target="_blank" rel="noopener">Abrir portal ↗</a></p>
+    ${pfList}
+    ${
+      Number(res.multa_maed_cheia) > 0
+        ? `<div class="alert-box amber"><strong>Multa MAED estimada:</strong> ${money(res.multa_maed_cheia)} cheia | <strong>${money(res.multa_maed_espontanea)} à vista (-50%)</strong> até o vencimento (DARF 1506).</div>`
+        : ""
+    }
+    <div class="relatorio-mensal-print">
+      <strong>Modelo Local Zero-PII — Relatório Mensal de Receitas Brutas (Res. CGSN 140 art. 106)</strong>
+      <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:0.4rem;">Preencha após imprimir (CNPJ / Nome / Mês mantidos apenas no papel):</div>
+      <table class="data-table">
+        <tbody>
+          <tr><td>Revenda / Comércio com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
+          <tr><td>Indústria com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
+          <tr><td>Serviços com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
+function renderComprasPublicasResults(res) {
+  const chkRows = res.checklist_habilitacao
+    .map(
+      (c) => `<tr>
+        <td>${esc(c.item)}${c.url_oficial ? ` (<a href="${esc(c.url_oficial)}" target="_blank" rel="noopener">Portal ↗</a>)` : ""}</td>
+        <td>${esc(c.orgao_sistema)}</td>
+        <td><span class="badge ${c.obrigatoriedade === "obrigatorio" ? "badge-blue" : "badge-green"}">${esc(c.obrigatoriedade)}</span></td>
+      </tr>`,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Enquadramento em Compras Públicas</h2>
+    <div class="alert-box green"><strong>Rota recomendada:</strong> ${esc(res.rota_recomendada)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Contrata+Brasil</span><span class="metric-val">${res.elegivel_contratamais_brasil ? "Elegível" : "Acima / ME-EPP"}</span></div>
+      <div class="metric-box"><span class="metric-label">Excl. MEI (art. 48 IV)</span><span class="metric-val">${res.enquadra_exclusivo_mei_art48_iv ? "Sim" : "Não"}</span></div>
+      <div class="metric-box"><span class="metric-label">Excl. ME/EPP (art. 48 I)</span><span class="metric-val">${res.enquadra_exclusivo_me_epp_art48_i ? "Sim" : "Não"}</span></div>
+      <div class="metric-box"><span class="metric-label">Empate ficto</span><span class="metric-val">${esc(res.margem_empate_ficto_pct)}%</span></div>
+      <div class="metric-box"><span class="metric-label">Comparativo Art. 18-B</span><span class="metric-val">${money(res.valor_comparativo_orgao)}</span></div>
+      <div class="metric-box"><span class="metric-label">Impacto teto MEI</span><span class="metric-val">${esc(res.impacto_teto_mei)}</span></div>
+    </div>
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Checklist de Habilitação (SICAF / PNCP)</h3>
+    <table class="data-table">
+      <thead><tr><th>Documento / Sistema</th><th>Órgão</th><th>Exigência</th></tr></thead>
+      <tbody>${chkRows}</tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
+function runActiveTool() {
+  if (!PARAMS_PAYLOAD || !ANEXO_CATALOG) return;
+  const refDate = getRefDate();
+  const input = readToolInput(ACTIVE_TOOL);
+  const root = document.getElementById("results-root");
+
+  if (ACTIVE_TOOL === "cnae") {
+    LAST_RESULT = evaluateCnaeMei(input, PARAMS_PAYLOAD, ANEXO_CATALOG, refDate);
+    root.innerHTML = renderCnaeResults(LAST_RESULT);
+    for (const btn of root.querySelectorAll("[data-use-cat]")) {
+      btn.addEventListener("click", () => {
+        const cat = btn.getAttribute("data-use-cat");
+        document.getElementById("desenq-categoria").value = cat;
+        document.getElementById("preco-cat").value = cat;
+        switchTool("desenquadramento");
+      });
+    }
+  } else if (ACTIVE_TOOL === "desenquadramento") {
+    LAST_RESULT = evaluateDesenquadramentoMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderDesenquadramentoResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "perdao") {
+    LAST_RESULT = evaluatePerdaoDividasMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderPerdaoResults(LAST_RESULT);
+    const icsBtn = document.getElementById("btn-perdao-ics");
+    if (icsBtn) {
+      icsBtn.addEventListener("click", () => {
+        const content = buildPerdao2027Ics(LAST_RESULT.cronograma_6_meses_2027);
+        triggerIcsDownload("perdao-mei-6-das-2027.ics", content);
+      });
+    }
+  } else if (ACTIVE_TOOL === "funcionario") {
+    LAST_RESULT = evaluateFuncionarioMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderFuncionarioResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "preco-nfse") {
+    LAST_RESULT = evaluatePrecoNfseMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderPrecoNfseResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "compras-publicas") {
+    LAST_RESULT = evaluateComprasPublicasMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderComprasPublicasResults(LAST_RESULT);
+  }
+}
+
+function wireEvents() {
+  for (const id of TOOL_IDS) {
+    document.getElementById(`tab-${id}`).addEventListener("click", () => switchTool(id));
+    const formPanel = document.getElementById(`form-panel-${id}`);
+    formPanel.addEventListener("input", () => {
+      if (id === "cnae") {
+        clearTimeout(SEARCH_TIMER);
+        SEARCH_TIMER = setTimeout(runActiveTool, 90);
+      } else {
+        runActiveTool();
+      }
+    });
+    formPanel.addEventListener("change", runActiveTool);
+  }
+
+  document.getElementById("ref-date-select").addEventListener("change", () => {
+    updateVersionBadge();
+    runActiveTool();
+  });
+
+  document.getElementById("btn-annual-ics").addEventListener("click", () => {
+    const refYear = Number(getRefDate().slice(0, 4)) || 2027;
+    triggerIcsDownload(`calendario-mei-${refYear}.ics`, buildAnnualMeiIcs(refYear));
+  });
+
+  document.getElementById("btn-print-dossier").addEventListener("click", () => window.print());
+
+  document.getElementById("btn-copy-summary").addEventListener("click", async () => {
+    if (!LAST_RESULT) return;
+    const text = [
+      `mei-br (${ACTIVE_TOOL} | tabela ${LAST_RESULT.versao_tabela})`,
+      ...(LAST_RESULT.alertas ?? []),
+      LAST_RESULT.aviso_legal,
+    ].join("\n\n");
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    }
+  });
+
+  document.getElementById("btn-share-link").addEventListener("click", () => {
+    const sharePanel = document.getElementById("share-panel");
+    const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
+    window.history.replaceState(null, "", frag);
+    const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
+    document.getElementById("share-url-text").textContent = fullUrl;
+    renderShareQrInto(document.getElementById("share-qr-slot"), fullUrl);
+    sharePanel.hidden = false;
+  });
+
+  const presets = {
+    "eletricista-18b": ["cnae", "2027-01-15", { consulta: "eletricista", limite_resultados: 10 }],
+    "estouro-90k-2026": [
+      "desenquadramento",
+      "2026-10-25",
+      { categoria: "servicos", faturamento_acumulado_ano: "90000", compras_mercadorias_ano: "12000", meses_atividade_no_ano: 12, meses_decorridos: 12 },
+    ],
+    "perdao-nao-apurado": [
+      "perdao",
+      "2026-10-25",
+      { situacao_atual_cnpj: "mei_ativo", era_mei_no_vencimento: true, valor_divida_inss_ate_corte: "3800", meses_em_atraso_ate_corte: 24, possui_iss_no_das: true, possui_meses_nao_apurados_pgmei: true, cobranca_suspeita: "nenhum" },
+    ],
+    "dois-empregados-2027": [
+      "funcionario",
+      "2027-01-15",
+      { quantidade_empregados: 2, salario_base_por_empregado: "1744", vale_transporte_mensal_por_empregado: "0", faturamento_mensal_estimado: "9000", incluir_provisao_rescisoria_40_fgts: true },
+    ],
+    "venda-pf-2027": [
+      "preco-nfse",
+      "2027-01-15",
+      { categoria_mei: "servicos", tipo_operacao: "servicos_iss", tipo_cliente: "pessoa_fisica", custo_direto_unitario: "45", volume_mensal_estimado: 40 },
+    ],
+    "edital-30k-2027": [
+      "compras-publicas",
+      "2027-01-15",
+      { porte_empresa: "mei", objeto: "servicos_art_18b", modalidade: "dispensa_eletronica", valor_estimado_item_ou_contrato: "30000", faturamento_acumulado_ano: "50000", custo_execucao_estimado: "18000" },
+    ],
+  };
+
+  for (const btn of document.querySelectorAll("[data-preset]")) {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-preset");
+      const spec = presets[key];
+      if (spec) applyToolState(spec[0], spec[1], spec[2]);
+    });
+  }
+}
+
+async function init() {
+  const basePrefix = window.__MEI_BR_INITIAL_TOOL__ ? "../data/" : "./data/";
+  const [paramsResp, anexoResp] = await Promise.all([
+    fetch(`${basePrefix}params.json`),
+    fetch(`${basePrefix}anexo_xi.json`),
+  ]);
+  PARAMS_PAYLOAD = await paramsResp.json();
+  ANEXO_CATALOG = await anexoResp.json();
+
+  updateVersionBadge();
+  wireEvents();
+  registerWebMcpTools(PARAMS_PAYLOAD, ANEXO_CATALOG);
+
+  const shared = parseShareFragment(window.location.hash);
+  if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
+    applyToolState(shared.toolId, shared.refDate, shared.formState);
+  } else if (window.__MEI_BR_INITIAL_TOOL__ && TOOL_IDS.includes(window.__MEI_BR_INITIAL_TOOL__)) {
+    switchTool(window.__MEI_BR_INITIAL_TOOL__);
+  } else {
+    runActiveTool();
+  }
+
+  if ("serviceWorker" in navigator && !window.__MEI_BR_INITIAL_TOOL__) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+}
+
+init().catch((err) => {
+  const root = document.getElementById("results-root");
+  if (root) {
+    root.innerHTML = `<div class="alert-box red">Erro ao inicializar motor local: ${esc(err?.message ?? err)}</div>`;
+  }
+});

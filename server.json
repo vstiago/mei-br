@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vstiago/mei-br",
+  "title": "mei-br",
+  "description": "Zero-PII Brazilian MEI/ME toolkit: Anexo XI CNAEs, 2026-2028 revenue caps, LC 238/2026 debt remission, 2-employee cost, pricing/NFS-e & public procurement.",
+  "version": "0.1.0",
+  "websiteUrl": "https://vstiago.github.io/mei-br/",
+  "repository": {
+    "url": "https://github.com/vstiago/mei-br",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "mei-br",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

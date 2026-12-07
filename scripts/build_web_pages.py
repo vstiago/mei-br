@@ -1,0 +1,193 @@
+"""Gera páginas full-shell por ferramenta (`_site/<slug>/index.html`) e sincroniza `web/sitemap.xml`."""  # noqa: E501
+
+from __future__ import annotations
+
+import argparse
+import html
+import re
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+WEB_DIR = ROOT_DIR / "web"
+SITE_BASE_URL = "https://vstiago.github.io/mei-br"
+SITEMAP_LASTMOD = "2026-12-07"
+
+
+@dataclass(frozen=True)
+class ToolPageSpec:
+    """Metadados e rota estática para uma das 6 ferramentas do hub `mei-br`."""
+
+    slug: str
+    tool_id: str
+    title: str
+    description: str
+
+
+TOOL_SPECS: tuple[ToolPageSpec, ...] = (
+    ToolPageSpec(
+        slug="cnae-mei",
+        tool_id="cnae",
+        title="CNAE & Ocupações Permitidas MEI (Anexo XI Completo) — mei-br",
+        description=(
+            "Pesquise nas 471 ocupações oficiais do Anexo XI + vedadas, veja valor exato do DAS, "
+            "teto Caminhoneiro e alerta do art. 18-B (20% INSS)."
+        ),
+    ),
+    ToolPageSpec(
+        slug="desenquadramento",
+        tool_id="desenquadramento",
+        title="Termômetro de Faturamento, 80% de Compras & MEI -> ME — mei-br",
+        description=(
+            "Simule teto proporcional 2026-2028 (LC 238/2026), DAS do excesso, trava de 80% de "
+            "compras, regra art. 144-G (CGSN 198) e lucro líquido MEI vs ME."
+        ),
+    ),
+    ToolPageSpec(
+        slug="perdao-dividas",
+        tool_id="perdao",
+        title="Perdão de Dívidas MEI (LC 238/2026) & Detector Anti-Golpe — mei-br",
+        description=(
+            "Verifique remissão federal até 13/10/2026 (Portaria RFB/PGFN 740), pendências "
+            "PGMEI Apurado=Não, 6 DAS de 2027 (.ics) e boletos falsos."
+        ),
+    ),
+    ToolPageSpec(
+        slug="funcionario-mei",
+        tool_id="funcionario",
+        title="Custo Real de 1 ou 2 Funcionários no MEI (LC 238 art. 18-C) — mei-br",
+        description=(
+            "Calcule 3% INSS patronal, 8% FGTS, provisões mensais de 13º/férias/40% e regras "
+            "de até 2 empregados no MEI a partir de 2027."
+        ),
+    ),
+    ToolPageSpec(
+        slug="preco-nota-fiscal",
+        tool_id="preco-nfse",
+        title="Formação de Preço, Nota Fiscal (CGSN 195/196) & MAED — mei-br",
+        description=(
+            "Defina preço sugerido sem perder para taxas, ponto de equilíbrio, regras de "
+            "NFS-e/NF-e PF 2026-2027 e multa MAED da DASN-SIMEI."
+        ),
+    ),
+    ToolPageSpec(
+        slug="vender-governo",
+        tool_id="compras-publicas",
+        title="Vender para o Governo como MEI/ME (Contrata+Brasil & PNCP) — mei-br",
+        description=(
+            "Enquadramento no Contrata+Brasil, teto exclusivo MEI 2027 (LC 238 art. 8º), "
+            "impacto no teto anual, art. 18-B (+20%) e checklist SICAF."
+        ),
+    ),
+)
+
+
+def render_sitemap_xml() -> str:
+    """Renderiza `web/sitemap.xml` para a home e as 6 rotas estáticas."""
+    urls = [
+        f"  <url>\n    <loc>{SITE_BASE_URL}/</loc>\n"
+        f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>"
+    ]
+    for spec in TOOL_SPECS:
+        urls.append(
+            f"  <url>\n    <loc>{SITE_BASE_URL}/{spec.slug}/</loc>\n"
+            f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
+            "    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>"
+        )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls)
+        + "\n</urlset>\n"
+    )
+
+
+def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
+    canonical_url = f"{SITE_BASE_URL}/{spec.slug}/"
+    safe_title = html.escape(spec.title)
+    safe_desc = html.escape(spec.description)
+
+    out = re.sub(
+        r"<title>.*?</title>",
+        f"<title>{safe_title}</title>",
+        index_html,
+        count=1,
+        flags=re.DOTALL,
+    )
+    out = re.sub(
+        r'<meta\s+name="description"\s+content="[^"]*"\s*/>',
+        f'<meta name="description" content="{safe_desc}" />',
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'<link\s+rel="canonical"\s+href="[^"]*"\s*/>',
+        f'<link rel="canonical" href="{canonical_url}" />',
+        out,
+        count=1,
+    )
+    # Rewrite relative "./..." asset paths (excluding "./") and plain local hrefs like "llms.txt"
+    out = out.replace('href="./"', 'href="../"')
+    out = out.replace('src="./', 'src="../')
+    out = out.replace('href="./', 'href="../')
+    out = out.replace('href="llms.txt"', 'href="../llms.txt"')
+    boot_script = f'<script>window.__MEI_BR_INITIAL_TOOL__ = "{spec.tool_id}";</script>\n  </head>'
+    out = out.replace("</head>", boot_script, 1)
+    return out
+
+
+def build_site(output_dir: Path) -> None:
+    """Copia `web/` para `output_dir` e gera `_site/<slug>/index.html` para cada ferramenta."""
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    shutil.copytree(WEB_DIR, output_dir)
+    base_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    for spec in TOOL_SPECS:
+        subdir = output_dir / spec.slug
+        subdir.mkdir(parents=True, exist_ok=True)
+        (subdir / "index.html").write_text(_rewrite_for_subroute(base_html, spec), encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Gera páginas estáticas por ferramenta e verifica sitemap."
+    )
+    parser.add_argument("--update-sitemap", action="store_true", help="Grava web/sitemap.xml.")
+    parser.add_argument("--check-sitemap", action="store_true", help="Verifica web/sitemap.xml.")
+    parser.add_argument(
+        "--output-dir", type=Path, default=None, help="Diretório de saída estática."
+    )
+    args = parser.parse_args()
+
+    expected_sitemap = render_sitemap_xml()
+    sitemap_path = WEB_DIR / "sitemap.xml"
+
+    if args.update_sitemap:
+        sitemap_path.write_text(expected_sitemap, encoding="utf-8")
+        print(f"OK: atualizado {sitemap_path} ({len(TOOL_SPECS)} rotas).")
+
+    if args.check_sitemap:
+        if (
+            not sitemap_path.is_file()
+            or sitemap_path.read_text(encoding="utf-8") != expected_sitemap
+        ):
+            print(
+                "ERRO: web/sitemap.xml desatualizado. "
+                "Execute: uv run python scripts/build_web_pages.py --update-sitemap",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"OK: web/sitemap.xml válido ({len(TOOL_SPECS)} rotas).")
+
+    if args.output_dir is not None:
+        build_site(args.output_dir)
+        print(f"OK: bundle estático gerado em {args.output_dir} com {len(TOOL_SPECS)} subrotas.")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,396 @@
+"""Testes de paridade exata (Python Decimal <-> Node.js BigInt) nas 6 ferramentas."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from mei_br.engine import (
+    run_cnae_mei,
+    run_compras_publicas_mei,
+    run_desenquadramento_mei,
+    run_funcionario_mei,
+    run_perdao_dividas_mei,
+    run_preco_nfse_mei,
+)
+from mei_br.models import (
+    CnaeLookupInput,
+    ComprasPublicasInput,
+    DesenquadramentoInput,
+    FuncionarioMeiInput,
+    PerdaoDividasInput,
+    PrecoNfseInput,
+)
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+WEB_DIR = ROOT_DIR / "web"
+
+
+PARITY_CASES: list[dict[str, Any]] = [
+    # Tool 1: CNAE & Anexo XI (4 cases across 2026/2027/2028)
+    {
+        "tool": "cnae",
+        "date": "2026-10-25",
+        "input": {"consulta": "4321-5/00", "limite_resultados": 5},
+    },
+    {
+        "tool": "cnae",
+        "date": "2027-01-15",
+        "input": {"consulta": "cabeleireiro", "limite_resultados": 10},
+    },
+    {
+        "tool": "cnae",
+        "date": "2027-01-15",
+        "input": {"consulta": "4930-2/02", "limite_resultados": 5},
+    },
+    {
+        "tool": "cnae",
+        "date": "2028-01-15",
+        "input": {"consulta": "programador software", "limite_resultados": 5},
+    },
+    # Tool 2: Desenquadramento & MEI -> ME (5 cases)
+    {
+        "tool": "desenquadramento",
+        "date": "2026-12-01",
+        "input": {
+            "categoria": "servicos",
+            "faturamento_acumulado_ano": "88500.00",
+            "compras_mercadorias_ano": "5000.00",
+            "meses_atividade_no_ano": 12,
+            "meses_decorridos": 12,
+        },
+    },
+    {
+        "tool": "desenquadramento",
+        "date": "2026-12-01",
+        "input": {
+            "categoria": "comercio_e_servicos",
+            "faturamento_acumulado_ano": "92345.67",
+            "compras_mercadorias_ano": "80000.00",
+            "meses_atividade_no_ano": 12,
+            "meses_decorridos": 12,
+            "anexo_me_destino": "anexo_5",
+            "fator_r_atingivel": True,
+        },
+    },
+    {
+        "tool": "desenquadramento",
+        "date": "2027-06-15",
+        "input": {
+            "categoria": "caminhoneiro_ambos",
+            "meses_atividade_no_ano": 5,
+            "ano_abertura": True,
+            "faturamento_acumulado_ano": "115000.55",
+            "meses_decorridos": 12,
+            "compras_mercadorias_ano": "100000.00",
+        },
+    },
+    {
+        "tool": "desenquadramento",
+        "date": "2027-09-01",
+        "input": {
+            "categoria": "sem_icms_iss",
+            "faturamento_acumulado_ano": "120000.00",
+            "meses_decorridos": 9,
+            "anexo_me_destino": "anexo_5",
+            "fator_r_atingivel": False,
+        },
+    },
+    {
+        "tool": "desenquadramento",
+        "date": "2028-03-10",
+        "input": {
+            "categoria": "comercio_industria",
+            "faturamento_acumulado_ano": "35000.00",
+            "meses_decorridos": 3,
+            "compras_mercadorias_ano": "20000.00",
+            "anexo_me_destino": "anexo_1",
+        },
+    },
+    # Tool 3: Perdão de dívidas (4 cases)
+    {
+        "tool": "perdao",
+        "date": "2026-11-25",
+        "input": {
+            "situacao_atual_cnpj": "mei_ativo",
+            "era_mei_no_vencimento": True,
+            "valor_divida_inss_ate_corte": "3845.17",
+            "meses_em_atraso_ate_corte": 27,
+            "possui_icms_no_das": True,
+            "possui_iss_no_das": True,
+            "valor_divida_apos_corte": "190.40",
+            "possui_meses_nao_apurados_pgmei": True,
+            "cobranca_suspeita": "nenhum",
+        },
+    },
+    {
+        "tool": "perdao",
+        "date": "2027-01-15",
+        "input": {
+            "situacao_atual_cnpj": "cnpj_baixado",
+            "era_mei_no_vencimento": True,
+            "valor_divida_inss_ate_corte": "1500.00",
+            "meses_em_atraso_ate_corte": 10,
+            "possui_acao_judicial_divida": True,
+            "possui_parcelamento_ativo": True,
+            "cobranca_suspeita": "taxa_associativa_sindical",
+        },
+    },
+    {
+        "tool": "perdao",
+        "date": "2027-02-01",
+        "input": {
+            "situacao_atual_cnpj": "desenquadrado_me",
+            "era_mei_no_vencimento": False,
+            "valor_divida_inss_ate_corte": "5000.00",
+            "cobranca_suspeita": "divida_municipal_estadual",
+        },
+    },
+    {
+        "tool": "perdao",
+        "date": "2028-01-15",
+        "input": {
+            "situacao_atual_cnpj": "mei_ativo",
+            "era_mei_no_vencimento": True,
+            "valor_divida_inss_ate_corte": "900.00",
+            "cobranca_suspeita": "renovacao_cnpj",
+        },
+    },
+    # Tool 4: Funcionário MEI (4 cases)
+    {
+        "tool": "funcionario",
+        "date": "2026-11-01",
+        "input": {
+            "quantidade_empregados": 2,
+            "salario_base_por_empregado": "1621.00",
+            "vale_transporte_mensal_por_empregado": "220.00",
+            "faturamento_mensal_estimado": "6000.00",
+        },
+    },
+    {
+        "tool": "funcionario",
+        "date": "2027-01-15",
+        "input": {
+            "quantidade_empregados": 2,
+            "salario_base_por_empregado": "1744.00",
+            "outros_beneficios_mensais_por_empregado": "150.00",
+            "faturamento_mensal_estimado": "8500.00",
+            "incluir_provisao_rescisoria_40_fgts": True,
+        },
+    },
+    {
+        "tool": "funcionario",
+        "date": "2027-05-01",
+        "input": {
+            "quantidade_empregados": 1,
+            "salario_base_por_empregado": "2150.75",
+            "piso_salarial_categoria": "2100.00",
+            "incluir_provisao_rescisoria_40_fgts": False,
+        },
+    },
+    {
+        "tool": "funcionario",
+        "date": "2028-01-15",
+        "input": {
+            "quantidade_empregados": 3,
+            "salario_base_por_empregado": "1744.00",
+        },
+    },
+    # Tool 5: Preço & Nota Fiscal (4 cases)
+    {
+        "tool": "preco-nfse",
+        "date": "2026-10-25",
+        "input": {
+            "categoria_mei": "servicos",
+            "tipo_operacao": "servicos_iss",
+            "tipo_cliente": "pessoa_fisica",
+            "custo_direto_unitario": "65.30",
+            "custo_fixo_mensal_outros": "190.00",
+            "volume_mensal_estimado": 25,
+            "taxa_meio_pagamento_pct": "3.49",
+            "taxa_marketplace_pct": "12.00",
+            "margem_lucro_desejada_pct": "28.50",
+            "meses_atraso_dasn": 5,
+        },
+    },
+    {
+        "tool": "preco-nfse",
+        "date": "2027-01-15",
+        "input": {
+            "categoria_mei": "comercio_e_servicos",
+            "tipo_operacao": "comercio_industria_icms",
+            "tipo_cliente": "pessoa_fisica",
+            "cliente_pj_regime_regular_ibs_cbs": True,
+            "custo_direto_unitario": "120.00",
+            "volume_mensal_estimado": 80,
+            "meses_atraso_dasn": 14,
+        },
+    },
+    {
+        "tool": "preco-nfse",
+        "date": "2027-04-01",
+        "input": {
+            "categoria_mei": "caminhoneiro_icms",
+            "tipo_operacao": "transporte_intermunicipal_cargas",
+            "tipo_cliente": "pessoa_juridica",
+            "taxa_meio_pagamento_pct": "40.00",
+            "taxa_marketplace_pct": "30.00",
+            "margem_lucro_desejada_pct": "30.00",
+        },
+    },
+    {
+        "tool": "preco-nfse",
+        "date": "2028-01-15",
+        "input": {
+            "categoria_mei": "servicos",
+            "tipo_operacao": "servicos_iss",
+            "tipo_cliente": "orgao_publico",
+            "custo_direto_unitario": "80.00",
+            "volume_mensal_estimado": 15,
+        },
+    },
+    # Tool 6: Compras Públicas (4 cases)
+    {
+        "tool": "compras-publicas",
+        "date": "2026-10-25",
+        "input": {
+            "porte_empresa": "mei",
+            "objeto": "bens_comuns",
+            "modalidade": "contratamais_brasil",
+            "valor_estimado_item_ou_contrato": "12500.00",
+            "faturamento_acumulado_ano": "60000.00",
+        },
+    },
+    {
+        "tool": "compras-publicas",
+        "date": "2027-01-15",
+        "input": {
+            "porte_empresa": "mei",
+            "objeto": "servicos_art_18b",
+            "modalidade": "dispensa_eletronica",
+            "valor_estimado_item_ou_contrato": "31234.56",
+            "faturamento_acumulado_ano": "95000.00",
+            "meses_atividade_no_ano": 12,
+            "custo_execucao_estimado": "19800.00",
+        },
+    },
+    {
+        "tool": "compras-publicas",
+        "date": "2027-03-01",
+        "input": {
+            "porte_empresa": "me",
+            "objeto": "obras_engenharia",
+            "modalidade": "concorrencia",
+            "valor_estimado_item_ou_contrato": "185000.00",
+            "objeto_divisivel_bens": True,
+            "custo_execucao_estimado": "190000.00",
+        },
+    },
+    {
+        "tool": "compras-publicas",
+        "date": "2028-01-15",
+        "input": {
+            "porte_empresa": "mei_caminhoneiro",
+            "objeto": "servicos_comuns",
+            "modalidade": "pregao_eletronico",
+            "valor_estimado_item_ou_contrato": "45000.00",
+            "faturamento_acumulado_ano": "180000.00",
+            "meses_atividade_no_ano": 10,
+        },
+    },
+]
+
+
+def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
+    ref = date.fromisoformat(case["date"])
+    tool = case["tool"]
+    inp = case["input"]
+    if tool == "cnae":
+        return run_cnae_mei(CnaeLookupInput.model_validate(inp), reference_date=ref).model_dump(
+            mode="json"
+        )
+    if tool == "desenquadramento":
+        return run_desenquadramento_mei(
+            DesenquadramentoInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
+    if tool == "perdao":
+        return run_perdao_dividas_mei(
+            PerdaoDividasInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
+    if tool == "funcionario":
+        return run_funcionario_mei(
+            FuncionarioMeiInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
+    if tool == "preco-nfse":
+        return run_preco_nfse_mei(
+            PrecoNfseInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
+    if tool == "compras-publicas":
+        return run_compras_publicas_mei(
+            ComprasPublicasInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
+    raise ValueError(f"Ferramenta desconhecida: {tool}")
+
+
+def test_python_and_js_engine_exact_centavo_parity() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação de paridade JS.")
+
+    assert len(PARITY_CASES) >= 24
+
+    node_script = """
+import fs from "node:fs";
+import path from "node:path";
+import {
+  evaluateCnaeMei,
+  evaluateDesenquadramentoMei,
+  evaluatePerdaoDividasMei,
+  evaluateFuncionarioMei,
+  evaluatePrecoNfseMei,
+  evaluateComprasPublicasMei,
+} from "./engine.js";
+
+const webDir = process.cwd();
+const paramsPayload = JSON.parse(fs.readFileSync(path.join(webDir, "data/params.json"), "utf8"));
+const catalog = JSON.parse(fs.readFileSync(path.join(webDir, "data/anexo_xi.json"), "utf8"));
+const cases = JSON.parse(fs.readFileSync(0, "utf8"));
+
+const outputs = cases.map((c) => {
+  if (c.tool === "cnae") return evaluateCnaeMei(c.input, paramsPayload, catalog, c.date);
+  if (c.tool === "desenquadramento") {
+    return evaluateDesenquadramentoMei(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "perdao") return evaluatePerdaoDividasMei(c.input, paramsPayload, c.date);
+  if (c.tool === "funcionario") return evaluateFuncionarioMei(c.input, paramsPayload, c.date);
+  if (c.tool === "preco-nfse") return evaluatePrecoNfseMei(c.input, paramsPayload, c.date);
+  if (c.tool === "compras-publicas") {
+    return evaluateComprasPublicasMei(c.input, paramsPayload, c.date);
+  }
+  throw new Error("Unknown tool: " + c.tool);
+});
+process.stdout.write(JSON.stringify(outputs));
+"""
+
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", node_script],
+        input=json.dumps(PARITY_CASES),
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    js_results: list[dict[str, Any]] = json.loads(proc.stdout)
+    assert len(js_results) == len(PARITY_CASES)
+
+    for idx, (case, js_res) in enumerate(zip(PARITY_CASES, js_results, strict=True)):
+        py_res = _run_python_case(case)
+        assert js_res == py_res, (
+            f"Divergência de paridade no cenário {idx} ({case['tool']} / {case['date']})"
+        )

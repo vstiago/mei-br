@@ -1,0 +1,23 @@
+# mei-br
+
+Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
+
+## 6 Ferramentas Integradas
+
+1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará.
+2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (Simples Anexos I, II, III e V com Fator R).
+3. **Perdão de Dívidas MEI (LC 238/2026 art. 5º) & Anti-Golpe:** Elegibilidade até 13/10/2026, pendências de PGMEI (`Apurado = Não`) e DASN-SIMEI, calendário dos **6 meses obrigatórios em dia (01/2027–06/2027)** com exportação `.ics` e detector de boletos/golpes.
+4. **Custo Real de 1 ou 2 Funcionários (LC 238/2026 art. 18-C):** Teto de 1 empregado em 2026 e até 2 em 2027, validação salarial (1 SM ou piso), 3% INSS + 8% FGTS, provisões de 13º, 1/3 de férias e 40% FGTS.
+5. **Formação de Preço, Margem & Nota Fiscal (NFS-e / NF-e / CGSN 195–196):** Preço sugerido exato, ponto de equilíbrio, roteador de emissão fiscal 2026 vs. 2027 (PF vs. PJ/Governo, DASN como documento fiscal e nota consolidada mensal), alerta IBS/CBS B2B e multa MAED.
+6. **Vender para o Governo (Compras Públicas):** Rota **Contrata+Brasil**, novo teto **MEI-exclusivo 2027 (LC 123 art. 48, IV)**, novo teto **ME/EPP-exclusivo (art. 48, I → art. 75, I Lei 14.133)**, impacto no teto anual, **art. 18-B (+20% comparativo)**, segregação CGSN 196/2026 e checklist de habilitação.
+
+Projeto irmão e complementar ao [`direitos-br`](https://vstiago.github.io/direitos-br/) (direitos sociais/CPF/CLT × PJ).
+
+## Uso Rápido
+
+```bash
+uv sync
+uv run mei-br params --list
+uv run mei-br demo --date 2027-01-15
+uv run mei-br-mcp
+```

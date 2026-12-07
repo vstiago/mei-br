@@ -1,0 +1,157 @@
+/**
+ * Integração WebMCP (`navigator.modelContext`) expondo as 6 ferramentas zero-PII no navegador.
+ */
+
+import {
+  evaluateCnaeMei,
+  evaluateComprasPublicasMei,
+  evaluateDesenquadramentoMei,
+  evaluateFuncionarioMei,
+  evaluatePerdaoDividasMei,
+  evaluatePrecoNfseMei,
+} from "./engine.js";
+import { containsPiiInInput } from "./share-state.js";
+
+function assertZeroPii(args) {
+  const reason = containsPiiInInput(args);
+  if (reason) {
+    throw new Error(`Solicitação bloqueada pela política zero-PII: ${reason}`);
+  }
+}
+
+export function registerWebMcpTools(paramsPayload, catalog) {
+  const mc = typeof navigator !== "undefined" ? navigator.modelContext : null;
+  if (!mc || typeof mc.registerTool !== "function") {
+    return false;
+  }
+
+  const tools = [
+    {
+      name: "consultar_cnae_mei",
+      description: "Pesquisa nas 471 ocupações do Anexo XI + vedadas, calcula DAS e alerta art. 18-B (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          consulta: { type: "string" },
+          limite_resultados: { type: "integer", minimum: 1, maximum: 50 },
+          data_referencia: { type: "string" },
+        },
+        required: ["consulta"],
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateCnaeMei(args, paramsPayload, catalog, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_desenquadramento_mei",
+      description: "Calcula teto proporcional, DAS de excesso, regra dos 80% de compras, transição CGSN 198 e MEI vs ME.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          categoria: { type: "string" },
+          faturamento_acumulado_ano: { type: "number" },
+          compras_mercadorias_ano: { type: "number" },
+          meses_atividade_no_ano: { type: "integer" },
+          meses_decorridos: { type: "integer" },
+          ano_abertura: { type: "boolean" },
+          anexo_me_destino: { type: "string" },
+          fator_r_atingivel: { type: "boolean" },
+          data_referencia: { type: "string" },
+        },
+        required: ["faturamento_acumulado_ano"],
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateDesenquadramentoMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "avaliar_perdao_dividas_mei",
+      description: "Avalia remissão federal LC 238/2026 até 13/10/2026, pendências PGMEI, 6 meses 2027 e golpes.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          situacao_atual_cnpj: { type: "string" },
+          era_mei_no_vencimento: { type: "boolean" },
+          valor_divida_inss_ate_corte: { type: "number" },
+          meses_em_atraso_ate_corte: { type: "integer" },
+          cobranca_suspeita: { type: "string" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluatePerdaoDividasMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "calcular_funcionario_mei",
+      description: "Calcula custo real de 1 ou 2 empregados no MEI (3% INSS, 8% FGTS, provisões) pela LC 238 art. 18-C.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          quantidade_empregados: { type: "integer" },
+          salario_base_por_empregado: { type: "number" },
+          piso_salarial_categoria: { type: "number" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateFuncionarioMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_preco_e_nf_mei",
+      description: "Calcula preço mínimo sugerido, equilíbrio, roteador NF-e/NFS-e 2026-2027 e multa MAED.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          categoria_mei: { type: "string" },
+          tipo_operacao: { type: "string" },
+          tipo_cliente: { type: "string" },
+          custo_direto_unitario: { type: "number" },
+          volume_mensal_estimado: { type: "integer" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluatePrecoNfseMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "avaliar_venda_governo_mei",
+      description: "Avalia vendas públicas no Contrata+Brasil, LC 238 art. 48 I/IV, impacto no teto e art. 18-B.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          porte_empresa: { type: "string" },
+          objeto: { type: "string" },
+          valor_estimado_item_ou_contrato: { type: "number" },
+          faturamento_acumulado_ano: { type: "number" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateComprasPublicasMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+  ];
+
+  for (const t of tools) {
+    mc.registerTool({
+      ...t,
+      annotations: { readOnlyHint: true },
+    });
+  }
+  return true;
+}

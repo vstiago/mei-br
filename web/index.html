@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mei-br — Hub Zero-PII de Ferramentas para MEI e ME (2026–2028)</title>
+    <meta name="description" content="Hub 100% gratuito, offline no navegador e sem coleta de CNPJ ou CPF: Anexo XI (471 ocupações), Teto LC 238/2026, 80% compras, Perdão de Dívidas, 2 Empregados, Preço/NFS-e e Vender para o Governo." />
+    <meta property="og:title" content="mei-br — Hub Zero-PII para MEI e Microempresa" />
+    <meta property="og:description" content="Regras oficiais 2026–2028 (LC 238/2026, Portaria RFB/PGFN 740, CGSN 196/198) com paridade exata em centavos." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vstiago.github.io/mei-br/" />
+    <meta name="theme-color" content="#146341" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://vstiago.github.io/mei-br/" />
+    <link rel="alternate" type="text/plain" href="llms.txt" title="LLMs Guide" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="header-row">
+          <div>
+            <h1 class="brand-title">mei-br</h1>
+            <p class="brand-sub">
+              Hub determinístico, offline e <strong>sem cadastro nem CNPJ</strong> para decisões do
+              Microempreendedor Individual e transição para ME (LC 238/2026 &amp; CGSN 196/198).
+            </p>
+            <div class="badges-row">
+              <span class="badge badge-green">Zero-PII (Sem CNPJ/CPF)</span>
+              <span class="badge badge-blue">471 Ocupações Anexo XI</span>
+              <span class="badge badge-amber" id="active-version-badge">Vigência carregando…</span>
+              <a class="badge" href="https://vstiago.github.io/direitos-br/" target="_blank" rel="noopener">
+                direitos-br (CPF / CLT × PJ) ↗
+              </a>
+            </div>
+          </div>
+
+          <div class="header-controls">
+            <div class="control-group">
+              <label for="ref-date-select">Regra vigente em</label>
+              <select id="ref-date-select">
+                <option value="2026-10-25">2026 (Teto R$ 81 mil / 1 empr.)</option>
+                <option value="2027-01-15" selected>2027 [Provisório LC 238: R$ 110 mil / 2 empr.]</option>
+                <option value="2028-01-15">2028 [Provisório LC 238: R$ 140 mil]</option>
+              </select>
+            </div>
+            <button type="button" class="btn" id="btn-annual-ics">
+              Calendário MEI 2027 (.ics)
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="wrap">
+      <div class="preset-bar no-print" aria-label="Cenários rápidos">
+        <span class="preset-label">Cenários prontos:</span>
+        <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
+        <button type="button" class="btn btn-sm" data-preset="estouro-90k-2026">Estourou R$ 90 mil (2026)</button>
+        <button type="button" class="btn btn-sm" data-preset="perdao-nao-apurado">Perdão c/ Apurado=Não</button>
+        <button type="button" class="btn btn-sm" data-preset="dois-empregados-2027">2 Empregados (2027)</button>
+        <button type="button" class="btn btn-sm" data-preset="venda-pf-2027">Venda PF 2027 (CGSN 195)</button>
+        <button type="button" class="btn btn-sm" data-preset="edital-30k-2027">Edital R$ 30 mil (2027)</button>
+      </div>
+
+      <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
+        <button type="button" class="hub-tab" role="tab" id="tab-cnae" data-tool="cnae" aria-selected="true">
+          <span class="hub-tab-num">01 • ANEXO XI</span>
+          <span class="hub-tab-title">CNAE &amp; Ocupações MEI</span>
+          <span class="hub-tab-sub">471 permitidas, vedadas &amp; art. 18-B</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-desenquadramento" data-tool="desenquadramento" aria-selected="false">
+          <span class="hub-tab-num">02 • LIMITES</span>
+          <span class="hub-tab-title">Teto, 80% &amp; MEI → ME</span>
+          <span class="hub-tab-sub">LC 238, compras 80% &amp; Simples</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-perdao" data-tool="perdao" aria-selected="false">
+          <span class="hub-tab-num">03 • REMISSÃO</span>
+          <span class="hub-tab-title">Perdão de Dívidas &amp; Golpes</span>
+          <span class="hub-tab-sub">LC 238 art. 5º + 6 DAS 2027</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-funcionario" data-tool="funcionario" aria-selected="false">
+          <span class="hub-tab-num">04 • EQUIPE</span>
+          <span class="hub-tab-title">1 ou 2 Funcionários</span>
+          <span class="hub-tab-sub">3% INSS, 8% FGTS &amp; provisões</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-preco-nfse" data-tool="preco-nfse" aria-selected="false">
+          <span class="hub-tab-num">05 • CAIXA &amp; NF</span>
+          <span class="hub-tab-title">Preço, Nota Fiscal &amp; MAED</span>
+          <span class="hub-tab-sub">CGSN 195/196, IBS/CBS &amp; DASN</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-compras-publicas" data-tool="compras-publicas" aria-selected="false">
+          <span class="hub-tab-num">06 • PNCP / MGI</span>
+          <span class="hub-tab-title">Vender para o Governo</span>
+          <span class="hub-tab-sub">Contrata+Brasil &amp; art. 48 I/IV</span>
+        </button>
+      </nav>
+
+      <div class="workspace">
+        <section class="card form-card" aria-label="Parâmetros da simulação">
+          <!-- FORM 1: CNAE -->
+          <div id="form-panel-cnae" class="tool-form">
+            <h2 class="card-title">1. Buscador Anexo XI &amp; CNAE</h2>
+            <p class="card-desc">Pesquise ocupação ou código CNAE (ex.: 4321-5/00, eletricista, caminhoneiro, programador).</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cnae-consulta">Atividade ou código CNAE</label>
+                <input id="cnae-consulta" type="text" value="eletricista" placeholder="Digite profissão ou CNAE..." />
+              </div>
+              <div class="field">
+                <label for="cnae-limite">Máximo de resultados</label>
+                <select id="cnae-limite">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                  <option value="30">30</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- FORM 2: DESENQUADRAMENTO -->
+          <div id="form-panel-desenquadramento" class="tool-form" hidden>
+            <h2 class="card-title">2. Termômetro de Limite &amp; MEI → ME</h2>
+            <p class="card-desc">Monitora teto proporcional, regra dos 80% de compras, transição 2026→2027 e lucro líquido no Simples Nacional.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="desenq-categoria">Categoria tributária no DAS</label>
+                <select id="desenq-categoria">
+                  <option value="servicos" selected>Serviços (ISS R$ 5,00)</option>
+                  <option value="comercio_industria">Comércio / Indústria (ICMS R$ 1,00)</option>
+                  <option value="comercio_e_servicos">Comércio + Serviços (ICMS + ISS)</option>
+                  <option value="sem_icms_iss">Locação / Sem ICMS nem ISS</option>
+                  <option value="caminhoneiro_icms">MEI Caminhoneiro (Intermunicipal/ICMS)</option>
+                  <option value="caminhoneiro_iss">MEI Caminhoneiro (Municipal/ISS)</option>
+                  <option value="caminhoneiro_ambos">MEI Caminhoneiro (ICMS + ISS)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="desenq-faturamento">Faturamento acumulado no ano (R$)</label>
+                <input id="desenq-faturamento" type="number" step="0.01" min="0" value="88500" />
+              </div>
+              <div class="field">
+                <label for="desenq-compras">Compras de mercadorias/insumos no ano (R$)</label>
+                <input id="desenq-compras" type="number" step="0.01" min="0" value="15000" />
+                <small>Acima de 80% do faturamento desenquadra (exceto no ano de abertura).</small>
+              </div>
+              <div class="field">
+                <label for="desenq-meses-ativo">Meses ativos no ano-calendário (1–12)</label>
+                <input id="desenq-meses-ativo" type="number" min="1" max="12" value="12" />
+              </div>
+              <div class="field">
+                <label for="desenq-meses-dec">Meses já decorridos da apuração (1–12)</label>
+                <input id="desenq-meses-dec" type="number" min="1" max="12" value="12" />
+              </div>
+              <div class="field">
+                <label for="desenq-despesas">Outras despesas operacionais anuais (R$)</label>
+                <input id="desenq-despesas" type="number" step="0.01" min="0" value="8000" />
+              </div>
+              <div class="field">
+                <label for="desenq-anexo">Anexo de destino se virar ME (Simples)</label>
+                <select id="desenq-anexo">
+                  <option value="anexo_1">Anexo I (Comércio — 4,0%)</option>
+                  <option value="anexo_2">Anexo II (Indústria — 4,5%)</option>
+                  <option value="anexo_3" selected>Anexo III (Serviços gerais — 6,0%)</option>
+                  <option value="anexo_5">Anexo V (Serviços intelectuais — 15,5% / Fator R)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="desenq-contab">Custo mensal de contabilidade na ME (R$)</label>
+                <input id="desenq-contab" type="number" step="1" min="0" value="350" />
+              </div>
+              <label class="check-row">
+                <input id="desenq-abertura" type="checkbox" />
+                <span>CNPJ aberto neste mesmo ano (ano de início)</span>
+              </label>
+              <label class="check-row">
+                <input id="desenq-fator-r" type="checkbox" checked />
+                <span>Fator R ≥ 28% atingível com pró-labore (se Anexo V)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- FORM 3: PERDAO -->
+          <div id="form-panel-perdao" class="tool-form" hidden>
+            <h2 class="card-title">3. Perdão de Dívidas &amp; Anti-Golpe</h2>
+            <p class="card-desc">Verifica elegibilidade à remissão da LC 238/2026 (Portaria RFB/PGFN 740/2026) e boletos suspeitos.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="perdao-situacao">Situação atual do CNPJ</label>
+                <select id="perdao-situacao">
+                  <option value="mei_ativo" selected>MEI ativo no SIMEI</option>
+                  <option value="cnpj_baixado">CNPJ baixado após o vencimento</option>
+                  <option value="desenquadrado_me">Migrado para ME após o vencimento</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="perdao-inss">Valor estimado de INSS do DAS vencido até 13/10/2026 (R$)</label>
+                <input id="perdao-inss" type="number" step="0.01" min="0" value="3200" />
+              </div>
+              <div class="field">
+                <label for="perdao-meses">Qtd. de meses em atraso até 13/10/2026</label>
+                <input id="perdao-meses" type="number" min="0" max="240" value="24" />
+              </div>
+              <div class="field">
+                <label for="perdao-pos">Dívida posterior a 13/10/2026 (R$)</label>
+                <input id="perdao-pos" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="perdao-golpe">Recebeu algum boleto/cobrança suspeita?</label>
+                <select id="perdao-golpe">
+                  <option value="nenhum" selected>Nenhum</option>
+                  <option value="taxa_associativa_sindical">Taxa Associativa / Contribuição Sindical</option>
+                  <option value="renovacao_cnpj">Renovação Anual de CNPJ MEI</option>
+                  <option value="site_pago_abertura_dasn">Site cobrando taxa para DASN / Alteração</option>
+                  <option value="divida_municipal_estadual">Cobrança de ISS / ICMS / Prefeitura / SEFAZ</option>
+                </select>
+              </div>
+              <label class="check-row">
+                <input id="perdao-era-mei" type="checkbox" checked />
+                <span>Estava enquadrado como MEI no vencimento</span>
+              </label>
+              <label class="check-row">
+                <input id="perdao-icms" type="checkbox" />
+                <span>Atividade tinha ICMS no DAS (R$ 1,00/mês)</span>
+              </label>
+              <label class="check-row">
+                <input id="perdao-iss" type="checkbox" checked />
+                <span>Atividade tinha ISS no DAS (R$ 5,00/mês)</span>
+              </label>
+              <label class="check-row">
+                <input id="perdao-nao-apurado" type="checkbox" />
+                <span>PGMEI mostra meses como "Apurado = Não"</span>
+              </label>
+              <label class="check-row">
+                <input id="perdao-dasn" type="checkbox" />
+                <span>Falta entregar alguma DASN-SIMEI anual</span>
+              </label>
+              <label class="check-row">
+                <input id="perdao-judicial" type="checkbox" />
+                <span>Discuto essa dívida em ação judicial</span>
+              </label>
+              <label class="check-row">
+                <input id="perdao-parcelamento" type="checkbox" />
+                <span>Tenho parcelamento/acordo ativo da dívida</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- FORM 4: FUNCIONARIO -->
+          <div id="form-panel-funcionario" class="tool-form" hidden>
+            <h2 class="card-title">4. Custo Real de 1 ou 2 Empregados</h2>
+            <p class="card-desc">Calcula guia DAE (3% INSS + 8% FGTS), provisões mensais de 13º/férias/40% e teto legal.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="func-qtd">Quantidade de empregados</label>
+                <select id="func-qtd">
+                  <option value="1" selected>1 empregado</option>
+                  <option value="2">2 empregados (permitido em 2027+)</option>
+                  <option value="3">3 empregados (simular desenquadramento)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="func-salario">Salário base por empregado (R$)</label>
+                <input id="func-salario" type="number" step="0.01" min="1" value="1744" />
+              </div>
+              <div class="field">
+                <label for="func-piso">Piso salarial da categoria, se houver (R$)</label>
+                <input id="func-piso" type="number" step="0.01" min="0" placeholder="Opcional (0 = usa SM)" />
+              </div>
+              <div class="field">
+                <label for="func-vt">Vale-transporte mensal bruto por empregado (R$)</label>
+                <input id="func-vt" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="func-beneficios">Outros benefícios mensais por empregado (R$)</label>
+                <input id="func-beneficios" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="func-fat">Faturamento mensal estimado do negócio (R$)</label>
+                <input id="func-fat" type="number" step="0.01" min="0" value="8000" />
+              </div>
+              <label class="check-row">
+                <input id="func-prov40" type="checkbox" checked />
+                <span>Incluir provisão da multa rescisória de 40% do FGTS</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- FORM 5: PRECO & NF -->
+          <div id="form-panel-preco-nfse" class="tool-form" hidden>
+            <h2 class="card-title">5. Preço, Nota Fiscal &amp; MAED</h2>
+            <p class="card-desc">Forma preço considerando taxas, DAS e lucro; orienta NFS-e/NF-e (CGSN 195/196) e multa MAED.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="preco-cat">Categoria MEI</label>
+                <select id="preco-cat">
+                  <option value="servicos" selected>Serviços (ISS)</option>
+                  <option value="comercio_industria">Comércio / Indústria (ICMS)</option>
+                  <option value="comercio_e_servicos">Comércio + Serviços</option>
+                  <option value="caminhoneiro_icms">Caminhoneiro (ICMS)</option>
+                  <option value="caminhoneiro_iss">Caminhoneiro (ISS)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="preco-op">Natureza da nota/operação</label>
+                <select id="preco-op">
+                  <option value="servicos_iss" selected>Serviços (NFS-e Nacional)</option>
+                  <option value="comercio_industria_icms">Comércio/Indústria (NF-e / NFA-e)</option>
+                  <option value="transporte_intermunicipal_cargas">Transporte Intermunicipal Cargas (CT-e)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="preco-cliente">Tipo de comprador</label>
+                <select id="preco-cliente">
+                  <option value="pessoa_juridica" selected>Pessoa Jurídica (CNPJ)</option>
+                  <option value="orgao_publico">Órgão Público</option>
+                  <option value="pessoa_fisica">Pessoa Física (CPF)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="preco-custo">Custo direto por serviço/unidade (R$)</label>
+                <input id="preco-custo" type="number" step="0.01" min="0" value="50" />
+              </div>
+              <div class="field">
+                <label for="preco-fixos">Custos fixos mensais além do DAS (R$)</label>
+                <input id="preco-fixos" type="number" step="0.01" min="0" value="200" />
+              </div>
+              <div class="field">
+                <label for="preco-volume">Volume mensal estimado (unidades/serviços)</label>
+                <input id="preco-volume" type="number" min="1" value="30" />
+              </div>
+              <div class="field">
+                <label for="preco-taxa-pgto">Taxa maquininha / Pix / boleto (%)</label>
+                <input id="preco-taxa-pgto" type="number" step="0.01" min="0" max="90" value="3.5" />
+              </div>
+              <div class="field">
+                <label for="preco-taxa-mkt">Comissão marketplace/plataforma (%)</label>
+                <input id="preco-taxa-mkt" type="number" step="0.01" min="0" max="90" value="0" />
+              </div>
+              <div class="field">
+                <label for="preco-margem">Margem de lucro desejada (%)</label>
+                <input id="preco-margem" type="number" step="0.01" min="0" max="90" value="30" />
+              </div>
+              <div class="field">
+                <label for="preco-atraso-dasn">Meses de atraso na DASN-SIMEI (simular MAED)</label>
+                <input id="preco-atraso-dasn" type="number" min="0" max="60" value="0" />
+              </div>
+              <label class="check-row">
+                <input id="preco-pf-pediu" type="checkbox" />
+                <span>Cliente Pessoa Física solicitou a nota fiscal</span>
+              </label>
+              <label class="check-row">
+                <input id="preco-ibs-cbs" type="checkbox" />
+                <span>Comprador PJ está no Lucro Presumido/Real (crédito IBS/CBS)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- FORM 6: COMPRAS PUBLICAS -->
+          <div id="form-panel-compras-publicas" class="tool-form" hidden>
+            <h2 class="card-title">6. Vender para o Governo (MEI/ME)</h2>
+            <p class="card-desc">Avalia Contrata+Brasil, faixas exclusivas LC 238/2026 (art. 48 I/IV), impacto no teto e art. 18-B.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="gov-porte">Porte da empresa</label>
+                <select id="gov-porte">
+                  <option value="mei" selected>MEI Geral</option>
+                  <option value="mei_caminhoneiro">MEI Caminhoneiro (Tabela B)</option>
+                  <option value="me">Microempresa (ME)</option>
+                  <option value="epp">Empresa de Pequeno Porte (EPP)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="gov-objeto">Objeto da contratação</label>
+                <select id="gov-objeto">
+                  <option value="bens_comuns">Bens comuns / Materiais</option>
+                  <option value="servicos_comuns" selected>Serviços comuns (sem art. 18-B)</option>
+                  <option value="servicos_art_18b">Hidráulica, Elétrica, Pintura, Alvenaria, Carpintaria ou Reparo Veicular (Art. 18-B)</option>
+                  <option value="obras_engenharia">Obras / Serviços de Engenharia</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="gov-modalidade">Modalidade prevista</label>
+                <select id="gov-modalidade">
+                  <option value="nao_sei" selected>Não sei / Em geral</option>
+                  <option value="contratamais_brasil">Contrata+Brasil</option>
+                  <option value="dispensa_eletronica">Dispensa Eletrônica</option>
+                  <option value="pregao_eletronico">Pregão Eletrônico</option>
+                  <option value="concorrencia">Concorrência</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="gov-valor">Valor estimado do item ou contrato (R$)</label>
+                <input id="gov-valor" type="number" step="0.01" min="1" value="25000" />
+              </div>
+              <div class="field">
+                <label for="gov-acumulado">Faturamento já acumulado no ano (R$)</label>
+                <input id="gov-acumulado" type="number" step="0.01" min="0" value="35000" />
+              </div>
+              <div class="field">
+                <label for="gov-meses">Meses ativos no ano-calendário (1–12)</label>
+                <input id="gov-meses" type="number" min="1" max="12" value="12" />
+              </div>
+              <div class="field">
+                <label for="gov-custo">Custo estimado para executar o contrato (R$)</label>
+                <input id="gov-custo" type="number" step="0.01" min="0" value="14000" />
+              </div>
+              <label class="check-row">
+                <input id="gov-divisivel" type="checkbox" />
+                <span>Licitação de aquisição de bens divisíveis (cota reservada 25%)</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card results-card" aria-live="polite" aria-label="Resultados e dossiê">
+          <div id="results-root">Carregando tabelas normativas e catálogo oficial…</div>
+
+          <div class="toolbar-actions no-print">
+            <button type="button" class="btn btn-primary" id="btn-print-dossier">Imprimir Dossiê (A4)</button>
+            <button type="button" class="btn" id="btn-copy-summary">Copiar Resumo</button>
+            <button type="button" class="btn" id="btn-share-link">Gerar Link # + QR Offline</button>
+          </div>
+          <div id="share-panel" class="share-panel no-print" hidden>
+            <div id="share-qr-slot"></div>
+            <div class="share-url-box">
+              <strong>Link anônimo sem query string:</strong>
+              <div id="share-url-text"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer wrap">
+      <div>
+        <strong>mei-br</strong> — Código aberto (Licença MIT) • Paridade exata Python (Decimal) ↔ JS (BigInt) • Nenhum dado pessoal ou CNPJ é transmitido ou armazenado.
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/vstiago/mei-br" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://vstiago.github.io/direitos-br/" target="_blank" rel="noopener">direitos-br (Cidadão / CLT × PJ)</a>
+        <a href="llms.txt">llms.txt</a>
+        <a href="https://www.gov.br/empresas-e-negocios/pt-br/empreendedor" target="_blank" rel="noopener">Portal do Empreendedor (.gov.br)</a>
+        <a href="https://www.gov.br/contratamaisbrasil" target="_blank" rel="noopener">Contrata+Brasil</a>
+      </div>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
