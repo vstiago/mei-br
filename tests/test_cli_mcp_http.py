@@ -34,6 +34,7 @@ def test_cli_commands_and_json_output() -> None:
         "compras_publicas",
         "irpf_mei",
         "fator_r_me",
+        "previdencia_mei",
     }
 
     for args in (
@@ -45,6 +46,7 @@ def test_cli_commands_and_json_output() -> None:
         ["compras-publicas", "--valor", "30000", "--objeto", "servicos_art_18b", "--json"],
         ["irpf", "--receita", "80000", "--despesas", "10000", "--date", "2027-01-15", "--json"],
         ["fator-r", "--faturamento", "15000", "--date", "2027-01-15", "--json"],
+        ["previdencia", "--tipo-mei", "mei_geral", "--contribuicoes", "24", "--json"],
     ):
         res = runner.invoke(cli_main, args)
         assert res.exit_code == 0, res.output
@@ -104,6 +106,15 @@ def test_mcp_server_v2_tools_and_resources() -> None:
         )
         assert res4 is not None
 
+        res5 = await server.call_tool(
+            "avaliar_previdencia_mei",
+            {
+                "entrada": {"tipo_mei": "mei_geral", "contribuicoes_em_dia_total": 1},
+                "data_referencia": "2026-10-25",
+            },
+        )
+        assert res5 is not None
+
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
         assert "110000.00" in text
@@ -124,6 +135,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/cnae" in r_openapi.json()["paths"]
         assert "/api/v1/irpf-mei" in r_openapi.json()["paths"]
         assert "/api/v1/fator-r" in r_openapi.json()["paths"]
+        assert "/api/v1/previdencia" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -147,6 +159,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             ("/api/v1/compras-publicas", {"valor_estimado_item_ou_contrato": "28000.00"}),
             ("/api/v1/irpf-mei", {"receita_bruta_anual": "80000.00"}),
             ("/api/v1/fator-r", {"faturamento_mensal": "15000.00"}),
+            ("/api/v1/previdencia", {"tipo_mei": "mei_geral", "contribuicoes_em_dia_total": 12}),
         ]
         for path, body in endpoints_and_payloads:
             resp = client.post(f"{path}?data_referencia=2027-01-15", json=body)

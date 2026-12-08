@@ -34,6 +34,7 @@ from mei_br.engine import (
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
+    run_previdencia_mei,
 )
 from mei_br.mcp_server import create_mcp_server
 from mei_br.models import (
@@ -45,6 +46,7 @@ from mei_br.models import (
     IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
+    PrevidenciaMeiInput,
 )
 from mei_br.openapi_spec import build_openapi_schema, render_docs_html
 from mei_br.params import list_parameter_versions, load_params
@@ -268,6 +270,7 @@ def create_http_app(
                     "compras_publicas": "/api/v1/compras-publicas",
                     "irpf_mei": "/api/v1/irpf-mei",
                     "fator_r": "/api/v1/fator-r",
+                    "previdencia": "/api/v1/previdencia",
                 },
             }
         )
@@ -315,6 +318,11 @@ def create_http_app(
         Route(
             "/api/v1/fator-r",
             endpoint=_make_tool_endpoint(FatorRInput, run_fator_r_me),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/previdencia",
+            endpoint=_make_tool_endpoint(PrevidenciaMeiInput, run_previdencia_mei),
             methods=["POST"],
         ),
     ]

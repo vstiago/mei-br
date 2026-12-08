@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>mei-br — Hub Zero-PII de Ferramentas para MEI e ME (2026–2028)</title>
-    <meta name="description" content="Hub 100% gratuito, offline no navegador e sem coleta de CNPJ ou CPF: Anexo XI (471 ocupações), Teto LC 238/2026, 80% compras, Perdão de Dívidas, 2 Empregados, Preço/NFS-e e Vender para o Governo." />
+    <meta name="description" content="Hub 100% gratuito, offline no navegador e sem coleta de CNPJ ou CPF: Anexo XI (471 ocupações), Teto LC 238/2026, 80% compras, Perdão de Dívidas, 2 Empregados, Preço/NFS-e, Vender para o Governo, MEI no IRPF, Fator R ME e Previdência INSS GPS 1910." />
     <meta property="og:title" content="mei-br — Hub Zero-PII para MEI e Microempresa" />
     <meta property="og:description" content="Regras oficiais 2026–2028 (LC 238/2026, Portaria RFB/PGFN 740, CGSN 196/198) com paridade exata em centavos." />
     <meta property="og:type" content="website" />
@@ -73,6 +73,7 @@
         <button type="button" class="btn btn-sm" data-preset="edital-30k-2027">Edital R$ 30 mil (2027)</button>
         <button type="button" class="btn btn-sm" data-preset="mei-irpf-80k">MEI no IRPF (R$ 80 mil)</button>
         <button type="button" class="btn btn-sm" data-preset="fator-r-15k">Fator R ME (R$ 15 mil/mês)</button>
+        <button type="button" class="btn btn-sm" data-preset="inss-mei-gps-1910">INSS MEI + GPS 1910</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -115,6 +116,11 @@
           <span class="hub-tab-num">08 • SIMPLES ME</span>
           <span class="hub-tab-title">Fator R &amp; Pró-Labore</span>
           <span class="hub-tab-sub">Anexo V → III + Lei 15.270</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-previdencia-mei" data-tool="previdencia-mei" aria-selected="false">
+          <span class="hub-tab-num">09 • INSS &amp; GPS</span>
+          <span class="hub-tab-title">Previdência &amp; GPS 1910</span>
+          <span class="hub-tab-sub">Carências, benefícios &amp; 15%/8%</span>
         </button>
       </nav>
 
@@ -513,6 +519,61 @@
                 <label for="fatorr-deps">Dependentes legais no IRRF mensal</label>
                 <input id="fatorr-deps" type="number" min="0" max="20" value="0" />
               </div>
+            </div>
+          </div>
+
+          <!-- FORM 9: PREVIDÊNCIA DO MEI & GPS 1910 -->
+          <div id="form-panel-previdencia-mei" class="tool-form" hidden>
+            <h2 class="card-title">9. Previdência do MEI, Carências &amp; GPS 1910</h2>
+            <p class="card-desc">Verifica qualidade de segurado, carências (salário-maternidade com 1 contribuição pela IN 188/2025), aposentadoria EC 103 e custo real da GPS 1910 (15%/8%).</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="prev-tipo-mei">Enquadramento no DAS-MEI</label>
+                <select id="prev-tipo-mei">
+                  <option value="mei_geral" selected>MEI Geral (5% INSS + 15% GPS 1910)</option>
+                  <option value="mei_caminhoneiro">MEI Caminhoneiro (12% INSS + 8% GPS 1910)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="prev-sexo">Sexo (para regra etária)</label>
+                <select id="prev-sexo">
+                  <option value="feminino" selected>Feminino (62 anos / 180 meses)</option>
+                  <option value="masculino">Masculino (65 anos / 180 ou 240 meses)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="prev-idade">Idade atual (anos)</label>
+                <input id="prev-idade" type="number" min="16" max="100" value="35" />
+              </div>
+              <div class="field">
+                <label for="prev-contrib">Total de contribuições em dia (CNIS/DAS) (meses)</label>
+                <input id="prev-contrib" type="number" min="0" max="600" value="24" />
+              </div>
+              <div class="field">
+                <label for="prev-sem-contrib">Meses recentes sem contribuir (período de graça)</label>
+                <input id="prev-sem-contrib" type="number" min="0" max="120" value="0" />
+              </div>
+              <div class="field">
+                <label for="prev-atrasados-lc238">Meses pagos em atraso / perdoados LC 238</label>
+                <input id="prev-atrasados-lc238" type="number" min="0" max="240" value="0" />
+              </div>
+              <div class="field">
+                <label for="prev-meses-gps">Meses a complementar com GPS 1910</label>
+                <input id="prev-meses-gps" type="number" min="0" max="360" value="12" />
+              </div>
+              <div class="field">
+                <label for="prev-sal-ext">Salário de contribuição externo CLT/autônomo (R$/mês)</label>
+                <input id="prev-sal-ext" type="number" step="0.01" min="0" value="0" />
+                <small>Usado para checar sobreposição acima do teto do INSS se houver outro vínculo.</small>
+              </div>
+              <label class="check-row">
+                <input id="prev-antes-2019" type="checkbox" checked />
+                <span>Primeira filiação ao INSS ocorreu até 13/11/2019 (antes da EC 103/2019)</span>
+              </label>
+              <label class="check-row">
+                <input id="prev-outra-contrib" type="checkbox" />
+                <span>Possui outro vínculo/contribuição ao INSS simultânea ao MEI (CLT/CI)</span>
+              </label>
             </div>
           </div>
         </section>

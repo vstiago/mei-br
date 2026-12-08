@@ -164,7 +164,12 @@ class InssParams(BaseModel):
     gps_codigo_complementacao: str
     carencia_salario_maternidade_meses: int = Field(ge=1)
     carencia_incapacidade_meses: int = Field(ge=1)
+    carencia_auxilio_reclusao_meses: int = Field(ge=1)
     carencia_aposentadoria_idade_meses: int = Field(ge=1)
+    carencia_aposentadoria_idade_homem_pos_ec103_meses: int = Field(ge=1)
+    idade_minima_aposentadoria_mulher: int = Field(ge=1)
+    idade_minima_aposentadoria_homem: int = Field(ge=1)
+    teto_baixa_renda_auxilio_reclusao: Decimal
     legal_basis: str
 
 

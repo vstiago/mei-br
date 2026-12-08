@@ -21,6 +21,7 @@ from mei_br.engine import (
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
+    run_previdencia_mei,
 )
 from mei_br.mcp_server import run_stdio
 from mei_br.models import (
@@ -38,8 +39,11 @@ from mei_br.models import (
     ObjetoLicitacao,
     PerdaoDividasInput,
     PrecoNfseInput,
+    PrevidenciaMeiInput,
+    SexoPrevidencia,
     SituacaoCnpjMei,
     TipoClienteNf,
+    TipoMeiPrevidencia,
     TipoOperacaoNf,
 )
 from mei_br.params import list_parameter_versions, load_params
@@ -164,6 +168,16 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         FatorRInput(faturamento_mensal=Decimal("15000.00")),
         ref_date,
     )
+    prev_res = run_previdencia_mei(
+        PrevidenciaMeiInput(
+            tipo_mei="mei_geral",
+            sexo="feminino",
+            idade_atual=35,
+            contribuicoes_em_dia_total=24,
+            meses_a_complementar_gps_1910=12,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -173,6 +187,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "compras_publicas": gov_res.model_dump(mode="json"),
         "irpf_mei": irpf_res.model_dump(mode="json"),
         "fator_r_me": fator_r_res.model_dump(mode="json"),
+        "previdencia_mei": prev_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -214,6 +229,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"{format_brl(fator_r_res.pro_labore_otimo_mensal)}, "
         f"economia anual={format_brl(fator_r_res.economia_anual_fator_r)} "
         f"({fator_r_res.anexo_recomendado})"
+    )
+    click.echo(
+        f"9) Previdência MEI: INSS DAS={format_brl(prev_res.inss_das_mensal)}, "
+        f"GPS 1910={format_brl(prev_res.gps_1910_mensal)}/mês, "
+        f"qualidade={prev_res.status_qualidade_segurado}"
     )
 
 
@@ -587,6 +607,99 @@ def fator_r(
         f"Recomendado={res.anexo_recomendado} | "
         f"Economia={format_brl(res.economia_mensal_fator_r)}/mês "
         f"({format_brl(res.economia_anual_fator_r)}/ano)"
+    )
+
+
+@main.command(
+    name="previdencia",
+    help="Ferramenta 9: Carências, qualidade de segurado e GPS 1910 do MEI.",
+)
+@click.option("--tipo-mei", default="mei_geral", help="mei_geral | mei_caminhoneiro")
+@click.option("--sexo", default="feminino", help="feminino | masculino")
+@click.option("--idade", default=35, type=int, help="Idade atual em anos (16-100).")
+@click.option(
+    "--filiado-antes-2019/--filiado-apos-2019",
+    default=True,
+    help="Informa se filiou ao RGPS até 13/11/2019 (EC 103/2019).",
+)
+@click.option(
+    "--contribuicoes",
+    default=24,
+    type=int,
+    help="Total de contribuições mensais em dia no INSS (0-600).",
+)
+@click.option(
+    "--meses-sem-contribuir",
+    default=0,
+    type=int,
+    help="Meses consecutivos recentes sem pagar o DAS-MEI.",
+)
+@click.option(
+    "--meses-atrasados-lc238",
+    default=0,
+    type=int,
+    help="Meses pagos em atraso após perda de qualidade ou perdoados pela LC 238/2026.",
+)
+@click.option(
+    "--meses-gps-1910",
+    default=12,
+    type=int,
+    help="Quantidade de competências a complementar via GPS código 1910.",
+)
+@click.option(
+    "--outra-contribuicao",
+    is_flag=True,
+    help="Marca se possui vínculo CLT/autônomo concomitante.",
+)
+@click.option(
+    "--salario-externo",
+    default="0.00",
+    help="Salário de contribuição externo mensal (se possuir outro vínculo).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def previdencia(
+    tipo_mei: str,
+    sexo: str,
+    idade: int,
+    filiado_antes_2019: bool,
+    contribuicoes: int,
+    meses_sem_contribuir: int,
+    meses_atrasados_lc238: int,
+    meses_gps_1910: int,
+    outra_contribuicao: bool,
+    salario_externo: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if tipo_mei not in {"mei_geral", "mei_caminhoneiro"}:
+        raise click.BadParameter(f"Tipo MEI inválido: {tipo_mei}")
+    if sexo not in {"feminino", "masculino"}:
+        raise click.BadParameter(f"Sexo inválido: {sexo}")
+    parsed_tipo: TipoMeiPrevidencia = tipo_mei  # type: ignore[assignment]
+    parsed_sexo: SexoPrevidencia = sexo  # type: ignore[assignment]
+    res = run_previdencia_mei(
+        PrevidenciaMeiInput(
+            tipo_mei=parsed_tipo,
+            sexo=parsed_sexo,
+            idade_atual=idade,
+            filiado_antes_ec103_2019=filiado_antes_2019,
+            contribuicoes_em_dia_total=contribuicoes,
+            meses_sem_contribuir_recentes=meses_sem_contribuir,
+            meses_das_atrasados_ou_perdoados_lc238=meses_atrasados_lc238,
+            meses_a_complementar_gps_1910=meses_gps_1910,
+            possui_outra_contribuicao_inss=outra_contribuicao,
+            salario_contribuicao_externo_mensal=_parse_decimal(salario_externo, "salario_externo"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"INSS DAS={format_brl(res.inss_das_mensal)} ({res.aliquota_das_inss_pct}%) | "
+        f"GPS 1910={format_brl(res.gps_1910_mensal)}/mês | "
+        f"Qualidade={res.status_qualidade_segurado}"
     )
 
 

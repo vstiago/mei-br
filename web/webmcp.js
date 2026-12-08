@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 6 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 9 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -11,6 +11,7 @@ import {
   evaluateIrpfMei,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
+  evaluatePrevidenciaMei,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
 
@@ -192,6 +193,32 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateFatorRMe(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "avaliar_previdencia_mei",
+      description:
+        "Avalia qualidade de segurado, carências INSS (salário-maternidade 1 mês via IN 188/2025) e complementação GPS 1910 (15%/8%).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          tipo_mei: { type: "string" },
+          sexo: { type: "string" },
+          idade_atual: { type: "integer" },
+          filiado_antes_ec103_2019: { type: "boolean" },
+          contribuicoes_em_dia_total: { type: "integer" },
+          meses_sem_contribuir_recentes: { type: "integer" },
+          meses_das_atrasados_ou_perdoados_lc238: { type: "integer" },
+          meses_a_complementar_gps_1910: { type: "integer" },
+          possui_outra_contribuicao_inss: { type: "boolean" },
+          salario_contribuicao_externo_mensal: { type: "number" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluatePrevidenciaMei(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

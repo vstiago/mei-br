@@ -533,8 +533,88 @@ class FatorRResult(BaseModel):
     aviso_legal: str
 
 
+TipoMeiPrevidencia = Literal["mei_geral", "mei_caminhoneiro"]
+SexoPrevidencia = Literal["feminino", "masculino"]
+StatusQualidadeSegurado = Literal[
+    "ativo_em_dia",
+    "periodo_de_graca",
+    "perda_qualidade_segurado",
+    "sem_contribuicoes_validas",
+]
+StatusBeneficioInss = Literal[
+    "elegivel",
+    "em_carencia",
+    "sem_qualidade_segurado",
+    "requer_idade_e_ou_carencia",
+    "requer_complementacao_gps_1910",
+]
+
+
+class PrevidenciaMeiInput(StrictZeroPIIModel):
+    """Entrada anônima para análise previdenciária do MEI e complementação GPS 1910."""
+
+    tipo_mei: TipoMeiPrevidencia = "mei_geral"
+    sexo: SexoPrevidencia = "feminino"
+    idade_atual: int = Field(default=35, ge=16, le=100)
+    filiado_antes_ec103_2019: bool = True
+    contribuicoes_em_dia_total: int = Field(default=24, ge=0, le=600)
+    meses_sem_contribuir_recentes: int = Field(default=0, ge=0, le=120)
+    meses_das_atrasados_ou_perdoados_lc238: int = Field(default=0, ge=0, le=240)
+    meses_a_complementar_gps_1910: int = Field(default=12, ge=0, le=360)
+    possui_outra_contribuicao_inss: bool = False
+    salario_contribuicao_externo_mensal: Decimal = Field(default=ZERO, ge=ZERO)
+
+
+class BeneficioCarenciaItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    nome: str
+    carencia_exigida_meses: int
+    meses_faltantes_carencia: int
+    status: StatusBeneficioInss
+    observacao: str
+
+
+class PrevidenciaMeiResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    tipo_mei: TipoMeiPrevidencia
+    sexo: SexoPrevidencia
+    salario_minimo_vigente: Decimal
+    teto_inss_vigente: Decimal
+    aliquota_das_inss_pct: Decimal
+    inss_das_mensal: Decimal
+    codigo_gps_complementacao: str
+    aliquota_gps_complementacao_pct: Decimal
+    gps_1910_mensal: Decimal
+    inss_total_mensal_com_complementacao: Decimal
+    meses_a_complementar_gps_1910: int
+    gps_1910_total_principal_estimado: Decimal
+    valor_beneficio_base_somente_mei: Decimal
+    status_qualidade_segurado: StatusQualidadeSegurado
+    possui_qualidade_segurado: bool
+    periodo_graca_max_meses: int
+    meses_restantes_periodo_graca: int
+    idade_minima_aposentadoria: int
+    carencia_aposentadoria_idade_meses: int
+    anos_faltantes_idade_aposentadoria: int
+    meses_faltantes_carencia_aposentadoria: int
+    salario_contribuicao_combinado: Decimal
+    excede_teto_inss_combinado: bool
+    beneficios: list[BeneficioCarenciaItem]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
+    "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
     "CategoriaMei",
     "CenarioFatorR",
@@ -562,7 +642,13 @@ __all__ = [
     "PerdaoDividasResult",
     "PrecoNfseInput",
     "PrecoNfseResult",
+    "PrevidenciaMeiInput",
+    "PrevidenciaMeiResult",
+    "SexoPrevidencia",
     "SituacaoCnpjMei",
+    "StatusBeneficioInss",
+    "StatusQualidadeSegurado",
     "TipoClienteNf",
+    "TipoMeiPrevidencia",
     "TipoOperacaoNf",
 ]

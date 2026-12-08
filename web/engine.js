@@ -2183,3 +2183,353 @@ export function evaluateFatorRMe(rawInput, paramsPayload, referenceDate = null) 
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 9: Previdência do MEI, Carências & Complementação GPS 1910
+// ---------------------------------------------------------------------------
+function evalCarenciaBenefitJs(statusQualidade, contrib, carenciaReq) {
+  if (statusQualidade === "sem_contribuicoes_validas") {
+    return ["sem_qualidade_segurado", carenciaReq];
+  }
+  if (statusQualidade === "perda_qualidade_segurado") {
+    if (carenciaReq === 0) {
+      return ["sem_qualidade_segurado", 0];
+    }
+    const half = Math.floor(carenciaReq / 2);
+    return ["sem_qualidade_segurado", Math.max(1, half)];
+  }
+  const faltam = Math.max(0, carenciaReq - contrib);
+  return [faltam === 0 ? "elegivel" : "em_carencia", faltam];
+}
+
+export function evaluatePrevidenciaMei(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const smCents = toCents(params.salario_minimo.valor);
+  const mei = params.mei;
+  const inssCfg = params.inss;
+
+  const tipoMei = rawInput?.tipo_mei === "mei_caminhoneiro" ? "mei_caminhoneiro" : "mei_geral";
+  const sexo = rawInput?.sexo === "masculino" ? "masculino" : "feminino";
+  const idadeAtual = clampInt(rawInput?.idade_atual, 35, 16, 100);
+  const filiadoAntes =
+    rawInput?.filiado_antes_ec103_2019 !== undefined
+      ? Boolean(rawInput.filiado_antes_ec103_2019)
+      : true;
+  const contrib = clampInt(rawInput?.contribuicoes_em_dia_total, 24, 0, 600);
+  const semContrib = clampInt(rawInput?.meses_sem_contribuir_recentes, 0, 0, 120);
+  const mesesAtrasados = clampInt(rawInput?.meses_das_atrasados_ou_perdoados_lc238, 0, 0, 240);
+  const mesesGps = clampInt(rawInput?.meses_a_complementar_gps_1910, 12, 0, 360);
+  const possuiOutra = Boolean(rawInput?.possui_outra_contribuicao_inss ?? false);
+  const salExtInputCents = normalizeNonNegCents(
+    rawInput?.salario_contribuicao_externo_mensal,
+    "0.00",
+  );
+
+  const isCam = tipoMei === "mei_caminhoneiro";
+  const aliqDasStr = isCam ? mei.inss_aliquota_caminhoneiro : mei.inss_aliquota_geral;
+  const aliqGpsStr = isCam
+    ? inssCfg.complementacao_aliquota_caminhoneiro
+    : inssCfg.complementacao_aliquota_geral;
+
+  const aliqDasPctCents = mulScaledHalfUp(10000n, aliqDasStr);
+  const aliqGpsPctCents = mulScaledHalfUp(10000n, aliqGpsStr);
+  const inssDasMCents = mulScaledHalfUp(smCents, aliqDasStr);
+  const gps1910MCents = mulScaledHalfUp(smCents, aliqGpsStr);
+  const inssTotalMCents = inssDasMCents + gps1910MCents;
+  const gpsTotalEstCents = gps1910MCents * BigInt(mesesGps);
+
+  const periodoGracaMax = contrib >= 120 ? 24 : 12;
+  let statusQualidade;
+  if (contrib === 0) {
+    statusQualidade = "sem_contribuicoes_validas";
+  } else if (semContrib === 0) {
+    statusQualidade = "ativo_em_dia";
+  } else if (semContrib <= periodoGracaMax) {
+    statusQualidade = "periodo_de_graca";
+  } else {
+    statusQualidade = "perda_qualidade_segurado";
+  }
+
+  const possuiQualidade =
+    statusQualidade === "ativo_em_dia" || statusQualidade === "periodo_de_graca";
+  const mesesRestantesGraca = contrib >= 1 ? Math.max(0, periodoGracaMax - semContrib) : 0;
+
+  const idadeMin =
+    sexo === "feminino"
+      ? inssCfg.idade_minima_aposentadoria_mulher
+      : inssCfg.idade_minima_aposentadoria_homem;
+  const carenciaApos =
+    sexo === "feminino" || filiadoAntes
+      ? inssCfg.carencia_aposentadoria_idade_meses
+      : inssCfg.carencia_aposentadoria_idade_homem_pos_ec103_meses;
+
+  const anosFaltantes = Math.max(0, idadeMin - idadeAtual);
+  const mesesFaltantesApos = Math.max(0, carenciaApos - contrib);
+
+  const tetoInssCents = toCents(inssCfg.teto_mensal);
+  const salExtCents = possuiOutra ? salExtInputCents : 0n;
+  const salCombinadoCents = smCents + salExtCents;
+  const excedeTeto = possuiOutra && salCombinadoCents > tetoInssCents;
+
+  const [stMat, faltMat] = evalCarenciaBenefitJs(
+    statusQualidade,
+    contrib,
+    inssCfg.carencia_salario_maternidade_meses,
+  );
+  const [stInc, faltInc] = evalCarenciaBenefitJs(
+    statusQualidade,
+    contrib,
+    inssCfg.carencia_incapacidade_meses,
+  );
+  const [stPen, faltPen] = evalCarenciaBenefitJs(statusQualidade, contrib, 0);
+  const [stRec, faltRec] = evalCarenciaBenefitJs(
+    statusQualidade,
+    contrib,
+    inssCfg.carencia_auxilio_reclusao_meses,
+  );
+  const stApos =
+    anosFaltantes === 0 && mesesFaltantesApos === 0 ? "elegivel" : "requer_idade_e_ou_carencia";
+  const faltTempoCtc = Math.max(0, inssCfg.carencia_aposentadoria_idade_meses - contrib);
+
+  const tetoBaixaRendaFmt = formatBrlFromCents(toCents(inssCfg.teto_baixa_renda_auxilio_reclusao));
+  const beneficios = [
+    {
+      codigo: "salario_maternidade",
+      nome: "Salário-Maternidade (120 dias)",
+      carencia_exigida_meses: inssCfg.carencia_salario_maternidade_meses,
+      meses_faltantes_carencia: faltMat,
+      status: stMat,
+      observacao:
+        "ADIs 2.110/2.111 (STF) e IN PRES/INSS nº 188/2025: basta 1 contribuição " +
+        "válida + qualidade de segurada. Internação pós-parto > 2 semanas prorroga " +
+        "o início dos 120 dias após a alta (Lei nº 15.222/2025).",
+    },
+    {
+      codigo: "incapacidade_temporaria",
+      nome: "Auxílio por Incapacidade Temporária / Aposentadoria por Incapacidade",
+      carencia_exigida_meses: inssCfg.carencia_incapacidade_meses,
+      meses_faltantes_carencia: faltInc,
+      status: stInc,
+      observacao:
+        "Exige 12 contribuições em dia + qualidade de segurado. Carência dispensada em " +
+        "acidente de qualquer natureza ou doenças graves do art. 151 da Lei 8.213.",
+    },
+    {
+      codigo: "pensao_por_morte",
+      nome: "Pensão por Morte aos Dependentes",
+      carencia_exigida_meses: 0,
+      meses_faltantes_carencia: faltPen,
+      status: stPen,
+      observacao:
+        "Sem carência (depende apenas de qualidade de segurado na data do óbito); " +
+        "duração maior que 4 meses para cônjuge exige >= 18 contribuições e >= 2 anos " +
+        "de união (Lei 8.213, art. 77, § 2º, V).",
+    },
+    {
+      codigo: "auxilio_reclusao",
+      nome: "Auxílio-Reclusão (Baixa Renda)",
+      carencia_exigida_meses: inssCfg.carencia_auxilio_reclusao_meses,
+      meses_faltantes_carencia: faltRec,
+      status: stRec,
+      observacao:
+        "Exige 24 contribuições + regime fechado + média dos últimos 12 salários " +
+        `<= ${tetoBaixaRendaFmt} (Portaria MPS/MF nº 13/2026).`,
+    },
+    {
+      codigo: "aposentadoria_idade",
+      nome: `Aposentadoria por Idade (${idadeMin} anos)`,
+      carencia_exigida_meses: carenciaApos,
+      meses_faltantes_carencia: mesesFaltantesApos,
+      status: stApos,
+      observacao:
+        "Não exige qualidade de segurado na data do pedido (Lei nº 10.666/2003). " +
+        "Inclusa no DAS-MEI normal (5% ou 12%), no piso de 1 salário mínimo.",
+    },
+    {
+      codigo: "aposentadoria_tempo_ctc",
+      nome: "Aposentadoria por Tempo de Contribuição / CTC (via GPS 1910)",
+      carencia_exigida_meses: inssCfg.carencia_aposentadoria_idade_meses,
+      meses_faltantes_carencia: faltTempoCtc,
+      status: "requer_complementacao_gps_1910",
+      observacao:
+        `DAS-MEI sem GPS ${inssCfg.gps_codigo_complementacao} NÃO conta para regras ` +
+        "de transição por tempo de contribuição nem gera CTC para concurso/RPPS.",
+    },
+  ];
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Parâmetros provisórios (${params.meta.version}): piso de benefícios e base de ` +
+        `cálculo em ${formatBrlFromCents(smCents)}.`,
+    );
+  }
+  if (statusQualidade === "perda_qualidade_segurado") {
+    alertas.push(
+      `PERDA DA QUALIDADE DE SEGURADO: ${semContrib} meses sem contribuir superam o ` +
+        `período de graça máximo de ${periodoGracaMax} meses (Lei 8.213 art. 15). Auxílios ` +
+        "por incapacidade/maternidade e pensão ficam bloqueados até cumprir metade da " +
+        "carência em novos DAS em dia (aposentadoria por idade segue preservada pela " +
+        "Lei nº 10.666/2003).",
+    );
+  } else if (statusQualidade === "periodo_de_graca") {
+    alertas.push(
+      `Período de graça ativo: restam ${mesesRestantesGraca} mês(es) de cobertura ` +
+        `(limite de ${periodoGracaMax} meses). Retome o DAS no vencimento para não perder ` +
+        "a qualidade de segurado.",
+    );
+  } else if (statusQualidade === "sem_contribuicoes_validas") {
+    alertas.push(
+      "Nenhuma contribuição válida em dia informada: regularize o pagamento pontual no " +
+        "PGMEI para ativar a cobertura previdenciária.",
+    );
+  }
+
+  if (contrib <= 10) {
+    alertas.push(
+      "Atenção ao Salário-Maternidade (STF Tema 1.502 / dez-2026): embora a IN " +
+        "PRES/INSS nº 188/2025 dispense carência de 10 meses, o STF analisa casos com " +
+        "pouquíssimas contribuições próximas ao parto. Mantenha comprovação real da " +
+        "atividade MEI (CCMEI, notas fiscais, recibos e extratos).",
+    );
+  }
+
+  if (mesesAtrasados > 0) {
+    alertas.push(
+      `ARMADILHA DOS ${mesesAtrasados} MESES EM ATRASO / PERDÃO LC 238: DAS pago em atraso após perda de qualidade NÃO conta para carência ` +
+        "(LC 123 art. 18-A § 15 e IN PRES/INSS 128 art. 191); competências remitidas pela " +
+        "LC nº 238/2026 (Portaria 740/2026) são comunicadas ao INSS e não contam " +
+        "automaticamente como tempo contribuído sem recolhimento.",
+    );
+  }
+
+  const aliqGpsStrPct = centsToFixed(aliqGpsPctCents);
+  if (mesesGps > 0) {
+    alertas.push(
+      `ANTI-MITO DA GPS ${inssCfg.gps_codigo_complementacao} (+${aliqGpsStrPct}% = ` +
+        `${formatBrlFromCents(gps1910MCents)}/mês): complementar a alíquota para 20% NÃO aumenta o ` +
+        `valor dos benefícios pagos pelo MEI acima de 1 salário mínimo (${formatBrlFromCents(smCents)}); ` +
+        "serve apenas para somar tempo de contribuição (regras de transição EC 103) ou " +
+        "averbar CTC no serviço público.",
+    );
+    if (!filiadoAntes) {
+      alertas.push(
+        "Filiado após 13/11/2019 (EC nº 103/2019): a Reforma da Previdência extinguiu a " +
+          "aposentadoria pura por tempo de contribuição para novos filiados; pagar GPS " +
+          `${inssCfg.gps_codigo_complementacao} só costuma compensar se você precisar de ` +
+          "Certidão de Tempo de Contribuição (CTC) para RPPS.",
+      );
+    }
+    alertas.push(
+      `Principal acumulado estimado da GPS ${inssCfg.gps_codigo_complementacao}: ` +
+        `${formatBrlFromCents(gpsTotalEstCents)} (${mesesGps} meses). Para ` +
+        "competências passadas, calcule multa/SELIC atualizadas no Sistema de Acréscimos " +
+        "Legais (SAL) da Receita Federal antes de emitir.",
+    );
+  }
+
+  if (excedeTeto) {
+    alertas.push(
+      `SOBREPOSIÇÃO ACIMA DO TETO DO INSS (${formatBrlFromCents(tetoInssCents)}): a soma ` +
+        `do salário-base MEI (${formatBrlFromCents(smCents)}) com a contribuição externa ` +
+        `(${formatBrlFromCents(salExtCents)}) totaliza ${formatBrlFromCents(salCombinadoCents)}. Conforme a ` +
+        "IN RFB nº 2.110/2022, informe os recolhimentos simultâneos para respeitar o teto " +
+        "e evitar contribuição sem retorno no benefício.",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    tipo_mei: tipoMei,
+    sexo,
+    salario_minimo_vigente: centsToFixed(smCents),
+    teto_inss_vigente: centsToFixed(tetoInssCents),
+    aliquota_das_inss_pct: centsToFixed(aliqDasPctCents),
+    inss_das_mensal: centsToFixed(inssDasMCents),
+    codigo_gps_complementacao: inssCfg.gps_codigo_complementacao,
+    aliquota_gps_complementacao_pct: aliqGpsStrPct,
+    gps_1910_mensal: centsToFixed(gps1910MCents),
+    inss_total_mensal_com_complementacao: centsToFixed(inssTotalMCents),
+    meses_a_complementar_gps_1910: mesesGps,
+    gps_1910_total_principal_estimado: centsToFixed(gpsTotalEstCents),
+    valor_beneficio_base_somente_mei: centsToFixed(smCents),
+    status_qualidade_segurado: statusQualidade,
+    possui_qualidade_segurado: possuiQualidade,
+    periodo_graca_max_meses: periodoGracaMax,
+    meses_restantes_periodo_graca: mesesRestantesGraca,
+    idade_minima_aposentadoria: idadeMin,
+    carencia_aposentadoria_idade_meses: carenciaApos,
+    anos_faltantes_idade_aposentadoria: anosFaltantes,
+    meses_faltantes_carencia_aposentadoria: mesesFaltantesApos,
+    salario_contribuicao_combinado: centsToFixed(salCombinadoCents),
+    excede_teto_inss_combinado: excedeTeto,
+    beneficios,
+    alertas,
+    prazos: [
+      {
+        descricao: "Vencimento mensal do DAS-MEI e prazo normal da GPS 1910 da competência",
+        prazo_quantidade: 20,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Resolução CGSN nº 140/2018, art. 40 e Lei nº 8.212/1991, art. 21 § 3º",
+      },
+      {
+        descricao: "Requerimento do Salário-Maternidade MEI (parto ou adoção)",
+        prazo_quantidade: 60,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Decreto nº 3.048/1999, art. 93 / prazo prescricional de 5 anos no Meu INSS",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Meu INSS (Extrato CNIS)",
+        acao:
+          "Baixar o Extrato de Contribuições (CNIS) e conferir se todas as competências do " +
+          "DAS-MEI aparecem com o indicador regular (sem marcação de pendência por atraso).",
+        documentos_sugeridos: ["Conta gov.br", "CNIS completo (Meu INSS)"],
+        url_oficial: "https://meu.inss.gov.br/",
+      },
+      {
+        ordem: 2,
+        canal: "Sistema SAL — Receita Federal (se for complementar GPS 1910)",
+        acao:
+          `Gerar guia no código ${inssCfg.gps_codigo_complementacao} (${aliqGpsStrPct}% sobre ` +
+          `${formatBrlFromCents(smCents)} = ${formatBrlFromCents(gps1910MCents)}/mês + SELIC se retroativo) apenas ` +
+          "após confirmar no simulador do Meu INSS se há regra de transição ou CTC vantajosa.",
+        documentos_sugeridos: [
+          "NIT/PIS e competências a complementar",
+          "Simulação de aposentadoria no Meu INSS",
+        ],
+        url_oficial: "https://sal.rfb.gov.br/",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "Lei nº 8.212/1991 & IN PRES/INSS nº 128/2022 (redação IN 212/2026)",
+        dispositivo: "Art. 21, §§ 2º e 3º (alíquota 5%/12% e complementação código 1910)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm",
+        resumo:
+          "Define o recolhimento simplificado do MEI sem tempo de contribuição e a " +
+          "complementação para 20% via código 1910 mantendo 1 salário mínimo.",
+      },
+      {
+        norma: "STF ADIs 2.110 e 2.111, IN PRES/INSS nº 188/2025 & Lei nº 15.222/2025",
+        dispositivo: "Dispensa da carência de 10 meses no salário-maternidade e prazo pós-alta",
+        url_oficial: "https://www.gov.br/inss/pt-br",
+        resumo:
+          "Exige 1 contribuição válida + qualidade de segurada para o salário-maternidade " +
+          "do MEI, observando acompanhamento do Tema 1.502/STF.",
+      },
+      {
+        norma: "EC nº 103/2019 & Portaria Interministerial MPS/MF nº 13/2026",
+        dispositivo: "Arts. 18-19 (62/65 anos e 180/240 meses) e teto INSS R$ 8.475,55",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc103.htm",
+        resumo: "Estabelece idades/carências da aposentadoria e piso/teto previdenciário 2026.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

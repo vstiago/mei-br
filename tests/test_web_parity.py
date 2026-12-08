@@ -20,6 +20,7 @@ from mei_br.engine import (
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
+    run_previdencia_mei,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -30,6 +31,7 @@ from mei_br.models import (
     IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
+    PrevidenciaMeiInput,
 )
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -405,6 +407,62 @@ PARITY_CASES: list[dict[str, Any]] = [
             "folha_empregados_mensal": "6000.00",
         },
     },
+    # Tool 9: Previdência do MEI & GPS 1910 (5 cases across 2026/2027/2028)
+    {
+        "tool": "previdencia-mei",
+        "date": "2026-10-25",
+        "input": {
+            "tipo_mei": "mei_geral",
+            "sexo": "feminino",
+            "idade_atual": 35,
+            "contribuicoes_em_dia_total": 1,
+            "meses_a_complementar_gps_1910": 12,
+        },
+    },
+    {
+        "tool": "previdencia-mei",
+        "date": "2026-10-25",
+        "input": {
+            "tipo_mei": "mei_caminhoneiro",
+            "sexo": "masculino",
+            "idade_atual": 45,
+            "filiado_antes_ec103_2019": False,
+            "contribuicoes_em_dia_total": 60,
+            "meses_a_complementar_gps_1910": 6,
+        },
+    },
+    {
+        "tool": "previdencia-mei",
+        "date": "2027-01-15",
+        "input": {
+            "contribuicoes_em_dia_total": 130,
+            "meses_sem_contribuir_recentes": 18,
+            "meses_das_atrasados_ou_perdoados_lc238": 8,
+            "meses_a_complementar_gps_1910": 0,
+        },
+    },
+    {
+        "tool": "previdencia-mei",
+        "date": "2027-01-15",
+        "input": {
+            "sexo": "feminino",
+            "idade_atual": 63,
+            "contribuicoes_em_dia_total": 190,
+            "meses_sem_contribuir_recentes": 30,
+            "possui_outra_contribuicao_inss": True,
+            "salario_contribuicao_externo_mensal": "7200.00",
+        },
+    },
+    {
+        "tool": "previdencia-mei",
+        "date": "2028-01-15",
+        "input": {
+            "tipo_mei": "mei_geral",
+            "contribuicoes_em_dia_total": 0,
+            "meses_sem_contribuir_recentes": 0,
+            "meses_a_complementar_gps_1910": 24,
+        },
+    },
 ]
 
 
@@ -444,6 +502,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_fator_r_me(FatorRInput.model_validate(inp), reference_date=ref).model_dump(
             mode="json"
         )
+    if tool == "previdencia-mei":
+        return run_previdencia_mei(
+            PrevidenciaMeiInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -452,7 +514,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 34
+    assert len(PARITY_CASES) >= 39
 
     node_script = """
 import fs from "node:fs";
@@ -466,6 +528,7 @@ import {
   evaluateComprasPublicasMei,
   evaluateIrpfMei,
   evaluateFatorRMe,
+  evaluatePrevidenciaMei,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -486,6 +549,7 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "irpf-mei") return evaluateIrpfMei(c.input, paramsPayload, c.date);
   if (c.tool === "fator-r") return evaluateFatorRMe(c.input, paramsPayload, c.date);
+  if (c.tool === "previdencia-mei") return evaluatePrevidenciaMei(c.input, paramsPayload, c.date);
   throw new Error("Unknown tool: " + c.tool);
 });
 process.stdout.write(JSON.stringify(outputs));

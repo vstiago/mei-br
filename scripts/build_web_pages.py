@@ -99,6 +99,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Anexo V vs. Anexo III com 11% INSS e isenção de IRRF da Lei 15.270/2025."
         ),
     ),
+    ToolPageSpec(
+        slug="previdencia-mei",
+        tool_id="previdencia-mei",
+        title="Previdência do MEI: Carências INSS, Maternidade & GPS 1910 — mei-br",
+        description=(
+            "Verifique qualidade de segurado, carência do salário-maternidade (1 contribuição), "
+            "aposentadoria por idade (EC 103), custo da GPS 1910 (15%/8%) e impacto da LC 238."
+        ),
+    ),
 )
 
 

@@ -7,6 +7,7 @@ import {
   evaluateIrpfMei,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
+  evaluatePrevidenciaMei,
   formatBrlFromCents,
   selectParams,
   toCents,
@@ -31,6 +32,7 @@ const TOOL_IDS = [
   "compras-publicas",
   "irpf-mei",
   "fator-r",
+  "previdencia-mei",
 ];
 
 const TOOL_TITLES = {
@@ -42,6 +44,7 @@ const TOOL_TITLES = {
   "compras-publicas": "6. Vender para o Governo (Contrata+Brasil & PNCP)",
   "irpf-mei": "7. MEI no IRPF (Lucro Isento vs. Tributável & Lei 15.270)",
   "fator-r": "8. Otimizador Fator R (28%) & Pró-Labore para ME",
+  "previdencia-mei": "9. Previdência do MEI, Carências & GPS 1910",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -180,16 +183,32 @@ function readToolInput(toolId) {
       custo_anual_contador_escrituracao: document.getElementById("irpf-custo-contab").value || "0",
     };
   }
-  const rbt12Raw = document.getElementById("fatorr-rbt12").value.trim();
-  const fs12Raw = document.getElementById("fatorr-fs12").value.trim();
-  const proLabBaseRaw = document.getElementById("fatorr-prolabore-base").value.trim();
+  if (toolId === "fator-r") {
+    const rbt12Raw = document.getElementById("fatorr-rbt12").value.trim();
+    const fs12Raw = document.getElementById("fatorr-fs12").value.trim();
+    const proLabBaseRaw = document.getElementById("fatorr-prolabore-base").value.trim();
+    return {
+      faturamento_mensal: document.getElementById("fatorr-fat").value || "15000",
+      rbt12_atual: rbt12Raw !== "" ? rbt12Raw : null,
+      folha_12m_atual: fs12Raw !== "" ? fs12Raw : null,
+      folha_empregados_mensal: document.getElementById("fatorr-emp").value || "0",
+      pro_labore_atual_mensal: proLabBaseRaw !== "" ? proLabBaseRaw : null,
+      dependentes_irpf: Number(document.getElementById("fatorr-deps").value || 0),
+    };
+  }
   return {
-    faturamento_mensal: document.getElementById("fatorr-fat").value || "15000",
-    rbt12_atual: rbt12Raw !== "" ? rbt12Raw : null,
-    folha_12m_atual: fs12Raw !== "" ? fs12Raw : null,
-    folha_empregados_mensal: document.getElementById("fatorr-emp").value || "0",
-    pro_labore_atual_mensal: proLabBaseRaw !== "" ? proLabBaseRaw : null,
-    dependentes_irpf: Number(document.getElementById("fatorr-deps").value || 0),
+    tipo_mei: document.getElementById("prev-tipo-mei").value,
+    sexo: document.getElementById("prev-sexo").value,
+    idade_atual: Number(document.getElementById("prev-idade").value || 35),
+    filiado_antes_ec103_2019: document.getElementById("prev-antes-2019").checked,
+    contribuicoes_em_dia_total: Number(document.getElementById("prev-contrib").value || 0),
+    meses_sem_contribuir_recentes: Number(document.getElementById("prev-sem-contrib").value || 0),
+    meses_das_atrasados_ou_perdoados_lc238: Number(
+      document.getElementById("prev-atrasados-lc238").value || 0,
+    ),
+    meses_a_complementar_gps_1910: Number(document.getElementById("prev-meses-gps").value || 0),
+    possui_outra_contribuicao_inss: document.getElementById("prev-outra-contrib").checked,
+    salario_contribuicao_externo_mensal: document.getElementById("prev-sal-ext").value || "0",
   };
 }
 
@@ -281,6 +300,17 @@ function applyToolState(toolId, refDate, formState) {
     setVal("fatorr-emp", formState.folha_empregados_mensal);
     setVal("fatorr-prolabore-base", formState.pro_labore_atual_mensal ?? "");
     setVal("fatorr-deps", formState.dependentes_irpf);
+  } else if (toolId === "previdencia-mei") {
+    setVal("prev-tipo-mei", formState.tipo_mei);
+    setVal("prev-sexo", formState.sexo);
+    setVal("prev-idade", formState.idade_atual);
+    setVal("prev-contrib", formState.contribuicoes_em_dia_total);
+    setVal("prev-sem-contrib", formState.meses_sem_contribuir_recentes);
+    setVal("prev-atrasados-lc238", formState.meses_das_atrasados_ou_perdoados_lc238);
+    setVal("prev-meses-gps", formState.meses_a_complementar_gps_1910);
+    setVal("prev-sal-ext", formState.salario_contribuicao_externo_mensal);
+    setChk("prev-antes-2019", formState.filiado_antes_ec103_2019);
+    setChk("prev-outra-contrib", formState.possui_outra_contribuicao_inss);
   }
   switchTool(toolId);
 }
@@ -649,6 +679,66 @@ function renderFatorRResults(res) {
   `;
 }
 
+function renderPrevidenciaMeiResults(res) {
+  const qsMap = {
+    ativo_em_dia: ["green", "Qualidade de segurado ATIVA (contribuições em dia)"],
+    periodo_de_graca: [
+      "amber",
+      `Em PERÍODO DE GRAÇA (restam ${res.meses_restantes_periodo_graca} de ${res.periodo_graca_max_meses} meses)`,
+    ],
+    perda_qualidade_segurado: [
+      "red",
+      "QUALIDADE DE SEGURADO PERDIDA (auxílios e pensão bloqueados até cumprir metade da carência em dia)",
+    ],
+    sem_contribuicoes_validas: ["red", "Sem contribuições válidas informadas"],
+  };
+  const [qsCls, qsText] = qsMap[res.status_qualidade_segurado] || ["blue", res.status_qualidade_segurado];
+
+  const statusBadgeMap = {
+    elegivel: '<span class="badge badge-green">Elegível</span>',
+    em_carencia: '<span class="badge badge-amber">Em carência</span>',
+    sem_qualidade_segurado: '<span class="badge badge-red">Sem qualidade</span>',
+    requer_idade_e_ou_carencia: '<span class="badge badge-blue">Idade/Carência</span>',
+    requer_complementacao_gps_1910: '<span class="badge badge-amber">Requer GPS 1910</span>',
+  };
+
+  const rowsHtml = (res.beneficios ?? [])
+    .map(
+      (b) => `
+      <tr>
+        <td><strong>${esc(b.nome)}</strong><div style="font-size:0.78rem;color:var(--ink-muted);margin-top:0.15rem;">${esc(b.observacao)}</div></td>
+        <td class="mono">${b.carencia_exigida_meses}m (faltam ${b.meses_faltantes_carencia}m)</td>
+        <td>${statusBadgeMap[b.status] || esc(b.status)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Previdência do MEI, Carências &amp; Complementação GPS ${esc(res.codigo_gps_complementacao)}</h2>
+    <div class="alert-box ${qsCls}"><strong>Qualidade de Segurado:</strong> ${esc(qsText)}.</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">INSS no DAS (${esc(res.aliquota_das_inss_pct)}%)</span><span class="metric-val">${money(res.inss_das_mensal)}</span></div>
+      <div class="metric-box"><span class="metric-label">GPS ${esc(res.codigo_gps_complementacao)} (+${esc(res.aliquota_gps_complementacao_pct)}%)</span><span class="metric-val">${money(res.gps_1910_mensal)}/mês</span></div>
+      <div class="metric-box"><span class="metric-label">Total mensal (20% SM)</span><span class="metric-val">${money(res.inss_total_mensal_com_complementacao)}</span></div>
+      <div class="metric-box"><span class="metric-label">GPS acumulada (${res.meses_a_complementar_gps_1910}m)</span><span class="metric-val">${money(res.gps_1910_total_principal_estimado)}</span></div>
+      <div class="metric-box"><span class="metric-label">Base benefício MEI</span><span class="metric-val">${money(res.valor_beneficio_base_somente_mei)}</span></div>
+      <div class="metric-box"><span class="metric-label">Aposentadoria por idade</span><span class="metric-val">${res.idade_minima_aposentadoria}a / ${res.carencia_aposentadoria_idade_meses}m</span></div>
+    </div>
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Matriz de Benefícios &amp; Carências INSS</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Benefício</th>
+          <th>Carência / Faltante</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -754,6 +844,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "fator-r") {
     LAST_RESULT = evaluateFatorRMe(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderFatorRResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "previdencia-mei") {
+    LAST_RESULT = evaluatePrevidenciaMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderPrevidenciaMeiResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -884,6 +977,11 @@ function wireEvents() {
       "fator-r",
       "2027-01-15",
       { faturamento_mensal: "15000", rbt12_atual: null, folha_12m_atual: null, folha_empregados_mensal: "0", pro_labore_atual_mensal: null, dependentes_irpf: 0 },
+    ],
+    "inss-mei-gps-1910": [
+      "previdencia-mei",
+      "2026-10-25",
+      { tipo_mei: "mei_geral", sexo: "feminino", idade_atual: 35, filiado_antes_ec103_2019: true, contribuicoes_em_dia_total: 24, meses_sem_contribuir_recentes: 0, meses_das_atrasados_ou_perdoados_lc238: 0, meses_a_complementar_gps_1910: 12, possui_outra_contribuicao_inss: false, salario_contribuicao_externo_mensal: "0" },
     ],
   };
 

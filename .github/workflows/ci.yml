@@ -42,7 +42,7 @@ jobs:
       - name: Verify versions and MCP server.json sync
         run: uv run python scripts/check_versions.py
 
-      - name: Verify sitemap.xml matches 6 calculators
+      - name: Verify sitemap.xml matches all calculators
         run: uv run python scripts/build_web_pages.py --check-sitemap
 
       - name: Mypy strict type check

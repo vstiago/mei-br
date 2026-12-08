@@ -34,6 +34,10 @@ def test_load_params_by_reference_date() -> None:
     assert p26.irpf.limite_obrigatoriedade_tributaveis == Decimal("35584.00")
     assert p26.inss.teto_mensal == Decimal("8475.55")
     assert p26.inss.gps_codigo_complementacao == "1910"
+    assert p26.inss.carencia_salario_maternidade_meses == 1
+    assert p26.inss.carencia_auxilio_reclusao_meses == 24
+    assert p26.inss.carencia_aposentadoria_idade_homem_pos_ec103_meses == 240
+    assert p26.inss.teto_baixa_renda_auxilio_reclusao == Decimal("1980.38")
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
@@ -46,12 +50,14 @@ def test_load_params_by_reference_date() -> None:
     assert p27.compras_publicas.cgsn_196_segregacao_pgdas_vigente is True
     assert len(p27.irpf.faixas_anuais) == 5
     assert p27.inss.complementacao_aliquota_geral == Decimal("0.15")
+    assert p27.inss.carencia_salario_maternidade_meses == 1
 
     p28 = load_params(date(2028, 2, 1))
     assert p28.meta.version == "2028-01"
     assert p28.mei.limite_anual_geral == Decimal("140000.00")
     assert p28.mei.max_empregados == 2
     assert p28.inss.complementacao_aliquota_caminhoneiro == Decimal("0.08")
+    assert p28.inss.carencia_salario_maternidade_meses == 1
 
 
 def test_anexo_xi_catalog_exact_official_counts() -> None:

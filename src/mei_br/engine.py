@@ -21,6 +21,8 @@ from mei_br.models import (
     PerdaoDividasResult,
     PrecoNfseInput,
     PrecoNfseResult,
+    PrevidenciaMeiInput,
+    PrevidenciaMeiResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
@@ -31,6 +33,7 @@ from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
+from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
 
 
 def run_cnae_mei(
@@ -106,6 +109,15 @@ def run_fator_r_me(
     return evaluate_fator_r_me(inp, params)
 
 
+def run_previdencia_mei(
+    inp: PrevidenciaMeiInput,
+    reference_date: date | None = None,
+) -> PrevidenciaMeiResult:
+    """Avalia carências, qualidade de segurado e complementação GPS 1910 do MEI."""
+    params = load_params(reference_date)
+    return evaluate_previdencia_mei(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -115,4 +127,5 @@ __all__ = [
     "run_irpf_mei",
     "run_perdao_dividas_mei",
     "run_preco_nfse_mei",
+    "run_previdencia_mei",
 ]
