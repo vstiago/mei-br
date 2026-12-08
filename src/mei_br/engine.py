@@ -13,6 +13,8 @@ from mei_br.models import (
     DesenquadramentoResult,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
+    IrpfMeiInput,
+    IrpfMeiResult,
     PerdaoDividasInput,
     PerdaoDividasResult,
     PrecoNfseInput,
@@ -23,6 +25,7 @@ from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
+from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 
@@ -82,11 +85,21 @@ def run_compras_publicas_mei(
     return evaluate_compras_publicas_mei(inp, params)
 
 
+def run_irpf_mei(
+    inp: IrpfMeiInput,
+    reference_date: date | None = None,
+) -> IrpfMeiResult:
+    """Apura lucro isento vs. tributável do MEI e impacto da Lei 15.270/2025 no IRPF."""
+    params = load_params(reference_date)
+    return evaluate_irpf_mei(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
     "run_desenquadramento_mei",
     "run_funcionario_mei",
+    "run_irpf_mei",
     "run_perdao_dividas_mei",
     "run_preco_nfse_mei",
 ]

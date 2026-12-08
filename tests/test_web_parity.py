@@ -1,4 +1,4 @@
-"""Testes de paridade exata (Python Decimal <-> Node.js BigInt) nas 6 ferramentas."""
+"""Testes de paridade exata (Python Decimal <-> Node.js BigInt) nas ferramentas do hub."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from mei_br.engine import (
     run_compras_publicas_mei,
     run_desenquadramento_mei,
     run_funcionario_mei,
+    run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
 )
@@ -24,6 +25,7 @@ from mei_br.models import (
     ComprasPublicasInput,
     DesenquadramentoInput,
     FuncionarioMeiInput,
+    IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
 )
@@ -304,6 +306,59 @@ PARITY_CASES: list[dict[str, Any]] = [
             "meses_atividade_no_ano": 10,
         },
     },
+    # Tool 7: MEI no IRPF (5 cases across presumption rates, transition & bookkeeping)
+    {
+        "tool": "irpf-mei",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos",
+            "receita_bruta_anual": "80000.00",
+            "despesas_comprovadas_anuais": "10000.00",
+        },
+    },
+    {
+        "tool": "irpf-mei",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos",
+            "receita_bruta_anual": "100000.00",
+            "despesas_comprovadas_anuais": "10000.00",
+            "outros_rendimentos_tributaveis_anuais": "15000.00",
+            "custo_anual_contador_escrituracao": "2400.00",
+        },
+    },
+    {
+        "tool": "irpf-mei",
+        "date": "2026-10-25",
+        "input": {
+            "atividade": "transporte_passageiros",
+            "receita_bruta_anual": "100000.00",
+            "despesas_comprovadas_anuais": "10000.00",
+            "contribuicao_previdenciaria_anual": "12000.00",
+            "dependentes": 2,
+            "outras_deducoes_legais_anuais": "6000.00",
+        },
+    },
+    {
+        "tool": "irpf-mei",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "comercio_industria_carga",
+            "receita_bruta_anual": "250000.00",
+            "despesas_comprovadas_anuais": "40000.00",
+            "possui_escrituracao_contabil": True,
+        },
+    },
+    {
+        "tool": "irpf-mei",
+        "date": "2028-01-15",
+        "input": {
+            "atividade": "comercio_industria_carga",
+            "receita_bruta_anual": "120000.00",
+            "despesas_comprovadas_anuais": "150000.00",
+            "outros_rendimentos_tributaveis_anuais": "92000.00",
+        },
+    },
 ]
 
 
@@ -335,6 +390,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_compras_publicas_mei(
             ComprasPublicasInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "irpf-mei":
+        return run_irpf_mei(IrpfMeiInput.model_validate(inp), reference_date=ref).model_dump(
+            mode="json"
+        )
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -343,7 +402,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 24
+    assert len(PARITY_CASES) >= 29
 
     node_script = """
 import fs from "node:fs";
@@ -355,6 +414,7 @@ import {
   evaluateFuncionarioMei,
   evaluatePrecoNfseMei,
   evaluateComprasPublicasMei,
+  evaluateIrpfMei,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -373,6 +433,7 @@ const outputs = cases.map((c) => {
   if (c.tool === "compras-publicas") {
     return evaluateComprasPublicasMei(c.input, paramsPayload, c.date);
   }
+  if (c.tool === "irpf-mei") return evaluateIrpfMei(c.input, paramsPayload, c.date);
   throw new Error("Unknown tool: " + c.tool);
 });
 process.stdout.write(JSON.stringify(outputs));

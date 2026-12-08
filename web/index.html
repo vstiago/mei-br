@@ -71,6 +71,7 @@
         <button type="button" class="btn btn-sm" data-preset="dois-empregados-2027">2 Empregados (2027)</button>
         <button type="button" class="btn btn-sm" data-preset="venda-pf-2027">Venda PF 2027 (CGSN 195)</button>
         <button type="button" class="btn btn-sm" data-preset="edital-30k-2027">Edital R$ 30 mil (2027)</button>
+        <button type="button" class="btn btn-sm" data-preset="mei-irpf-80k">MEI no IRPF (R$ 80 mil)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -103,6 +104,11 @@
           <span class="hub-tab-num">06 • PNCP / MGI</span>
           <span class="hub-tab-title">Vender para o Governo</span>
           <span class="hub-tab-sub">Contrata+Brasil &amp; art. 48 I/IV</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-irpf-mei" data-tool="irpf-mei" aria-selected="false">
+          <span class="hub-tab-num">07 • CPF &amp; IRPF</span>
+          <span class="hub-tab-title">MEI no IRPF</span>
+          <span class="hub-tab-sub">Lucro isento &amp; Lei 15.270</span>
         </button>
       </nav>
 
@@ -419,6 +425,54 @@
               <label class="check-row">
                 <input id="gov-divisivel" type="checkbox" />
                 <span>Licitação de aquisição de bens divisíveis (cota reservada 25%)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- FORM 7: MEI NO IRPF -->
+          <div id="form-panel-irpf-mei" class="tool-form" hidden>
+            <h2 class="card-title">7. MEI no IRPF (Lucro Isento vs. Tributável)</h2>
+            <p class="card-desc">Separa lucro isento (8%/16%/32%), obrigatoriedade DIRPF, isenção de R$ 5 mil/mês (Lei 15.270/2025) e ponto de equilíbrio da contabilidade formal.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="irpf-atividade">Atividade principal do MEI</label>
+                <select id="irpf-atividade">
+                  <option value="servicos" selected>Serviços em geral (32% isento)</option>
+                  <option value="transporte_passageiros">Transporte de passageiros (16% isento)</option>
+                  <option value="comercio_industria_carga">Comércio, indústria ou transporte de cargas (8% isento)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="irpf-receita">Receita bruta anual do MEI (R$)</label>
+                <input id="irpf-receita" type="number" step="0.01" min="0" value="80000" />
+              </div>
+              <div class="field">
+                <label for="irpf-despesas">Despesas comprovadas anuais do MEI (R$)</label>
+                <input id="irpf-despesas" type="number" step="0.01" min="0" value="10000" />
+              </div>
+              <div class="field">
+                <label for="irpf-outros-trib">Outros rendimentos tributáveis no CPF (CLT, aluguel etc.) (R$)</label>
+                <input id="irpf-outros-trib" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="irpf-inss">INSS oficial dedutível pago no ano (CLT/GPS) (R$)</label>
+                <input id="irpf-inss" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="irpf-deps">Dependentes legais no IRPF</label>
+                <input id="irpf-deps" type="number" min="0" max="20" value="0" />
+              </div>
+              <div class="field">
+                <label for="irpf-outras-ded">Outras deduções legais (saúde/educação) (R$)</label>
+                <input id="irpf-outras-ded" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="irpf-custo-contab">Custo anual de contador p/ escrituração (R$)</label>
+                <input id="irpf-custo-contab" type="number" step="0.01" min="0" value="2400" />
+              </div>
+              <label class="check-row">
+                <input id="irpf-escrituracao" type="checkbox" />
+                <span>Possui escrituração contábil formal assinada por contador (isenta 100% do lucro)</span>
               </label>
             </div>
           </div>

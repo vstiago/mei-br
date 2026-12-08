@@ -7,6 +7,7 @@ import {
   evaluateComprasPublicasMei,
   evaluateDesenquadramentoMei,
   evaluateFuncionarioMei,
+  evaluateIrpfMei,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
 } from "./engine.js";
@@ -143,6 +144,30 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateComprasPublicasMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_irpf_mei",
+      description: "Calcula lucro isento (8%/16%/32%) vs. tributável do MEI no CPF, obrigatoriedade DIRPF e redução Lei 15.270/2025.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          atividade: { type: "string" },
+          receita_bruta_anual: { type: "number" },
+          despesas_comprovadas_anuais: { type: "number" },
+          possui_escrituracao_contabil: { type: "boolean" },
+          outros_rendimentos_tributaveis_anuais: { type: "number" },
+          contribuicao_previdenciaria_anual: { type: "number" },
+          dependentes: { type: "integer" },
+          outras_deducoes_legais_anuais: { type: "number" },
+          custo_anual_contador_escrituracao: { type: "number" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateIrpfMei(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

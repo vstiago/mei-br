@@ -32,6 +32,7 @@ def test_cli_commands_and_json_output() -> None:
         "funcionario_mei",
         "preco_nfse",
         "compras_publicas",
+        "irpf_mei",
     }
 
     for args in (
@@ -41,6 +42,7 @@ def test_cli_commands_and_json_output() -> None:
         ["funcionario", "--qtd", "2", "--salario", "1744", "--date", "2027-01-15", "--json"],
         ["preco-nfse", "--cliente", "pessoa_fisica", "--date", "2027-01-15", "--json"],
         ["compras-publicas", "--valor", "30000", "--objeto", "servicos_art_18b", "--json"],
+        ["irpf", "--receita", "80000", "--despesas", "10000", "--date", "2027-01-15", "--json"],
     ):
         res = runner.invoke(cli_main, args)
         assert res.exit_code == 0, res.output
@@ -77,6 +79,20 @@ def test_mcp_server_v2_tools_and_resources() -> None:
         )
         assert res2 is not None
 
+        res3 = await server.call_tool(
+            "simular_irpf_mei",
+            {
+                "entrada": {
+                    "atividade": "servicos",
+                    "receita_bruta_anual": "100000.00",
+                    "despesas_comprovadas_anuais": "10000.00",
+                    "outros_rendimentos_tributaveis_anuais": "15000.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res3 is not None
+
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
         assert "110000.00" in text
@@ -95,6 +111,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         r_openapi = client.get("/openapi.json")
         assert r_openapi.status_code == 200
         assert "/api/v1/cnae" in r_openapi.json()["paths"]
+        assert "/api/v1/irpf-mei" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -116,6 +133,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                 {"custo_direto_unitario": "50.00", "volume_mensal_estimado": 30},
             ),
             ("/api/v1/compras-publicas", {"valor_estimado_item_ou_contrato": "28000.00"}),
+            ("/api/v1/irpf-mei", {"receita_bruta_anual": "80000.00"}),
         ]
         for path, body in endpoints_and_payloads:
             resp = client.post(f"{path}?data_referencia=2027-01-15", json=body)

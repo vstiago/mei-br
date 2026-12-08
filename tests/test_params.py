@@ -28,6 +28,12 @@ def test_load_params_by_reference_date() -> None:
     assert p26.mei.max_empregados == 1
     assert p26.nf_regras.obriga_nf_pf is False
     assert p26.compras_publicas.limite_exclusivo_mei_art48_iv == Decimal("0.00")
+    assert p26.irpf.presuncao_servicos == Decimal("0.32")
+    assert p26.irpf.reducao_mensal_isencao_limite == Decimal("5000.00")
+    assert p26.irpf.reducao_anual_transicao_limite == Decimal("88200.00")
+    assert p26.irpf.limite_obrigatoriedade_tributaveis == Decimal("35584.00")
+    assert p26.inss.teto_mensal == Decimal("8475.55")
+    assert p26.inss.gps_codigo_complementacao == "1910"
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
@@ -38,11 +44,14 @@ def test_load_params_by_reference_date() -> None:
     assert p27.compras_publicas.limite_exclusivo_me_epp_art48_i == Decimal("130984.20")
     assert p27.compras_publicas.limite_exclusivo_mei_art48_iv == Decimal("32746.05")
     assert p27.compras_publicas.cgsn_196_segregacao_pgdas_vigente is True
+    assert len(p27.irpf.faixas_anuais) == 5
+    assert p27.inss.complementacao_aliquota_geral == Decimal("0.15")
 
     p28 = load_params(date(2028, 2, 1))
     assert p28.meta.version == "2028-01"
     assert p28.mei.limite_anual_geral == Decimal("140000.00")
     assert p28.mei.max_empregados == 2
+    assert p28.inss.complementacao_aliquota_caminhoneiro == Decimal("0.08")
 
 
 def test_anexo_xi_catalog_exact_official_counts() -> None:

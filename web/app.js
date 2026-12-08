@@ -3,6 +3,7 @@ import {
   evaluateComprasPublicasMei,
   evaluateDesenquadramentoMei,
   evaluateFuncionarioMei,
+  evaluateIrpfMei,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   formatBrlFromCents,
@@ -27,6 +28,7 @@ const TOOL_IDS = [
   "funcionario",
   "preco-nfse",
   "compras-publicas",
+  "irpf-mei",
 ];
 
 const TOOL_TITLES = {
@@ -36,6 +38,7 @@ const TOOL_TITLES = {
   funcionario: "4. Custo Real de 1 ou 2 Funcionários (Art. 18-C)",
   "preco-nfse": "5. Formação de Preço, NFS-e (CGSN 195/196) & MAED",
   "compras-publicas": "6. Vender para o Governo (Contrata+Brasil & PNCP)",
+  "irpf-mei": "7. MEI no IRPF (Lucro Isento vs. Tributável & Lei 15.270)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -148,15 +151,29 @@ function readToolInput(toolId) {
       cliente_pj_regime_regular_ibs_cbs: document.getElementById("preco-ibs-cbs").checked,
     };
   }
+  if (toolId === "compras-publicas") {
+    return {
+      porte_empresa: document.getElementById("gov-porte").value,
+      objeto: document.getElementById("gov-objeto").value,
+      modalidade: document.getElementById("gov-modalidade").value,
+      valor_estimado_item_ou_contrato: document.getElementById("gov-valor").value || "1",
+      faturamento_acumulado_ano: document.getElementById("gov-acumulado").value || "0",
+      meses_atividade_no_ano: Number(document.getElementById("gov-meses").value || 12),
+      custo_execucao_estimado: document.getElementById("gov-custo").value || "0",
+      objeto_divisivel_bens: document.getElementById("gov-divisivel").checked,
+    };
+  }
   return {
-    porte_empresa: document.getElementById("gov-porte").value,
-    objeto: document.getElementById("gov-objeto").value,
-    modalidade: document.getElementById("gov-modalidade").value,
-    valor_estimado_item_ou_contrato: document.getElementById("gov-valor").value || "1",
-    faturamento_acumulado_ano: document.getElementById("gov-acumulado").value || "0",
-    meses_atividade_no_ano: Number(document.getElementById("gov-meses").value || 12),
-    custo_execucao_estimado: document.getElementById("gov-custo").value || "0",
-    objeto_divisivel_bens: document.getElementById("gov-divisivel").checked,
+    atividade: document.getElementById("irpf-atividade").value,
+    receita_bruta_anual: document.getElementById("irpf-receita").value || "0",
+    despesas_comprovadas_anuais: document.getElementById("irpf-despesas").value || "0",
+    possui_escrituracao_contabil: document.getElementById("irpf-escrituracao").checked,
+    outros_rendimentos_tributaveis_anuais:
+      document.getElementById("irpf-outros-trib").value || "0",
+    contribuicao_previdenciaria_anual: document.getElementById("irpf-inss").value || "0",
+    dependentes: Number(document.getElementById("irpf-deps").value || 0),
+    outras_deducoes_legais_anuais: document.getElementById("irpf-outras-ded").value || "0",
+    custo_anual_contador_escrituracao: document.getElementById("irpf-custo-contab").value || "0",
   };
 }
 
@@ -231,6 +248,16 @@ function applyToolState(toolId, refDate, formState) {
     setVal("gov-meses", formState.meses_atividade_no_ano);
     setVal("gov-custo", formState.custo_execucao_estimado);
     setChk("gov-divisivel", formState.objeto_divisivel_bens);
+  } else if (toolId === "irpf-mei") {
+    setVal("irpf-atividade", formState.atividade);
+    setVal("irpf-receita", formState.receita_bruta_anual);
+    setVal("irpf-despesas", formState.despesas_comprovadas_anuais);
+    setVal("irpf-outros-trib", formState.outros_rendimentos_tributaveis_anuais);
+    setVal("irpf-inss", formState.contribuicao_previdenciaria_anual);
+    setVal("irpf-deps", formState.dependentes);
+    setVal("irpf-outras-ded", formState.outras_deducoes_legais_anuais);
+    setVal("irpf-custo-contab", formState.custo_anual_contador_escrituracao);
+    setChk("irpf-escrituracao", formState.possui_escrituracao_contabil);
   }
   switchTool(toolId);
 }
@@ -527,6 +554,36 @@ function renderComprasPublicasResults(res) {
   `;
 }
 
+function renderIrpfMeiResults(res) {
+  const obrigBanner = res.obrigado_declarar_irpf
+    ? `<div class="alert-box amber"><strong>DIRPF obrigatória no CPF:</strong> ${res.motivos_obrigatoriedade.map(esc).join(" ")}</div>`
+    : `<div class="alert-box green"><strong>Dispensado da DIRPF pelos limites de renda anuais</strong> (mantenha apenas a entrega obrigatória da DASN-SIMEI do CNPJ até 31/05).</div>`;
+
+  return `
+    <h2 class="card-title">MEI no IRPF (Lucro Isento vs. Tributável)</h2>
+    ${obrigBanner}
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Lucro líquido MEI</span><span class="metric-val">${money(res.lucro_liquido_mei)}</span></div>
+      <div class="metric-box"><span class="metric-label">Parcela isenta (${esc(res.percentual_presuncao_isenta_pct)}%)</span><span class="metric-val">${money(res.parcela_isenta_mei)}</span></div>
+      <div class="metric-box"><span class="metric-label">Parcela tributável MEI</span><span class="metric-val">${money(res.parcela_tributavel_mei)}</span></div>
+      <div class="metric-box"><span class="metric-label">Redução Lei 15.270</span><span class="metric-val">${money(res.reducao_lei_15270)}</span></div>
+      <div class="metric-box"><span class="metric-label">IRPF anual devido</span><span class="metric-val">${money(res.irpf_anual_devido)}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia c/ contabilidade</span><span class="metric-val">${money(res.economia_escrituracao_contabil)}</span></div>
+    </div>
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Detalhamento do Ajuste Anual &amp; Contabilidade</h3>
+    <table class="data-table">
+      <tbody>
+        <tr><td>Total de rendimentos tributáveis no CPF</td><td class="mono">${money(res.total_rendimentos_tributaveis)}</td></tr>
+        <tr><td>Melhor modelo de declaração / dedução</td><td>${esc(res.melhor_modelo_declaracao)} (${money(res.deducao_aplicada)})</td></tr>
+        <tr><td>Base de cálculo IRPF → Imposto tabela</td><td class="mono">${money(res.base_calculo_irpf)} → ${money(res.imposto_tabela_progressiva)}</td></tr>
+        <tr><td>IRPF sem contabilidade formal vs. com escrituração</td><td class="mono">${money(res.irpf_sem_escrituracao_contabil)} vs. ${money(res.irpf_com_escrituracao_contabil)}</td></tr>
+        <tr><td>Alíquota efetiva IRPF / Escrituração compensa?</td><td class="mono">${esc(res.aliquota_efetiva_irpf_pct)}% | ${res.escrituracao_contabil_compensa ? "Sim (compensa)" : "Não / Indiferente"}</td></tr>
+      </tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -626,6 +683,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "compras-publicas") {
     LAST_RESULT = evaluateComprasPublicasMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderComprasPublicasResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "irpf-mei") {
+    LAST_RESULT = evaluateIrpfMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderIrpfMeiResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -746,6 +806,11 @@ function wireEvents() {
       "compras-publicas",
       "2027-01-15",
       { porte_empresa: "mei", objeto: "servicos_art_18b", modalidade: "dispensa_eletronica", valor_estimado_item_ou_contrato: "30000", faturamento_acumulado_ano: "50000", custo_execucao_estimado: "18000" },
+    ],
+    "mei-irpf-80k": [
+      "irpf-mei",
+      "2027-01-15",
+      { atividade: "servicos", receita_bruta_anual: "80000", despesas_comprovadas_anuais: "10000", possui_escrituracao_contabil: false, outros_rendimentos_tributaveis_anuais: "0", contribuicao_previdenciaria_anual: "0", dependentes: 0, outras_deducoes_legais_anuais: "0", custo_anual_contador_escrituracao: "2400" },
     ],
   };
 

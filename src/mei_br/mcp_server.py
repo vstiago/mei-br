@@ -18,6 +18,7 @@ from mei_br.engine import (
     run_compras_publicas_mei,
     run_desenquadramento_mei,
     run_funcionario_mei,
+    run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
 )
@@ -26,6 +27,7 @@ from mei_br.models import (
     ComprasPublicasInput,
     DesenquadramentoInput,
     FuncionarioMeiInput,
+    IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
 )
@@ -47,6 +49,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "calcular_funcionario_mei",
     "simular_preco_e_nf_mei",
     "avaliar_venda_governo_mei",
+    "simular_irpf_mei",
 )
 
 _INSTRUCTIONS = (
@@ -177,6 +180,21 @@ def create_mcp_server() -> MCPServer:
             return run_compras_publicas_mei(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Lucro Isento vs. Tributável do MEI no IRPF (Lei 15.270)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_irpf_mei(
+        entrada: IrpfMeiInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula isenção 8%/16%/32%, obrigatoriedade, IRPF Lei 15.270 e ponto contábil."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_irpf_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

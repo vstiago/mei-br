@@ -1498,3 +1498,309 @@ export function evaluateComprasPublicasMei(input, paramsPayload, referenceDate =
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 7: MEI no IRPF (Lucro Isento vs. Tributável + Lei 15.270/2025)
+// ---------------------------------------------------------------------------
+export function computeAnnualIrpfCents(
+  totalTributavelCents,
+  inssDedutivelCents,
+  dependentes,
+  outrasDeducoesCents,
+  irpfCfg,
+) {
+  const tribCents = totalTributavelCents > 0n ? totalTributavelCents : 0n;
+  if (tribCents <= 0n) {
+    return {
+      modelo: "simplificado",
+      deducaoAplicadaCents: 0n,
+      baseCalculoCents: 0n,
+      impostoTabelaCents: 0n,
+      reducao15270Cents: 0n,
+      impostoDevidoCents: 0n,
+    };
+  }
+
+  const depUnitCents = toCents(irpfCfg.deducao_anual_dependente);
+  const deducaoDepsCents = BigInt(dependentes) * depUnitCents;
+  const deducaoLegalCents = inssDedutivelCents + deducaoDepsCents + outrasDeducoesCents;
+
+  const simpPctCents = mulScaledHalfUp(tribCents, irpfCfg.desconto_simplificado_anual_pct);
+  const simpMaxCents = toCents(irpfCfg.desconto_simplificado_anual_max);
+  const deducaoSimpCents = simpPctCents < simpMaxCents ? simpPctCents : simpMaxCents;
+
+  let modelo = "simplificado";
+  let deducaoAplicadaCents = deducaoSimpCents;
+  if (deducaoSimpCents < deducaoLegalCents) {
+    modelo = "completo";
+    deducaoAplicadaCents = deducaoLegalCents;
+  }
+
+  const baseCents = tribCents > deducaoAplicadaCents ? tribCents - deducaoAplicadaCents : 0n;
+
+  const faixas = irpfCfg.faixas_anuais;
+  let selectedFaixa = faixas[faixas.length - 1];
+  for (const faixa of faixas) {
+    if (baseCents <= toCents(faixa.limite)) {
+      selectedFaixa = faixa;
+      break;
+    }
+  }
+
+  const brutoTabelaCents =
+    mulScaledHalfUp(baseCents, selectedFaixa.aliquota) - toCents(selectedFaixa.deducao);
+  const impostoTabelaCents = brutoTabelaCents > 0n ? brutoTabelaCents : 0n;
+
+  const limIsencaoCents = toCents(irpfCfg.reducao_anual_isencao_limite);
+  const limIsencaoMaxCents = toCents(irpfCfg.reducao_anual_isencao_max);
+  const limTransCents = toCents(irpfCfg.reducao_anual_transicao_limite);
+  const constTransCents = toCents(irpfCfg.reducao_anual_transicao_constante);
+
+  let reducaoCents = 0n;
+  if (tribCents <= limIsencaoCents) {
+    reducaoCents = impostoTabelaCents < limIsencaoMaxCents ? impostoTabelaCents : limIsencaoMaxCents;
+  } else if (tribCents <= limTransCents) {
+    const fatorRedCents =
+      constTransCents - mulScaledHalfUp(tribCents, irpfCfg.reducao_anual_transicao_fator);
+    if (fatorRedCents > 0n) {
+      reducaoCents = fatorRedCents < impostoTabelaCents ? fatorRedCents : impostoTabelaCents;
+    }
+  }
+
+  const impostoDevidoCents =
+    impostoTabelaCents > reducaoCents ? impostoTabelaCents - reducaoCents : 0n;
+
+  return {
+    modelo,
+    deducaoAplicadaCents,
+    baseCalculoCents: baseCents,
+    impostoTabelaCents,
+    reducao15270Cents: reducaoCents,
+    impostoDevidoCents,
+  };
+}
+
+export function evaluateIrpfMei(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const irpfCfg = params.irpf;
+
+  const atividade = rawInput?.atividade ?? "servicos";
+  const receitaCents = toCents(rawInput?.receita_bruta_anual ?? "80000.00");
+  const despesasCents = toCents(rawInput?.despesas_comprovadas_anuais ?? "10000.00");
+  const possuiEscrituracao = Boolean(rawInput?.possui_escrituracao_contabil ?? false);
+  const outrosTribCents = toCents(rawInput?.outros_rendimentos_tributaveis_anuais ?? "0.00");
+  const inssDedutivelCents = toCents(rawInput?.contribuicao_previdenciaria_anual ?? "0.00");
+  const dependentes = clampInt(rawInput?.dependentes, 0, 0, 20);
+  const outrasDeducoesCents = toCents(rawInput?.outras_deducoes_legais_anuais ?? "0.00");
+  const custoContadorCents = toCents(rawInput?.custo_anual_contador_escrituracao ?? "2400.00");
+
+  const lucroLiquidoCents = receitaCents > despesasCents ? receitaCents - despesasCents : 0n;
+  let pctRaw = irpfCfg.presuncao_servicos;
+  if (atividade === "comercio_industria_carga") {
+    pctRaw = irpfCfg.presuncao_comercio_industria_carga;
+  } else if (atividade === "transporte_passageiros") {
+    pctRaw = irpfCfg.presuncao_transporte_passageiros;
+  }
+
+  const pctDisplayCents = mulScaledHalfUp(10000n, pctRaw);
+  const tetoPresuncaoCents = mulScaledHalfUp(receitaCents, pctRaw);
+
+  const isentoSemEscritCents =
+    lucroLiquidoCents < tetoPresuncaoCents ? lucroLiquidoCents : tetoPresuncaoCents;
+  const tributavelSemEscritCents = lucroLiquidoCents - isentoSemEscritCents;
+
+  const parcelaIsentaCents = possuiEscrituracao ? lucroLiquidoCents : isentoSemEscritCents;
+  const parcelaTributavelCents = possuiEscrituracao ? 0n : tributavelSemEscritCents;
+
+  const totalTributavelCents = outrosTribCents + parcelaTributavelCents;
+  const totalTribSemEscritCents = outrosTribCents + tributavelSemEscritCents;
+
+  const atual = computeAnnualIrpfCents(
+    totalTributavelCents,
+    inssDedutivelCents,
+    dependentes,
+    outrasDeducoesCents,
+    irpfCfg,
+  );
+  const semEscrit = computeAnnualIrpfCents(
+    totalTribSemEscritCents,
+    inssDedutivelCents,
+    dependentes,
+    outrasDeducoesCents,
+    irpfCfg,
+  );
+  const comEscrit = computeAnnualIrpfCents(
+    outrosTribCents,
+    inssDedutivelCents,
+    dependentes,
+    outrasDeducoesCents,
+    irpfCfg,
+  );
+
+  const economiaEscritCents =
+    semEscrit.impostoDevidoCents > comEscrit.impostoDevidoCents
+      ? semEscrit.impostoDevidoCents - comEscrit.impostoDevidoCents
+      : 0n;
+  const escritCompensa = economiaEscritCents > custoContadorCents;
+
+  const aliquotaEfetivaCents =
+    totalTributavelCents > 0n
+      ? divHalfUpBigInt(atual.impostoDevidoCents * 10000n, totalTributavelCents)
+      : 0n;
+
+  const limObrTribCents = toCents(irpfCfg.limite_obrigatoriedade_tributaveis);
+  const limObrIsentosCents = toCents(irpfCfg.limite_obrigatoriedade_isentos);
+
+  const motivos = [];
+  if (totalTributavelCents > limObrTribCents) {
+    motivos.push(
+      `Rendimentos tributáveis totais (${formatBrlFromCents(totalTributavelCents)}) superam o ` +
+        `limite anual de obrigatoriedade (${formatBrlFromCents(limObrTribCents)}).`,
+    );
+  }
+  if (parcelaIsentaCents > limObrIsentosCents) {
+    motivos.push(
+      `Rendimentos isentos apurados (${formatBrlFromCents(parcelaIsentaCents)}) superam o teto de ` +
+        `dispensa (${formatBrlFromCents(limObrIsentosCents)}) — comum no MEI Caminhoneiro.`,
+    );
+  }
+  const obrigado = motivos.length > 0;
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisória (${params.meta.version}): faixas do IRPF e limites de ` +
+        "obrigatoriedade refletem a Lei nº 15.270/2025 e a IN RFB nº 2.312/2026 até " +
+        "eventual atualização anual.",
+    );
+  }
+  if (despesasCents > receitaCents) {
+    alertas.push(
+      "Despesas comprovadas excedem a receita bruta informada: lucro líquido do MEI foi " +
+        "considerado zerado (R$ 0,00) para distribuição ao CPF.",
+    );
+  }
+  if (obrigado && atual.impostoDevidoCents === 0n) {
+    alertas.push(
+      "ISENTO DE PAGAR, MAS OBRIGADO A ENTREGAR A DIRPF: com a redução da Lei nº " +
+        "15.270/2025 (até R$ 60 mil anuais), o IR devido zerou, porém seus rendimentos " +
+        "ultrapassam o piso de obrigatoriedade — não deixe de entregar a declaração anual.",
+    );
+  }
+  if (atual.reducao15270Cents > 0n) {
+    alertas.push(
+      `Redução da Lei nº 15.270/2025 aplicada: abatimento de ` +
+        `${formatBrlFromCents(atual.reducao15270Cents)} sobre o imposto da tabela progressiva.`,
+    );
+  }
+  if (!possuiEscrituracao && escritCompensa) {
+    alertas.push(
+      `ESCRITURAÇÃO CONTÁBIL COMPENSA: contratar contador (${formatBrlFromCents(custoContadorCents)}/ano) ` +
+        `torna 100% do lucro isento (LC 123 art. 14) e economiza ` +
+        `${formatBrlFromCents(economiaEscritCents)} em IRPF no ano!`,
+    );
+  } else if (possuiEscrituracao) {
+    alertas.push(
+      `Escrituração contábil regular ativa: 100% do lucro do MEI (${formatBrlFromCents(lucroLiquidoCents)}) ` +
+        `entra como rendimento isento no CPF (economia de ${formatBrlFromCents(economiaEscritCents)} no IRPF).`,
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    atividade,
+    receita_bruta_anual: centsToFixed(receitaCents),
+    despesas_comprovadas_anuais: centsToFixed(despesasCents),
+    lucro_liquido_mei: centsToFixed(lucroLiquidoCents),
+    percentual_presuncao_isenta_pct: centsToFixed(pctDisplayCents),
+    teto_presuncao_isenta: centsToFixed(tetoPresuncaoCents),
+    parcela_isenta_mei: centsToFixed(parcelaIsentaCents),
+    parcela_tributavel_mei: centsToFixed(parcelaTributavelCents),
+    total_rendimentos_tributaveis: centsToFixed(totalTributavelCents),
+    melhor_modelo_declaracao: atual.modelo,
+    deducao_aplicada: centsToFixed(atual.deducaoAplicadaCents),
+    base_calculo_irpf: centsToFixed(atual.baseCalculoCents),
+    imposto_tabela_progressiva: centsToFixed(atual.impostoTabelaCents),
+    reducao_lei_15270: centsToFixed(atual.reducao15270Cents),
+    irpf_anual_devido: centsToFixed(atual.impostoDevidoCents),
+    aliquota_efetiva_irpf_pct: centsToFixed(aliquotaEfetivaCents),
+    irpf_sem_escrituracao_contabil: centsToFixed(semEscrit.impostoDevidoCents),
+    irpf_com_escrituracao_contabil: centsToFixed(comEscrit.impostoDevidoCents),
+    economia_escrituracao_contabil: centsToFixed(economiaEscritCents),
+    escrituracao_contabil_compensa: escritCompensa,
+    obrigado_declarar_irpf: obrigado,
+    motivos_obrigatoriedade: motivos,
+    alertas,
+    prazos: [
+      {
+        descricao: "Entrega anual da DASN-SIMEI do CNPJ MEI (até 31 de maio)",
+        prazo_quantidade: 5,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Resolução CGSN nº 140/2018, art. 109 (declaração do CNPJ, distinta do IRPF)",
+      },
+      {
+        descricao: "Entrega anual da Declaração de IRPF (DIRPF) quando aplicável",
+        prazo_quantidade: 5,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "IN RFB nº 2.312/2026 (regra geral até o último dia útil de maio)",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Programa IRPF / Meu Imposto de Renda (gov.br)",
+        acao:
+          `Lançar ${formatBrlFromCents(parcelaIsentaCents)} na ficha 'Rendimentos Isentos e Não ` +
+          `Tributáveis' (código 13 — Sócio/Titular ME ou EPP/MEI) e ` +
+          `${formatBrlFromCents(parcelaTributavelCents)} na ficha 'Rendimentos Tributáveis Recebidos ` +
+          "de Pessoa Jurídica' informando o CNPJ do próprio MEI.",
+        documentos_sugeridos: [
+          "DASN-SIMEI transmitida",
+          "Comprovantes de despesas do MEI",
+          "Balancete/DRE (se houver escrituração contábil)",
+        ],
+        url_oficial: "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda",
+      },
+      {
+        ordem: 2,
+        canal: "Portal do Empreendedor / DASN-SIMEI",
+        acao:
+          "Separar claramente as duas obrigações anuais: entregar a DASN-SIMEI do CNPJ " +
+          "(obrigatória a todo MEI) e a DIRPF do CPF apenas se enquadrado nos critérios.",
+        documentos_sugeridos: ["Relatório Mensal de Receitas Brutas"],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/dasnsimei.app/",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "Lei nº 9.249/1995 e LC nº 123/2006",
+        dispositivo: "Art. 15 (presunção 8%/16%/32%) e art. 14 (escrituração contábil)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+        resumo:
+          "Define a parcela isenta do lucro distribuído sem contabilidade formal e a " +
+          "isenção integral com escrituração contábil.",
+      },
+      {
+        norma: "Lei nº 15.270/2025 e Lei nº 15.191/2025",
+        dispositivo: "Tabelas progressivas e redução anual (até R$ 60 mil / R$ 88,2 mil)",
+        url_oficial:
+          "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026",
+        resumo:
+          "Zera o IR para tributáveis anuais até R$ 60 mil e reduz progressivamente " +
+          "até R$ 88,2 mil no ajuste.",
+      },
+      {
+        norma: "IN RFB nº 2.312/2026",
+        dispositivo: "Critérios anuais de obrigatoriedade da DIRPF",
+        url_oficial: "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/quem",
+        resumo:
+          "Estabelece obrigatoriedade de entrega quando tributáveis > R$ 35.584,00 ou " +
+          "isentos > R$ 200.000,00.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

@@ -210,6 +210,93 @@
           }
         ],
         "legal_basis": "LC nº 123/2006 (Anexos I, II, III e V; art. 18, § 5º-J Fator R >= 28%); Resolução CGSN nº 140/2018"
+      },
+      "irpf": {
+        "presuncao_comercio_industria_carga": "0.08",
+        "presuncao_transporte_passageiros": "0.16",
+        "presuncao_servicos": "0.32",
+        "deducao_mensal_dependente": "189.59",
+        "desconto_simplificado_mensal": "607.20",
+        "reducao_mensal_isencao_limite": "5000.00",
+        "reducao_mensal_isencao_max": "312.89",
+        "reducao_mensal_transicao_limite": "7350.00",
+        "reducao_mensal_transicao_constante": "978.62",
+        "reducao_mensal_transicao_fator": "0.133145",
+        "deducao_anual_dependente": "2275.08",
+        "desconto_simplificado_anual_pct": "0.20",
+        "desconto_simplificado_anual_max": "17640.00",
+        "reducao_anual_isencao_limite": "60000.00",
+        "reducao_anual_isencao_max": "2694.15",
+        "reducao_anual_transicao_limite": "88200.00",
+        "reducao_anual_transicao_constante": "8429.73",
+        "reducao_anual_transicao_fator": "0.095575",
+        "limite_obrigatoriedade_tributaveis": "35584.00",
+        "limite_obrigatoriedade_isentos": "200000.00",
+        "faixas_mensais": [
+          {
+            "limite": "2428.80",
+            "aliquota": "0.000",
+            "deducao": "0.00"
+          },
+          {
+            "limite": "2826.65",
+            "aliquota": "0.075",
+            "deducao": "182.16"
+          },
+          {
+            "limite": "3751.05",
+            "aliquota": "0.150",
+            "deducao": "394.16"
+          },
+          {
+            "limite": "4664.68",
+            "aliquota": "0.225",
+            "deducao": "675.49"
+          },
+          {
+            "limite": "999999999.99",
+            "aliquota": "0.275",
+            "deducao": "908.73"
+          }
+        ],
+        "faixas_anuais": [
+          {
+            "limite": "29145.60",
+            "aliquota": "0.000",
+            "deducao": "0.00"
+          },
+          {
+            "limite": "33919.80",
+            "aliquota": "0.075",
+            "deducao": "2185.92"
+          },
+          {
+            "limite": "45012.60",
+            "aliquota": "0.150",
+            "deducao": "4729.91"
+          },
+          {
+            "limite": "55976.16",
+            "aliquota": "0.225",
+            "deducao": "8105.85"
+          },
+          {
+            "limite": "999999999.99",
+            "aliquota": "0.275",
+            "deducao": "10904.66"
+          }
+        ],
+        "legal_basis": "Lei nº 9.249/1995 (art. 15); LC nº 123/2006 (art. 14); Lei nº 15.191/2025; Lei nº 15.270/2025 (tabelas mensais 2026 e ajuste anual DIRPF 2027); IN RFB nº 2.312/2026"
+      },
+      "inss": {
+        "teto_mensal": "8475.55",
+        "complementacao_aliquota_geral": "0.15",
+        "complementacao_aliquota_caminhoneiro": "0.08",
+        "gps_codigo_complementacao": "1910",
+        "carencia_salario_maternidade_meses": 10,
+        "carencia_incapacidade_meses": 12,
+        "carencia_aposentadoria_idade_meses": 180,
+        "legal_basis": "Lei nº 8.212/1991 (art. 21, §§ 2º e 3º); Lei nº 8.213/1991 (art. 25); Portaria Interministerial MPS/MF nº 13/2026"
       }
     },
     {
@@ -419,6 +506,93 @@
           }
         ],
         "legal_basis": "LC nº 123/2006 (Anexos I, II, III e V); Resoluções CGSN nº 140/2018 e nº 196/2026 (IBS/CBS)"
+      },
+      "irpf": {
+        "presuncao_comercio_industria_carga": "0.08",
+        "presuncao_transporte_passageiros": "0.16",
+        "presuncao_servicos": "0.32",
+        "deducao_mensal_dependente": "189.59",
+        "desconto_simplificado_mensal": "607.20",
+        "reducao_mensal_isencao_limite": "5000.00",
+        "reducao_mensal_isencao_max": "312.89",
+        "reducao_mensal_transicao_limite": "7350.00",
+        "reducao_mensal_transicao_constante": "978.62",
+        "reducao_mensal_transicao_fator": "0.133145",
+        "deducao_anual_dependente": "2275.08",
+        "desconto_simplificado_anual_pct": "0.20",
+        "desconto_simplificado_anual_max": "17640.00",
+        "reducao_anual_isencao_limite": "60000.00",
+        "reducao_anual_isencao_max": "2694.15",
+        "reducao_anual_transicao_limite": "88200.00",
+        "reducao_anual_transicao_constante": "8429.73",
+        "reducao_anual_transicao_fator": "0.095575",
+        "limite_obrigatoriedade_tributaveis": "35584.00",
+        "limite_obrigatoriedade_isentos": "200000.00",
+        "faixas_mensais": [
+          {
+            "limite": "2428.80",
+            "aliquota": "0.000",
+            "deducao": "0.00"
+          },
+          {
+            "limite": "2826.65",
+            "aliquota": "0.075",
+            "deducao": "182.16"
+          },
+          {
+            "limite": "3751.05",
+            "aliquota": "0.150",
+            "deducao": "394.16"
+          },
+          {
+            "limite": "4664.68",
+            "aliquota": "0.225",
+            "deducao": "675.49"
+          },
+          {
+            "limite": "999999999.99",
+            "aliquota": "0.275",
+            "deducao": "908.73"
+          }
+        ],
+        "faixas_anuais": [
+          {
+            "limite": "29145.60",
+            "aliquota": "0.000",
+            "deducao": "0.00"
+          },
+          {
+            "limite": "33919.80",
+            "aliquota": "0.075",
+            "deducao": "2185.92"
+          },
+          {
+            "limite": "45012.60",
+            "aliquota": "0.150",
+            "deducao": "4729.91"
+          },
+          {
+            "limite": "55976.16",
+            "aliquota": "0.225",
+            "deducao": "8105.85"
+          },
+          {
+            "limite": "999999999.99",
+            "aliquota": "0.275",
+            "deducao": "10904.66"
+          }
+        ],
+        "legal_basis": "Lei nº 9.249/1995 (art. 15); LC nº 123/2006 (art. 14); Lei nº 15.191/2025; Lei nº 15.270/2025; IN RFB nº 2.312/2026 (limites de obrigatoriedade provisórios para 2027)"
+      },
+      "inss": {
+        "teto_mensal": "8475.55",
+        "complementacao_aliquota_geral": "0.15",
+        "complementacao_aliquota_caminhoneiro": "0.08",
+        "gps_codigo_complementacao": "1910",
+        "carencia_salario_maternidade_meses": 10,
+        "carencia_incapacidade_meses": 12,
+        "carencia_aposentadoria_idade_meses": 180,
+        "legal_basis": "Lei nº 8.212/1991 (art. 21, §§ 2º e 3º); Lei nº 8.213/1991 (art. 25); Portaria Interministerial MPS/MF nº 13/2026 (teto provisório para 2027)"
       }
     },
     {
@@ -625,6 +799,93 @@
           }
         ],
         "legal_basis": "LC nº 123/2006 (Anexos I, II, III e V)"
+      },
+      "irpf": {
+        "presuncao_comercio_industria_carga": "0.08",
+        "presuncao_transporte_passageiros": "0.16",
+        "presuncao_servicos": "0.32",
+        "deducao_mensal_dependente": "189.59",
+        "desconto_simplificado_mensal": "607.20",
+        "reducao_mensal_isencao_limite": "5000.00",
+        "reducao_mensal_isencao_max": "312.89",
+        "reducao_mensal_transicao_limite": "7350.00",
+        "reducao_mensal_transicao_constante": "978.62",
+        "reducao_mensal_transicao_fator": "0.133145",
+        "deducao_anual_dependente": "2275.08",
+        "desconto_simplificado_anual_pct": "0.20",
+        "desconto_simplificado_anual_max": "17640.00",
+        "reducao_anual_isencao_limite": "60000.00",
+        "reducao_anual_isencao_max": "2694.15",
+        "reducao_anual_transicao_limite": "88200.00",
+        "reducao_anual_transicao_constante": "8429.73",
+        "reducao_anual_transicao_fator": "0.095575",
+        "limite_obrigatoriedade_tributaveis": "35584.00",
+        "limite_obrigatoriedade_isentos": "200000.00",
+        "faixas_mensais": [
+          {
+            "limite": "2428.80",
+            "aliquota": "0.000",
+            "deducao": "0.00"
+          },
+          {
+            "limite": "2826.65",
+            "aliquota": "0.075",
+            "deducao": "182.16"
+          },
+          {
+            "limite": "3751.05",
+            "aliquota": "0.150",
+            "deducao": "394.16"
+          },
+          {
+            "limite": "4664.68",
+            "aliquota": "0.225",
+            "deducao": "675.49"
+          },
+          {
+            "limite": "999999999.99",
+            "aliquota": "0.275",
+            "deducao": "908.73"
+          }
+        ],
+        "faixas_anuais": [
+          {
+            "limite": "29145.60",
+            "aliquota": "0.000",
+            "deducao": "0.00"
+          },
+          {
+            "limite": "33919.80",
+            "aliquota": "0.075",
+            "deducao": "2185.92"
+          },
+          {
+            "limite": "45012.60",
+            "aliquota": "0.150",
+            "deducao": "4729.91"
+          },
+          {
+            "limite": "55976.16",
+            "aliquota": "0.225",
+            "deducao": "8105.85"
+          },
+          {
+            "limite": "999999999.99",
+            "aliquota": "0.275",
+            "deducao": "10904.66"
+          }
+        ],
+        "legal_basis": "Lei nº 9.249/1995 (art. 15); LC nº 123/2006 (art. 14); Lei nº 15.191/2025; Lei nº 15.270/2025 (scaffold provisório 2028)"
+      },
+      "inss": {
+        "teto_mensal": "8475.55",
+        "complementacao_aliquota_geral": "0.15",
+        "complementacao_aliquota_caminhoneiro": "0.08",
+        "gps_codigo_complementacao": "1910",
+        "carencia_salario_maternidade_meses": 10,
+        "carencia_incapacidade_meses": 12,
+        "carencia_aposentadoria_idade_meses": 180,
+        "legal_basis": "Lei nº 8.212/1991 (art. 21, §§ 2º e 3º); Lei nº 8.213/1991 (art. 25) — scaffold provisório 2028"
       }
     }
   ]

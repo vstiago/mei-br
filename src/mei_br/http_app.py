@@ -30,6 +30,7 @@ from mei_br.engine import (
     run_compras_publicas_mei,
     run_desenquadramento_mei,
     run_funcionario_mei,
+    run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
 )
@@ -39,6 +40,7 @@ from mei_br.models import (
     ComprasPublicasInput,
     DesenquadramentoInput,
     FuncionarioMeiInput,
+    IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
 )
@@ -262,6 +264,7 @@ def create_http_app(
                     "funcionario": "/api/v1/funcionario",
                     "preco_nfse": "/api/v1/preco-nfse",
                     "compras_publicas": "/api/v1/compras-publicas",
+                    "irpf_mei": "/api/v1/irpf-mei",
                 },
             }
         )
@@ -299,6 +302,11 @@ def create_http_app(
         Route(
             "/api/v1/compras-publicas",
             endpoint=_make_tool_endpoint(ComprasPublicasInput, run_compras_publicas_mei),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/irpf-mei",
+            endpoint=_make_tool_endpoint(IrpfMeiInput, run_irpf_mei),
             methods=["POST"],
         ),
     ]

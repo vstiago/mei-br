@@ -14,6 +14,8 @@ from mei_br.models import (
     DesenquadramentoResult,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
+    IrpfMeiInput,
+    IrpfMeiResult,
     PerdaoDividasInput,
     PerdaoDividasResult,
     PrecoNfseInput,
@@ -36,6 +38,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         PrecoNfseResult,
         ComprasPublicasInput,
         ComprasPublicasResult,
+        IrpfMeiInput,
+        IrpfMeiResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -148,6 +152,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "Avaliar venda para o governo como MEI/ME (Contrata+Brasil & PNCP)",
                     "ComprasPublicasInput",
                     "ComprasPublicasResult",
+                )
+            },
+            "/api/v1/irpf-mei": {
+                "post": _post_op(
+                    "Apurar lucro isento vs. tributável do MEI no IRPF (Lei 15.270/2025)",
+                    "IrpfMeiInput",
+                    "IrpfMeiResult",
                 )
             },
         },

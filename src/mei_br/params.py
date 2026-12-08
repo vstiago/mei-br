@@ -119,6 +119,55 @@ class SimplesNacionalParams(BaseModel):
     legal_basis: str
 
 
+class IrpfFaixa(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    limite: Decimal
+    aliquota: Decimal
+    deducao: Decimal
+
+
+class IrpfParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    presuncao_comercio_industria_carga: Decimal
+    presuncao_transporte_passageiros: Decimal
+    presuncao_servicos: Decimal
+    deducao_mensal_dependente: Decimal
+    desconto_simplificado_mensal: Decimal
+    reducao_mensal_isencao_limite: Decimal
+    reducao_mensal_isencao_max: Decimal
+    reducao_mensal_transicao_limite: Decimal
+    reducao_mensal_transicao_constante: Decimal
+    reducao_mensal_transicao_fator: Decimal
+    deducao_anual_dependente: Decimal
+    desconto_simplificado_anual_pct: Decimal
+    desconto_simplificado_anual_max: Decimal
+    reducao_anual_isencao_limite: Decimal
+    reducao_anual_isencao_max: Decimal
+    reducao_anual_transicao_limite: Decimal
+    reducao_anual_transicao_constante: Decimal
+    reducao_anual_transicao_fator: Decimal
+    limite_obrigatoriedade_tributaveis: Decimal
+    limite_obrigatoriedade_isentos: Decimal
+    faixas_mensais: list[IrpfFaixa]
+    faixas_anuais: list[IrpfFaixa]
+    legal_basis: str
+
+
+class InssParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    teto_mensal: Decimal
+    complementacao_aliquota_geral: Decimal
+    complementacao_aliquota_caminhoneiro: Decimal
+    gps_codigo_complementacao: str
+    carencia_salario_maternidade_meses: int = Field(ge=1)
+    carencia_incapacidade_meses: int = Field(ge=1)
+    carencia_aposentadoria_idade_meses: int = Field(ge=1)
+    legal_basis: str
+
+
 class StatutoryParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -129,6 +178,8 @@ class StatutoryParams(BaseModel):
     nf_regras: NfRegrasParams
     compras_publicas: ComprasPublicasParams
     simples_nacional: SimplesNacionalParams
+    irpf: IrpfParams
+    inss: InssParams
 
 
 class AnexoXIOcupacao(BaseModel):
@@ -208,6 +259,9 @@ __all__ = [
     "AnexoXICatalog",
     "AnexoXIOcupacao",
     "ComprasPublicasParams",
+    "InssParams",
+    "IrpfFaixa",
+    "IrpfParams",
     "MeiParams",
     "MetaParams",
     "NfRegrasParams",

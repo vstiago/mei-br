@@ -17,6 +17,7 @@ from mei_br.engine import (
     run_compras_publicas_mei,
     run_desenquadramento_mei,
     run_funcionario_mei,
+    run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
 )
@@ -29,6 +30,8 @@ from mei_br.models import (
     ComprasPublicasInput,
     DesenquadramentoInput,
     FuncionarioMeiInput,
+    IrpfAtividadeMei,
+    IrpfMeiInput,
     ModalidadeLicitacao,
     ObjetoLicitacao,
     PerdaoDividasInput,
@@ -102,7 +105,7 @@ def params(list_all: bool, ref_date_str: str | None, as_json: bool) -> None:
     )
 
 
-@main.command(help="Executa cenários demonstrativos anônimos nas 6 ferramentas.")
+@main.command(help="Executa cenários demonstrativos anônimos nas ferramentas do hub.")
 @click.option("--date", "ref_date_str", default="2027-01-15", help="Data de referência.")
 @click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
 def demo(ref_date_str: str, as_json: bool) -> None:
@@ -147,6 +150,14 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    irpf_res = run_irpf_mei(
+        IrpfMeiInput(
+            atividade="servicos",
+            receita_bruta_anual=Decimal("80000.00"),
+            despesas_comprovadas_anuais=Decimal("10000.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -154,6 +165,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "funcionario_mei": func_res.model_dump(mode="json"),
         "preco_nfse": preco_res.model_dump(mode="json"),
         "compras_publicas": gov_res.model_dump(mode="json"),
+        "irpf_mei": irpf_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -184,6 +196,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
     click.echo(
         f"6) Vender para o Governo R$ 28 mil: excl_MEI={gov_res.enquadra_exclusivo_mei_art48_iv}, "
         f"comp_art18B={format_brl(gov_res.valor_comparativo_orgao)}"
+    )
+    click.echo(
+        f"7) MEI no IRPF R$ 80 mil: isento={format_brl(irpf_res.parcela_isenta_mei)}, "
+        f"tributavel={format_brl(irpf_res.parcela_tributavel_mei)}, "
+        f"IR={format_brl(irpf_res.irpf_anual_devido)}"
     )
 
 
@@ -419,6 +436,81 @@ def compras_publicas(
         f"Excl.MEI={res.enquadra_exclusivo_mei_art48_iv} | "
         f"Excl.ME/EPP={res.enquadra_exclusivo_me_epp_art48_i} | "
         f"Teto MEI={res.impacto_teto_mei}"
+    )
+
+
+@main.command(help="Ferramenta 7: Apura lucro isento vs. tributável do MEI no IRPF (Lei 15.270).")
+@click.option(
+    "--atividade",
+    default="servicos",
+    help="comercio_industria_carga | transporte_passageiros | servicos",
+)
+@click.option("--receita", default="80000.00", help="Receita bruta anual do MEI (R$).")
+@click.option("--despesas", default="10000.00", help="Despesas comprovadas anuais do MEI (R$).")
+@click.option(
+    "--escrituracao/--sem-escrituracao",
+    default=False,
+    help="Informa se há escrituração contábil formal.",
+)
+@click.option(
+    "--outros-rendimentos",
+    default="0.00",
+    help="Outros rendimentos tributáveis no CPF no ano (CLT, aluguel etc.).",
+)
+@click.option("--inss-pago", default="0.00", help="INSS oficial dedutível pago no ano (R$).")
+@click.option("--dependentes", default=0, type=int, help="Número de dependentes no IRPF.")
+@click.option(
+    "--outras-deducoes",
+    default="0.00",
+    help="Outras deduções legais no modelo completo (saúde/educação).",
+)
+@click.option(
+    "--custo-contador",
+    default="2400.00",
+    help="Custo anual estimado de contador para escrituração contábil (R$).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def irpf(
+    atividade: str,
+    receita: str,
+    despesas: str,
+    escrituracao: bool,
+    outros_rendimentos: str,
+    inss_pago: str,
+    dependentes: int,
+    outras_deducoes: str,
+    custo_contador: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if atividade not in {"comercio_industria_carga", "transporte_passageiros", "servicos"}:
+        raise click.BadParameter(f"Atividade inválida: {atividade}")
+    parsed_ativ: IrpfAtividadeMei = atividade  # type: ignore[assignment]
+    res = run_irpf_mei(
+        IrpfMeiInput(
+            atividade=parsed_ativ,
+            receita_bruta_anual=_parse_decimal(receita, "receita"),
+            despesas_comprovadas_anuais=_parse_decimal(despesas, "despesas"),
+            possui_escrituracao_contabil=escrituracao,
+            outros_rendimentos_tributaveis_anuais=_parse_decimal(
+                outros_rendimentos, "outros_rendimentos"
+            ),
+            contribuicao_previdenciaria_anual=_parse_decimal(inss_pago, "inss_pago"),
+            dependentes=dependentes,
+            outras_deducoes_legais_anuais=_parse_decimal(outras_deducoes, "outras_deducoes"),
+            custo_anual_contador_escrituracao=_parse_decimal(custo_contador, "custo_contador"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Lucro={format_brl(res.lucro_liquido_mei)} | "
+        f"Isento={format_brl(res.parcela_isenta_mei)} | "
+        f"Tributavel={format_brl(res.parcela_tributavel_mei)} | "
+        f"IRPF={format_brl(res.irpf_anual_devido)} (Obrigatório={res.obrigado_declarar_irpf})"
     )
 
 

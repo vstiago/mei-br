@@ -81,11 +81,20 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "impacto no teto anual, art. 18-B (+20%) e checklist SICAF."
         ),
     ),
+    ToolPageSpec(
+        slug="mei-irpf",
+        tool_id="irpf-mei",
+        title="MEI no IRPF: Lucro Isento (8%/16%/32%) vs. Tributável & Lei 15.270 — mei-br",
+        description=(
+            "Calcule parcela isenta e tributável do lucro do MEI no CPF, obrigatoriedade da DIRPF, "
+            "isenção de R$ 5 mil/mês (Lei 15.270/2025) e economia com escrituração contábil."
+        ),
+    ),
 )
 
 
 def render_sitemap_xml() -> str:
-    """Renderiza `web/sitemap.xml` para a home e as 6 rotas estáticas."""
+    """Renderiza `web/sitemap.xml` para a home e as rotas estáticas do hub."""
     urls = [
         f"  <url>\n    <loc>{SITE_BASE_URL}/</loc>\n"
         f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"

@@ -414,6 +414,64 @@ class ComprasPublicasResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 7: MEI no IRPF (Lucro Isento vs. Tributável + Lei 15.270/2025)
+# ---------------------------------------------------------------------------
+IrpfAtividadeMei = Literal[
+    "comercio_industria_carga",
+    "transporte_passageiros",
+    "servicos",
+]
+
+
+class IrpfMeiInput(StrictZeroPIIModel):
+    """Entrada anônima para apuração do lucro isento vs. tributável do MEI no IRPF."""
+
+    atividade: IrpfAtividadeMei = "servicos"
+    receita_bruta_anual: Decimal = Field(default=Decimal("80000.00"), ge=ZERO)
+    despesas_comprovadas_anuais: Decimal = Field(default=Decimal("10000.00"), ge=ZERO)
+    possui_escrituracao_contabil: bool = False
+    outros_rendimentos_tributaveis_anuais: Decimal = Field(default=ZERO, ge=ZERO)
+    contribuicao_previdenciaria_anual: Decimal = Field(default=ZERO, ge=ZERO)
+    dependentes: int = Field(default=0, ge=0, le=20)
+    outras_deducoes_legais_anuais: Decimal = Field(default=ZERO, ge=ZERO)
+    custo_anual_contador_escrituracao: Decimal = Field(default=Decimal("2400.00"), ge=ZERO)
+
+
+class IrpfMeiResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    atividade: IrpfAtividadeMei
+    receita_bruta_anual: Decimal
+    despesas_comprovadas_anuais: Decimal
+    lucro_liquido_mei: Decimal
+    percentual_presuncao_isenta_pct: Decimal
+    teto_presuncao_isenta: Decimal
+    parcela_isenta_mei: Decimal
+    parcela_tributavel_mei: Decimal
+    total_rendimentos_tributaveis: Decimal
+    melhor_modelo_declaracao: Literal["simplificado", "completo"]
+    deducao_aplicada: Decimal
+    base_calculo_irpf: Decimal
+    imposto_tabela_progressiva: Decimal
+    reducao_lei_15270: Decimal
+    irpf_anual_devido: Decimal
+    aliquota_efetiva_irpf_pct: Decimal
+    irpf_sem_escrituracao_contabil: Decimal
+    irpf_com_escrituracao_contabil: Decimal
+    economia_escrituracao_contabil: Decimal
+    escrituracao_contabil_compensa: bool
+    obrigado_declarar_irpf: bool
+    motivos_obrigatoriedade: list[str]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BoletoSuspeitoTipo",
@@ -430,6 +488,9 @@ __all__ = [
     "DesenquadramentoResult",
     "FuncionarioMeiInput",
     "FuncionarioMeiResult",
+    "IrpfAtividadeMei",
+    "IrpfMeiInput",
+    "IrpfMeiResult",
     "ModalidadeLicitacao",
     "ObjetoLicitacao",
     "OcupacaoVedadaMatch",
