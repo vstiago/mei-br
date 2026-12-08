@@ -425,18 +425,27 @@
         </section>
 
         <section class="card results-card" aria-live="polite" aria-label="Resultados e dossiê">
+          <div id="print-dossier-header" class="print-only print-dossier-header"></div>
           <div id="results-root">Carregando tabelas normativas e catálogo oficial…</div>
+          <div id="print-dossier-footer" class="print-only print-dossier-footer"></div>
 
           <div class="toolbar-actions no-print">
             <button type="button" class="btn btn-primary" id="btn-print-dossier">Imprimir Dossiê (A4)</button>
             <button type="button" class="btn" id="btn-copy-summary">Copiar Resumo</button>
             <button type="button" class="btn" id="btn-share-link">Gerar Link # + QR Offline</button>
+            <label class="report-qr-toggle">
+              <input type="checkbox" id="chk-print-qr" checked />
+              <span>Incluir QR Code no PDF</span>
+            </label>
           </div>
           <div id="share-panel" class="share-panel no-print" hidden>
             <div id="share-qr-slot"></div>
             <div class="share-url-box">
               <strong>Link anônimo sem query string:</strong>
               <div id="share-url-text"></div>
+              <button type="button" class="btn btn-sm" id="btn-copy-share-url" style="margin-top:0.45rem;">
+                Copiar link
+              </button>
             </div>
           </div>
         </section>

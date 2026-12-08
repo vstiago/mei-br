@@ -12,6 +12,8 @@ import {
 import {
   buildAnnualMeiIcs,
   buildPerdao2027Ics,
+  collectPanelParameters,
+  populatePrintDossier,
   renderShareQrInto,
   triggerIcsDownload,
 } from "./report-tools.js";
@@ -26,6 +28,15 @@ const TOOL_IDS = [
   "preco-nfse",
   "compras-publicas",
 ];
+
+const TOOL_TITLES = {
+  cnae: "1. Buscador CNAE & Anexo XI (Art. 18-B)",
+  desenquadramento: "2. Termômetro de Desenquadramento & MEI → ME",
+  perdao: "3. Perdão de Dívidas MEI (LC 238/2026) & Anti-Golpe",
+  funcionario: "4. Custo Real de 1 ou 2 Funcionários (Art. 18-C)",
+  "preco-nfse": "5. Formação de Preço, NFS-e (CGSN 195/196) & MAED",
+  "compras-publicas": "6. Vender para o Governo (Contrata+Brasil & PNCP)",
+};
 
 let PARAMS_PAYLOAD = null;
 let ANEXO_CATALOG = null;
@@ -516,6 +527,66 @@ function renderComprasPublicasResults(res) {
   `;
 }
 
+function buildCurrentShareUrl() {
+  const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
+  const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
+  return { frag, fullUrl };
+}
+
+function refreshPrintDossier() {
+  const headerEl = document.getElementById("print-dossier-header");
+  const footerEl = document.getElementById("print-dossier-footer");
+  if (!headerEl && !footerEl) return;
+
+  let shareUrl = "";
+  try {
+    shareUrl = buildCurrentShareUrl().fullUrl;
+  } catch {
+    shareUrl = "";
+  }
+
+  const chkPrintQr = document.getElementById("chk-print-qr");
+  const includeQr = chkPrintQr ? Boolean(chkPrintQr.checked) : true;
+  const refSelect = document.getElementById("ref-date-select");
+  const selectedOpt = refSelect?.selectedOptions?.[0];
+  const refDateLabel = selectedOpt ? selectedOpt.textContent.trim() : getRefDate();
+  const versionBadge =
+    document.getElementById("active-version-badge")?.textContent?.trim() || "";
+  const activePanel = document.getElementById(`form-panel-${ACTIVE_TOOL}`);
+  const paramsSummary = collectPanelParameters(activePanel);
+
+  populatePrintDossier({
+    headerEl,
+    footerEl,
+    toolTitle: TOOL_TITLES[ACTIVE_TOOL] || "Simulação MEI / ME",
+    versionLabel: versionBadge,
+    refDateLabel,
+    paramsSummary,
+    shareUrl,
+    includeQr,
+    legalNotice: LAST_RESULT?.aviso_legal || "",
+    generatedAtLabel: new Date().toLocaleString("pt-BR"),
+  });
+}
+
+function refreshOpenSharePanel() {
+  const sharePanel = document.getElementById("share-panel");
+  const qrSlot = document.getElementById("share-qr-slot");
+  const urlBox = document.getElementById("share-url-text");
+  if (!sharePanel || sharePanel.hidden) return;
+
+  try {
+    const { frag, fullUrl } = buildCurrentShareUrl();
+    window.history.replaceState(null, "", frag);
+    urlBox.textContent = fullUrl;
+    renderShareQrInto(qrSlot, fullUrl, { size: 152 });
+  } catch (err) {
+    qrSlot.replaceChildren();
+    urlBox.textContent =
+      err?.message || "Não foi possível gerar link com os dados informados.";
+  }
+}
+
 function runActiveTool() {
   if (!PARAMS_PAYLOAD || !ANEXO_CATALOG) return;
   const refDate = getRefDate();
@@ -556,6 +627,9 @@ function runActiveTool() {
     LAST_RESULT = evaluateComprasPublicasMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderComprasPublicasResults(LAST_RESULT);
   }
+
+  refreshPrintDossier();
+  refreshOpenSharePanel();
 }
 
 function wireEvents() {
@@ -583,9 +657,17 @@ function wireEvents() {
     triggerIcsDownload(`calendario-mei-${refYear}.ics`, buildAnnualMeiIcs(refYear));
   });
 
-  document.getElementById("btn-print-dossier").addEventListener("click", () => window.print());
+  document.getElementById("chk-print-qr")?.addEventListener("change", refreshPrintDossier);
 
-  document.getElementById("btn-copy-summary").addEventListener("click", async () => {
+  document.getElementById("btn-print-dossier").addEventListener("click", () => {
+    refreshPrintDossier();
+    window.print();
+  });
+
+  window.addEventListener("beforeprint", refreshPrintDossier);
+
+  const btnCopySummary = document.getElementById("btn-copy-summary");
+  btnCopySummary.addEventListener("click", async () => {
     if (!LAST_RESULT) return;
     const text = [
       `mei-br (${ACTIVE_TOOL} | tabela ${LAST_RESULT.versao_tabela})`,
@@ -593,18 +675,49 @@ function wireEvents() {
       LAST_RESULT.aviso_legal,
     ].join("\n\n");
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(text).catch(() => {});
+      btnCopySummary.textContent = "Resumo copiado ✓";
+      setTimeout(() => {
+        btnCopySummary.textContent = "Copiar Resumo";
+      }, 2200);
     }
   });
 
-  document.getElementById("btn-share-link").addEventListener("click", () => {
+  const btnShare = document.getElementById("btn-share-link");
+  btnShare.addEventListener("click", async () => {
     const sharePanel = document.getElementById("share-panel");
-    const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
-    window.history.replaceState(null, "", frag);
-    const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
-    document.getElementById("share-url-text").textContent = fullUrl;
-    renderShareQrInto(document.getElementById("share-qr-slot"), fullUrl);
-    sharePanel.hidden = false;
+    const qrSlot = document.getElementById("share-qr-slot");
+    const urlBox = document.getElementById("share-url-text");
+    try {
+      const { frag, fullUrl } = buildCurrentShareUrl();
+      window.history.replaceState(null, "", frag);
+      urlBox.textContent = fullUrl;
+      renderShareQrInto(qrSlot, fullUrl, { size: 152 });
+      sharePanel.hidden = false;
+      refreshPrintDossier();
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl).catch(() => {});
+      }
+      btnShare.textContent = "Link + QR prontos ✓";
+      setTimeout(() => {
+        btnShare.textContent = "Gerar Link # + QR Offline";
+      }, 2200);
+    } catch (err) {
+      qrSlot.replaceChildren();
+      urlBox.textContent = err?.message || "Erro ao gerar link/QR anônimo.";
+      sharePanel.hidden = false;
+    }
+  });
+
+  const btnCopyShareUrl = document.getElementById("btn-copy-share-url");
+  btnCopyShareUrl?.addEventListener("click", async () => {
+    const urlText = document.getElementById("share-url-text")?.textContent?.trim();
+    if (!urlText || !navigator.clipboard?.writeText) return;
+    await navigator.clipboard.writeText(urlText).catch(() => {});
+    btnCopyShareUrl.textContent = "Link copiado ✓";
+    setTimeout(() => {
+      btnCopyShareUrl.textContent = "Copiar link";
+    }, 2200);
   });
 
   const presets = {
