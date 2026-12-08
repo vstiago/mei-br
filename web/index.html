@@ -78,6 +78,7 @@
         <button type="button" class="btn btn-sm" data-preset="exportacao-dev-usd">Exportação USD: Dev ME (Anexo III 3,05%)</button>
         <button type="button" class="btn btn-sm" data-preset="conflitos-clt-seguro">Conflitos: CLT R$ 7,5k + Seguro-Desemprego</button>
         <button type="button" class="btn btn-sm" data-preset="credito-procred-mulher">Crédito: ProCred 360 Mulheres vs Pronampe</button>
+        <button type="button" class="btn btn-sm" data-preset="livro-caixa-exemplo">Livro-Caixa: 12 Meses Preenchidos</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -145,6 +146,11 @@
           <span class="hub-tab-num">13 • CRÉDITO ACREDITA</span>
           <span class="hub-tab-title">ProCred 360 &amp; Pronampe</span>
           <span class="hub-tab-sub">Teto 30%/50%, CET &amp; e-CAC</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-livro-caixa" data-tool="livro-caixa" aria-selected="false">
+          <span class="hub-tab-num">14 • LIVRO-CAIXA</span>
+          <span class="hub-tab-title">Relatório Mensal (Anexo X)</span>
+          <span class="hub-tab-sub">12 meses, JSON/CSV &amp; DASN</span>
         </button>
       </nav>
 
@@ -844,6 +850,41 @@
                 <span>Intermediário cobrou taxa antecipada / Pix para liberar o crédito</span>
               </label>
             </div>
+          </div>
+
+          <!-- FORM 14: LIVRO-CAIXA -->
+          <div id="form-panel-livro-caixa" class="tool-form" hidden>
+            <h2 class="card-title">14. Livro-Caixa Zero-PII &amp; Relatório Mensal (Anexo X)</h2>
+            <p class="card-desc">Controle os 12 meses de receitas (Sem NF e Com NF), compras (regra dos 80%) e despesas no padrão Anexo X da Res. CGSN 140/2018 — 100% no navegador, com backup JSON/CSV e Espelho da DASN-SIMEI.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="lc-ano">Ano-calendário do Livro-Caixa</label>
+                <input id="lc-ano" type="number" min="2020" max="2035" step="1" value="2027" />
+              </div>
+              <div class="field">
+                <label for="lc-categoria">Enquadramento MEI (teto e presunção)</label>
+                <select id="lc-categoria">
+                  <option value="misto" selected>Comércio + Serviços (misto)</option>
+                  <option value="servicos">Prestação de Serviços em geral</option>
+                  <option value="comercio">Comércio / Indústria</option>
+                  <option value="transporte_passageiros">Transporte de Passageiros</option>
+                  <option value="caminhoneiro">MEI Caminhoneiro (teto especial)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ledger-toolbar">
+              <button type="button" id="btn-lc-example" class="btn btn-sm">Preencher exemplo realista</button>
+              <button type="button" id="btn-lc-clear" class="btn btn-sm">Zerar 12 meses</button>
+              <button type="button" id="btn-lc-export-json" class="btn btn-sm">Exportar JSON Zero-PII</button>
+              <button type="button" id="btn-lc-import-json" class="btn btn-sm">Importar JSON</button>
+              <button type="button" id="btn-lc-export-csv" class="btn btn-sm">Exportar CSV (Excel)</button>
+              <input id="lc-file-input" type="file" accept=".json,application/json" hidden />
+            </div>
+
+            <div id="lc-import-feedback" style="margin-top:0.5rem;"></div>
+
+            <div id="lc-grid-container" class="ledger-scroll" data-report-ignore="true" aria-label="Planilha de 12 meses do Relatório Mensal Anexo X"></div>
           </div>
         </section>
 

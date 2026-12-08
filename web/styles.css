@@ -787,3 +787,110 @@ button:focus-visible {
     color: var(--ink-secondary);
   }
 }
+
+.ledger-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  align-items: center;
+}
+
+.ledger-scroll {
+  overflow-x: auto;
+  margin-top: 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.ledger-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--border-hairline);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledger-table th:first-child,
+.ledger-table td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--bg-surface);
+  text-align: left;
+  font-weight: 600;
+  border-right: 1px solid var(--border-hairline);
+  z-index: 1;
+}
+
+.ledger-table thead th {
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-weight: 600;
+  font-size: 0.73rem;
+}
+
+.ledger-table thead th:first-child {
+  background: var(--bg-subtle);
+  z-index: 2;
+}
+
+.ledger-cell-input {
+  width: 78px;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  text-align: right;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.ledger-cell-input:focus {
+  outline: 2px solid var(--civic-green);
+  border-color: var(--civic-green);
+}
+
+.ledger-total-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.dasn-mirror-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.7rem;
+  margin: 0.75rem 0;
+}
+
+.dasn-mirror-card {
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--civic-green);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-subtle);
+}
+
+.dasn-mirror-label {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  margin-bottom: 0.2rem;
+}
+
+.dasn-mirror-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+

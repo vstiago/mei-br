@@ -12,10 +12,24 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  centsToFixed,
   formatBrlFromCents,
   selectParams,
   toCents,
 } from "./engine.js";
+import {
+  LIVRO_CAIXA_FIELDS,
+  MESES_LABELS,
+  buildLivroCaixaCsv,
+  compactLivroCaixaForShare,
+  computeLivroCaixaSummary,
+  createDefaultLivroCaixaState,
+  createExampleLivroCaixaState,
+  expandLivroCaixaFromShare,
+  normalizeLivroCaixaState,
+  parseLivroCaixaJson,
+  serializeLivroCaixaJson,
+} from "./livro-caixa.js";
 import {
   buildAnnualMeiIcs,
   buildPerdao2027Ics,
@@ -41,6 +55,7 @@ const TOOL_IDS = [
   "exportacao-servicos",
   "conflitos-mei",
   "credito-mei",
+  "livro-caixa",
 ];
 
 const TOOL_TITLES = {
@@ -57,6 +72,7 @@ const TOOL_TITLES = {
   "exportacao-servicos": "11. Exportação de Serviços MEI & ME (USD/EUR & IOF 0%)",
   "conflitos-mei": "12. Conflitos do MEI (CLT, Seguro-Desemprego & Bolsa Família)",
   "credito-mei": "13. Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe)",
+  "livro-caixa": "14. Livro-Caixa Zero-PII & Relatório Mensal (Anexo X)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -279,21 +295,84 @@ function readToolInput(toolId) {
       pensionista_ou_aposentado_idade: document.getElementById("conf-apos-pens").checked,
     };
   }
-  const selicCredRaw = document.getElementById("cred-selic").value.trim();
-  const mercadoCredRaw = document.getElementById("cred-mercado").value.trim();
-  return {
-    porte: document.getElementById("cred-porte").value,
-    faturamento_anual_declarado: document.getElementById("cred-faturamento").value || "80000",
-    valor_desejado: document.getElementById("cred-valor").value || "20000",
-    prazo_meses: Number(document.getElementById("cred-prazo").value || 36),
-    carencia_meses: Number(document.getElementById("cred-carencia").value || 3),
-    sistema: document.getElementById("cred-sistema").value,
-    lideranca_feminina_ou_selo_mulher: document.getElementById("cred-mulher").checked,
-    saldo_devedor_pronampe_ativo: document.getElementById("cred-saldo-pronampe").value || "0",
-    taxa_selic_anual_pct: selicCredRaw !== "" ? selicCredRaw : null,
-    taxa_mercado_mensal_pct: mercadoCredRaw !== "" ? mercadoCredRaw : null,
-    pedido_taxa_antecipada_intermediario: document.getElementById("cred-golpe").checked,
-  };
+  if (toolId === "credito-mei") {
+    const selicCredRaw = document.getElementById("cred-selic").value.trim();
+    const mercadoCredRaw = document.getElementById("cred-mercado").value.trim();
+    return {
+      porte: document.getElementById("cred-porte").value,
+      faturamento_anual_declarado: document.getElementById("cred-faturamento").value || "80000",
+      valor_desejado: document.getElementById("cred-valor").value || "20000",
+      prazo_meses: Number(document.getElementById("cred-prazo").value || 36),
+      carencia_meses: Number(document.getElementById("cred-carencia").value || 3),
+      sistema: document.getElementById("cred-sistema").value,
+      lideranca_feminina_ou_selo_mulher: document.getElementById("cred-mulher").checked,
+      saldo_devedor_pronampe_ativo: document.getElementById("cred-saldo-pronampe").value || "0",
+      taxa_selic_anual_pct: selicCredRaw !== "" ? selicCredRaw : null,
+      taxa_mercado_mensal_pct: mercadoCredRaw !== "" ? mercadoCredRaw : null,
+      pedido_taxa_antecipada_intermediario: document.getElementById("cred-golpe").checked,
+    };
+  }
+  const anoEl = document.getElementById("lc-ano");
+  const catEl = document.getElementById("lc-categoria");
+  const byMes = new Map();
+  for (const inp of document.querySelectorAll("#lc-grid-container .ledger-cell-input")) {
+    const mes = Number(inp.getAttribute("data-lc-mes") || 0);
+    const field = inp.getAttribute("data-lc-field");
+    if (!mes || !field) continue;
+    if (!byMes.has(mes)) byMes.set(mes, { mes });
+    byMes.get(mes)[field] = inp.value;
+  }
+  const meses = MESES_LABELS.map((_, idx) => byMes.get(idx + 1) || { mes: idx + 1 });
+  return normalizeLivroCaixaState({
+    ano: Number(anoEl?.value || 2027),
+    categoria_mei: catEl?.value || "misto",
+    meses,
+  });
+}
+
+function renderLivroCaixaGrid(state) {
+  const normalized = normalizeLivroCaixaState(state);
+  const anoEl = document.getElementById("lc-ano");
+  const catEl = document.getElementById("lc-categoria");
+  if (anoEl) anoEl.value = String(normalized.ano);
+  if (catEl) catEl.value = String(normalized.categoria_mei);
+
+  const container = document.getElementById("lc-grid-container");
+  if (!container) return;
+
+  const colHeaders = [
+    "Mês",
+    "Com. s/ NF",
+    "Com. c/ NF",
+    "Ind. s/ NF",
+    "Ind. c/ NF",
+    "Serv. s/ NF",
+    "Serv. c/ NF",
+    "Compras",
+    "Despesas",
+    "Total Mês",
+  ];
+
+  const rowsHtml = normalized.meses
+    .map((row) => {
+      const cells = LIVRO_CAIXA_FIELDS.map((field) => {
+        const val = row[field] === "0.00" ? "" : row[field];
+        return `<td><input type="number" step="0.01" min="0" class="ledger-cell-input" data-lc-mes="${row.mes}" data-lc-field="${field}" placeholder="0" aria-label="${esc(MESES_LABELS[row.mes - 1])} ${esc(field)}" value="${esc(val)}" /></td>`;
+      }).join("");
+      return `<tr>
+        <td>${esc(MESES_LABELS[row.mes - 1])}</td>
+        ${cells}
+        <td class="ledger-total-cell" data-lc-row-total="${row.mes}">R$ 0,00</td>
+      </tr>`;
+    })
+    .join("");
+
+  container.innerHTML = `
+    <table class="ledger-table">
+      <thead><tr>${colHeaders.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
 }
 
 function applyToolState(toolId, refDate, formState) {
@@ -445,6 +524,8 @@ function applyToolState(toolId, refDate, formState) {
     setVal("cred-selic", formState.taxa_selic_anual_pct ?? "");
     setVal("cred-mercado", formState.taxa_mercado_mensal_pct ?? "");
     setChk("cred-golpe", formState.pedido_taxa_antecipada_intermediario);
+  } else if (toolId === "livro-caixa") {
+    renderLivroCaixaGrid(expandLivroCaixaFromShare(formState));
   }
   switchTool(toolId);
 }
@@ -705,6 +786,7 @@ function renderPrecoNfseResults(res) {
           <tr><td>Serviços com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
         </tbody>
       </table>
+      <button type="button" id="btn-preco-open-lc" class="btn btn-sm no-print" style="margin-top:0.5rem;">Abrir Livro-Caixa Interativo de 12 Meses (Ferramenta 14) →</button>
     </div>
     ${renderAlertsAndFooter(res)}
   `;
@@ -1182,8 +1264,113 @@ function renderCreditoOficialResults(res) {
   `;
 }
 
+function renderLivroCaixaResults(res) {
+  const statusBannerMap = {
+    dentro_teto: [
+      "green",
+      `Dentro do teto anual MEI: acumulado de ${money(res.receita_bruta_total_anual)} (${esc(res.percentual_teto_atingido_pct)}% do teto de ${money(res.limite_anual)}).`,
+    ],
+    tolerancia_20: [
+      "amber",
+      `Faixa de tolerância até 20%: superou ${money(res.limite_anual)} no mês ${res.mes_cruzou_100}, ainda abaixo de ${money(res.limite_tolerancia_20)}. Prepara transição para ME no ano seguinte.`,
+    ],
+    desenquadrado_retroativo: [
+      "red",
+      `Ultrapassou 120% do teto (${money(res.limite_tolerancia_20)}) no mês ${res.mes_cruzou_120}: desenquadramento retroativo a janeiro!`,
+    ],
+  };
+  const [stCls, stMsg] = statusBannerMap[res.status_teto] || ["blue", res.status_teto];
+
+  const rowsHtml = (res.meses ?? [])
+    .map(
+      (m) => `
+      <tr>
+        <td>${esc(m.label)}</td>
+        <td class="mono">${money(m.comercio_sem_nf)} / ${money(m.comercio_com_nf)}</td>
+        <td class="mono">${money(m.industria_sem_nf)} / ${money(m.industria_com_nf)}</td>
+        <td class="mono">${money(m.servicos_sem_nf)} / ${money(m.servicos_com_nf)}</td>
+        <td class="mono"><strong>${money(m.total_mes)}</strong></td>
+        <td class="mono">${money(m.compras_mercadorias)}</td>
+        <td class="mono">${money(m.despesas_comprovadas)}</td>
+        <td class="mono">${money(m.saldo_caixa_mes)}</td>
+        <td class="mono">${money(m.acumulado_ano)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Livro-Caixa &amp; Relatório Mensal Consolidado — ${esc(res.ano)} (Anexo X)</h2>
+    <div class="alert-box ${stCls}"><strong>Termômetro do Ano:</strong> ${esc(stMsg)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Receita bruta anual</span><span class="metric-val">${money(res.receita_bruta_total_anual)}</span></div>
+      <div class="metric-box"><span class="metric-label">Uso do teto MEI</span><span class="metric-val">${esc(res.percentual_teto_atingido_pct)}%</span></div>
+      <div class="metric-box"><span class="metric-label">Compras mercadorias</span><span class="metric-val">${money(res.compras_mercadorias_total)} (${res.percentual_compras_sobre_receita_pct ? `${esc(res.percentual_compras_sobre_receita_pct)}%` : "0%"})</span></div>
+      <div class="metric-box"><span class="metric-label">Despesas comprovadas</span><span class="metric-val">${money(res.despesas_comprovadas_total)}</span></div>
+      <div class="metric-box"><span class="metric-label">Lucro líquido anual</span><span class="metric-val">${money(res.lucro_liquido_anual)}</span></div>
+      <div class="metric-box"><span class="metric-label">Receita Sem NF</span><span class="metric-val">${money(res.receita_sem_nf_total)} (${esc(res.percentual_sem_nf_pct)}%)</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Espelho DASN-SIMEI (Campos Oficiais da Declaração Anual)</h3>
+    <div class="dasn-mirror-grid">
+      <div class="dasn-mirror-card">
+        <span class="dasn-mirror-label">1. Receita Comércio / Indústria / Transp. Interm.</span>
+        <span class="dasn-mirror-value">${money(res.dasn_comercio_industria_transporte)}</span>
+      </div>
+      <div class="dasn-mirror-card">
+        <span class="dasn-mirror-label">2. Receita Prestação de Serviços em Geral</span>
+        <span class="dasn-mirror-value">${money(res.dasn_servicos_geral)}</span>
+      </div>
+      <div class="dasn-mirror-card">
+        <span class="dasn-mirror-label">3. Parcela Isenta vs. Tributável no IRPF (CPF)</span>
+        <span class="dasn-mirror-value">${money(res.parcela_isenta_estimada)} / ${money(res.parcela_tributavel_sem_contabilidade)}</span>
+      </div>
+    </div>
+
+    <div class="ledger-toolbar" style="margin-bottom:0.75rem;">
+      <button type="button" id="btn-lc-send-desenq" class="btn btn-sm">Enviar totais p/ Termômetro Desenquadramento →</button>
+      <button type="button" id="btn-lc-send-irpf" class="btn btn-sm">Enviar lucro p/ Simulador IRPF do MEI →</button>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Relatório Mensal das Receitas Brutas (Anexo X Res. CGSN 140/2018)</h3>
+    <div class="ledger-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mês</th>
+            <th>Comércio Sem/Com NF</th>
+            <th>Indústria Sem/Com NF</th>
+            <th>Serviços Sem/Com NF</th>
+            <th>Total Mês</th>
+            <th>Compras</th>
+            <th>Despesas</th>
+            <th>Saldo Caixa</th>
+            <th>Acumulado</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td><strong>TOTAL</strong></td>
+            <td class="mono"><strong>${money(res.comercio_sem_nf_total)} / ${money(res.comercio_com_nf_total)}</strong></td>
+            <td class="mono"><strong>${money(res.industria_sem_nf_total)} / ${money(res.industria_com_nf_total)}</strong></td>
+            <td class="mono"><strong>${money(res.servicos_sem_nf_total)} / ${money(res.servicos_com_nf_total)}</strong></td>
+            <td class="mono"><strong>${money(res.receita_bruta_total_anual)}</strong></td>
+            <td class="mono"><strong>${money(res.compras_mercadorias_total)}</strong></td>
+            <td class="mono"><strong>${money(res.despesas_comprovadas_total)}</strong></td>
+            <td class="mono"><strong>${money(res.lucro_liquido_anual)}</strong></td>
+            <td class="mono"><strong>${money(res.receita_bruta_total_anual)}</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
-  const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
+  const rawInput = readToolInput(ACTIVE_TOOL);
+  const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
+  const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), payload);
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
   return { frag, fullUrl };
 }
@@ -1278,6 +1465,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "preco-nfse") {
     LAST_RESULT = evaluatePrecoNfseMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderPrecoNfseResults(LAST_RESULT);
+    document.getElementById("btn-preco-open-lc")?.addEventListener("click", () => {
+      switchTool("livro-caixa");
+    });
   } else if (ACTIVE_TOOL === "compras-publicas") {
     LAST_RESULT = evaluateComprasPublicasMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderComprasPublicasResults(LAST_RESULT);
@@ -1302,6 +1492,58 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "credito-mei") {
     LAST_RESULT = evaluateCreditoOficialMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderCreditoOficialResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "livro-caixa") {
+    LAST_RESULT = computeLivroCaixaSummary(input, PARAMS_PAYLOAD, refDate);
+    for (const m of LAST_RESULT.meses) {
+      const cell = document.querySelector(`[data-lc-row-total="${m.mes}"]`);
+      if (cell) cell.textContent = money(m.total_mes);
+    }
+    root.innerHTML = renderLivroCaixaResults(LAST_RESULT);
+    document.getElementById("btn-lc-send-desenq")?.addEventListener("click", () => {
+      const catMap = {
+        misto: "comercio_e_servicos",
+        comercio: "comercio_industria",
+        caminhoneiro: "caminhoneiro_icms",
+        transporte_passageiros: "servicos",
+        servicos: "servicos",
+      };
+      const mesesMov = Math.max(1, Math.min(12, LAST_RESULT.meses_com_movimento || 12));
+      applyToolState("desenquadramento", getRefDate(), {
+        categoria: catMap[LAST_RESULT.categoria_mei] || "servicos",
+        faturamento_acumulado_ano: LAST_RESULT.receita_bruta_total_anual,
+        compras_mercadorias_ano: LAST_RESULT.compras_mercadorias_total,
+        meses_atividade_no_ano: mesesMov,
+        meses_decorridos: mesesMov,
+        despesas_operacionais_anuais: LAST_RESULT.despesas_comprovadas_total,
+        anexo_me_destino: "automatico",
+        custo_contabilidade_mensal_me: "350",
+        ano_abertura: false,
+        fator_r_atingivel: true,
+      });
+    });
+    document.getElementById("btn-lc-send-irpf")?.addEventListener("click", () => {
+      const atvMap = {
+        comercio: "comercio_industria_carga",
+        caminhoneiro: "comercio_industria_carga",
+        transporte_passageiros: "transporte_passageiros",
+        misto: "servicos",
+        servicos: "servicos",
+      };
+      const despTot =
+        toCents(LAST_RESULT.compras_mercadorias_total) +
+        toCents(LAST_RESULT.despesas_comprovadas_total);
+      applyToolState("irpf-mei", getRefDate(), {
+        atividade: atvMap[LAST_RESULT.categoria_mei] || "servicos",
+        receita_bruta_anual: LAST_RESULT.receita_bruta_total_anual,
+        despesas_comprovadas_anuais: centsToFixed(despTot),
+        possui_escrituracao_contabil: false,
+        outros_rendimentos_tributaveis_anuais: "0",
+        contribuicao_previdenciaria_anual: "0",
+        dependentes: 0,
+        outras_deducoes_legais_anuais: "0",
+        custo_anual_contador_escrituracao: "2400",
+      });
+    });
   }
 
   refreshPrintDossier();
@@ -1458,6 +1700,11 @@ function wireEvents() {
       "2027-01-15",
       { porte: "mei", faturamento_anual_declarado: "80000", valor_desejado: "40000", prazo_meses: 36, carencia_meses: 3, sistema: "price", lideranca_feminina_ou_selo_mulher: true, saldo_devedor_pronampe_ativo: "0", taxa_selic_anual_pct: null, taxa_mercado_mensal_pct: null, pedido_taxa_antecipada_intermediario: false },
     ],
+    "livro-caixa-exemplo": [
+      "livro-caixa",
+      "2027-01-15",
+      compactLivroCaixaForShare(createExampleLivroCaixaState(2027, "misto")),
+    ],
   };
 
   for (const btn of document.querySelectorAll("[data-preset]")) {
@@ -1467,6 +1714,87 @@ function wireEvents() {
       if (spec) applyToolState(spec[0], spec[1], spec[2]);
     });
   }
+
+  const downloadTextFile = (filename, content, mimeType) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const setLcFeedback = (msg, kind = "green") => {
+    const box = document.getElementById("lc-import-feedback");
+    if (!box) return;
+    box.innerHTML = msg ? `<div class="alert-box ${kind}">${esc(msg)}</div>` : "";
+  };
+
+  document.getElementById("btn-lc-example")?.addEventListener("click", () => {
+    const ano = Number(document.getElementById("lc-ano")?.value || 2027);
+    const cat = document.getElementById("lc-categoria")?.value || "misto";
+    renderLivroCaixaGrid(createExampleLivroCaixaState(ano, cat));
+    setLcFeedback("Exemplo realista de 12 meses preenchido (Anexo X).", "blue");
+    runActiveTool();
+  });
+
+  document.getElementById("btn-lc-clear")?.addEventListener("click", () => {
+    const ano = Number(document.getElementById("lc-ano")?.value || 2027);
+    const cat = document.getElementById("lc-categoria")?.value || "servicos";
+    renderLivroCaixaGrid(createDefaultLivroCaixaState(ano, cat));
+    setLcFeedback("Planilha zerada.", "blue");
+    runActiveTool();
+  });
+
+  document.getElementById("btn-lc-export-json")?.addEventListener("click", () => {
+    try {
+      const st = readToolInput("livro-caixa");
+      const jsonStr = serializeLivroCaixaJson(st);
+      downloadTextFile(`livro-caixa-mei-${st.ano}.json`, jsonStr, "application/json;charset=utf-8");
+      setLcFeedback("Backup JSON Zero-PII exportado com sucesso.", "green");
+    } catch (err) {
+      setLcFeedback(err?.message || "Erro ao exportar JSON.", "red");
+    }
+  });
+
+  document.getElementById("btn-lc-export-csv")?.addEventListener("click", () => {
+    try {
+      const st = readToolInput("livro-caixa");
+      const summary = computeLivroCaixaSummary(st, PARAMS_PAYLOAD, getRefDate());
+      const csvStr = buildLivroCaixaCsv(summary, st);
+      downloadTextFile(`relatorio-mensal-anexo-x-${st.ano}.csv`, csvStr, "text/csv;charset=utf-8");
+      setLcFeedback("Planilha CSV (Anexo X + DASN-SIMEI) exportada com sucesso.", "green");
+    } catch (err) {
+      setLcFeedback(err?.message || "Erro ao exportar CSV.", "red");
+    }
+  });
+
+  const lcFileInput = document.getElementById("lc-file-input");
+  document.getElementById("btn-lc-import-json")?.addEventListener("click", () => {
+    lcFileInput?.click();
+  });
+
+  lcFileInput?.addEventListener("change", async (evt) => {
+    const file = evt.target?.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const restored = parseLivroCaixaJson(raw);
+      renderLivroCaixaGrid(restored);
+      setLcFeedback(
+        `Backup JSON (${restored.ano}, ${restored.categoria_mei}) restaurado e validado como Zero-PII.`,
+        "green",
+      );
+      runActiveTool();
+    } catch (err) {
+      setLcFeedback(err?.message || "Falha ao importar JSON.", "red");
+    } finally {
+      lcFileInput.value = "";
+    }
+  });
 }
 
 async function init() {
@@ -1479,6 +1807,7 @@ async function init() {
   ANEXO_CATALOG = await anexoResp.json();
 
   updateVersionBadge();
+  renderLivroCaixaGrid(createDefaultLivroCaixaState(2027, "misto"));
   wireEvents();
   registerWebMcpTools(PARAMS_PAYLOAD, ANEXO_CATALOG);
 

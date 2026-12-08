@@ -144,6 +144,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "parcelas Price/SAC, carência, IOF, CET e checklist seguro no Portal e-CAC."
         ),
     ),
+    ToolPageSpec(
+        slug="livro-caixa",
+        tool_id="livro-caixa",
+        title="Livro-Caixa Zero-PII & Relatório Mensal MEI (Anexo X + DASN-SIMEI) — mei-br",
+        description=(
+            "Preencha os 12 meses de receitas (Sem NF e Com NF), compras e despesas no formato "
+            "Anexo X Res. CGSN 140/2018, exporte JSON/CSV e gere o espelho DASN-SIMEI offline."
+        ),
+    ),
 )
 
 

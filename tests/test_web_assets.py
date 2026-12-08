@@ -43,6 +43,7 @@ def test_pwa_and_discovery_assets_exist() -> None:
         "share-state.js",
         "qrcode.js",
         "report-tools.js",
+        "livro-caixa.js",
         "webmcp.js",
         "sw.js",
         "manifest.webmanifest",
@@ -205,6 +206,87 @@ populatePrintDossier({
 });
 assert.equal(footerEl.findByClass("print-qr-block").length, 0);
 assert.equal(footerEl.findByTag("svg").length, 0);
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_livro_caixa_engine_and_zero_pii_json_csv() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  buildLivroCaixaCsv,
+  compactLivroCaixaForShare,
+  computeLivroCaixaSummary,
+  createDefaultLivroCaixaState,
+  createExampleLivroCaixaState,
+  expandLivroCaixaFromShare,
+  parseLivroCaixaJson,
+  serializeLivroCaixaJson,
+} from "./livro-caixa.js";
+import {
+  MAX_SHARE_PAYLOAD_CHARS,
+  parseShareFragment,
+  serializeShareFragment,
+} from "./share-state.js";
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
+const example = createExampleLivroCaixaState(2027, "misto");
+const summary = computeLivroCaixaSummary(example, paramsPayload, "2027-01-15");
+
+assert.equal(summary.meses.length, 12);
+assert.equal(summary.status_teto, "dentro_teto");
+const dasnTotalCents =
+  Math.round(Number(summary.dasn_comercio_industria_transporte) * 100) +
+  Math.round(Number(summary.dasn_servicos_geral) * 100);
+assert.equal(dasnTotalCents, Math.round(Number(summary.receita_bruta_total_anual) * 100));
+
+// Trigger 80% purchases alert and 100%/120% crossing
+const highState = createDefaultLivroCaixaState(2027, "servicos");
+highState.meses[0].servicos_com_nf = "90000.00";
+highState.meses[0].compras_mercadorias = "80000.00";
+highState.meses[1].servicos_com_nf = "50000.00";
+highState.meses[1].compras_mercadorias = "40000.00";
+const highSummary = computeLivroCaixaSummary(highState, paramsPayload, "2027-01-15");
+assert.equal(highSummary.alerta_regra_80_compras, true);
+assert.equal(highSummary.mes_cruzou_100, 2);
+assert.equal(highSummary.mes_cruzou_120, 2);
+assert.equal(highSummary.status_teto, "desenquadrado_retroativo");
+
+// JSON roundtrip & Zero-PII enforcement
+const jsonText = serializeLivroCaixaJson(example);
+const parsed = parseLivroCaixaJson(jsonText);
+assert.equal(parsed.meses[11].servicos_com_nf, example.meses[11].servicos_com_nf);
+
+assert.throws(() => parseLivroCaixaJson('{"ano":2027,"cnpj":"12.345.678/0001-99","meses":[]}'));
+assert.throws(() => parseLivroCaixaJson('{"ano":2027,"nota":"123.456.789-01","meses":[]}'));
+assert.throws(() => parseLivroCaixaJson('{"ano":2027,"email":"a@b.com","meses":[]}'));
+
+// Compact URL share fragment roundtrip under 4096 chars
+const compact = compactLivroCaixaForShare(example);
+const frag = serializeShareFragment("livro-caixa", "2027-01-15", compact);
+assert.ok(frag.length < MAX_SHARE_PAYLOAD_CHARS, `Fragment too large: ${frag.length}`);
+const restoredShare = parseShareFragment(frag);
+assert.equal(restoredShare.toolId, "livro-caixa");
+const expanded = expandLivroCaixaFromShare(restoredShare.formState);
+assert.equal(expanded.meses[0].servicos_com_nf, example.meses[0].servicos_com_nf);
+
+// CSV BOM + semicolon + BR comma
+const csv = buildLivroCaixaCsv(summary, example);
+assert.ok(csv.startsWith("\uFEFF"));
+assert.ok(csv.includes(";"));
+assert.ok(csv.includes("3400,00"));
 
 console.log(JSON.stringify({ ok: true }));
 """
