@@ -894,3 +894,108 @@ button:focus-visible {
   color: var(--ink-primary);
 }
 
+.triage-card {
+  margin: 0.9rem 0 0.65rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.triage-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.triage-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.triage-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+
+.triage-chip {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.36rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.triage-chip:hover {
+  border-color: var(--civic-green);
+}
+
+.triage-chip[aria-pressed="true"] {
+  background: var(--civic-green);
+  border-color: var(--civic-green);
+  color: #ffffff;
+}
+
+.triage-needs-hint {
+  margin-top: 0.45rem;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.presets-disclosure {
+  margin: 0.45rem 0 0.7rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.presets-disclosure summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.group-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin: 0.55rem 0 0.55rem;
+}
+
+.group-pill {
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.34rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.group-pill:hover {
+  border-color: var(--civic-green);
+  color: var(--ink-primary);
+}
+
+.group-pill[aria-pressed="true"] {
+  background: var(--civic-green-soft);
+  border-color: var(--civic-green);
+  color: var(--civic-green-ink);
+}
+
+

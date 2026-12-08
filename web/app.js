@@ -40,6 +40,11 @@ import {
   triggerIcsDownload,
 } from "./report-tools.js";
 import { parseShareFragment, serializeShareFragment } from "./share-state.js";
+import {
+  TRIAGE_MOMENTS,
+  getGroupForTool,
+  resolveTriageRecommendation,
+} from "./hub-ux.js";
 import { registerWebMcpTools } from "./webmcp.js";
 
 const TOOL_IDS = [
@@ -81,6 +86,7 @@ const TOOL_TITLES = {
 let PARAMS_PAYLOAD = null;
 let ANEXO_CATALOG = null;
 let ACTIVE_TOOL = "cnae";
+let ACTIVE_GROUP = "all";
 let LAST_RESULT = null;
 let SEARCH_TIMER = null;
 
@@ -108,8 +114,24 @@ function updateVersionBadge() {
   badge.className = `badge ${active.meta.provisional ? "badge-amber" : "badge-green"}`;
 }
 
+function applyHubGroupFilter(groupId) {
+  const nextGroup = groupId || "all";
+  ACTIVE_GROUP = nextGroup;
+  for (const pill of document.querySelectorAll("[data-group-filter]")) {
+    const val = pill.getAttribute("data-group-filter");
+    pill.setAttribute("aria-pressed", val === nextGroup ? "true" : "false");
+  }
+  for (const tab of document.querySelectorAll(".hub-tab[data-tool]")) {
+    const tGroup = tab.getAttribute("data-group") || getGroupForTool(tab.getAttribute("data-tool"));
+    tab.hidden = nextGroup !== "all" && tGroup !== nextGroup;
+  }
+}
+
 function switchTool(toolId) {
   if (!TOOL_IDS.includes(toolId)) return;
+  if (ACTIVE_GROUP !== "all" && getGroupForTool(toolId) !== ACTIVE_GROUP) {
+    applyHubGroupFilter(getGroupForTool(toolId));
+  }
   ACTIVE_TOOL = toolId;
   for (const id of TOOL_IDS) {
     const tab = document.getElementById(`tab-${id}`);
@@ -1878,6 +1900,81 @@ function wireEvents() {
       lcFileInput.value = "";
     }
   });
+
+  for (const btn of document.querySelectorAll("[data-group-filter]")) {
+    btn.addEventListener("click", () => {
+      applyHubGroupFilter(btn.getAttribute("data-group-filter") || "all");
+    });
+  }
+
+  const toggleTriageBtn = document.getElementById("btn-toggle-triage");
+  const triageBody = document.getElementById("triage-body");
+  toggleTriageBtn?.addEventListener("click", () => {
+    if (!triageBody) return;
+    const isExpanded = toggleTriageBtn.getAttribute("aria-expanded") !== "false";
+    triageBody.hidden = isExpanded;
+    toggleTriageBtn.setAttribute("aria-expanded", isExpanded ? "false" : "true");
+    toggleTriageBtn.textContent = isExpanded ? "Expandir" : "Recolher";
+  });
+
+  const momentsBox = document.getElementById("triage-moments");
+  const needsBox = document.getElementById("triage-needs");
+  const hintBox = document.getElementById("triage-needs-hint");
+  if (momentsBox && needsBox) {
+    momentsBox.innerHTML = TRIAGE_MOMENTS.map(
+      (m) =>
+        `<button type="button" class="triage-chip" data-triage-moment="${esc(m.id)}" aria-pressed="false" title="${esc(m.subtitle)}">${esc(m.label)}</button>`,
+    ).join("");
+
+    let selectedMoment = "";
+    momentsBox.addEventListener("click", (evt) => {
+      const btn = evt.target?.closest?.("[data-triage-moment]");
+      if (!btn) return;
+      const momentId = btn.getAttribute("data-triage-moment");
+      selectedMoment = momentId || "";
+      for (const mBtn of momentsBox.querySelectorAll("[data-triage-moment]")) {
+        mBtn.setAttribute("aria-pressed", mBtn === btn ? "true" : "false");
+      }
+      const momentObj = TRIAGE_MOMENTS.find((m) => m.id === selectedMoment);
+      if (!momentObj) return;
+      needsBox.innerHTML = momentObj.needs
+        .map(
+          (n) =>
+            `<button type="button" class="triage-chip" data-triage-need="${esc(n.id)}" title="${esc(n.hint)}">${esc(n.label)}</button>`,
+        )
+        .join("");
+      needsBox.hidden = false;
+      if (hintBox) {
+        hintBox.textContent = `${momentObj.subtitle} — clique na necessidade acima para abrir a calculadora ideal.`;
+        hintBox.hidden = false;
+      }
+    });
+
+    needsBox.addEventListener("click", (evt) => {
+      const btn = evt.target?.closest?.("[data-triage-need]");
+      if (!btn || !selectedMoment) return;
+      const needId = btn.getAttribute("data-triage-need");
+      const rec = resolveTriageRecommendation(selectedMoment, needId);
+      if (!rec) return;
+      for (const nBtn of needsBox.querySelectorAll("[data-triage-need]")) {
+        nBtn.setAttribute("aria-pressed", nBtn === btn ? "true" : "false");
+      }
+      if (hintBox) {
+        hintBox.textContent = rec.hint;
+        hintBox.hidden = false;
+      }
+      if (rec.refDate && document.querySelector(`#ref-date-select option[value="${rec.refDate}"]`)) {
+        document.getElementById("ref-date-select").value = rec.refDate;
+        updateVersionBadge();
+      }
+      if (rec.formState) {
+        applyToolState(rec.toolId, rec.refDate || getRefDate(), rec.formState);
+      } else {
+        switchTool(rec.toolId);
+      }
+      document.querySelector(".workspace")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    });
+  }
 }
 
 async function init() {

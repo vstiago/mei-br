@@ -44,6 +44,7 @@ def test_pwa_and_discovery_assets_exist() -> None:
         "qrcode.js",
         "report-tools.js",
         "livro-caixa.js",
+        "hub-ux.js",
         "webmcp.js",
         "sw.js",
         "manifest.webmanifest",
@@ -287,6 +288,63 @@ const csv = buildLivroCaixaCsv(summary, example);
 assert.ok(csv.startsWith("\uFEFF"));
 assert.ok(csv.includes(";"));
 assert.ok(csv.includes("3400,00"));
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_hub_ux_triage_and_groups_coverage() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import {
+  HUB_GROUPS,
+  TRIAGE_MOMENTS,
+  getGroupForTool,
+  resolveTriageRecommendation,
+} from "./hub-ux.js";
+
+const allGroup = HUB_GROUPS.find((g) => g.id === "all");
+assert.ok(allGroup);
+assert.equal(allGroup.tools.length, 15);
+
+const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
+assert.equal(stageGroups.length, 3);
+const seen = [];
+for (const grp of stageGroups) {
+  for (const tid of grp.tools) {
+    assert.ok(allGroup.tools.includes(tid), `Unknown tool ${tid}`);
+    assert.equal(getGroupForTool(tid), grp.id);
+    seen.push(tid);
+  }
+}
+assert.equal(seen.length, 15);
+assert.equal(new Set(seen).size, 15);
+
+const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
+assert.equal(TRIAGE_MOMENTS.length, 4);
+let totalNeeds = 0;
+for (const m of TRIAGE_MOMENTS) {
+  assert.ok(m.needs.length >= 4);
+  for (const n of m.needs) {
+    totalNeeds += 1;
+    const rec = resolveTriageRecommendation(m.id, n.id);
+    assert.ok(rec);
+    assert.ok(allGroup.tools.includes(rec.toolId), `Invalid toolId ${rec.toolId}`);
+    assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
+  }
+}
+assert.ok(totalNeeds >= 16);
+assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
 """

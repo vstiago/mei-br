@@ -63,97 +63,120 @@
     </header>
 
     <main id="main-content" class="wrap">
-      <div class="preset-bar no-print" aria-label="Cenários rápidos">
-        <span class="preset-label">Cenários prontos:</span>
-        <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
-        <button type="button" class="btn btn-sm" data-preset="estouro-90k-2026">Estourou R$ 90 mil (2026)</button>
-        <button type="button" class="btn btn-sm" data-preset="perdao-nao-apurado">Perdão c/ Apurado=Não</button>
-        <button type="button" class="btn btn-sm" data-preset="dois-empregados-2027">2 Empregados (2027)</button>
-        <button type="button" class="btn btn-sm" data-preset="venda-pf-2027">Venda PF 2027 (CGSN 195)</button>
-        <button type="button" class="btn btn-sm" data-preset="edital-30k-2027">Edital R$ 30 mil (2027)</button>
-        <button type="button" class="btn btn-sm" data-preset="mei-irpf-80k">MEI no IRPF (R$ 80 mil)</button>
-        <button type="button" class="btn btn-sm" data-preset="fator-r-15k">Fator R ME (R$ 15 mil/mês)</button>
-        <button type="button" class="btn btn-sm" data-preset="inss-mei-gps-1910">INSS MEI + GPS 1910</button>
-        <button type="button" class="btn btn-sm" data-preset="reforma-me-b2b">Reforma 2027: ME B2B (DAS vs Híbrido)</button>
-        <button type="button" class="btn btn-sm" data-preset="exportacao-dev-usd">Exportação USD: Dev ME (Anexo III 3,05%)</button>
-        <button type="button" class="btn btn-sm" data-preset="conflitos-clt-seguro">Conflitos: CLT R$ 7,5k + Seguro-Desemprego</button>
-        <button type="button" class="btn btn-sm" data-preset="credito-procred-mulher">Crédito: ProCred 360 Mulheres vs Pronampe</button>
-        <button type="button" class="btn btn-sm" data-preset="livro-caixa-exemplo">Livro-Caixa: 12 Meses Preenchidos</button>
-        <button type="button" class="btn btn-sm" data-preset="guia-baixar-antigolpe">Guia .gov.br: Baixar MEI + Alerta Golpe</button>
+      <section id="triage-bar" class="triage-card no-print" aria-label="Triagem guiada">
+        <div class="triage-header">
+          <span class="triage-title">Qual ferramenta usar? (Triagem rápida em 2 cliques)</span>
+          <button type="button" id="btn-toggle-triage" class="btn btn-sm" aria-expanded="true">Recolher</button>
+        </div>
+        <div id="triage-body">
+          <div id="triage-moments" class="triage-row" role="group" aria-label="1. Qual é o seu momento atual?"></div>
+          <div id="triage-needs" class="triage-row" role="group" aria-label="2. O que você precisa resolver agora?" hidden></div>
+          <div id="triage-needs-hint" class="triage-needs-hint" hidden></div>
+        </div>
+      </section>
+
+      <details class="presets-disclosure no-print">
+        <summary>Cenários prontos (15 exemplos rápidos pré-preenchidos)</summary>
+        <div class="preset-bar" aria-label="Cenários rápidos">
+          <span class="preset-label">Cenários prontos:</span>
+          <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
+          <button type="button" class="btn btn-sm" data-preset="estouro-90k-2026">Estourou R$ 90 mil (2026)</button>
+          <button type="button" class="btn btn-sm" data-preset="perdao-nao-apurado">Perdão c/ Apurado=Não</button>
+          <button type="button" class="btn btn-sm" data-preset="dois-empregados-2027">2 Empregados (2027)</button>
+          <button type="button" class="btn btn-sm" data-preset="venda-pf-2027">Venda PF 2027 (CGSN 195)</button>
+          <button type="button" class="btn btn-sm" data-preset="edital-30k-2027">Edital R$ 30 mil (2027)</button>
+          <button type="button" class="btn btn-sm" data-preset="mei-irpf-80k">MEI no IRPF (R$ 80 mil)</button>
+          <button type="button" class="btn btn-sm" data-preset="fator-r-15k">Fator R ME (R$ 15 mil/mês)</button>
+          <button type="button" class="btn btn-sm" data-preset="inss-mei-gps-1910">INSS MEI + GPS 1910</button>
+          <button type="button" class="btn btn-sm" data-preset="reforma-me-b2b">Reforma 2027: ME B2B (DAS vs Híbrido)</button>
+          <button type="button" class="btn btn-sm" data-preset="exportacao-dev-usd">Exportação USD: Dev ME (Anexo III 3,05%)</button>
+          <button type="button" class="btn btn-sm" data-preset="conflitos-clt-seguro">Conflitos: CLT R$ 7,5k + Seguro-Desemprego</button>
+          <button type="button" class="btn btn-sm" data-preset="credito-procred-mulher">Crédito: ProCred 360 Mulheres vs Pronampe</button>
+          <button type="button" class="btn btn-sm" data-preset="livro-caixa-exemplo">Livro-Caixa: 12 Meses Preenchidos</button>
+          <button type="button" class="btn btn-sm" data-preset="guia-baixar-antigolpe">Guia .gov.br: Baixar MEI + Alerta Golpe</button>
+        </div>
+      </details>
+
+      <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
+        <span class="preset-label">Jornada:</span>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (15)</button>
+        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
+        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (4)</button>
+        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (4)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
-        <button type="button" class="hub-tab" role="tab" id="tab-cnae" data-tool="cnae" aria-selected="true">
+        <button type="button" class="hub-tab" role="tab" id="tab-cnae" data-tool="cnae" data-group="dia_a_dia" aria-selected="true">
           <span class="hub-tab-num">01 • ANEXO XI</span>
           <span class="hub-tab-title">CNAE &amp; Ocupações MEI</span>
           <span class="hub-tab-sub">471 permitidas, vedadas &amp; art. 18-B</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-desenquadramento" data-tool="desenquadramento" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-desenquadramento" data-tool="desenquadramento" data-group="transicao" aria-selected="false">
           <span class="hub-tab-num">02 • LIMITES</span>
           <span class="hub-tab-title">Teto, 80% &amp; MEI → ME</span>
           <span class="hub-tab-sub">LC 238, compras 80% &amp; Simples</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-perdao" data-tool="perdao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-perdao" data-tool="perdao" data-group="transicao" aria-selected="false">
           <span class="hub-tab-num">03 • REMISSÃO</span>
           <span class="hub-tab-title">Perdão de Dívidas &amp; Golpes</span>
           <span class="hub-tab-sub">LC 238 art. 5º + 6 DAS 2027</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-funcionario" data-tool="funcionario" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-funcionario" data-tool="funcionario" data-group="dia_a_dia" aria-selected="false">
           <span class="hub-tab-num">04 • EQUIPE</span>
           <span class="hub-tab-title">1 ou 2 Funcionários</span>
           <span class="hub-tab-sub">3% INSS, 8% FGTS &amp; provisões</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-preco-nfse" data-tool="preco-nfse" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-preco-nfse" data-tool="preco-nfse" data-group="dia_a_dia" aria-selected="false">
           <span class="hub-tab-num">05 • CAIXA &amp; NF</span>
           <span class="hub-tab-title">Preço, Nota Fiscal &amp; MAED</span>
           <span class="hub-tab-sub">CGSN 195/196, IBS/CBS &amp; DASN</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-compras-publicas" data-tool="compras-publicas" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-compras-publicas" data-tool="compras-publicas" data-group="dia_a_dia" aria-selected="false">
           <span class="hub-tab-num">06 • PNCP / MGI</span>
           <span class="hub-tab-title">Vender para o Governo</span>
           <span class="hub-tab-sub">Contrata+Brasil &amp; art. 48 I/IV</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-irpf-mei" data-tool="irpf-mei" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-irpf-mei" data-tool="irpf-mei" data-group="transicao" aria-selected="false">
           <span class="hub-tab-num">07 • CPF &amp; IRPF</span>
           <span class="hub-tab-title">MEI no IRPF</span>
           <span class="hub-tab-sub">Lucro isento &amp; Lei 15.270</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-fator-r" data-tool="fator-r" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-fator-r" data-tool="fator-r" data-group="estrategia_me" aria-selected="false">
           <span class="hub-tab-num">08 • SIMPLES ME</span>
           <span class="hub-tab-title">Fator R &amp; Pró-Labore</span>
           <span class="hub-tab-sub">Anexo V → III + Lei 15.270</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-previdencia-mei" data-tool="previdencia-mei" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-previdencia-mei" data-tool="previdencia-mei" data-group="dia_a_dia" aria-selected="false">
           <span class="hub-tab-num">09 • INSS &amp; GPS</span>
           <span class="hub-tab-title">Previdência &amp; GPS 1910</span>
           <span class="hub-tab-sub">Carências, benefícios &amp; 15%/8%</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-reforma-tributaria" data-tool="reforma-tributaria" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-reforma-tributaria" data-tool="reforma-tributaria" data-group="estrategia_me" aria-selected="false">
           <span class="hub-tab-num">10 • REFORMA 2027+</span>
           <span class="hub-tab-title">Reforma ME (IBS/CBS)</span>
           <span class="hub-tab-sub">DAS vs. Híbrido &amp; crédito B2B</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-exportacao-servicos" data-tool="exportacao-servicos" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-exportacao-servicos" data-tool="exportacao-servicos" data-group="estrategia_me" aria-selected="false">
           <span class="hub-tab-num">11 • EXTERIOR</span>
           <span class="hub-tab-title">Exportação (USD/EUR)</span>
           <span class="hub-tab-sub">ISS/PIS/COFINS 0%, IOF 0% &amp; Anexo XI</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-conflitos-mei" data-tool="conflitos-mei" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-conflitos-mei" data-tool="conflitos-mei" data-group="transicao" aria-selected="false">
           <span class="hub-tab-num">12 • CONFLITOS</span>
           <span class="hub-tab-title">CLT, Seguro &amp; Bolsa</span>
           <span class="hub-tab-sub">INSS teto, SD &amp; cargos públicos</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-credito-mei" data-tool="credito-mei" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-credito-mei" data-tool="credito-mei" data-group="estrategia_me" aria-selected="false">
           <span class="hub-tab-num">13 • CRÉDITO ACREDITA</span>
           <span class="hub-tab-title">ProCred 360 &amp; Pronampe</span>
           <span class="hub-tab-sub">Teto 30%/50%, CET &amp; e-CAC</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-livro-caixa" data-tool="livro-caixa" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-livro-caixa" data-tool="livro-caixa" data-group="dia_a_dia" aria-selected="false">
           <span class="hub-tab-num">14 • LIVRO-CAIXA</span>
           <span class="hub-tab-title">Relatório Mensal (Anexo X)</span>
           <span class="hub-tab-sub">12 meses, JSON/CSV &amp; DASN</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-guia-mei" data-tool="guia-mei" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-guia-mei" data-tool="guia-mei" data-group="dia_a_dia" aria-selected="false">
           <span class="hub-tab-num">15 • GUIA .GOV.BR</span>
           <span class="hub-tab-title">Abrir, Alterar, Migrar &amp; Baixar</span>
           <span class="hub-tab-sub">100% gratuito &amp; anti-golpe</span>
