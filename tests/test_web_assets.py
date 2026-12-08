@@ -493,3 +493,102 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_scenario_comparator_and_direitos_br_links_in_node() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  evaluateDesenquadramentoMei,
+  evaluateFatorRMe,
+  evaluateFuncionarioMei,
+} from "./engine.js";
+import {
+  DIREITOS_BR_BASE_URL,
+  HUB_GROUPS,
+  VERIFIED_DIREITOS_BR_SLUGS,
+  comparePinnedScenario,
+  extractComparableMetrics,
+  getCompanionDireitosBrLinks,
+} from "./hub-ux.js";
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
+
+const des2026 = evaluateDesenquadramentoMei(
+  { faturamento_acumulado_ano: "90000" },
+  paramsPayload,
+  "2026-10-25",
+);
+const des2027 = evaluateDesenquadramentoMei(
+  { faturamento_acumulado_ano: "90000" },
+  paramsPayload,
+  "2027-01-15",
+);
+const makePin = (toolId, label, res) => ({
+  toolId,
+  label,
+  versao_tabela: res.versao_tabela,
+  metrics: extractComparableMetrics(toolId, res),
+});
+assert.ok(extractComparableMetrics("desenquadramento", des2026).length >= 2);
+const cmpDes = comparePinnedScenario(
+  makePin("desenquadramento", "2026", des2026),
+  makePin("desenquadramento", "2027", des2027),
+);
+assert.equal(cmpDes.labelA, "2026");
+assert.equal(cmpDes.labelB, "2027");
+assert.equal(cmpDes.versaoA, des2026.versao_tabela);
+assert.equal(cmpDes.versaoB, des2027.versao_tabela);
+const tetoRow = cmpDes.rows.find((r) => /teto|limite/i.test(`${r.key} ${r.label}`));
+assert.ok(tetoRow, "Expected teto/limite metric in desenquadramento comparator");
+assert.equal(tetoRow.deltaFormatted, "+R$ 29.000,00");
+
+const func1 = evaluateFuncionarioMei({ quantidade_empregados: 1 }, paramsPayload, "2027-01-15");
+const func2 = evaluateFuncionarioMei({ quantidade_empregados: 2 }, paramsPayload, "2027-01-15");
+const cmpFunc = comparePinnedScenario(
+  makePin("funcionario", "1 func", func1),
+  makePin("funcionario", "2 func", func2),
+);
+const empRow = cmpFunc.rows.find((r) => r.deltaFormatted === "+1");
+assert.ok(empRow, "Expected +1 employee delta row");
+assert.equal(empRow.pctFormatted, "+100,00%");
+
+const fat15 = evaluateFatorRMe({ faturamento_mensal: "15000" }, paramsPayload, "2027-01-15");
+const fat22 = evaluateFatorRMe({ faturamento_mensal: "22000" }, paramsPayload, "2027-01-15");
+const cmpFator = comparePinnedScenario(
+  makePin("fator-r", "R$ 15k", fat15),
+  makePin("fator-r", "R$ 22k", fat22),
+);
+assert.ok(cmpFator.rows.length >= 2);
+for (const row of cmpFator.rows) {
+  assert.ok(["good", "warn", "neutral"].includes(row.tone), `Invalid tone ${row.tone}`);
+}
+assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
+
+assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
+const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
+assert.equal(allTools.length, 15);
+for (const toolId of allTools) {
+  const links = getCompanionDireitosBrLinks(toolId);
+  assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);
+  for (const lnk of links) {
+    assert.ok(VERIFIED_DIREITOS_BR_SLUGS.includes(lnk.slug), `Invalid slug ${lnk.slug}`);
+    assert.equal(lnk.url, `${DIREITOS_BR_BASE_URL}/${lnk.slug}/`);
+    assert.ok(!lnk.url.includes("?") && !lnk.url.includes("#"));
+    assert.ok(lnk.title.length > 0 && lnk.subtitle.length > 0);
+  }
+}
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

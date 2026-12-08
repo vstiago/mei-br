@@ -43,6 +43,9 @@ import {
 import { parseShareFragment, serializeShareFragment } from "./share-state.js";
 import {
   TRIAGE_MOMENTS,
+  comparePinnedScenario,
+  extractComparableMetrics,
+  getCompanionDireitosBrLinks,
   getGroupForTool,
   resolveTriageRecommendation,
 } from "./hub-ux.js";
@@ -90,6 +93,7 @@ let ACTIVE_TOOL = "cnae";
 let ACTIVE_GROUP = "all";
 let LAST_RESULT = null;
 let SEARCH_TIMER = null;
+const PINNED_SCENARIOS = new Map();
 
 function esc(str) {
   return String(str ?? "")
@@ -1552,6 +1556,126 @@ function refreshOpenProtocolPanel() {
   });
 }
 
+function pinCurrentScenarioAsA() {
+  if (!LAST_RESULT) return;
+  const refSelect = document.getElementById("ref-date-select");
+  const refLabel = refSelect?.selectedOptions?.[0]?.textContent?.trim() || getRefDate();
+  const metrics = extractComparableMetrics(ACTIVE_TOOL, LAST_RESULT);
+  PINNED_SCENARIOS.set(ACTIVE_TOOL, {
+    toolId: ACTIVE_TOOL,
+    label: `Cenário A (${refLabel.split("(")[0].trim()} · Tab. ${LAST_RESULT.versao_tabela})`,
+    refDate: getRefDate(),
+    versao_tabela: LAST_RESULT.versao_tabela || "",
+    metrics,
+  });
+  renderComparePanel();
+  document.getElementById("compare-panel")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+}
+
+function renderComparePanel() {
+  const comparePanel = document.getElementById("compare-panel");
+  const wrapPrint = document.getElementById("wrap-print-compare");
+  const chkPrint = document.getElementById("chk-print-compare");
+  const pinBtn = document.getElementById("btn-pin-scenario");
+  if (!comparePanel) return;
+
+  const pinA = PINNED_SCENARIOS.get(ACTIVE_TOOL);
+  if (!pinA || !LAST_RESULT) {
+    comparePanel.hidden = true;
+    comparePanel.innerHTML = "";
+    if (wrapPrint) wrapPrint.hidden = true;
+    if (pinBtn) pinBtn.textContent = "Fixar Cenário A (Comparar)";
+    return;
+  }
+
+  const refSelect = document.getElementById("ref-date-select");
+  const refLabel = refSelect?.selectedOptions?.[0]?.textContent?.trim() || getRefDate();
+  const currentB = {
+    toolId: ACTIVE_TOOL,
+    label: `Cenário B (${refLabel.split("(")[0].trim()} · Tab. ${LAST_RESULT.versao_tabela})`,
+    refDate: getRefDate(),
+    versao_tabela: LAST_RESULT.versao_tabela || "",
+    metrics: extractComparableMetrics(ACTIVE_TOOL, LAST_RESULT),
+  };
+
+  const diff = comparePinnedScenario(pinA, currentB);
+  const rowsHtml = diff.rows
+    .map(
+      (r) => `
+      <tr>
+        <td>${esc(r.label)}</td>
+        <td class="mono">${esc(r.valueAFormatted)}</td>
+        <td class="mono">${esc(r.valueBFormatted)}</td>
+        <td class="mono delta-${esc(r.tone)}">${esc(r.deltaFormatted)}</td>
+        <td class="mono delta-${esc(r.tone)}">${esc(r.pctFormatted)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  comparePanel.innerHTML = `
+    <div class="compare-head">
+      <div>
+        <strong>Comparativo Lado a Lado: ${esc(diff.labelA)} × ${esc(diff.labelB)}</strong>
+        <div style="font-size:0.76rem;color:var(--ink-muted);">Altere parâmetros ou vigência acima para atualizar o Cenário B em tempo real (apenas em memória).</div>
+      </div>
+      <div class="compare-actions no-print">
+        <button type="button" id="btn-update-pin-a" class="btn btn-sm">Atualizar A</button>
+        <button type="button" id="btn-clear-pin-a" class="btn btn-sm">Limpar A</button>
+      </div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Indicador</th>
+          <th>${esc(diff.labelA)}</th>
+          <th>${esc(diff.labelB)}</th>
+          <th>Variação</th>
+          <th>Δ %</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+  comparePanel.hidden = false;
+  if (wrapPrint) wrapPrint.hidden = false;
+  if (chkPrint) {
+    comparePanel.classList.toggle("print-hide-compare", !chkPrint.checked);
+  }
+  if (pinBtn) pinBtn.textContent = "Re-fixar Cenário A";
+
+  document.getElementById("btn-update-pin-a")?.addEventListener("click", pinCurrentScenarioAsA);
+  document.getElementById("btn-clear-pin-a")?.addEventListener("click", () => {
+    PINNED_SCENARIOS.delete(ACTIVE_TOOL);
+    renderComparePanel();
+  });
+}
+
+function renderCompanionLinks(toolId) {
+  const slot = document.getElementById("companion-links-slot");
+  if (!slot) return;
+  const links = getCompanionDireitosBrLinks(toolId);
+  if (!links.length) {
+    slot.innerHTML = "";
+    slot.hidden = true;
+    return;
+  }
+  slot.hidden = false;
+  slot.innerHTML = `
+    <div class="companion-strip-title">Simuladores Complementares no Portal Irmão (direitos-br — zero-PII):</div>
+    <div class="companion-grid">
+      ${links
+        .map(
+          (l) => `
+          <a class="companion-link" href="${esc(l.url)}" target="_blank" rel="noopener">
+            <strong>${esc(l.title)} ↗</strong>
+            <span>${esc(l.subtitle)}</span>
+          </a>`,
+        )
+        .join("")}
+    </div>
+  `;
+}
+
 function runActiveTool() {
   if (!PARAMS_PAYLOAD || !ANEXO_CATALOG) return;
   const refDate = getRefDate();
@@ -1675,6 +1799,8 @@ function runActiveTool() {
   refreshPrintDossier();
   refreshOpenSharePanel();
   refreshOpenProtocolPanel();
+  renderComparePanel();
+  renderCompanionLinks(ACTIVE_TOOL);
 }
 
 function wireEvents() {
@@ -1755,6 +1881,17 @@ function wireEvents() {
 
   btnCloseProtocol?.addEventListener("click", () => {
     if (protocolPanel) protocolPanel.hidden = true;
+  });
+
+  document.getElementById("btn-pin-scenario")?.addEventListener("click", () => {
+    pinCurrentScenarioAsA();
+  });
+
+  document.getElementById("chk-print-compare")?.addEventListener("change", (evt) => {
+    const comparePanel = document.getElementById("compare-panel");
+    if (comparePanel) {
+      comparePanel.classList.toggle("print-hide-compare", !evt.target?.checked);
+    }
   });
 
   const btnShare = document.getElementById("btn-share-link");

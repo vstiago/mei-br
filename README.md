@@ -2,7 +2,7 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 15 Ferramentas Integradas (`v0.4.0`)
+## 15 Ferramentas Integradas (`v0.5.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -15,10 +15,16 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 9. **Previdência do MEI, Carências & Complementação GPS 1910:** Verifica qualidade de segurado (12/24m), matriz de benefícios (Salário-Maternidade 1 mês pela IN PRES/INSS nº 188/2025), aposentadoria EC 103 e custo/anti-mito da GPS 1910 (`/previdencia-mei/`).
 10. **Reforma Tributária ME (IBS/CBS Dentro do DAS vs. Regime Híbrido):** Compara Simples Unificado vs. apuração por fora (LC 214/2025 e Res. CGSN 190/2026) em 2027–2028 e 2033+, calculando crédito de insumos, crédito extra ao cliente B2B, saldo competitivo e janelas semestrais (`/reforma-tributaria-me/`).
 11. **Exportação de Serviços MEI & ME (USD/EUR/GBP & IOF 0%):** Segregação PGDAS-D zerando ISS, PIS, COFINS e IBS/CBS (LC 116/2003, LC 123 art. 18 § 14, LC 214 art. 79), IOF 0% (Decreto 6.306 art. 15-B I), spread/tarifa cambial e verificação de vedação Anexo XI (`/exportacao-servicos/`).
-12. **Conflitos do MEI (CLT, INSS, Seguro-Desemprego & Bolsa Família):** Soma salário CLT + MEI contra teto INSS (Portaria MPS/MF nº 13/2026), checa suspensão do Seguro-Desemprego com recurso administrativo (120 dias), Bolsa Família (R\$ 218 vs. Regra de Proteção R\$ 706), vínculo BPC/servidor/sócio (`/conflitos-mei/`).
+12. **Conflitos do MEI (CLT, INSS, Seguro-Desemprego & Bolsa Família):** Soma salário CLT + MEI contra teto INSS (Portaria MPS/MF nº 13/2026), checa suspensão do Seguro-Desemprego com recurso administrativo (120 dias), Bolsa Família (R$ 218 vs. Regra de Proteção R$ 706), vínculo BPC/servidor/sócio (`/conflitos-mei/`).
 13. **Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Mercado):** Compara ProCred 360 (Lei 14.995/2024; teto 30% ou 50% liderança feminina) vs. Pronampe (Lei 13.999/2020) vs. capital de giro comum com amortização Price/SAC, carência, IOF, CET e checklist seguro no Portal e-CAC (`/credito-mei/`).
 14. **Livro-Caixa Interativo Zero-PII & Relatório Mensal (Anexo X):** Grade editável de 12 meses (Comércio, Indústria e Serviços Sem/Com NF + Compras e Despesas) em `BigInt`, backup `.json` local Zero-PII, export `.csv` (Excel BR), Espelho DASN-SIMEI e integração com Ferramentas 2 e 7 (`/livro-caixa/`).
 15. **Guia Oficial `.gov.br` Anti-Golpe (Abrir, Alterar, Migrar ou Baixar):** Passos gratuitos 100% `.gov.br`, detecção de cobranças abusivas de terceiros, prazos da DASN Especial de Extinção e retenção documental de 5 anos (`/guia-mei/`).
+
+## Recursos do Hub & Dossiês (`v0.5.0`)
+
+- **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
+- **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
+- **Comparador Lado a Lado (`Cenário A vs. B`) + Ecossistema `direitos-br`:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para o projeto irmão [`direitos-br`](https://vstiago.github.io/direitos-br/).
 
 Projeto irmão e complementar ao [`direitos-br`](https://vstiago.github.io/direitos-br/) (direitos sociais/CPF/CLT × PJ).
 

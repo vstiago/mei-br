@@ -522,8 +522,8 @@ function extractProtocolHighlights(toolId, res) {
       );
     }
   } else if (toolId === "perdao") {
-    rows.push(`Modalidade LC 238: ${res.modalidade_remissao} | Elegível: ${res.elegivel_remissao_federal ? "Sim" : "Não"}`);
-    rows.push(`Valor federal elegível ao perdão: ${fmtBrl(res.valor_estimado_perdoado)} | ICMS/ISS não remitido: ${fmtBrl(res.valor_icms_iss_nao_remitido)}`);
+    rows.push(`Modalidade LC 238: ${res.modalidade_remissao} | Elegível: ${res.elegivel_remissao ? "Sim" : "Não"}`);
+    rows.push(`Valor federal elegível ao perdão: ${fmtBrl(res.valor_estimado_perdoado)} | ICMS/ISS residual: ${fmtBrl(res.valor_residual_icms_iss_nao_perdoado)}`);
   } else if (toolId === "funcionario") {
     rows.push(`Custo real mensal (${res.quantidade_empregados} empr.): ${fmtBrl(res.custo_real_mensal_total)} (excede limite: ${res.excede_limite_empregados ? "Sim" : "Não"})`);
   } else if (toolId === "preco-nfse") {
@@ -540,7 +540,7 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "reforma-tributaria") {
     rows.push(`Recomendação: ${res.regime_recomendado} | Saldo competitivo B2B anual: ${fmtBrl(res.saldo_competitivo_b2b_anual)}`);
   } else if (toolId === "exportacao-servicos") {
-    rows.push(`Liquidez mensal BRL: ${fmtBrl(res.valor_liquido_mensal_brl)} | Economia tributária: ${fmtBrl(res.economia_tributaria_mensal)}/mês`);
+    rows.push(`Liquidez mensal BRL: ${fmtBrl(res.valor_liquido_mensal_brl)} | Economia tributária: ${fmtBrl(res.economia_tributaria_exportacao_mensal)}/mês`);
   } else if (toolId === "conflitos-mei") {
     rows.push(`Status geral: ${res.status_geral} | Excede teto INSS: ${res.excede_teto_inss ? "Sim" : "Não"} | Seguro-Desemprego: ${res.seguro_desemprego_status}`);
   } else if (toolId === "credito-mei") {

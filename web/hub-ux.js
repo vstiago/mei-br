@@ -2,7 +2,11 @@
  * Camada de Experiência do Hub (`mei-br`):
  * - Triagem guiada de 2 cliques ("Qual ferramenta usar?")
  * - Agrupamento MEI / Transição / Estratégia ME preservando rotas e #fragments
+ * - Comparador lado a lado ("Cenário A vs. Cenário B") em memória Zero-PII
+ * - Deep-links seguros para módulos complementares do `vstiago/direitos-br`
  */
+
+import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./engine.js";
 
 export const HUB_GROUPS = [
   {
@@ -228,3 +232,282 @@ export function resolveTriageRecommendation(momentId, needId) {
   if (!moment) return null;
   return moment.needs.find((n) => n.id === needId) || null;
 }
+
+function safeCents(val) {
+  if (val === null || val === undefined || val === "") return 0n;
+  try {
+    return toCents(String(val));
+  } catch {
+    return 0n;
+  }
+}
+
+function makeMetric(key, label, value, kind = "money", better = "neutral") {
+  if (kind === "int") {
+    const rawInt = BigInt(Math.trunc(Number(value) || 0));
+    return {
+      key,
+      label,
+      rawCents: rawInt,
+      formatted: rawInt.toString(),
+      kind: "int",
+      better,
+    };
+  }
+  const c = safeCents(value);
+  return {
+    key,
+    label,
+    rawCents: c,
+    formatted:
+      kind === "pct"
+        ? `${centsToFixed(c).replace(".", ",")}%`
+        : formatBrlFromCents(c),
+    kind,
+    better,
+  };
+}
+
+export function extractComparableMetrics(toolId, result) {
+  if (!result || typeof result !== "object") return [];
+  switch (toolId) {
+    case "cnae": {
+      const top = result.resultados?.[0];
+      const out = [makeMetric("total_encontrados", "Ocupações encontradas", result.total_encontrados, "int", "neutral")];
+      if (top) {
+        out.push(makeMetric("das_mensal_estimado", "DAS mensal (1º resultado)", top.das_mensal_estimado, "money", "lower"));
+      }
+      return out;
+    }
+    case "desenquadramento":
+      return [
+        makeMetric("limite_proporcional_ano", "Teto proporcional MEI", result.limite_proporcional_ano, "money", "higher"),
+        makeMetric("das_excesso_estimado", "DAS do excesso", result.das_excesso_estimado, "money", "lower"),
+        makeMetric("lucro_mei", "Lucro líquido anual como MEI", result.comparativo_mei_vs_me?.lucro_liquido_estimado_mei, "money", "higher"),
+        makeMetric("lucro_me", "Lucro líquido anual como ME", result.comparativo_mei_vs_me?.lucro_liquido_estimado_me, "money", "higher"),
+      ];
+    case "perdao":
+      return [
+        makeMetric("valor_estimado_perdoado", "Perdão federal estimado", result.valor_estimado_perdoado, "money", "higher"),
+        makeMetric("valor_residual_icms_iss", "ICMS/ISS não perdoado", result.valor_residual_icms_iss_nao_perdoado, "money", "lower"),
+        makeMetric("valor_fora_do_perdao", "Dívidas pós-corte", result.valor_fora_do_perdao, "money", "lower"),
+      ];
+    case "funcionario":
+      return [
+        makeMetric("quantidade_empregados", "Empregados simulados", result.quantidade_empregados, "int", "neutral"),
+        makeMetric("desembolso_mensal_caixa_total", "Desembolso mensal caixa", result.desembolso_mensal_caixa_total, "money", "lower"),
+        makeMetric("custo_real_mensal_total", "Custo real mensal (c/ provisões)", result.custo_real_mensal_total, "money", "lower"),
+        makeMetric("custo_real_anual_total", "Custo real anual", result.custo_real_anual_total, "money", "lower"),
+      ];
+    case "preco-nfse":
+      return [
+        makeMetric("preco_venda_sugerido", "Preço de venda sugerido", result.preco_venda_sugerido, "money", "lower"),
+        makeMetric("ponto_equilibrio_unidades", "Ponto de equilíbrio (unid.)", result.ponto_equilibrio_unidades, "int", "lower"),
+        makeMetric("multa_maed_cheia", "Multa MAED cheia", result.multa_maed_cheia, "money", "lower"),
+      ];
+    case "compras-publicas":
+      return [
+        makeMetric("valor_comparativo_orgao", "Valor comparativo órgão (art. 18-B)", result.valor_comparativo_orgao, "money", "lower"),
+        makeMetric("margem_empate_ficto_pct", "Margem empate ficto", result.margem_empate_ficto_pct, "pct", "higher"),
+        makeMetric("faturamento_pos_contrato", "Receita projetada pós-contrato", result.faturamento_pos_contrato, "money", "neutral"),
+      ];
+    case "irpf-mei":
+      return [
+        makeMetric("parcela_isenta_mei", "Parcela isenta no CPF", result.parcela_isenta_mei, "money", "higher"),
+        makeMetric("parcela_tributavel_mei", "Parcela tributável", result.parcela_tributavel_mei, "money", "lower"),
+        makeMetric("irpf_anual_devido", "IRPF anual devido", result.irpf_anual_devido, "money", "lower"),
+        makeMetric("economia_escrituracao_contabil", "Economia c/ contabilidade", result.economia_escrituracao_contabil, "money", "higher"),
+      ];
+    case "fator-r":
+      return [
+        makeMetric("pro_labore_otimo_mensal", "Pró-labore ótimo (28%)", result.pro_labore_otimo_mensal, "money", "neutral"),
+        makeMetric("carga_anexo_iii_mensal", "Carga total mensal Anexo III", result.cenario_anexo_iii_otimo?.carga_tributaria_total_mensal, "money", "lower"),
+        makeMetric("liquido_socio_mensal", "Líquido disponível sócio/mês", result.cenario_anexo_iii_otimo?.liquido_disponivel_socio_mensal, "money", "higher"),
+        makeMetric("economia_anual_fator_r", "Economia anual Fator R", result.economia_anual_fator_r, "money", "higher"),
+      ];
+    case "previdencia-mei":
+      return [
+        makeMetric("inss_das_mensal", "INSS no DAS mensal", result.inss_das_mensal, "money", "lower"),
+        makeMetric("gps_1910_mensal", "GPS 1910 mensal", result.gps_1910_mensal, "money", "lower"),
+        makeMetric("inss_total_mensal", "Total mensal c/ complementação", result.inss_total_mensal_com_complementacao, "money", "lower"),
+        makeMetric("valor_beneficio_base_somente_mei", "Benefício base INSS", result.valor_beneficio_base_somente_mei, "money", "higher"),
+      ];
+    case "reforma-tributaria":
+      return [
+        makeMetric("custo_unificado_mensal", "Custo Simples Unificado/mês", result.cenario_unificado_das?.custo_total_empresa_mensal, "money", "lower"),
+        makeMetric("custo_hibrido_mensal", "Custo Regime Híbrido/mês", result.cenario_hibrido_fora_das?.custo_total_empresa_mensal, "money", "lower"),
+        makeMetric("credito_extra_b2b", "Crédito extra ao cliente B2B/mês", result.credito_extra_b2b_hibrido_mensal, "money", "higher"),
+        makeMetric("saldo_competitivo_b2b_anual", "Saldo competitivo anual B2B", result.saldo_competitivo_b2b_anual, "money", "higher"),
+      ];
+    case "exportacao-servicos":
+      return [
+        makeMetric("das_com_isencao_exportacao_mensal", "DAS exportação/mês", result.das_com_isencao_exportacao_mensal, "money", "lower"),
+        makeMetric("economia_tributaria_exportacao_mensal", "Economia tributária/mês", result.economia_tributaria_exportacao_mensal, "money", "higher"),
+        makeMetric("valor_liquido_mensal_brl", "Valor líquido mensal (BRL)", result.valor_liquido_mensal_brl, "money", "higher"),
+        makeMetric("valor_liquido_anual_brl", "Valor líquido anual (BRL)", result.valor_liquido_anual_brl, "money", "higher"),
+      ];
+    case "conflitos-mei":
+      return [
+        makeMetric("salario_contribuicao_combinado_inss", "Soma CLT + MEI p/ INSS", result.salario_contribuicao_combinado_inss, "money", "neutral"),
+        makeMetric("excedente_teto_inss_mensal", "Excedente acima teto INSS", result.excedente_teto_inss_mensal, "money", "lower"),
+        makeMetric("renda_per_capita_familiar_mensal", "Renda per capita CadÚnico", result.renda_per_capita_familiar_mensal, "money", "neutral"),
+      ];
+    case "credito-mei": {
+      const best = (result.linhas ?? []).find((l) => l.codigo === result.melhor_linha_codigo);
+      return [
+        makeMetric("economia_maxima_vs_mercado_brl", "Economia máx. vs. mercado", result.economia_maxima_vs_mercado_brl, "money", "higher"),
+        makeMetric("primeira_parcela_melhor", "1ª parcela (melhor linha)", best?.primeira_parcela ?? "0.00", "money", "lower"),
+        makeMetric("cet_anual_melhor", "CET anual (melhor linha)", best?.cet_anual_aproximado_pct ?? "0.00", "pct", "lower"),
+        makeMetric("total_pago_melhor", "Total pago (melhor linha)", best?.total_pago ?? "0.00", "money", "lower"),
+      ];
+    }
+    case "livro-caixa":
+      return [
+        makeMetric("receita_bruta_total_anual", "Receita bruta anual", result.receita_bruta_total_anual, "money", "higher"),
+        makeMetric("compras_mercadorias_total", "Compras de mercadorias", result.compras_mercadorias_total, "money", "lower"),
+        makeMetric("despesas_comprovadas_total", "Despesas comprovadas", result.despesas_comprovadas_total, "money", "lower"),
+        makeMetric("lucro_liquido_anual", "Lucro líquido anual", result.lucro_liquido_anual, "money", "higher"),
+      ];
+    case "guia-mei":
+      return [
+        makeMetric("custo_oficial_portal_brl", "Taxa oficial portal .gov.br", result.custo_oficial_portal_brl, "money", "lower"),
+        makeMetric("retencao_itens", "Documentos em guarda quinquenal", (result.retencao_documental ?? []).length, "int", "neutral"),
+      ];
+    default:
+      return [];
+  }
+}
+
+export function comparePinnedScenario(pinA, currentB) {
+  const mapB = new Map((currentB?.metrics ?? []).map((m) => [m.key, m]));
+  const rows = [];
+  for (const mA of pinA?.metrics ?? []) {
+    const mB = mapB.get(mA.key);
+    if (!mB) continue;
+    const delta = mB.rawCents - mA.rawCents;
+    const absDelta = delta < 0n ? -delta : delta;
+    const sign = delta > 0n ? "+" : delta < 0n ? "-" : "";
+
+    let deltaFormatted = "Sem variação";
+    if (delta !== 0n) {
+      if (mA.kind === "money") {
+        deltaFormatted = `${sign}${formatBrlFromCents(absDelta)}`;
+      } else if (mA.kind === "pct") {
+        deltaFormatted = `${sign}${centsToFixed(absDelta).replace(".", ",")} p.p.`;
+      } else {
+        deltaFormatted = `${sign}${absDelta.toString()}`;
+      }
+    }
+
+    let pctFormatted = delta === 0n ? "0,00%" : "—";
+    if (delta !== 0n && mA.rawCents !== 0n) {
+      const absA = mA.rawCents < 0n ? -mA.rawCents : mA.rawCents;
+      const relPctCents = divHalfUpBigInt(absDelta * 10000n, absA);
+      pctFormatted = `${sign}${centsToFixed(relPctCents).replace(".", ",")}%`;
+    }
+
+    let tone = "neutral";
+    if (delta !== 0n && mA.better === "higher") {
+      tone = delta > 0n ? "good" : "warn";
+    } else if (delta !== 0n && mA.better === "lower") {
+      tone = delta < 0n ? "good" : "warn";
+    }
+
+    rows.push({
+      key: mA.key,
+      label: mA.label,
+      valueAFormatted: mA.formatted,
+      valueBFormatted: mB.formatted,
+      deltaFormatted,
+      pctFormatted,
+      tone,
+    });
+  }
+
+  return {
+    labelA: pinA?.label || "Cenário A",
+    labelB: currentB?.label || "Cenário B",
+    versaoA: pinA?.versao_tabela || "",
+    versaoB: currentB?.versao_tabela || "",
+    rows,
+  };
+}
+
+export const DIREITOS_BR_BASE_URL = "https://vstiago.github.io/direitos-br";
+
+export const VERIFIED_DIREITOS_BR_SLUGS = [
+  "seguro-desemprego",
+  "bolsa-familia",
+  "salario-liquido",
+  "rescisao",
+  "inss",
+  "mei",
+  "acredita",
+  "irpf-anual",
+];
+
+const DIREITOS_BR_CATALOG = {
+  "seguro-desemprego": {
+    title: "Seguro-Desemprego (direitos-br)",
+    subtitle: "Parcelas, requisitos de carência CLT e prazo de recurso de 120 dias",
+  },
+  "bolsa-familia": {
+    title: "Bolsa Família & Regra de Proteção (direitos-br)",
+    subtitle: "Corte per capita de R$ 218,00 e permanência de 12 meses até R$ 706,00",
+  },
+  "salario-liquido": {
+    title: "Salário Líquido CLT 2026/2027 (direitos-br)",
+    subtitle: "INSS progressivo e IRRF mensal da Lei nº 15.270/2025 para comparar com PJ",
+  },
+  rescisao: {
+    title: "Rescisão Trabalhista & FGTS (direitos-br)",
+    subtitle: "Aviso prévio, 13º proporcional, férias + 1/3 e multa de 40% do FGTS",
+  },
+  inss: {
+    title: "Previdência INSS no CPF (direitos-br)",
+    subtitle: "Cálculo previdenciário completo de segurado empregado, contribuinte individual e BPC",
+  },
+  mei: {
+    title: "Comparador CLT × PJ / MEI (direitos-br)",
+    subtitle: "Quanto cobrar como PJ/MEI/ME para empatar no líquido com um salário CLT",
+  },
+  acredita: {
+    title: "Programa Acredita & Desenrola (direitos-br)",
+    subtitle: "Simulador cidadão/PJ do Acredita no Primeiro Passo, ProCred 360 e crédito popular",
+  },
+  "irpf-anual": {
+    title: "IRPF Anual CPF + Lei 15.270/2025 (direitos-br)",
+    subtitle: "Declaração completa vs. simplificada somando rendimentos CLT e dividendos",
+  },
+};
+
+const COMPANION_BY_TOOL = {
+  cnae: ["mei", "inss", "acredita"],
+  desenquadramento: ["mei", "irpf-anual", "acredita"],
+  perdao: ["mei", "acredita", "inss"],
+  funcionario: ["salario-liquido", "rescisao", "inss", "mei"],
+  "preco-nfse": ["mei", "irpf-anual"],
+  "compras-publicas": ["mei", "acredita"],
+  "irpf-mei": ["irpf-anual", "mei", "salario-liquido"],
+  "fator-r": ["mei", "irpf-anual", "salario-liquido"],
+  "previdencia-mei": ["inss", "mei"],
+  "reforma-tributaria": ["mei", "irpf-anual"],
+  "exportacao-servicos": ["mei", "irpf-anual", "salario-liquido"],
+  "conflitos-mei": ["seguro-desemprego", "bolsa-familia", "inss", "rescisao"],
+  "credito-mei": ["acredita", "mei"],
+  "livro-caixa": ["mei", "irpf-anual", "acredita"],
+  "guia-mei": ["mei", "inss", "acredita"],
+};
+
+export function getCompanionDireitosBrLinks(toolId) {
+  const slugs = COMPANION_BY_TOOL[toolId] || ["mei", "inss", "irpf-anual"];
+  return slugs
+    .filter((slug) => VERIFIED_DIREITOS_BR_SLUGS.includes(slug))
+    .map((slug) => ({
+      slug,
+      title: DIREITOS_BR_CATALOG[slug].title,
+      subtitle: DIREITOS_BR_CATALOG[slug].subtitle,
+      url: `${DIREITOS_BR_BASE_URL}/${slug}/`,
+    }));
+}
+
