@@ -22,6 +22,7 @@ from mei_br.engine import (
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
+    run_guia_operacao_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
@@ -37,6 +38,7 @@ from mei_br.models import (
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
+    GuiaOperacaoMeiInput,
     IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
@@ -68,6 +70,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_exportacao_servicos",
     "diagnosticar_conflitos_mei",
     "simular_credito_oficial_mei",
+    "guia_oficial_mei_antigolpe",
 )
 
 _INSTRUCTIONS = (
@@ -305,6 +308,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_credito_oficial_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar MEI->ME ou Baixar)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def guia_oficial_mei_antigolpe(
+        entrada: GuiaOperacaoMeiInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Retorna passos gratuitos 100% .gov.br, alerta anti-golpe e guarda documental."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_guia_operacao_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

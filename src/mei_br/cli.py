@@ -21,6 +21,7 @@ from mei_br.engine import (
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
+    run_guia_operacao_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
@@ -41,11 +42,13 @@ from mei_br.models import (
     FaseReformaTributaria,
     FatorRInput,
     FuncionarioMeiInput,
+    GuiaOperacaoMeiInput,
     IrpfAtividadeMei,
     IrpfMeiInput,
     ModalidadeLicitacao,
     MoedaExportacao,
     ObjetoLicitacao,
+    OperacaoGuiaMei,
     PerdaoDividasInput,
     PorteCredito,
     PorteExportacao,
@@ -230,6 +233,15 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    guia_res = run_guia_operacao_mei(
+        GuiaOperacaoMeiInput(
+            operacao="baixar_mei",
+            possui_dividas_das=True,
+            recebeu_cobranca_taxa_abertura_ou_baixa=True,
+            valor_taxa_cobrada_brl=Decimal("380.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -244,6 +256,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "exportacao_servicos": exp_res.model_dump(mode="json"),
         "conflitos_mei": conflitos_res.model_dump(mode="json"),
         "credito_oficial": credito_res.model_dump(mode="json"),
+        "guia_operacao_mei": guia_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -311,6 +324,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
     click.echo(
         f"13) Crédito Oficial R$ 20 mil: melhor={credito_res.melhor_linha_codigo}, "
         f"economia max.={format_brl(credito_res.economia_maxima_vs_mercado_brl)}"
+    )
+    click.echo(
+        f"14) Guia .gov.br ({guia_res.operacao}): "
+        f"custo={format_brl(guia_res.custo_oficial_portal_brl)}, "
+        f"golpe={guia_res.alerta_golpe_ativo}"
     )
 
 
@@ -1103,6 +1121,71 @@ def credito(
             f"- {linha.nome}: elegivel={linha.elegivel} | CET={linha.cet_anual_aproximado_pct}% | "
             f"1ª parc={format_brl(linha.primeira_parcela)} | total={format_brl(linha.total_pago)}"
         )
+
+
+@main.command(
+    name="guia",
+    help="Ferramenta 15: Guia oficial .gov.br anti-golpe (Abrir, Alterar, Migrar ou Baixar).",
+)
+@click.option(
+    "--operacao",
+    default="abrir_mei",
+    help="abrir_mei | alterar_mei | migrar_mei_para_me | baixar_mei",
+)
+@click.option("--empregado", is_flag=True, help="Possui empregado ativo registrado no eSocial.")
+@click.option("--dividas", is_flag=True, help="Possui debitos DAS pendentes no PGMEI/PGFN.")
+@click.option(
+    "--inscricao",
+    is_flag=True,
+    help="Possui inscricao municipal (prefeitura) ou estadual (SEFAZ) ativa.",
+)
+@click.option(
+    "--cobranca-taxa",
+    is_flag=True,
+    help="Recebeu boleto, Pix ou cobranca privada para abrir, alterar ou baixar MEI.",
+)
+@click.option(
+    "--valor-taxa",
+    default="0.00",
+    help="Valor da taxa cobrada pelo intermediario/site suspeito (R$).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saida em JSON.")
+def guia(
+    operacao: str,
+    empregado: bool,
+    dividas: bool,
+    inscricao: bool,
+    cobranca_taxa: bool,
+    valor_taxa: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if operacao not in {"abrir_mei", "alterar_mei", "migrar_mei_para_me", "baixar_mei"}:
+        raise click.BadParameter(f"Operacao invalida: {operacao}")
+    parsed_op: OperacaoGuiaMei = operacao  # type: ignore[assignment]
+    res = run_guia_operacao_mei(
+        GuiaOperacaoMeiInput(
+            operacao=parsed_op,
+            possui_empregado=empregado,
+            possui_dividas_das=dividas,
+            possui_inscricao_municipal_ou_estadual=inscricao,
+            recebeu_cobranca_taxa_abertura_ou_baixa=cobranca_taxa,
+            valor_taxa_cobrada_brl=_parse_decimal(valor_taxa, "valor_taxa"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Operacao={res.titulo_fluxo} | Custo oficial={format_brl(res.custo_oficial_portal_brl)} "
+        f"| Golpe={res.alerta_golpe_ativo}"
+    )
+    click.echo(f"Portal oficial: {res.portal_principal_url}")
+    click.echo(f"Anti-golpe: {res.mensagem_antigolpe}")
+    for passo in res.passos_praticos:
+        click.echo(f"- Passo {passo.ordem} ({passo.canal}): {passo.url_oficial}")
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

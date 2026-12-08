@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vstiago/mei-br",
   "title": "mei-br",
-  "description": "Zero-PII Brazilian MEI/ME toolkit: Anexo XI CNAEs, 2026-2028 caps, LC 238/2026 remission, 2 employees, pricing/NFS-e, public procurement, IRPF, Fator R, INSS GPS 1910, Tax Reform IBS/CBS & Services Export.",
-  "version": "0.3.0",
+  "description": "Zero-PII Brazilian MEI/ME toolkit: Anexo XI CNAEs, caps, LC 238/2026 remission, employees, pricing/NFS-e, public procurement, IRPF, Fator R, INSS GPS 1910, IBS/CBS Reform, Services Export, CLT/benefits conflicts, ProCred 360/Pronampe credit, and anti-scam .gov.br guide.",
+  "version": "0.4.0",
   "websiteUrl": "https://vstiago.github.io/mei-br/",
   "repository": {
     "url": "https://github.com/vstiago/mei-br",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "mei-br",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "runtimeHint": "uvx",
       "packageArguments": [
         {

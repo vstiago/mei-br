@@ -20,6 +20,7 @@ from mei_br.engine import (
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
+    run_guia_operacao_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
@@ -35,6 +36,7 @@ from mei_br.models import (
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
+    GuiaOperacaoMeiInput,
     IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
@@ -701,6 +703,49 @@ PARITY_CASES: list[dict[str, Any]] = [
             "saldo_devedor_pronampe_ativo": "150000.00",
         },
     },
+    # Tool 15: Guia Oficial .gov.br Anti-Golpe (4 cases covering all operations & flags)
+    {
+        "tool": "guia-mei",
+        "date": "2027-01-15",
+        "input": {
+            "operacao": "abrir_mei",
+            "possui_dividas_das": True,
+            "recebeu_cobranca_taxa_abertura_ou_baixa": False,
+            "valor_taxa_cobrada_brl": "0.00",
+        },
+    },
+    {
+        "tool": "guia-mei",
+        "date": "2027-01-15",
+        "input": {
+            "operacao": "alterar_mei",
+            "possui_inscricao_municipal_ou_estadual": True,
+            "possui_dividas_das": True,
+            "recebeu_cobranca_taxa_abertura_ou_baixa": True,
+            "valor_taxa_cobrada_brl": "0.00",
+        },
+    },
+    {
+        "tool": "guia-mei",
+        "date": "2027-01-15",
+        "input": {
+            "operacao": "migrar_mei_para_me",
+            "possui_empregado": True,
+            "possui_dividas_das": True,
+        },
+    },
+    {
+        "tool": "guia-mei",
+        "date": "2027-01-15",
+        "input": {
+            "operacao": "baixar_mei",
+            "possui_empregado": True,
+            "possui_dividas_das": True,
+            "possui_inscricao_municipal_ou_estadual": True,
+            "recebeu_cobranca_taxa_abertura_ou_baixa": True,
+            "valor_taxa_cobrada_brl": "380.00",
+        },
+    },
 ]
 
 
@@ -760,6 +805,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_credito_oficial_mei(
             CreditoOficialInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "guia-mei":
+        return run_guia_operacao_mei(
+            GuiaOperacaoMeiInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -768,7 +817,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 59
+    assert len(PARITY_CASES) >= 63
 
     node_script = """
 import fs from "node:fs";
@@ -787,6 +836,7 @@ import {
   evaluateExportacaoServicos,
   evaluateConflitosMei,
   evaluateCreditoOficialMei,
+  evaluateGuiaOperacaoMei,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -819,6 +869,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "credito-mei") {
     return evaluateCreditoOficialMei(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "guia-mei") {
+    return evaluateGuiaOperacaoMei(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

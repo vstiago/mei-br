@@ -4145,3 +4145,389 @@ export function evaluateCreditoOficialMei(rawInput, paramsPayload, referenceDate
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+const GUIA_URL_QUERO_SER_MEI = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/quero-ser-mei";
+const GUIA_URL_ALTERAR_MEI =
+  "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei/atualizacao-cadastral-de-mei";
+const GUIA_URL_BAIXAR_MEI =
+  "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei/baixa-de-mei";
+const GUIA_URL_REDESIM = "https://www.gov.br/empresas-e-negocios/pt-br/redesim";
+const GUIA_URL_PGMEI =
+  "https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/pgmei.app/Identificacao";
+const GUIA_URL_DASN_SIMEI =
+  "https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/dasnsimei.app/Identificacao";
+const GUIA_URL_DESENQ_SIMEI =
+  "https://www8.receita.fazenda.gov.br/SimplesNacional/Servicos/Grupo.aspx?grp=t&area=2";
+const GUIA_URL_NFSE = "https://www.nfse.gov.br/EmissorNacional";
+const GUIA_URL_REGULARIZE = "https://www.regularize.pgfn.gov.br/";
+const GUIA_URL_GOVBR_CONTA = "https://www.gov.br/governodigital/pt-br/identidade/conta-gov-br";
+const GUIA_URL_LC123 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm";
+const GUIA_URL_CGSN140 = "https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=92278";
+const GUIA_URL_CTN = "https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm";
+
+const GUIA_SINAIS_DE_GOLPE = [
+  "Anúncio patrocinado levando para site terminado em .com, .com.br, .net ou .org imitando cores e brasão do governo.",
+  "Cobrança via Pix, boleto ou cartão de R$ 150,00 a R$ 500,00 para formalizar, alterar CNAE/endereço, desenquadrar ou emitir baixa do MEI.",
+  "E-mail, SMS ou WhatsApp cobrando 'Taxa Associativa', 'Contribuição Sindical Obrigatória' ou 'Registro Empresarial' após abrir ou alterar o CNPJ.",
+  "Solicitação de senha da conta Gov.br ou envio de código SMS para terceiros por chat ou telefone.",
+  "Guia DAS fora do PGMEI oficial: confira sempre o endereço terminado em .gov.br antes de gerar ou pagar qualquer boleto.",
+];
+
+export function evaluateGuiaOperacaoMei(input, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const operacao = ["abrir_mei", "alterar_mei", "migrar_mei_para_me", "baixar_mei"].includes(input?.operacao)
+    ? input.operacao
+    : "abrir_mei";
+  const possuiEmpregado = Boolean(input?.possui_empregado);
+  const possuiDividasDas = Boolean(input?.possui_dividas_das);
+  const possuiInscricao = Boolean(input?.possui_inscricao_municipal_ou_estadual);
+  const recebeuCobranca = Boolean(input?.recebeu_cobranca_taxa_abertura_ou_baixa);
+  const valorTaxaCents = toCents(input?.valor_taxa_cobrada_brl ?? "0.00");
+  if (valorTaxaCents < 0n) {
+    throw new Error("valor_taxa_cobrada_brl não pode ser negativo.");
+  }
+
+  const alertaGolpeAtivo = recebeuCobranca || valorTaxaCents > 0n;
+  let mensagemAntigolpe;
+  if (alertaGolpeAtivo && valorTaxaCents > 0n) {
+    mensagemAntigolpe =
+      `GOLPE CONFIRMADO: NÃO pague a cobrança de ${formatBrlFromCents(valorTaxaCents)}! Abrir, alterar ou baixar o MEI e solicitar o desenquadramento SIMEI tem custo oficial de R$ 0,00 no Portal do Empreendedor (.gov.br).`;
+  } else if (alertaGolpeAtivo) {
+    mensagemAntigolpe =
+      "GOLPE DETECTADO: Desconsidere boletos, links patrocinados ou taxas privadas de intermediação/contribuição associativa. Todo o procedimento oficial do MEI no Portal .gov.br custa R$ 0,00.";
+  } else {
+    mensagemAntigolpe =
+      "Navegação segura: utilize exclusivamente endereços terminados em .gov.br com sua conta Gov.br (Prata ou Ouro). Sites privados cobram R$ 200 a R$ 500 por algo gratuito.";
+  }
+
+  const retencaoDocumental = [
+    {
+      documento: "Guias DAS pagas e comprovantes de parcelamento PGMEI/PGFN",
+      prazo_guarda_anos: 5,
+      base_legal: "CTN art. 173 e 174; Res. CGSN nº 140/2018",
+      observacao:
+        "Guarde por 5 anos contados do primeiro dia do exercício seguinte para comprovar contribuição INSS e evitar cobrança em duplicidade.",
+    },
+    {
+      documento: "DASN-SIMEI (anual e Extinção) + Relatórios Mensais (Anexo X)",
+      prazo_guarda_anos: 5,
+      base_legal: "Res. CGSN nº 140/2018, art. 106 e art. 109",
+      observacao:
+        "Mantenha recibos de entrega e relatórios mensais com notas de compras e vendas arquivados em PDF/nuvem.",
+    },
+    {
+      documento: "Notas Fiscais de venda/serviço (NFS-e/NF-e) e compras",
+      prazo_guarda_anos: 5,
+      base_legal: "LC nº 123/2006, art. 26 par. 1º",
+      observacao:
+        "Necessário para comprovar receita dentro do teto e compras abaixo de 80% da receita bruta.",
+    },
+    {
+      documento: "CCMEI, Certidão de Baixa ou Termo de Desenquadramento SIMEI",
+      prazo_guarda_anos: 5,
+      base_legal: "LC nº 123/2006, art. 4º; Res. CGSIM nº 48/2018",
+      observacao:
+        "Comprova abertura, alterações cadastrais ou data exata da baixa na RFB; recomenda-se guarda permanente.",
+    },
+  ];
+  if (possuiEmpregado) {
+    retencaoDocumental.push({
+      documento: "eSocial, guias FGTS, recibos salariais, férias e rescisão",
+      prazo_guarda_anos: 5,
+      base_legal: "CF art. 7º XXIX; Lei nº 8.036/1990 (STF ARE 709.212)",
+      observacao:
+        "Prazo trabalhista de 5 anos após o desligamento (rescisão deve ocorrer no eSocial antes de baixar o CNPJ).",
+    });
+  }
+
+  const alertas = [];
+  if (alertaGolpeAtivo) {
+    alertas.push(
+      "GOLPE ATIVO: Feche sites não terminados em .gov.br, não pague boletos de intermediários e confira suas obrigações diretamente no Portal do Empreendedor.",
+    );
+  }
+
+  let tituloFluxo;
+  let requerContador;
+  let portalPrincipal;
+  let requisitos;
+  let prazos;
+  let passos;
+
+  if (operacao === "abrir_mei") {
+    tituloFluxo = "Abrir MEI (Formalização Gratuita 100% Online)";
+    requerContador = false;
+    portalPrincipal = GUIA_URL_QUERO_SER_MEI;
+    requisitos = [
+      "Conta Gov.br com selo Prata ou Ouro (validação facial ou banco credenciado).",
+      "Título de eleitor ou número dos recibos de IRPF dos últimos 2 anos.",
+      "Conferência prévia das ocupações permitidas no Anexo XI e da regra municipal de alvará.",
+      "Não ser titular, sócio ou administrador de outra empresa, nem servidor federal.",
+    ];
+    prazos = [
+      {
+        descricao: "Vencimento do primeiro DAS mensal após a abertura",
+        prazo_quantidade: 20,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018, art. 40 (dia 20 do mês seguinte)",
+      },
+      {
+        descricao: "Entrega da primeira DASN-SIMEI anual (ano seguinte à abertura)",
+        prazo_quantidade: 5,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018, art. 109 (até 31 de maio do ano seguinte)",
+      },
+    ];
+    passos = [
+      {
+        ordem: 1,
+        canal: "Portal Gov.br - Conta Prata ou Ouro",
+        acao: "Elevar o nível da conta Gov.br para Prata ou Ouro pelo app Gov.br ou internet banking antes de iniciar a inscrição.",
+        documentos_sugeridos: ["CPF", "Biometria facial no app Gov.br ou banco"],
+        url_oficial: GUIA_URL_GOVBR_CONTA,
+      },
+      {
+        ordem: 2,
+        canal: "Portal do Empreendedor (.gov.br) - Quero ser MEI",
+        acao: "Preencher ocupações principal e secundárias (até 15 secundárias do Anexo XI), endereço e emitir na hora o CNPJ e o CCMEI com custo R$ 0,00.",
+        documentos_sugeridos: ["CEP residencial/comercial", "Código da ocupação Anexo XI"],
+        url_oficial: GUIA_URL_QUERO_SER_MEI,
+      },
+      {
+        ordem: 3,
+        canal: "Emissor Nacional NFS-e (.gov.br) / SEFAZ Estadual",
+        acao: "Habilitar o Emissor Nacional de NFS-e (se serviços) ou credenciar NF-e na SEFAZ estadual (se comércio) e baixar os DAS apenas no PGMEI.",
+        documentos_sugeridos: ["CCMEI em PDF"],
+        url_oficial: GUIA_URL_NFSE,
+      },
+    ];
+    alertas.push(
+      "Abertura gratuita: a inscrição e o CCMEI saem imediatamente sem pagamento de nenhuma taxa; o único tributo oficial passa a ser o DAS mensal a partir do mês da abertura.",
+    );
+    if (possuiDividasDas) {
+      alertas.push(
+        "Histórico de dívidas de CNPJ anterior: regularize eventuais pendências no PGMEI ou PGFN Regularize em paralelo para manter CND negativa.",
+      );
+    }
+  } else if (operacao === "alterar_mei") {
+    tituloFluxo = "Alterar Dados do MEI (CNAE, Endereço, Telefone ou Nome Fantasia)";
+    requerContador = false;
+    portalPrincipal = GUIA_URL_ALTERAR_MEI;
+    requisitos = [
+      "Conta Gov.br Prata ou Ouro do titular do MEI.",
+      "Código correto das novas ocupações do Anexo XI (até 1 principal + 15 secundárias).",
+      "Verificação prévia na prefeitura se mudança de endereço ou atividade exige alvará.",
+    ];
+    prazos = [
+      {
+        descricao: "Atualização imediata do CCMEI e cadastro CNPJ/Redesim",
+        prazo_quantidade: 1,
+        unidade: "dias_uteis",
+        data_limite: null,
+        base_legal: "Res. CGSIM nº 48/2018 (alteração cadastral eletrônica integrada)",
+      },
+    ];
+    passos = [
+      {
+        ordem: 1,
+        canal: "Portal do Empreendedor (.gov.br) - Atualização Cadastral",
+        acao: "Acessar 'Já sou MEI' -> 'Atualização Cadastral' -> 'Alterar dados' com Gov.br e atualizar CNAEs, endereço, capital social ou nome fantasia.",
+        documentos_sugeridos: ["Conta Gov.br Prata/Ouro", "CEP do novo endereço"],
+        url_oficial: GUIA_URL_ALTERAR_MEI,
+      },
+      {
+        ordem: 2,
+        canal: "Redesim / Cadastro Municipal ou Estadual",
+        acao: "Conferir na Redesim e na prefeitura/SEFAZ se a troca de CNAE ou endereço altera enquadramento de ISS/ICMS ou exige atualização do alvará.",
+        documentos_sugeridos: ["Novo CCMEI atualizado"],
+        url_oficial: GUIA_URL_REDESIM,
+      },
+      {
+        ordem: 3,
+        canal: "Emissor Nacional NFS-e (.gov.br)",
+        acao: "Se houver inclusão de serviços, conferir os códigos de tributação nacional habilitados antes da próxima emissão de NFS-e.",
+        documentos_sugeridos: ["CNAE/Anexo XI atualizado no CCMEI"],
+        url_oficial: GUIA_URL_NFSE,
+      },
+    ];
+    if (possuiInscricao) {
+      alertas.push(
+        "Inscrição Municipal/Estadual ativa: após salvar no Portal do Empreendedor, verifique a sincronização automática na Prefeitura e na SEFAZ antes de emitir notas.",
+      );
+    }
+    if (possuiDividasDas) {
+      alertas.push(
+        "Débitos no DAS não bloqueiam alterações cadastrais no Portal do Empreendedor, mas devem ser regularizados no PGMEI.",
+      );
+    }
+  } else if (operacao === "migrar_mei_para_me") {
+    tituloFluxo = "Migrar de MEI para ME (Desenquadramento SIMEI + Simples Nacional)";
+    requerContador = true;
+    portalPrincipal = GUIA_URL_DESENQ_SIMEI;
+    requisitos = [
+      "Apuração do motivo (opção voluntária, excesso, ocupação vedada, filial ou sócio).",
+      "Código de acesso do Simples Nacional ou conta Gov.br com nível Prata/Ouro.",
+      "Contratação de contabilidade obrigatória após sair do MEI (LC 123 art. 27).",
+    ];
+    prazos = [
+      {
+        descricao: "Comunicação obrigatória de desenquadramento SIMEI por fato superveniente ou excesso de receita",
+        prazo_quantidade: 1,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "LC nº 123/2006 art. 18-A par. 7º (até o último dia útil do mês subsequente ao evento)",
+      },
+      {
+        descricao: "Início da apuração mensal no PGDAS-D como Microempresa",
+        prazo_quantidade: 20,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018 (vencimento até o dia 20 do mês seguinte)",
+      },
+    ];
+    passos = [
+      {
+        ordem: 1,
+        canal: "Portal do Simples Nacional (.gov.br) - Desenquadramento SIMEI",
+        acao: "Acessar 'SIMEI - Serviços' -> 'Desenquadramento do SIMEI' e registrar o motivo oficial (por opção ou obrigatório). O protocolo no portal custa R$ 0,00.",
+        documentos_sugeridos: ["Conta Gov.br ou Certificado Digital"],
+        url_oficial: GUIA_URL_DESENQ_SIMEI,
+      },
+      {
+        ordem: 2,
+        canal: "Redesim / Junta Comercial (.gov.br)",
+        acao: "Atualizar o porte para ME (Microempresa) e o requerimento de empresário ou contrato social (SLU) na Junta Comercial com apoio contábil.",
+        documentos_sugeridos: ["Termo de Desenquadramento do SIMEI", "Documento societário"],
+        url_oficial: GUIA_URL_REDESIM,
+      },
+      {
+        ordem: 3,
+        canal: "Receita Federal - PGDAS-D e Certificado Digital",
+        acao: "Transmitir a DASN-SIMEI referente ao período ainda como MEI e iniciar a apuração mensal no PGDAS-D (Anexos I a V).",
+        documentos_sugeridos: ["Livro-Caixa Anexo X do período MEI", "DASN-SIMEI"],
+        url_oficial: GUIA_URL_DASN_SIMEI,
+      },
+    ];
+    alertas.push(
+      "O pedido no Portal do Simples Nacional custa R$ 0,00, porém a partir dos efeitos da migração para ME torna-se obrigatória a escrituração contábil/PGDAS-D com contador e eventual emissão de e-CNPJ.",
+    );
+    if (possuiEmpregado) {
+      alertas.push(
+        "Empregado ativo na migração: atualize o cadastro do trabalhador e alíquotas no eSocial do regime ME sem rescindir contratos vigentes.",
+      );
+    }
+    if (possuiDividasDas) {
+      alertas.push(
+        "Pendências de DAS do período MEI permanecem exigíveis e podem impedir permanência no Simples Nacional se houver edital de exclusão.",
+      );
+    }
+  } else {
+    tituloFluxo = "Baixar / Encerrar MEI Definitivamente (Extinção + DASN Especial)";
+    requerContador = false;
+    portalPrincipal = GUIA_URL_BAIXAR_MEI;
+    requisitos = [
+      "Conta Gov.br Prata ou Ouro vinculada ao CPF do titular.",
+      "Apuração do faturamento total do ano até a data da baixa para a DASN Especial.",
+      possuiEmpregado
+        ? "Quitação e rescisão no eSocial caso haja empregado registrado."
+        : "Confirmação de ausência de vínculo empregatício ativo no eSocial.",
+    ];
+    prazos = [
+      {
+        descricao: "DASN-SIMEI Especial (Extinção) se baixado entre Maio e Dezembro",
+        prazo_quantidade: 1,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018 art. 109 par. 1º I (último dia do mês seguinte ao evento)",
+      },
+      {
+        descricao: "DASN-SIMEI Especial (Extinção) se baixado entre Janeiro e Abril",
+        prazo_quantidade: 6,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018 art. 109 par. 1º II (até 30 de junho)",
+      },
+    ];
+    passos = [
+      {
+        ordem: 1,
+        canal: "Portal do Empreendedor (.gov.br) - Baixa de MEI",
+        acao: "Acessar 'Já sou MEI' -> 'Baixa da Empresa', autenticar com Gov.br Prata/Ouro, confirmar o encerramento definitivo e salvar a Certidão de Baixa (CCMEI).",
+        documentos_sugeridos: ["Conta Gov.br Prata/Ouro"],
+        url_oficial: GUIA_URL_BAIXAR_MEI,
+      },
+      {
+        ordem: 2,
+        canal: "Portal DASN-SIMEI (.gov.br) - Declaração de Situação Especial (Extinção)",
+        acao: "Entregar obrigatoriamente a DASN-SIMEI marcando 'Situação Especial (Extinção)' com a receita até a data da baixa para evitar multa MAED.",
+        documentos_sugeridos: ["Total de receitas até a baixa (Anexo X)", "Certidão de Baixa"],
+        url_oficial: GUIA_URL_DASN_SIMEI,
+      },
+      {
+        ordem: 3,
+        canal: "PGMEI / PGFN Regularize (.gov.br)",
+        acao: "Emitir ou parcelar guias DAS remanescentes dos meses anteriores à baixa; os débitos seguem vinculados ao CPF do titular após a extinção.",
+        documentos_sugeridos: ["Certidão de Baixa", "Guias pendentes PGMEI"],
+        url_oficial: possuiDividasDas ? GUIA_URL_REGULARIZE : GUIA_URL_PGMEI,
+      },
+    ];
+    if (possuiDividasDas) {
+      alertas.push(
+        "ATENÇÃO DÍVIDAS DAS: Débitos em aberto NÃO impedem a baixa gratuita do CNPJ, porém NÃO são apagados pela extinção e passam a ser cobrados diretamente no CPF do titular (PGMEI / PGFN Regularize).",
+      );
+    }
+    if (possuiEmpregado) {
+      alertas.push(
+        "ATENÇÃO EMPREGADO ATIVO: Formalize a rescisão trabalhista, pague guias de FGTS/INSS e encerre o vínculo no eSocial antes ou na data da baixa do MEI.",
+      );
+    }
+    if (possuiInscricao) {
+      alertas.push(
+        "Inscrição Municipal/Estadual: confira com a Prefeitura e SEFAZ se a baixa integrada pela Redesim encerrou também a inscrição local sem pendências.",
+      );
+    }
+  }
+
+  const fundamento = [
+    {
+      norma: "Lei Complementar nº 123/2006 (Estatuto ME/EPP e SIMEI)",
+      dispositivo: "Art. 4º par. 3º e 3º-A (isenção de taxas de abertura/alteração/baixa)",
+      url_oficial: GUIA_URL_LC123,
+      resumo: "Proíbe a cobrança de taxas, emolumentos e demais custos no registro, alteração e baixa do MEI.",
+    },
+    {
+      norma: "Resolução CGSN nº 140/2018 (Regulamento Simples Nacional / SIMEI)",
+      dispositivo: "Art. 106, art. 109 e art. 115 (DASN normal/extinção e saída)",
+      url_oficial: GUIA_URL_CGSN140,
+      resumo: "Define obrigações acessórias, prazos da DASN-SIMEI de situação especial e regras de guarda documental.",
+    },
+    {
+      norma: "Código Tributário Nacional - Lei nº 5.172/1966",
+      dispositivo: "Art. 173 e art. 174 (decadência e prescrição quinquenal)",
+      url_oficial: GUIA_URL_CTN,
+      resumo: "Fixa o prazo de 5 anos para constituição e cobrança de créditos tributários, justificando a guarda documental mínima.",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: params.meta.provisional,
+    operacao,
+    titulo_fluxo: tituloFluxo,
+    custo_oficial_portal_brl: "0.00",
+    requer_contador: requerContador,
+    portal_principal_url: portalPrincipal,
+    alerta_golpe_ativo: alertaGolpeAtivo,
+    mensagem_antigolpe: mensagemAntigolpe,
+    sinais_de_golpe: [...GUIA_SINAIS_DE_GOLPE],
+    requisitos_previos: requisitos,
+    retencao_documental: retencaoDocumental,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

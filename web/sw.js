@@ -1,4 +1,4 @@
-const CACHE_NAME = "mei-br-v0.3.0";
+const CACHE_NAME = "mei-br-v0.4.0";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

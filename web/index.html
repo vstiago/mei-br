@@ -79,6 +79,7 @@
         <button type="button" class="btn btn-sm" data-preset="conflitos-clt-seguro">Conflitos: CLT R$ 7,5k + Seguro-Desemprego</button>
         <button type="button" class="btn btn-sm" data-preset="credito-procred-mulher">Crédito: ProCred 360 Mulheres vs Pronampe</button>
         <button type="button" class="btn btn-sm" data-preset="livro-caixa-exemplo">Livro-Caixa: 12 Meses Preenchidos</button>
+        <button type="button" class="btn btn-sm" data-preset="guia-baixar-antigolpe">Guia .gov.br: Baixar MEI + Alerta Golpe</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -151,6 +152,11 @@
           <span class="hub-tab-num">14 • LIVRO-CAIXA</span>
           <span class="hub-tab-title">Relatório Mensal (Anexo X)</span>
           <span class="hub-tab-sub">12 meses, JSON/CSV &amp; DASN</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-guia-mei" data-tool="guia-mei" aria-selected="false">
+          <span class="hub-tab-num">15 • GUIA .GOV.BR</span>
+          <span class="hub-tab-title">Abrir, Alterar, Migrar &amp; Baixar</span>
+          <span class="hub-tab-sub">100% gratuito &amp; anti-golpe</span>
         </button>
       </nav>
 
@@ -885,6 +891,44 @@
             <div id="lc-import-feedback" style="margin-top:0.5rem;"></div>
 
             <div id="lc-grid-container" class="ledger-scroll" data-report-ignore="true" aria-label="Planilha de 12 meses do Relatório Mensal Anexo X"></div>
+          </div>
+
+          <!-- FORM 15: GUIA OFICIAL .GOV.BR ANTI-GOLPE -->
+          <div id="form-panel-guia-mei" class="tool-form" hidden>
+            <h2 class="card-title">15. Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar ou Baixar)</h2>
+            <p class="card-desc">Fluxos oficiais 100% gratuitos em domínios terminados em <strong>.gov.br</strong> para evitar cobranças indevidas de R$ 200 a R$ 500 por intermediação privada, com prazos de guarda documental.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="guia-operacao">Operação que deseja realizar</label>
+                <select id="guia-operacao">
+                  <option value="abrir_mei" selected>Abrir MEI (Formalização gratuita)</option>
+                  <option value="alterar_mei">Alterar CNAE, endereço ou dados</option>
+                  <option value="migrar_mei_para_me">Migrar MEI → ME (Desenquadramento SIMEI)</option>
+                  <option value="baixar_mei">Baixar / Encerrar MEI + DASN Especial</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="guia-valor-taxa">Valor de taxa privada/Pix cobrada por terceiros (R$)</label>
+                <input id="guia-valor-taxa" type="number" step="0.01" min="0" value="0" />
+                <small>Informe quanto um site/intermediário pediu (no .gov.br oficial a taxa é sempre R$ 0,00).</small>
+              </div>
+              <label class="check-row">
+                <input id="guia-empregado" type="checkbox" />
+                <span>Possui empregado ativo registrado no eSocial</span>
+              </label>
+              <label class="check-row">
+                <input id="guia-dividas" type="checkbox" />
+                <span>Possui débitos DAS pendentes no PGMEI / PGFN</span>
+              </label>
+              <label class="check-row">
+                <input id="guia-inscricao" type="checkbox" />
+                <span>Possui Inscrição Municipal (Prefeitura) ou Estadual (SEFAZ)</span>
+              </label>
+              <label class="check-row">
+                <input id="guia-cobranca-taxa" type="checkbox" />
+                <span>Recebeu boleto, Pix ou cobrança de taxa para abrir/alterar/baixar</span>
+              </label>
+            </div>
           </div>
         </section>
 

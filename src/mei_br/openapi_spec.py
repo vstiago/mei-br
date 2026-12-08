@@ -22,6 +22,8 @@ from mei_br.models import (
     FatorRResult,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
+    GuiaOperacaoMeiInput,
+    GuiaOperacaoMeiResult,
     IrpfMeiInput,
     IrpfMeiResult,
     PerdaoDividasInput,
@@ -64,6 +66,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ConflitosMeiResult,
         CreditoOficialInput,
         CreditoOficialResult,
+        GuiaOperacaoMeiInput,
+        GuiaOperacaoMeiResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -227,6 +231,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "CreditoOficialResult",
                 )
             },
+            "/api/v1/guia-mei": {
+                "post": _post_op(
+                    "Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar MEI->ME ou Baixar)",
+                    "GuiaOperacaoMeiInput",
+                    "GuiaOperacaoMeiResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -272,6 +283,9 @@ def render_docs_html(version: str) -> str:
       </li>
       <li>
         <code>POST /api/v1/credito-mei</code> — Crédito Oficial (ProCred 360 vs. Pronampe)
+      </li>
+      <li>
+        <code>POST /api/v1/guia-mei</code> — Guia Oficial .gov.br Anti-Golpe (Abrir/Alterar/Baixar)
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

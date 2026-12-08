@@ -21,6 +21,8 @@ from mei_br.models import (
     FatorRResult,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
+    GuiaOperacaoMeiInput,
+    GuiaOperacaoMeiResult,
     IrpfMeiInput,
     IrpfMeiResult,
     PerdaoDividasInput,
@@ -41,6 +43,7 @@ from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
 from mei_br.rules.exportacao_servicos import evaluate_exportacao_servicos
 from mei_br.rules.fator_r import evaluate_fator_r_me
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
+from mei_br.rules.guia_mei import evaluate_guia_operacao_mei
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
@@ -167,6 +170,15 @@ def run_credito_oficial_mei(
     return evaluate_credito_oficial_mei(inp, params)
 
 
+def run_guia_operacao_mei(
+    inp: GuiaOperacaoMeiInput,
+    reference_date: date | None = None,
+) -> GuiaOperacaoMeiResult:
+    """Executa Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar ou Baixar MEI)."""
+    params = load_params(reference_date)
+    return evaluate_guia_operacao_mei(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -176,6 +188,7 @@ __all__ = [
     "run_exportacao_servicos",
     "run_fator_r_me",
     "run_funcionario_mei",
+    "run_guia_operacao_mei",
     "run_irpf_mei",
     "run_perdao_dividas_mei",
     "run_preco_nfse_mei",

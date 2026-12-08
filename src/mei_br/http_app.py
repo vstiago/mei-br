@@ -34,6 +34,7 @@ from mei_br.engine import (
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
+    run_guia_operacao_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
@@ -50,6 +51,7 @@ from mei_br.models import (
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
+    GuiaOperacaoMeiInput,
     IrpfMeiInput,
     PerdaoDividasInput,
     PrecoNfseInput,
@@ -283,6 +285,7 @@ def create_http_app(
                     "exportacao_servicos": "/api/v1/exportacao-servicos",
                     "conflitos_mei": "/api/v1/conflitos-mei",
                     "credito_mei": "/api/v1/credito-mei",
+                    "guia_mei": "/api/v1/guia-mei",
                 },
             }
         )
@@ -355,6 +358,11 @@ def create_http_app(
         Route(
             "/api/v1/credito-mei",
             endpoint=_make_tool_endpoint(CreditoOficialInput, run_credito_oficial_mei),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/guia-mei",
+            endpoint=_make_tool_endpoint(GuiaOperacaoMeiInput, run_guia_operacao_mei),
             methods=["POST"],
         ),
     ]

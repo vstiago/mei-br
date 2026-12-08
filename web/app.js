@@ -7,6 +7,7 @@ import {
   evaluateExportacaoServicos,
   evaluateFatorRMe,
   evaluateFuncionarioMei,
+  evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
@@ -56,6 +57,7 @@ const TOOL_IDS = [
   "conflitos-mei",
   "credito-mei",
   "livro-caixa",
+  "guia-mei",
 ];
 
 const TOOL_TITLES = {
@@ -73,6 +75,7 @@ const TOOL_TITLES = {
   "conflitos-mei": "12. Conflitos do MEI (CLT, Seguro-Desemprego & Bolsa Família)",
   "credito-mei": "13. Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe)",
   "livro-caixa": "14. Livro-Caixa Zero-PII & Relatório Mensal (Anexo X)",
+  "guia-mei": "15. Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar & Baixar)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -312,22 +315,32 @@ function readToolInput(toolId) {
       pedido_taxa_antecipada_intermediario: document.getElementById("cred-golpe").checked,
     };
   }
-  const anoEl = document.getElementById("lc-ano");
-  const catEl = document.getElementById("lc-categoria");
-  const byMes = new Map();
-  for (const inp of document.querySelectorAll("#lc-grid-container .ledger-cell-input")) {
-    const mes = Number(inp.getAttribute("data-lc-mes") || 0);
-    const field = inp.getAttribute("data-lc-field");
-    if (!mes || !field) continue;
-    if (!byMes.has(mes)) byMes.set(mes, { mes });
-    byMes.get(mes)[field] = inp.value;
+  if (toolId === "livro-caixa") {
+    const anoEl = document.getElementById("lc-ano");
+    const catEl = document.getElementById("lc-categoria");
+    const byMes = new Map();
+    for (const inp of document.querySelectorAll("#lc-grid-container .ledger-cell-input")) {
+      const mes = Number(inp.getAttribute("data-lc-mes") || 0);
+      const field = inp.getAttribute("data-lc-field");
+      if (!mes || !field) continue;
+      if (!byMes.has(mes)) byMes.set(mes, { mes });
+      byMes.get(mes)[field] = inp.value;
+    }
+    const meses = MESES_LABELS.map((_, idx) => byMes.get(idx + 1) || { mes: idx + 1 });
+    return normalizeLivroCaixaState({
+      ano: Number(anoEl?.value || 2027),
+      categoria_mei: catEl?.value || "misto",
+      meses,
+    });
   }
-  const meses = MESES_LABELS.map((_, idx) => byMes.get(idx + 1) || { mes: idx + 1 });
-  return normalizeLivroCaixaState({
-    ano: Number(anoEl?.value || 2027),
-    categoria_mei: catEl?.value || "misto",
-    meses,
-  });
+  return {
+    operacao: document.getElementById("guia-operacao").value,
+    possui_empregado: document.getElementById("guia-empregado").checked,
+    possui_dividas_das: document.getElementById("guia-dividas").checked,
+    possui_inscricao_municipal_ou_estadual: document.getElementById("guia-inscricao").checked,
+    recebeu_cobranca_taxa_abertura_ou_baixa: document.getElementById("guia-cobranca-taxa").checked,
+    valor_taxa_cobrada_brl: document.getElementById("guia-valor-taxa").value || "0",
+  };
 }
 
 function renderLivroCaixaGrid(state) {
@@ -526,6 +539,13 @@ function applyToolState(toolId, refDate, formState) {
     setChk("cred-golpe", formState.pedido_taxa_antecipada_intermediario);
   } else if (toolId === "livro-caixa") {
     renderLivroCaixaGrid(expandLivroCaixaFromShare(formState));
+  } else if (toolId === "guia-mei") {
+    setVal("guia-operacao", formState.operacao);
+    setChk("guia-empregado", formState.possui_empregado);
+    setChk("guia-dividas", formState.possui_dividas_das);
+    setChk("guia-inscricao", formState.possui_inscricao_municipal_ou_estadual);
+    setChk("guia-cobranca-taxa", formState.recebeu_cobranca_taxa_abertura_ou_baixa);
+    setVal("guia-valor-taxa", formState.valor_taxa_cobrada_brl);
   }
   switchTool(toolId);
 }
@@ -1367,6 +1387,61 @@ function renderLivroCaixaResults(res) {
   `;
 }
 
+function renderGuiaMeiResults(res) {
+  const antiGolpeCls = res.alerta_golpe_ativo ? "red" : "green";
+  const sinaisHtml = (res.sinais_de_golpe ?? []).map((s) => `<li>${esc(s)}</li>`).join("");
+  const reqHtml = (res.requisitos_previos ?? []).map((r) => `<li>${esc(r)}</li>`).join("");
+  const retHtml = (res.retencao_documental ?? [])
+    .map(
+      (d) => `
+      <tr>
+        <td><strong>${esc(d.documento)}</strong><div style="font-size:0.78rem;color:var(--ink-secondary);margin-top:0.15rem;">${esc(d.observacao)}</div></td>
+        <td class="mono"><span class="badge badge-blue">${esc(d.prazo_guarda_anos)} anos</span></td>
+        <td>${esc(d.base_legal)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Guia Oficial .gov.br: ${esc(res.titulo_fluxo)}</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge badge-green">100% Links .gov.br Verificados</span>
+      <span class="badge badge-green">Taxa Oficial no Portal: ${money(res.custo_oficial_portal_brl)}</span>
+      <span class="badge ${res.requer_contador ? "badge-amber" : "badge-blue"}">${res.requer_contador ? "Requer contador após migração para ME" : "Dispensado de contador"}</span>
+    </div>
+    <div class="alert-box ${antiGolpeCls}">
+      <strong>${res.alerta_golpe_ativo ? "ALERTA ANTI-GOLPE:" : "Segurança .gov.br:"}</strong>
+      ${esc(res.mensagem_antigolpe)}
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Custo oficial (.gov.br)</span><span class="metric-val">${money(res.custo_oficial_portal_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Contador obrigatório</span><span class="metric-val">${res.requer_contador ? "Sim (após migrar p/ ME)" : "Não exigido"}</span></div>
+      <div class="metric-box"><span class="metric-label">Portal oficial principal</span><span class="metric-val"><a href="${esc(res.portal_principal_url)}" target="_blank" rel="noopener">Abrir .gov.br ↗</a></span></div>
+    </div>
+
+    <div class="alert-box amber" style="margin-top:0.75rem;">
+      <strong>Principais Sinais de Golpe para Evitar:</strong>
+      <ul class="steps-list" style="margin-top:0.35rem;">${sinaisHtml}</ul>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Requisitos Prévios no Portal Oficial</h3>
+    <ul class="steps-list">${reqHtml}</ul>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Guarda Documental Obrigatória (Prazos Legais)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Documento / Comprovante</th>
+          <th>Prazo mínimo</th>
+          <th>Base legal</th>
+        </tr>
+      </thead>
+      <tbody>${retHtml}</tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -1544,6 +1619,9 @@ function runActiveTool() {
         custo_anual_contador_escrituracao: "2400",
       });
     });
+  } else if (ACTIVE_TOOL === "guia-mei") {
+    LAST_RESULT = evaluateGuiaOperacaoMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderGuiaMeiResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -1704,6 +1782,11 @@ function wireEvents() {
       "livro-caixa",
       "2027-01-15",
       compactLivroCaixaForShare(createExampleLivroCaixaState(2027, "misto")),
+    ],
+    "guia-baixar-antigolpe": [
+      "guia-mei",
+      "2027-01-15",
+      { operacao: "baixar_mei", possui_empregado: false, possui_dividas_das: true, possui_inscricao_municipal_ou_estadual: false, recebeu_cobranca_taxa_abertura_ou_baixa: true, valor_taxa_cobrada_brl: "380.00" },
     ],
   };
 

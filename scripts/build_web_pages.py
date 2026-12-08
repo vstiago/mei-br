@@ -153,6 +153,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Anexo X Res. CGSN 140/2018, exporte JSON/CSV e gere o espelho DASN-SIMEI offline."
         ),
     ),
+    ToolPageSpec(
+        slug="guia-mei",
+        tool_id="guia-mei",
+        title="Guia Oficial .gov.br Anti-Golpe: Abrir, Alterar, Migrar ou Baixar MEI — mei-br",
+        description=(
+            "Fluxo gratuito 100% .gov.br para abrir, alterar CNAE/endereço, migrar MEI para ME "
+            "ou baixar MEI sem cair em cobranças falsas, com prazos de guarda documental."
+        ),
+    ),
 )
 
 

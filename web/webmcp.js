@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 9 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 14 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -11,6 +11,7 @@ import {
   evaluateExportacaoServicos,
   evaluateFatorRMe,
   evaluateFuncionarioMei,
+  evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
@@ -333,6 +334,31 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateCreditoOficialMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "guia_oficial_mei_antigolpe",
+      description:
+        "Fluxo oficial 100% .gov.br anti-golpe para abrir, alterar, migrar MEI->ME ou baixar MEI (custo R$ 0,00 e guarda documental de 5 anos).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          operacao: {
+            type: "string",
+            enum: ["abrir_mei", "alterar_mei", "migrar_mei_para_me", "baixar_mei"],
+          },
+          possui_empregado: { type: "boolean" },
+          possui_dividas_das: { type: "boolean" },
+          possui_inscricao_municipal_ou_estadual: { type: "boolean" },
+          recebeu_cobranca_taxa_abertura_ou_baixa: { type: "boolean" },
+          valor_taxa_cobrada_brl: { type: "number", minimum: 0 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateGuiaOperacaoMei(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

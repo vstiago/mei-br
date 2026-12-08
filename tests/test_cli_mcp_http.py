@@ -39,6 +39,7 @@ def test_cli_commands_and_json_output() -> None:
         "exportacao_servicos",
         "conflitos_mei",
         "credito_oficial",
+        "guia_operacao_mei",
     }
 
     for args in (
@@ -83,6 +84,18 @@ def test_cli_commands_and_json_output() -> None:
             "--valor",
             "20000",
             "--lideranca-feminina",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "guia",
+            "--operacao",
+            "baixar_mei",
+            "--dividas",
+            "--cobranca-taxa",
+            "--valor-taxa",
+            "380",
             "--date",
             "2027-01-15",
             "--json",
@@ -208,6 +221,21 @@ def test_mcp_server_v2_tools_and_resources() -> None:
         )
         assert res9 is not None
 
+        res10 = await server.call_tool(
+            "guia_oficial_mei_antigolpe",
+            {
+                "entrada": {
+                    "operacao": "baixar_mei",
+                    "possui_dividas_das": True,
+                    "recebeu_cobranca_taxa_abertura_ou_baixa": True,
+                    "valor_taxa_cobrada_brl": "380.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res10 is not None
+        assert len(names) == 14
+
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
         assert "110000.00" in text
@@ -216,6 +244,12 @@ def test_mcp_server_v2_tools_and_resources() -> None:
 
 
 def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
+    app_discovery = create_http_app(serve_web=False)
+    with TestClient(app_discovery) as d_client:
+        r_disc = d_client.get("/")
+        assert r_disc.status_code == 200
+        assert r_disc.json()["endpoints"]["guia_mei"] == "/api/v1/guia-mei"
+
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
         r_health = client.get("/health")
@@ -233,6 +267,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/exportacao-servicos" in r_openapi.json()["paths"]
         assert "/api/v1/conflitos-mei" in r_openapi.json()["paths"]
         assert "/api/v1/credito-mei" in r_openapi.json()["paths"]
+        assert "/api/v1/guia-mei" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -272,6 +307,15 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "porte": "mei",
                     "faturamento_anual_declarado": "80000.00",
                     "valor_desejado": "20000.00",
+                },
+            ),
+            (
+                "/api/v1/guia-mei",
+                {
+                    "operacao": "baixar_mei",
+                    "possui_dividas_das": True,
+                    "recebeu_cobranca_taxa_abertura_ou_baixa": True,
+                    "valor_taxa_cobrada_brl": "380.00",
                 },
             ),
         ]

@@ -904,6 +904,55 @@ class CreditoOficialResult(BaseModel):
     aviso_legal: str
 
 
+OperacaoGuiaMei = Literal["abrir_mei", "alterar_mei", "migrar_mei_para_me", "baixar_mei"]
+
+
+class GuiaOperacaoMeiInput(StrictZeroPIIModel):
+    """Entrada Zero-PII para guia oficial .gov.br anti-golpe de operacoes MEI."""
+
+    operacao: OperacaoGuiaMei = Field(default="abrir_mei")
+    possui_empregado: bool = Field(default=False)
+    possui_dividas_das: bool = Field(default=False)
+    possui_inscricao_municipal_ou_estadual: bool = Field(default=False)
+    recebeu_cobranca_taxa_abertura_ou_baixa: bool = Field(default=False)
+    valor_taxa_cobrada_brl: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0"))
+
+
+class RetencaoDocumentalItem(BaseModel):
+    """Documento obrigatorio de arquivo e respectivo prazo legal de guarda."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    documento: str
+    prazo_guarda_anos: int = Field(ge=1)
+    base_legal: str
+    observacao: str
+
+
+class GuiaOperacaoMeiResult(BaseModel):
+    """Resultado do guia oficial .gov.br anti-golpe para abrir, alterar, migrar ou baixar MEI."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    operacao: OperacaoGuiaMei
+    titulo_fluxo: str
+    custo_oficial_portal_brl: Decimal
+    requer_contador: bool
+    portal_principal_url: str
+    alerta_golpe_ativo: bool
+    mensagem_antigolpe: str
+    sinais_de_golpe: list[str]
+    requisitos_previos: list[str]
+    retencao_documental: list[RetencaoDocumentalItem]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BeneficioCarenciaItem",
@@ -934,6 +983,8 @@ __all__ = [
     "FatorRResult",
     "FuncionarioMeiInput",
     "FuncionarioMeiResult",
+    "GuiaOperacaoMeiInput",
+    "GuiaOperacaoMeiResult",
     "IrpfAtividadeMei",
     "IrpfMeiInput",
     "IrpfMeiResult",
@@ -942,6 +993,7 @@ __all__ = [
     "MoedaExportacao",
     "ObjetoLicitacao",
     "OcupacaoVedadaMatch",
+    "OperacaoGuiaMei",
     "ParcelaResumo",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
@@ -954,6 +1006,7 @@ __all__ = [
     "RecomendacaoReformaMe",
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
+    "RetencaoDocumentalItem",
     "SexoPrevidencia",
     "SistemaAmortizacao",
     "SituacaoCnpjMei",
