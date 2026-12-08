@@ -8,7 +8,10 @@ on:
       - "src/mei_br/data/**"
       - "scripts/export_web_params.py"
       - "scripts/build_web_pages.py"
+      - "scripts/fetch_pncp_open.py"
       - ".github/workflows/pages.yml"
+  schedule:
+    - cron: "23 3,9,15,21 * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,6 +46,14 @@ jobs:
         run: |
           uv run python scripts/build_web_pages.py --check-sitemap
           uv run python scripts/build_web_pages.py --output-dir _site
+
+      - name: Fetch open PNCP opportunities (6h static UF shards + RSS)
+        run: |
+          uv run python scripts/fetch_pncp_open.py \
+            --output-dir _site/data/pncp \
+            --rss-path _site/pncp-mei.xml \
+            --fallback-base-url https://vstiago.github.io/mei-br/data/pncp \
+            --budget-seconds 110
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

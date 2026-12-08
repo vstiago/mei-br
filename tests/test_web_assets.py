@@ -811,3 +811,127 @@ console.log(JSON.stringify({ ok: true }));
         ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
         formulas = [el.text or "" for el in sheet2_tree.findall(f".//{ns}f")]
         assert any("'Livro-Caixa 2027'!" in f for f in formulas)
+
+
+def test_pncp_radar_assets_and_sw_rules() -> None:
+    assert (WEB_DIR / "pncp-radar.js").is_file()
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    for dom_id in ("pncp-radar-panel", "pncp-uf", "pncp-results-list", "pncp-rss-link"):
+        assert f'id="{dom_id}"' in index_html, f"Missing #{dom_id} in web/index.html"
+
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert '"./pncp-radar.js"' in sw_js
+    assert "data/pncp" not in sw_js
+
+
+def test_pncp_radar_filter_and_zero_pii_mapping_in_node() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import {
+  PNCP_UFS,
+  filterPncpNotices,
+  formatDeadlineCountdown,
+  isNoticeStillOpen,
+  mapNoticeToComprasInput,
+  normalizeSearchText,
+} from "./pncp-radar.js";
+import { containsPiiInInput } from "./share-state.js";
+
+assert.equal(PNCP_UFS.length, 27);
+assert.equal(normalizeSearchText("Pintura Elétrica"), "pintura eletrica");
+
+const nowMs = Date.parse("2027-01-15T12:00:00Z");
+const notices = [
+  {
+    id: "12345678000199-1-000001/2027",
+    uf: "SP",
+    mun: "São Paulo",
+    org: "Prefeitura Teste",
+    mod: "dispensa",
+    mod_label: "Dispensa Eletrônica",
+    obj: "Pintura predial escolar e manutenção elétrica",
+    obj_tipo: "servicos_art_18b",
+    val: "12500.00",
+    fim: "2027-01-16T10:00:00Z",
+    url: "https://pncp.gov.br/app/editais/12345678000199/2027/1",
+    tags: ["contratamais", "excl_mei_2027", "excl_me_epp", "art_18b"],
+  },
+  {
+    id: "12345678000199-1-000002/2027",
+    uf: "SP",
+    mun: "Campinas",
+    org: "Autarquia Municipal",
+    mod: "pregao",
+    mod_label: "Pregão Eletrônico",
+    obj: "Aquisição de suprimentos de informática",
+    obj_tipo: "bens_comuns",
+    val: "65000.00",
+    fim: "2027-01-25T18:00:00Z",
+    url: "https://pncp.gov.br/app/editais/12345678000199/2027/2",
+    tags: ["excl_me_epp"],
+  },
+  {
+    id: "12345678000199-1-000003/2027",
+    uf: "SP",
+    mun: "Santos",
+    org: "Empresa Expired",
+    mod: "dispensa",
+    mod_label: "Dispensa Eletrônica",
+    obj: "Serviços expirados",
+    obj_tipo: "servicos_comuns",
+    val: "5000.00",
+    fim: "2027-01-14T10:00:00Z",
+    url: "https://pncp.gov.br/app/editais/12345678000199/2027/3",
+    tags: [],
+  },
+];
+
+assert.equal(isNoticeStillOpen(notices[0], nowMs), true);
+assert.equal(isNoticeStillOpen(notices[2], nowMs), false);
+
+const urgentCd = formatDeadlineCountdown(notices[0].fim, nowMs);
+assert.equal(urgentCd.urgent, true);
+assert.ok(urgentCd.label.includes("22h"));
+
+// Search ignores accents & drops expired item
+const foundPaint = filterPncpNotices(notices, { query: "eletrica" }, nowMs);
+assert.equal(foundPaint.length, 1);
+assert.equal(foundPaint[0].mod, "dispensa");
+
+// Max value + modality filters + sorting
+const under30k = filterPncpNotices(notices, { maxValue: "30000" }, nowMs);
+assert.equal(under30k.length, 1);
+
+const sortedDesc = filterPncpNotices(notices, { sortBy: "val_desc" }, nowMs);
+assert.equal(sortedDesc.length, 2);
+assert.equal(sortedDesc[0].val, "65000.00");
+
+// Mapping to Tool 6 stays zero-PII (no CNPJ, URL or control id leaks into mapped state)
+const mapped = mapNoticeToComprasInput(notices[0], {
+  porte_empresa: "mei",
+  faturamento_acumulado_ano: "42000",
+  meses_atividade_no_ano: 12,
+  custo_execucao_estimado: "7000",
+});
+assert.equal(mapped.objeto, "servicos_art_18b");
+assert.equal(mapped.modalidade, "dispensa_eletronica");
+assert.equal(mapped.valor_estimado_item_ou_contrato, "12500.00");
+assert.equal(mapped.faturamento_acumulado_ano, "42000");
+assert.equal(mapped.objeto_divisivel_bens, false);
+assert.equal(containsPiiInInput(mapped), null);
+const serialized = JSON.stringify(mapped);
+assert.ok(!serialized.includes("12345678000199"));
+assert.ok(!serialized.includes("https://"));
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

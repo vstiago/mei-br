@@ -498,6 +498,78 @@
                 <span>Licitação de aquisição de bens divisíveis (cota reservada 25%)</span>
               </label>
             </div>
+            <details id="pncp-radar-panel" class="pncp-radar" data-report-ignore="true">
+              <summary class="pncp-radar-summary">
+                <span>📡 Radar de Editais Abertos (PNCP)</span>
+                <span id="pncp-meta-badge" class="pncp-meta-badge">Atualizado a cada 6h</span>
+              </summary>
+              <p class="pncp-intro">
+                Snapshot estático de dispensas eletrônicas e pregões em aberto no Portal Nacional de
+                Contratações Públicas (Zero-PII: filtros 100% locais no navegador).
+              </p>
+              <div class="pncp-filters">
+                <div class="field">
+                  <label for="pncp-uf">Estado (UF)</label>
+                  <select id="pncp-uf"></select>
+                </div>
+                <div class="field">
+                  <label for="pncp-query">Buscar no objeto ou órgão</label>
+                  <input
+                    id="pncp-query"
+                    type="search"
+                    placeholder="Ex.: pintura, TI, limpeza, manutenção..."
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pncp-mod">Modalidade</label>
+                  <select id="pncp-mod">
+                    <option value="all">Todas (Dispensa + Pregão)</option>
+                    <option value="dispensa">Dispensa Eletrônica</option>
+                    <option value="pregao">Pregão Eletrônico</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pncp-faixa">Faixa máxima de valor</label>
+                  <select id="pncp-faixa">
+                    <option value="">Qualquer valor até R$ 110 mil</option>
+                    <option value="110000">Até R$ 110 mil (Sublimite MEI gov)</option>
+                    <option value="80000">Até R$ 80 mil (Exclusiva ME/EPP Art. 48 I)</option>
+                    <option value="30000">Até R$ 30 mil (Exclusiva MEI Art. 48 IV / 2027)</option>
+                    <option value="13098.41">Até R$ 13.098,41 (Contrata+Brasil MEI)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pncp-sort">Ordenação</label>
+                  <select id="pncp-sort">
+                    <option value="soonest">Prazo mais urgente</option>
+                    <option value="val_asc">Menor valor estimado</option>
+                    <option value="val_desc">Maior valor estimado</option>
+                  </select>
+                </div>
+              </div>
+              <div class="pncp-status-row">
+                <span id="pncp-status-bar" class="pncp-status-bar">
+                  Abra o radar para carregar os editais da UF selecionada.
+                </span>
+                <a
+                  id="pncp-rss-link"
+                  class="pncp-rss-link"
+                  href="./pncp-mei.xml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Feed RSS 2.0 ↗
+                </a>
+              </div>
+              <div id="pncp-active-banner" class="pncp-active-banner" hidden></div>
+              <div id="pncp-results-list" class="pncp-list" aria-live="polite"></div>
+              <div class="pncp-more-row">
+                <button id="btn-pncp-more" type="button" class="btn-secondary pncp-more-btn" hidden>
+                  Mostrar mais editais
+                </button>
+              </div>
+            </details>
           </div>
 
           <!-- FORM 7: MEI NO IRPF -->

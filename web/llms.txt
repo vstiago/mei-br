@@ -24,7 +24,7 @@
 3. `avaliar_perdao_dividas_mei` — Federal debt remission (LC 238/2026 art. 5º), PGMEI `Apurado = Não` blocker check, 2027 6-month on-time DAS survival schedule, non-remitted ICMS/ISS calculation, and scam/fake-boleto detector.
 4. `calcular_funcionario_mei` — Real monthly & annual cost for 1 or 2 employees (3% INSS, 8% FGTS, 13th/vacation/40% FGTS provisions) with art. 18-C headcount and wage compliance checks.
 5. `simular_preco_e_nf_mei` — Suggested selling price, break-even volume, 2026–2027 PF/PJ/Gov invoice router, B2B IBS/CBS credit note, and DASN MAED fine calculator.
-6. `avaliar_venda_governo_mei` — Public procurement router (Contrata+Brasil, 2027 MEI-exclusive art. 48 IV, ME/EPP-exclusive art. 48 I, 25% quota, 5%/10% tie-break, MEI cap explosion check, art. 18-B +20% comparison, CGSN 196 segregation & SICAF checklist).
+6. `avaliar_venda_governo_mei` — Public procurement router (Contrata+Brasil, 2027 MEI-exclusive art. 48 IV, ME/EPP-exclusive art. 48 I, 25% quota, 5%/10% tie-break, MEI cap explosion check, art. 18-B +20% comparison, CGSN 196 segregation & SICAF checklist) + Web **Radar PNCP** (6-hourly UF-sharded open notices snapshot & RSS 2.0 feed at `/pncp-mei.xml`).
 7. `simular_irpf_mei` — Tax-exempt vs. taxable MEI profit split (8%/16%/32% presumption + LC 123 art. 14 bookkeeping), DIRPF obligation check (IN RFB nº 2.312/2026), Lei nº 15.270/2025 R$ 5k/month (R$ 60k–R$ 88.2k/year) reduction, and accountant break-even analysis.
 8. `otimizar_fator_r_me` — Fator R >= 28% (FS12/RBT12) gap analysis and optimal minimum pró-labore calculator for Microempresas (Anexo V vs. Anexo III), combining Simples DAS, 11% INSS capped at MPS/MF nº 13/2026 ceiling, and Lei nº 15.270/2025 monthly IRRF exemption.
 9. `avaliar_previdencia_mei` — INSS insured status & grace period (12/24m), benefit eligibility matrix (1-month maternity under STF ADIs 2.110/2.111 & IN PRES/INSS nº 188/2025, disability, pension, reclusion, EC 103 age retirement), GPS 1910 (15% geral / 8% caminhoneiro) cost & anti-myth check, late/LC 238 forgiven month warnings, and external-contribution INSS ceiling check.
@@ -35,7 +35,7 @@
 14. `guia_oficial_mei_antigolpe` — Anti-scam 100% `.gov.br` official guide for opening, altering, migrating MEI → ME, or closing (extinção + DASN Especial) with R$ 0.00 portal fee confirmation, red-flag detector, and 5-year statutory document retention table.
 15. **Web-Only Tool (`#livro-caixa` / `/livro-caixa/`):** Adaptive 12-month Anexo X (Res. CGSN nº 140/2018 art. 106) cash ledger filtered by MEI category (*Enquadramento*) with optional simplified mode, two-way Excel (`.xlsx` with live formulas and DASN-SIMEI sheet) and Google Sheets (`.xlsx`, `.csv`/TSV copy-paste with `=SUM(...)`) import/export, local JSON backup/restore, 80% purchase-rule alert, and direct hand-off to Tools 2 and 7.
 
-## Hub UX, Briefing & Comparison Architecture (`v0.5.0`)
+## Hub UX, Briefing & Comparison Architecture (`v0.5.2`)
 
 - **2-Click Guided Triage & Stage Grouping:** Instant filtering across *Dia a Dia MEI*, *Transição, Dívidas & Conflitos*, and *Estratégia ME & Crédito*, preserving all 15 static subroutes (`/<slug>/`) and zero-PII URL fragment state (`#s=`).
 - **Zero-PII Accountant / Protocol Briefing Generator:** Generates copy-ready technical briefings addressed to accountants, PGFN/PGMEI, Meu INSS, MTE (Seguro-Desemprego), CRAS, or e-CAC/Banks using explicit placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`, `[CPF DO TITULAR]`).

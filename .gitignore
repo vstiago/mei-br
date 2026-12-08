@@ -12,3 +12,5 @@ build/
 .coverage
 htmlcov/
 .DS_Store
+web/data/pncp/
+web/pncp-mei.xml

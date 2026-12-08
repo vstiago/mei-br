@@ -49,7 +49,7 @@ jobs:
         run: uv run mypy --strict src tests scripts
 
       - name: Check JS syntax with Node
-        run: node --check web/engine.js web/app.js web/share-state.js web/report-tools.js web/livro-caixa.js web/xlsx-mini.js web/hub-ux.js web/qrcode.js web/webmcp.js web/sw.js
+        run: node --check web/engine.js web/app.js web/share-state.js web/report-tools.js web/livro-caixa.js web/xlsx-mini.js web/hub-ux.js web/pncp-radar.js web/qrcode.js web/webmcp.js web/sw.js
 
       - name: Pytest suite (unit, CLI, HTTP, JS parity, and MCP integration)
         run: uv run pytest -v
