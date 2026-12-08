@@ -9,6 +9,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    FatorRInput,
     FuncionarioMeiInput,
     IrpfMeiInput,
     PerdaoDividasInput,
@@ -44,6 +45,7 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (PrecoNfseInput, {"custo_direto_unitario": "50", pii_key: pii_value}),
         (ComprasPublicasInput, {"valor_estimado_item_ou_contrato": "10000", pii_key: pii_value}),
         (IrpfMeiInput, {"receita_bruta_anual": "80000", pii_key: pii_value}),
+        (FatorRInput, {"faturamento_mensal": "15000", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
         with pytest.raises(ValidationError, match="zero-PII"):

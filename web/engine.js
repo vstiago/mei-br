@@ -1804,3 +1804,382 @@ export function evaluateIrpfMei(rawInput, paramsPayload, referenceDate = null) {
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 8: Otimizador Fator R & Pró-Labore para ME (Anexo V -> Anexo III)
+// ---------------------------------------------------------------------------
+function ceilMulRateCents(cents, rawDecimal) {
+  const { sign, intVal, scale } = parseDecimalParts(rawDecimal);
+  const denom = 10n ** BigInt(scale);
+  const prod = cents * sign * intVal;
+  return (prod + denom - 1n) / denom;
+}
+
+export function computeMonthlyIrrfCents(
+  rendimentoBrutoCents,
+  inssRetidoCents,
+  dependentes,
+  irpfCfg,
+) {
+  const brutoCents = rendimentoBrutoCents > 0n ? rendimentoBrutoCents : 0n;
+  if (brutoCents <= 0n) {
+    return {
+      modelo: "simplificado",
+      deducaoAplicadaCents: 0n,
+      baseCalculoCents: 0n,
+      impostoTabelaCents: 0n,
+      reducao15270Cents: 0n,
+      irrfDevidoCents: 0n,
+    };
+  }
+
+  const depUnitCents = toCents(irpfCfg.deducao_mensal_dependente);
+  const deducaoDepsCents = BigInt(dependentes) * depUnitCents;
+  const deducaoLegalCents = inssRetidoCents + deducaoDepsCents;
+  const deducaoSimpCents = toCents(irpfCfg.desconto_simplificado_mensal);
+
+  let modelo = "simplificado";
+  let deducaoAplicadaCents = deducaoSimpCents;
+  if (deducaoSimpCents < deducaoLegalCents) {
+    modelo = "legal";
+    deducaoAplicadaCents = deducaoLegalCents;
+  }
+
+  const baseCents = brutoCents > deducaoAplicadaCents ? brutoCents - deducaoAplicadaCents : 0n;
+
+  const faixas = irpfCfg.faixas_mensais;
+  let selectedFaixa = faixas[faixas.length - 1];
+  for (const faixa of faixas) {
+    if (baseCents <= toCents(faixa.limite)) {
+      selectedFaixa = faixa;
+      break;
+    }
+  }
+
+  const brutoTabelaCents =
+    mulScaledHalfUp(baseCents, selectedFaixa.aliquota) - toCents(selectedFaixa.deducao);
+  const impostoTabelaCents = brutoTabelaCents > 0n ? brutoTabelaCents : 0n;
+
+  const limIsencaoCents = toCents(irpfCfg.reducao_mensal_isencao_limite);
+  const limIsencaoMaxCents = toCents(irpfCfg.reducao_mensal_isencao_max);
+  const limTransCents = toCents(irpfCfg.reducao_mensal_transicao_limite);
+  const constTransCents = toCents(irpfCfg.reducao_mensal_transicao_constante);
+
+  let reducaoCents = 0n;
+  if (brutoCents <= limIsencaoCents) {
+    reducaoCents = impostoTabelaCents < limIsencaoMaxCents ? impostoTabelaCents : limIsencaoMaxCents;
+  } else if (brutoCents <= limTransCents) {
+    const fatorRedCents =
+      constTransCents - mulScaledHalfUp(brutoCents, irpfCfg.reducao_mensal_transicao_fator);
+    if (fatorRedCents > 0n) {
+      reducaoCents = fatorRedCents < impostoTabelaCents ? fatorRedCents : impostoTabelaCents;
+    }
+  }
+
+  const irrfDevidoCents =
+    impostoTabelaCents > reducaoCents ? impostoTabelaCents - reducaoCents : 0n;
+
+  return {
+    modelo,
+    deducaoAplicadaCents,
+    baseCalculoCents: baseCents,
+    impostoTabelaCents,
+    reducao15270Cents: reducaoCents,
+    irrfDevidoCents,
+  };
+}
+
+function buildCenarioFatorRCents(
+  anexo,
+  fatMCents,
+  rbt12Cents,
+  folhaEmpMCents,
+  proLaboreMCents,
+  dependentes,
+  params,
+) {
+  const sn = params.simples_nacional;
+  const irpfCfg = params.irpf;
+  const tetoInssCents = toCents(params.inss.teto_mensal);
+
+  const faixaSn = selectSimplesBracket(rbt12Cents, anexo, params);
+  const rawDasAnualCents =
+    mulScaledHalfUp(rbt12Cents, faixaSn.aliquota) - toCents(faixaSn.deducao);
+  const dasAnualRbt12Cents = rawDasAnualCents > 0n ? rawDasAnualCents : 0n;
+  const aliqNominalPctCents = mulScaledHalfUp(10000n, faixaSn.aliquota);
+  const aliqEfetivaSimplesCents = divHalfUpBigInt(dasAnualRbt12Cents * 10000n, rbt12Cents);
+  const dasMensalCents = divHalfUpBigInt(fatMCents * dasAnualRbt12Cents, rbt12Cents);
+
+  const folhaTotalMCents = folhaEmpMCents + proLaboreMCents;
+  const baseInssCents = proLaboreMCents < tetoInssCents ? proLaboreMCents : tetoInssCents;
+  const inssMCents = mulScaledHalfUp(baseInssCents, sn.inss_pro_labore_aliquota);
+
+  const irrf = computeMonthlyIrrfCents(proLaboreMCents, inssMCents, dependentes, irpfCfg);
+  const cargaMensalCents = dasMensalCents + inssMCents + irrf.irrfDevidoCents;
+  const cargaAnualCents = cargaMensalCents * 12n;
+  const aliqCargaTotalPctCents = divHalfUpBigInt(cargaMensalCents * 10000n, fatMCents);
+  const liquidoSocioCents = fatMCents - folhaEmpMCents - cargaMensalCents;
+
+  return {
+    _cargaMensalCents: cargaMensalCents,
+    _inssMCents: inssMCents,
+    _proLaboreMCents: proLaboreMCents,
+    _reducao15270Cents: irrf.reducao15270Cents,
+    _irrfMCents: irrf.irrfDevidoCents,
+    dto: {
+      anexo,
+      aliquota_nominal_pct: centsToFixed(aliqNominalPctCents),
+      parcela_deduzir_simples: centsToFixed(toCents(faixaSn.deducao)),
+      aliquota_efetiva_simples_pct: centsToFixed(aliqEfetivaSimplesCents),
+      das_mensal: centsToFixed(dasMensalCents),
+      pro_labore_mensal: centsToFixed(proLaboreMCents),
+      folha_total_mensal: centsToFixed(folhaTotalMCents),
+      inss_pro_labore_mensal: centsToFixed(inssMCents),
+      modelo_irrf: irrf.modelo,
+      imposto_irrf_tabela_mensal: centsToFixed(irrf.impostoTabelaCents),
+      reducao_irrf_lei_15270: centsToFixed(irrf.reducao15270Cents),
+      irrf_mensal: centsToFixed(irrf.irrfDevidoCents),
+      carga_tributaria_total_mensal: centsToFixed(cargaMensalCents),
+      carga_tributaria_total_anual: centsToFixed(cargaAnualCents),
+      aliquota_carga_total_efetiva_pct: centsToFixed(aliqCargaTotalPctCents),
+      liquido_disponivel_socio_mensal: centsToFixed(liquidoSocioCents),
+    },
+  };
+}
+
+export function evaluateFatorRMe(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const sn = params.simples_nacional;
+  const smCents = toCents(params.salario_minimo.valor);
+  const tetoInssCents = toCents(params.inss.teto_mensal);
+
+  const rawFatCents = toCents(rawInput?.faturamento_mensal ?? "15000.00");
+  const fatMCents = rawFatCents > 0n ? rawFatCents : toCents("0.01");
+
+  const hasRbt12 =
+    rawInput?.rbt12_atual !== undefined &&
+    rawInput?.rbt12_atual !== null &&
+    String(rawInput.rbt12_atual).trim() !== "";
+  const rawRbt12Cents = hasRbt12 ? toCents(rawInput.rbt12_atual) : fatMCents * 12n;
+  const rbt12Cents = rawRbt12Cents > 0n ? rawRbt12Cents : fatMCents * 12n;
+
+  const folhaEmpMCents = normalizeNonNegCents(rawInput?.folha_empregados_mensal, "0.00");
+
+  const hasProLabBase =
+    rawInput?.pro_labore_atual_mensal !== undefined &&
+    rawInput?.pro_labore_atual_mensal !== null &&
+    String(rawInput.pro_labore_atual_mensal).trim() !== "";
+  const proLaboreBaseMCents = hasProLabBase
+    ? normalizeNonNegCents(rawInput.pro_labore_atual_mensal, "0.00")
+    : smCents;
+
+  const hasFs12 =
+    rawInput?.folha_12m_atual !== undefined &&
+    rawInput?.folha_12m_atual !== null &&
+    String(rawInput.folha_12m_atual).trim() !== "";
+  const fs12AtualCents = hasFs12
+    ? normalizeNonNegCents(rawInput.folha_12m_atual, "0.00")
+    : (folhaEmpMCents + proLaboreBaseMCents) * 12n;
+
+  const dependentes = clampInt(rawInput?.dependentes_irpf, 0, 0, 20);
+
+  const folha12mMinimaCents = ceilMulRateCents(rbt12Cents, sn.fator_r_minimo);
+  const gapFolha12mCents =
+    folha12mMinimaCents > fs12AtualCents ? folha12mMinimaCents - fs12AtualCents : 0n;
+  const fatorRAtualPctCents = divHalfUpBigInt(fs12AtualCents * 10000n, rbt12Cents);
+  const frParts = parseDecimalParts(sn.fator_r_minimo);
+  const jaAtingeFatorR =
+    fs12AtualCents * 10n ** BigInt(frParts.scale) >= rbt12Cents * frParts.intVal;
+
+  const folhaMensalAlvo28Cents = ceilMulRateCents(fatMCents, sn.fator_r_minimo);
+  const neededOwnerCents =
+    folhaMensalAlvo28Cents > folhaEmpMCents ? folhaMensalAlvo28Cents - folhaEmpMCents : 0n;
+  const proLaboreOtimoMCents = neededOwnerCents > smCents ? neededOwnerCents : smCents;
+
+  const cenV = buildCenarioFatorRCents(
+    "anexo_5",
+    fatMCents,
+    rbt12Cents,
+    folhaEmpMCents,
+    proLaboreBaseMCents,
+    dependentes,
+    params,
+  );
+  const cenIII = buildCenarioFatorRCents(
+    "anexo_3",
+    fatMCents,
+    rbt12Cents,
+    folhaEmpMCents,
+    proLaboreOtimoMCents,
+    dependentes,
+    params,
+  );
+
+  const difIiiMenosVCents = cenIII._cargaMensalCents - cenV._cargaMensalCents;
+  const fatorRCompensa = cenIII._cargaMensalCents < cenV._cargaMensalCents;
+  const anexoRecomendado = fatorRCompensa ? "anexo_3" : "anexo_5";
+  const economiaMensalCents = difIiiMenosVCents < 0n ? -difIiiMenosVCents : 0n;
+  const economiaAnualCents = economiaMensalCents * 12n;
+
+  const tetoSimplesCents = toCents(sn.teto_anual_simples);
+  const sublimiteCents = toCents(sn.sublimite_iss_icms);
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Parâmetros provisórios (${params.meta.version}): salário mínimo de referência em ` +
+        `${formatBrlFromCents(smCents)}.`,
+    );
+  }
+  if (rbt12Cents > tetoSimplesCents) {
+    alertas.push(
+      `ATENÇÃO (TETO DO SIMPLES NACIONAL): a RBT12 informada (${formatBrlFromCents(rbt12Cents)}) ` +
+        `ultrapassa o teto legal de ${formatBrlFromCents(tetoSimplesCents)}, gerando ` +
+        "exclusão do Simples Nacional.",
+    );
+  } else if (rbt12Cents > sublimiteCents) {
+    alertas.push(
+      `SUBLIMITE ESTADUAL/MUNICIPAL: a RBT12 (${formatBrlFromCents(rbt12Cents)}) supera o sublimite ` +
+        `de ${formatBrlFromCents(sublimiteCents)}; o ISS passa a ser recolhido por fora ` +
+        "do DAS diretamente na prefeitura.",
+    );
+  }
+  if (gapFolha12mCents > 0n) {
+    alertas.push(
+      "Gap na janela móvel (FS12): sua folha dos últimos 12 meses " +
+        `(${formatBrlFromCents(fs12AtualCents)}) está ${formatBrlFromCents(gapFolha12mCents)} abaixo do piso de ` +
+        `28% (${formatBrlFromCents(folha12mMinimaCents)}). Ajuste o pró-labore nos próximos meses ` +
+        "para garantir o Anexo III no PGDAS-D.",
+    );
+  }
+  if (proLaboreOtimoMCents > tetoInssCents) {
+    alertas.push(
+      `Teto do INSS aplicado: o pró-labore ótimo (${formatBrlFromCents(proLaboreOtimoMCents)}) ` +
+        `supera o teto previdenciário vigente (${formatBrlFromCents(tetoInssCents)}), limitando o ` +
+        `INSS individual de 11% a ${formatBrlFromCents(cenIII._inssMCents)}/mês.`,
+    );
+  }
+  if (cenIII._reducao15270Cents > 0n) {
+    if (cenIII._irrfMCents === 0n) {
+      alertas.push(
+        "Benefício da Lei nº 15.270/2025 no pró-labore: com a redução mensal para " +
+          "rendimentos até R$ 5.000,00, o IRRF sobre o pró-labore ótimo de " +
+          `${formatBrlFromCents(proLaboreOtimoMCents)} ZEROU (economia adicional de ` +
+          `${formatBrlFromCents(cenIII._reducao15270Cents)}/mês), turbinando a migração ` +
+          "para o Anexo III.",
+      );
+    } else {
+      alertas.push(
+        "Redutor da Lei nº 15.270/2025 aplicado (faixa de transição): abatimento de " +
+          `${formatBrlFromCents(cenIII._reducao15270Cents)}/mês no IRRF sobre o pró-labore ` +
+          "ótimo.",
+      );
+    }
+  }
+  if (!fatorRCompensa) {
+    alertas.push(
+      "FATOR R NÃO REDUZ A CARGA NESTA FAIXA: elevar o pró-labore de " +
+        `${formatBrlFromCents(cenV._proLaboreMCents)} para ` +
+        `${formatBrlFromCents(cenIII._proLaboreMCents)} não gerou ganho líquido frente ao ` +
+        `Anexo V (diferença de ${formatBrlFromCents(difIiiMenosVCents)}/mês em INSS/IRRF vs. DAS).`,
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    faturamento_mensal: centsToFixed(fatMCents),
+    rbt12_utilizada: centsToFixed(rbt12Cents),
+    folha_12m_atual: centsToFixed(fs12AtualCents),
+    folha_12m_minima_28: centsToFixed(folha12mMinimaCents),
+    gap_folha_12m: centsToFixed(gapFolha12mCents),
+    fator_r_atual_pct: centsToFixed(fatorRAtualPctCents),
+    ja_atinge_fator_r_atual: jaAtingeFatorR,
+    folha_mensal_alvo_28: centsToFixed(folhaMensalAlvo28Cents),
+    folha_empregados_mensal: centsToFixed(folhaEmpMCents),
+    pro_labore_otimo_mensal: centsToFixed(proLaboreOtimoMCents),
+    cenario_anexo_v: cenV.dto,
+    cenario_anexo_iii_otimo: cenIII.dto,
+    anexo_recomendado: anexoRecomendado,
+    fator_r_compensa: fatorRCompensa,
+    economia_mensal_fator_r: centsToFixed(economiaMensalCents),
+    economia_anual_fator_r: centsToFixed(economiaAnualCents),
+    diferenca_carga_mensal_iii_menos_v: centsToFixed(difIiiMenosVCents),
+    alertas,
+    prazos: [
+      {
+        descricao:
+          "Fechamento da folha/pró-labore no eSocial e vencimento do DARF DCTFWeb " +
+          "(INSS 11% + IRRF)",
+        prazo_quantidade: 15,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Lei nº 8.212/1991, art. 30 e Lei nº 11.196/2005 (até o dia 15/20)",
+      },
+      {
+        descricao: "Transmissão mensal do PGDAS-D e vencimento do DAS do Simples Nacional",
+        prazo_quantidade: 20,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Resolução CGSN nº 140/2018, art. 40 (até o dia 20 do mês seguinte)",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "PGDAS-D / Portal do Simples Nacional",
+        acao:
+          "Informar a folha de salários + pró-labore acumulada dos últimos 12 meses " +
+          `(FS12 >= ${formatBrlFromCents(folha12mMinimaCents)}) para que o sistema aplique a ` +
+          "tributação pelo Anexo III na competência.",
+        documentos_sugeridos: [
+          "RBT12 dos 12 meses anteriores",
+          "Recibos de pró-labore e extratos de folha/FGTS (últimos 12 meses)",
+        ],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+      },
+      {
+        ordem: 2,
+        canal: "eSocial Web / DCTFWeb / Portal e-CAC",
+        acao:
+          "Emitir recibo de pró-labore no valor sugerido de " +
+          `${formatBrlFromCents(proLaboreOtimoMCents)}, fechar a folha no eSocial e recolher o ` +
+          "DARF previdenciário unificado (e eventual IRRF) via DCTFWeb.",
+        documentos_sugeridos: [
+          "Evento S-1200 / S-1210 no eSocial",
+          "Guia DARF gerada na DCTFWeb",
+        ],
+        url_oficial: "https://www.gov.br/esocial/pt-br",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "LC nº 123/2006 e Resolução CGSN nº 140/2018",
+        dispositivo: "Art. 13 (VI), art. 18 (§§ 1º-A, 5º-J e 24) e Anexos III e V",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+        resumo:
+          "Define o Fator R >= 28% (FS12/RBT12) para migrar serviços do Anexo V para o " +
+          "Anexo III com CPP inclusa no DAS.",
+      },
+      {
+        norma: "Lei nº 15.270/2025 e Lei nº 15.191/2025",
+        dispositivo: "Tabela progressiva mensal de IRRF e redução até R$ 5.000 / R$ 7.350",
+        url_oficial:
+          "https://www.gov.br/receitafederal/pt-br/assuntos/" +
+          "meu-imposto-de-renda/tabelas/2026",
+        resumo:
+          "Zera o IRRF mensal para rendimentos até R$ 5.000,00 e reduz na faixa até " +
+          "R$ 7.350,00, diminuindo o custo tributário do pró-labore.",
+      },
+      {
+        norma: "Portaria Interministerial MPS/MF nº 13/2026 & Cosit nº 120/2016",
+        dispositivo: "Teto previdenciário R$ 8.475,55 e incidência de 11% sobre pró-labore",
+        url_oficial: "https://www.gov.br/inss/pt-br",
+        resumo:
+          "Limita o INSS retido (11%) do sócio-administrador no Simples Nacional ao teto " +
+          "do RGPS e exige pró-labore ao sócio que trabalha na empresa.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

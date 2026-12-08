@@ -15,6 +15,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
@@ -24,6 +25,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    FatorRInput,
     FuncionarioMeiInput,
     IrpfMeiInput,
     PerdaoDividasInput,
@@ -359,6 +361,50 @@ PARITY_CASES: list[dict[str, Any]] = [
             "outros_rendimentos_tributaveis_anuais": "92000.00",
         },
     },
+    # Tool 8: Otimizador Fator R & Pró-Labore ME (5 cases across 2026/2027/2028)
+    {
+        "tool": "fator-r",
+        "date": "2027-01-15",
+        "input": {"faturamento_mensal": "15000.00"},
+    },
+    {
+        "tool": "fator-r",
+        "date": "2026-10-25",
+        "input": {
+            "faturamento_mensal": "100.01",
+            "rbt12_atual": "100.01",
+            "folha_12m_atual": "28.00",
+            "pro_labore_atual_mensal": "0.00",
+        },
+    },
+    {
+        "tool": "fator-r",
+        "date": "2027-01-15",
+        "input": {
+            "faturamento_mensal": "22000.00",
+            "rbt12_atual": "264000.00",
+            "folha_12m_atual": "40000.00",
+            "dependentes_irpf": 1,
+        },
+    },
+    {
+        "tool": "fator-r",
+        "date": "2027-01-15",
+        "input": {
+            "faturamento_mensal": "35000.00",
+            "dependentes_irpf": 2,
+        },
+    },
+    {
+        "tool": "fator-r",
+        "date": "2028-01-15",
+        "input": {
+            "faturamento_mensal": "20000.00",
+            "rbt12_atual": "240000.00",
+            "folha_12m_atual": "80000.00",
+            "folha_empregados_mensal": "6000.00",
+        },
+    },
 ]
 
 
@@ -394,6 +440,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_irpf_mei(IrpfMeiInput.model_validate(inp), reference_date=ref).model_dump(
             mode="json"
         )
+    if tool == "fator-r":
+        return run_fator_r_me(FatorRInput.model_validate(inp), reference_date=ref).model_dump(
+            mode="json"
+        )
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -402,7 +452,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 29
+    assert len(PARITY_CASES) >= 34
 
     node_script = """
 import fs from "node:fs";
@@ -415,6 +465,7 @@ import {
   evaluatePrecoNfseMei,
   evaluateComprasPublicasMei,
   evaluateIrpfMei,
+  evaluateFatorRMe,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -434,6 +485,7 @@ const outputs = cases.map((c) => {
     return evaluateComprasPublicasMei(c.input, paramsPayload, c.date);
   }
   if (c.tool === "irpf-mei") return evaluateIrpfMei(c.input, paramsPayload, c.date);
+  if (c.tool === "fator-r") return evaluateFatorRMe(c.input, paramsPayload, c.date);
   throw new Error("Unknown tool: " + c.tool);
 });
 process.stdout.write(JSON.stringify(outputs));

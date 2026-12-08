@@ -13,12 +13,12 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT_DIR / "web"
 SITE_BASE_URL = "https://vstiago.github.io/mei-br"
-SITEMAP_LASTMOD = "2026-12-07"
+SITEMAP_LASTMOD = "2026-12-08"
 
 
 @dataclass(frozen=True)
 class ToolPageSpec:
-    """Metadados e rota estática para uma das 6 ferramentas do hub `mei-br`."""
+    """Metadados e rota estática para cada ferramenta do hub `mei-br`."""
 
     slug: str
     tool_id: str
@@ -88,6 +88,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         description=(
             "Calcule parcela isenta e tributável do lucro do MEI no CPF, obrigatoriedade da DIRPF, "
             "isenção de R$ 5 mil/mês (Lei 15.270/2025) e economia com escrituração contábil."
+        ),
+    ),
+    ToolPageSpec(
+        slug="fator-r",
+        tool_id="fator-r",
+        title="Otimizador Fator R (>= 28%) & Pró-Labore para ME (Anexo V -> III) — mei-br",
+        description=(
+            "Calcule o pró-labore mínimo para atingir Fator R de 28%, compare carga total "
+            "Anexo V vs. Anexo III com 11% INSS e isenção de IRRF da Lei 15.270/2025."
         ),
     ),
 )

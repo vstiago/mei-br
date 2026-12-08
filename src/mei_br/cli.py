@@ -16,6 +16,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
@@ -29,6 +30,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    FatorRInput,
     FuncionarioMeiInput,
     IrpfAtividadeMei,
     IrpfMeiInput,
@@ -158,6 +160,10 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    fator_r_res = run_fator_r_me(
+        FatorRInput(faturamento_mensal=Decimal("15000.00")),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -166,6 +172,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "preco_nfse": preco_res.model_dump(mode="json"),
         "compras_publicas": gov_res.model_dump(mode="json"),
         "irpf_mei": irpf_res.model_dump(mode="json"),
+        "fator_r_me": fator_r_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -201,6 +208,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"7) MEI no IRPF R$ 80 mil: isento={format_brl(irpf_res.parcela_isenta_mei)}, "
         f"tributavel={format_brl(irpf_res.parcela_tributavel_mei)}, "
         f"IR={format_brl(irpf_res.irpf_anual_devido)}"
+    )
+    click.echo(
+        f"8) Fator R ME R$ 15 mil/mês: pró-labore="
+        f"{format_brl(fator_r_res.pro_labore_otimo_mensal)}, "
+        f"economia anual={format_brl(fator_r_res.economia_anual_fator_r)} "
+        f"({fator_r_res.anexo_recomendado})"
     )
 
 
@@ -511,6 +524,69 @@ def irpf(
         f"Isento={format_brl(res.parcela_isenta_mei)} | "
         f"Tributavel={format_brl(res.parcela_tributavel_mei)} | "
         f"IRPF={format_brl(res.irpf_anual_devido)} (Obrigatório={res.obrigado_declarar_irpf})"
+    )
+
+
+@main.command(name="fator-r", help="Ferramenta 8: Otimiza Fator R >= 28% e pró-labore na ME.")
+@click.option("--faturamento", default="15000.00", help="Faturamento mensal estimado (R$).")
+@click.option(
+    "--rbt12",
+    default=None,
+    help="Receita Bruta acumulada dos últimos 12 meses (padrão: 12x faturamento).",
+)
+@click.option(
+    "--folha-12m",
+    default=None,
+    help="Folha de salários acumulada nos últimos 12 meses FS12 (R$).",
+)
+@click.option(
+    "--folha-empregados",
+    default="0.00",
+    help="Folha mensal atual de empregados CLT (sem sócio) (R$).",
+)
+@click.option(
+    "--pro-labore-atual",
+    default=None,
+    help="Pró-labore mensal base atual para comparar no Anexo V (padrão: 1 SM).",
+)
+@click.option("--dependentes", default=0, type=int, help="Dependentes legais no IRRF mensal.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def fator_r(
+    faturamento: str,
+    rbt12: str | None,
+    folha_12m: str | None,
+    folha_empregados: str,
+    pro_labore_atual: str | None,
+    dependentes: int,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    res = run_fator_r_me(
+        FatorRInput(
+            faturamento_mensal=_parse_decimal(faturamento, "faturamento"),
+            rbt12_atual=_parse_decimal(rbt12, "rbt12") if rbt12 is not None else None,
+            folha_12m_atual=(
+                _parse_decimal(folha_12m, "folha_12m") if folha_12m is not None else None
+            ),
+            folha_empregados_mensal=_parse_decimal(folha_empregados, "folha_empregados"),
+            pro_labore_atual_mensal=(
+                _parse_decimal(pro_labore_atual, "pro_labore_atual")
+                if pro_labore_atual is not None
+                else None
+            ),
+            dependentes_irpf=dependentes,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Pró-labore ótimo={format_brl(res.pro_labore_otimo_mensal)} | "
+        f"Recomendado={res.anexo_recomendado} | "
+        f"Economia={format_brl(res.economia_mensal_fator_r)}/mês "
+        f"({format_brl(res.economia_anual_fator_r)}/ano)"
     )
 
 

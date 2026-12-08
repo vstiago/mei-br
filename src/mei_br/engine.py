@@ -11,6 +11,8 @@ from mei_br.models import (
     ComprasPublicasResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    FatorRInput,
+    FatorRResult,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
     IrpfMeiInput,
@@ -24,6 +26,7 @@ from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
+from mei_br.rules.fator_r import evaluate_fator_r_me
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
@@ -94,10 +97,20 @@ def run_irpf_mei(
     return evaluate_irpf_mei(inp, params)
 
 
+def run_fator_r_me(
+    inp: FatorRInput,
+    reference_date: date | None = None,
+) -> FatorRResult:
+    """Otimiza Fator R >= 28% e pró-labore mínimo para tributação pelo Anexo III."""
+    params = load_params(reference_date)
+    return evaluate_fator_r_me(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
     "run_desenquadramento_mei",
+    "run_fator_r_me",
     "run_funcionario_mei",
     "run_irpf_mei",
     "run_perdao_dividas_mei",

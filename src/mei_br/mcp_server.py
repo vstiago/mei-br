@@ -17,6 +17,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
     run_perdao_dividas_mei,
@@ -26,6 +27,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    FatorRInput,
     FuncionarioMeiInput,
     IrpfMeiInput,
     PerdaoDividasInput,
@@ -50,6 +52,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_preco_e_nf_mei",
     "avaliar_venda_governo_mei",
     "simular_irpf_mei",
+    "otimizar_fator_r_me",
 )
 
 _INSTRUCTIONS = (
@@ -195,6 +198,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_irpf_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Otimizar Fator R (>= 28%) e Pró-Labore na ME (Anexo V -> Anexo III)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def otimizar_fator_r_me(
+        entrada: FatorRInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula pró-labore mínimo p/ 28%, DAS, 11% INSS, IRRF Lei 15.270 e Anexo III vs V."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_fator_r_me(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

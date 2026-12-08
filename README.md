@@ -2,7 +2,7 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 7 Ferramentas Integradas
+## 8 Ferramentas Integradas
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará.
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (Simples Anexos I, II, III e V com Fator R).
@@ -11,6 +11,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 5. **Formação de Preço, Margem & Nota Fiscal (NFS-e / NF-e / CGSN 195–196):** Preço sugerido exato, ponto de equilíbrio, roteador de emissão fiscal 2026 vs. 2027 (PF vs. PJ/Governo, DASN como documento fiscal e nota consolidada mensal), alerta IBS/CBS B2B e multa MAED.
 6. **Vender para o Governo (Compras Públicas):** Rota **Contrata+Brasil**, novo teto **MEI-exclusivo 2027 (LC 123 art. 48, IV)**, novo teto **ME/EPP-exclusivo (art. 48, I → art. 75, I Lei 14.133)**, impacto no teto anual, **art. 18-B (+20% comparativo)**, segregação CGSN 196/2026 e checklist de habilitação.
 7. **MEI no IRPF (Lucro Isento 8%/16%/32% vs. Tributável + Lei 15.270/2025):** Apura parcela isenta vs. tributável do lucro no CPF, checa obrigatoriedade da DIRPF (IN RFB nº 2.312/2026), aplica a faixa de isenção de R\$ 5 mil/mês (Lei 15.270) e calcula quando a escrituração contábil paga o contador.
+8. **Otimizador Fator R & Pró-Labore para ME (Anexo V → Anexo III):** Calcula o pró-labore mínimo exato para atingir Fator R >= 28%, identifica o gap na folha 12 meses (FS12/RBT12) e compara carga total mensal/anual (DAS + 11% INSS limitado ao teto + IRRF mensal com isenção da Lei 15.270).
 
 Projeto irmão e complementar ao [`direitos-br`](https://vstiago.github.io/direitos-br/) (direitos sociais/CPF/CLT × PJ).
 

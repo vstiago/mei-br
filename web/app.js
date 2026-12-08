@@ -2,6 +2,7 @@ import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateDesenquadramentoMei,
+  evaluateFatorRMe,
   evaluateFuncionarioMei,
   evaluateIrpfMei,
   evaluatePerdaoDividasMei,
@@ -29,6 +30,7 @@ const TOOL_IDS = [
   "preco-nfse",
   "compras-publicas",
   "irpf-mei",
+  "fator-r",
 ];
 
 const TOOL_TITLES = {
@@ -39,6 +41,7 @@ const TOOL_TITLES = {
   "preco-nfse": "5. Formação de Preço, NFS-e (CGSN 195/196) & MAED",
   "compras-publicas": "6. Vender para o Governo (Contrata+Brasil & PNCP)",
   "irpf-mei": "7. MEI no IRPF (Lucro Isento vs. Tributável & Lei 15.270)",
+  "fator-r": "8. Otimizador Fator R (28%) & Pró-Labore para ME",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -163,17 +166,30 @@ function readToolInput(toolId) {
       objeto_divisivel_bens: document.getElementById("gov-divisivel").checked,
     };
   }
+  if (toolId === "irpf-mei") {
+    return {
+      atividade: document.getElementById("irpf-atividade").value,
+      receita_bruta_anual: document.getElementById("irpf-receita").value || "0",
+      despesas_comprovadas_anuais: document.getElementById("irpf-despesas").value || "0",
+      possui_escrituracao_contabil: document.getElementById("irpf-escrituracao").checked,
+      outros_rendimentos_tributaveis_anuais:
+        document.getElementById("irpf-outros-trib").value || "0",
+      contribuicao_previdenciaria_anual: document.getElementById("irpf-inss").value || "0",
+      dependentes: Number(document.getElementById("irpf-deps").value || 0),
+      outras_deducoes_legais_anuais: document.getElementById("irpf-outras-ded").value || "0",
+      custo_anual_contador_escrituracao: document.getElementById("irpf-custo-contab").value || "0",
+    };
+  }
+  const rbt12Raw = document.getElementById("fatorr-rbt12").value.trim();
+  const fs12Raw = document.getElementById("fatorr-fs12").value.trim();
+  const proLabBaseRaw = document.getElementById("fatorr-prolabore-base").value.trim();
   return {
-    atividade: document.getElementById("irpf-atividade").value,
-    receita_bruta_anual: document.getElementById("irpf-receita").value || "0",
-    despesas_comprovadas_anuais: document.getElementById("irpf-despesas").value || "0",
-    possui_escrituracao_contabil: document.getElementById("irpf-escrituracao").checked,
-    outros_rendimentos_tributaveis_anuais:
-      document.getElementById("irpf-outros-trib").value || "0",
-    contribuicao_previdenciaria_anual: document.getElementById("irpf-inss").value || "0",
-    dependentes: Number(document.getElementById("irpf-deps").value || 0),
-    outras_deducoes_legais_anuais: document.getElementById("irpf-outras-ded").value || "0",
-    custo_anual_contador_escrituracao: document.getElementById("irpf-custo-contab").value || "0",
+    faturamento_mensal: document.getElementById("fatorr-fat").value || "15000",
+    rbt12_atual: rbt12Raw !== "" ? rbt12Raw : null,
+    folha_12m_atual: fs12Raw !== "" ? fs12Raw : null,
+    folha_empregados_mensal: document.getElementById("fatorr-emp").value || "0",
+    pro_labore_atual_mensal: proLabBaseRaw !== "" ? proLabBaseRaw : null,
+    dependentes_irpf: Number(document.getElementById("fatorr-deps").value || 0),
   };
 }
 
@@ -258,6 +274,13 @@ function applyToolState(toolId, refDate, formState) {
     setVal("irpf-outras-ded", formState.outras_deducoes_legais_anuais);
     setVal("irpf-custo-contab", formState.custo_anual_contador_escrituracao);
     setChk("irpf-escrituracao", formState.possui_escrituracao_contabil);
+  } else if (toolId === "fator-r") {
+    setVal("fatorr-fat", formState.faturamento_mensal);
+    setVal("fatorr-rbt12", formState.rbt12_atual ?? "");
+    setVal("fatorr-fs12", formState.folha_12m_atual ?? "");
+    setVal("fatorr-emp", formState.folha_empregados_mensal);
+    setVal("fatorr-prolabore-base", formState.pro_labore_atual_mensal ?? "");
+    setVal("fatorr-deps", formState.dependentes_irpf);
   }
   switchTool(toolId);
 }
@@ -584,6 +607,48 @@ function renderIrpfMeiResults(res) {
   `;
 }
 
+function renderFatorRResults(res) {
+  const cv = res.cenario_anexo_v;
+  const ciii = res.cenario_anexo_iii_otimo;
+  const recBanner = res.fator_r_compensa
+    ? `<div class="alert-box green"><strong>Anexo III com Fator R >= 28% compensa!</strong> Pró-labore ótimo de <strong>${money(res.pro_labore_otimo_mensal)}/mês</strong> gera economia líquida de <strong>${money(res.economia_mensal_fator_r)}/mês</strong> (<strong>${money(res.economia_anual_fator_r)}/ano</strong>) frente ao Anexo V.</div>`
+    : `<div class="alert-box amber"><strong>Manter Anexo V é mais econômico nesta faixa:</strong> o aumento de pró-labore necessário eleva INSS/IRRF acima da redução do DAS (diferença de ${money(res.diferenca_carga_mensal_iii_menos_v)}/mês).</div>`;
+
+  return `
+    <h2 class="card-title">Otimizador Fator R &amp; Pró-Labore (ME — Anexo V → III)</h2>
+    ${recBanner}
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Pró-labore ótimo/mês</span><span class="metric-val">${money(res.pro_labore_otimo_mensal)}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia mensal</span><span class="metric-val">${money(res.economia_mensal_fator_r)}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia anual</span><span class="metric-val">${money(res.economia_anual_fator_r)}</span></div>
+      <div class="metric-box"><span class="metric-label">Fator R atual (FS12)</span><span class="metric-val">${esc(res.fator_r_atual_pct)}%</span></div>
+      <div class="metric-box"><span class="metric-label">Gap na folha 12m</span><span class="metric-val">${money(res.gap_folha_12m)}</span></div>
+      <div class="metric-box"><span class="metric-label">IRRF no pró-labore ótimo</span><span class="metric-val">${money(ciii.irrf_mensal)}</span></div>
+    </div>
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Comparativo Mensal: Anexo V vs. Anexo III (Otimizado)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Rubrica mensal</th>
+          <th>Anexo V (sem Fator R)</th>
+          <th>Anexo III (Fator R ≥ 28%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Alíquota nominal → efetiva Simples</td><td class="mono">${esc(cv.aliquota_nominal_pct)}% → ${esc(cv.aliquota_efetiva_simples_pct)}%</td><td class="mono">${esc(ciii.aliquota_nominal_pct)}% → ${esc(ciii.aliquota_efetiva_simples_pct)}%</td></tr>
+        <tr><td>DAS mensal (PGDAS-D)</td><td class="mono">${money(cv.das_mensal)}</td><td class="mono">${money(ciii.das_mensal)}</td></tr>
+        <tr><td>Pró-labore do sócio</td><td class="mono">${money(cv.pro_labore_mensal)}</td><td class="mono">${money(ciii.pro_labore_mensal)}</td></tr>
+        <tr><td>INSS sobre pró-labore (11% até o teto)</td><td class="mono">${money(cv.inss_pro_labore_mensal)}</td><td class="mono">${money(ciii.inss_pro_labore_mensal)}</td></tr>
+        <tr><td>IRRF tabela → Redução Lei 15.270 → IRRF</td><td class="mono">${money(cv.imposto_irrf_tabela_mensal)} − ${money(cv.reducao_irrf_lei_15270)} = ${money(cv.irrf_mensal)}</td><td class="mono">${money(ciii.imposto_irrf_tabela_mensal)} − ${money(ciii.reducao_irrf_lei_15270)} = ${money(ciii.irrf_mensal)}</td></tr>
+        <tr><td><strong>Carga tributária total mensal</strong></td><td class="mono"><strong>${money(cv.carga_tributaria_total_mensal)}</strong> (${esc(cv.aliquota_carga_total_efetiva_pct)}%)</td><td class="mono"><strong>${money(ciii.carga_tributaria_total_mensal)}</strong> (${esc(ciii.aliquota_carga_total_efetiva_pct)}%)</td></tr>
+        <tr><td>Carga total anual (×12)</td><td class="mono">${money(cv.carga_tributaria_total_anual)}</td><td class="mono">${money(ciii.carga_tributaria_total_anual)}</td></tr>
+        <tr><td>Líquido disponível ao sócio (salário + lucro)</td><td class="mono">${money(cv.liquido_disponivel_socio_mensal)}</td><td class="mono">${money(ciii.liquido_disponivel_socio_mensal)}</td></tr>
+      </tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -686,6 +751,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "irpf-mei") {
     LAST_RESULT = evaluateIrpfMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderIrpfMeiResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "fator-r") {
+    LAST_RESULT = evaluateFatorRMe(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderFatorRResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -811,6 +879,11 @@ function wireEvents() {
       "irpf-mei",
       "2027-01-15",
       { atividade: "servicos", receita_bruta_anual: "80000", despesas_comprovadas_anuais: "10000", possui_escrituracao_contabil: false, outros_rendimentos_tributaveis_anuais: "0", contribuicao_previdenciaria_anual: "0", dependentes: 0, outras_deducoes_legais_anuais: "0", custo_anual_contador_escrituracao: "2400" },
+    ],
+    "fator-r-15k": [
+      "fator-r",
+      "2027-01-15",
+      { faturamento_mensal: "15000", rbt12_atual: null, folha_12m_atual: null, folha_empregados_mensal: "0", pro_labore_atual_mensal: null, dependentes_irpf: 0 },
     ],
   };
 

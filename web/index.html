@@ -72,6 +72,7 @@
         <button type="button" class="btn btn-sm" data-preset="venda-pf-2027">Venda PF 2027 (CGSN 195)</button>
         <button type="button" class="btn btn-sm" data-preset="edital-30k-2027">Edital R$ 30 mil (2027)</button>
         <button type="button" class="btn btn-sm" data-preset="mei-irpf-80k">MEI no IRPF (R$ 80 mil)</button>
+        <button type="button" class="btn btn-sm" data-preset="fator-r-15k">Fator R ME (R$ 15 mil/mês)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -109,6 +110,11 @@
           <span class="hub-tab-num">07 • CPF &amp; IRPF</span>
           <span class="hub-tab-title">MEI no IRPF</span>
           <span class="hub-tab-sub">Lucro isento &amp; Lei 15.270</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-fator-r" data-tool="fator-r" aria-selected="false">
+          <span class="hub-tab-num">08 • SIMPLES ME</span>
+          <span class="hub-tab-title">Fator R &amp; Pró-Labore</span>
+          <span class="hub-tab-sub">Anexo V → III + Lei 15.270</span>
         </button>
       </nav>
 
@@ -474,6 +480,39 @@
                 <input id="irpf-escrituracao" type="checkbox" />
                 <span>Possui escrituração contábil formal assinada por contador (isenta 100% do lucro)</span>
               </label>
+            </div>
+          </div>
+
+          <!-- FORM 8: OTIMIZADOR FATOR R & PRO-LABORE -->
+          <div id="form-panel-fator-r" class="tool-form" hidden>
+            <h2 class="card-title">8. Otimizador Fator R &amp; Pró-Labore (Anexo V → III)</h2>
+            <p class="card-desc">Calcula o pró-labore mínimo exato para atingir 28% da folha, compara DAS + INSS (11%) + IRRF mensal atualizado pela Lei nº 15.270/2025.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="fatorr-fat">Faturamento mensal estimado da ME (R$)</label>
+                <input id="fatorr-fat" type="number" step="0.01" min="1" value="15000" />
+              </div>
+              <div class="field">
+                <label for="fatorr-rbt12">RBT12 dos últimos 12 meses (R$, opcional)</label>
+                <input id="fatorr-rbt12" type="number" step="0.01" min="1" placeholder="Padrão: 12× faturamento" />
+                <small>Em branco assume 12× o faturamento mensal informado.</small>
+              </div>
+              <div class="field">
+                <label for="fatorr-fs12">Folha 12 meses atual — FS12 (R$, opcional)</label>
+                <input id="fatorr-fs12" type="number" step="0.01" min="0" placeholder="Padrão: 12× folha atual" />
+              </div>
+              <div class="field">
+                <label for="fatorr-emp">Folha mensal de empregados CLT (sem sócio) (R$)</label>
+                <input id="fatorr-emp" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="fatorr-prolabore-base">Pró-labore atual no Anexo V (R$, opcional)</label>
+                <input id="fatorr-prolabore-base" type="number" step="0.01" min="0" placeholder="Padrão: 1 salário mínimo" />
+              </div>
+              <div class="field">
+                <label for="fatorr-deps">Dependentes legais no IRRF mensal</label>
+                <input id="fatorr-deps" type="number" min="0" max="20" value="0" />
+              </div>
             </div>
           </div>
         </section>

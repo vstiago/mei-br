@@ -472,10 +472,72 @@ class IrpfMeiResult(BaseModel):
     aviso_legal: str
 
 
+class FatorRInput(StrictZeroPIIModel):
+    """Entrada anônima para otimização do Fator R e pró-labore em Microempresa (Simples)."""
+
+    faturamento_mensal: Decimal = Field(default=Decimal("15000.00"), gt=ZERO)
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO)
+    folha_12m_atual: Decimal | None = Field(default=None, ge=ZERO)
+    folha_empregados_mensal: Decimal = Field(default=ZERO, ge=ZERO)
+    pro_labore_atual_mensal: Decimal | None = Field(default=None, ge=ZERO)
+    dependentes_irpf: int = Field(default=0, ge=0, le=20)
+
+
+class CenarioFatorR(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    anexo: Literal["anexo_3", "anexo_5"]
+    aliquota_nominal_pct: Decimal
+    parcela_deduzir_simples: Decimal
+    aliquota_efetiva_simples_pct: Decimal
+    das_mensal: Decimal
+    pro_labore_mensal: Decimal
+    folha_total_mensal: Decimal
+    inss_pro_labore_mensal: Decimal
+    modelo_irrf: Literal["simplificado", "legal"]
+    imposto_irrf_tabela_mensal: Decimal
+    reducao_irrf_lei_15270: Decimal
+    irrf_mensal: Decimal
+    carga_tributaria_total_mensal: Decimal
+    carga_tributaria_total_anual: Decimal
+    aliquota_carga_total_efetiva_pct: Decimal
+    liquido_disponivel_socio_mensal: Decimal
+
+
+class FatorRResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    faturamento_mensal: Decimal
+    rbt12_utilizada: Decimal
+    folha_12m_atual: Decimal
+    folha_12m_minima_28: Decimal
+    gap_folha_12m: Decimal
+    fator_r_atual_pct: Decimal
+    ja_atinge_fator_r_atual: bool
+    folha_mensal_alvo_28: Decimal
+    folha_empregados_mensal: Decimal
+    pro_labore_otimo_mensal: Decimal
+    cenario_anexo_v: CenarioFatorR
+    cenario_anexo_iii_otimo: CenarioFatorR
+    anexo_recomendado: Literal["anexo_3", "anexo_5"]
+    fator_r_compensa: bool
+    economia_mensal_fator_r: Decimal
+    economia_anual_fator_r: Decimal
+    diferenca_carga_mensal_iii_menos_v: Decimal
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BoletoSuspeitoTipo",
     "CategoriaMei",
+    "CenarioFatorR",
     "ChecklistHabilitacaoItem",
     "CnaeLookupInput",
     "CnaeLookupResult",
@@ -486,6 +548,8 @@ __all__ = [
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
+    "FatorRInput",
+    "FatorRResult",
     "FuncionarioMeiInput",
     "FuncionarioMeiResult",
     "IrpfAtividadeMei",

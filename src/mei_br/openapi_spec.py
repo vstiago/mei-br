@@ -12,6 +12,8 @@ from mei_br.models import (
     ComprasPublicasResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    FatorRInput,
+    FatorRResult,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
     IrpfMeiInput,
@@ -40,6 +42,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ComprasPublicasResult,
         IrpfMeiInput,
         IrpfMeiResult,
+        FatorRInput,
+        FatorRResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -161,6 +165,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "IrpfMeiResult",
                 )
             },
+            "/api/v1/fator-r": {
+                "post": _post_op(
+                    "Otimizar Fator R (>= 28%) e pró-labore mínimo para Anexo III na ME",
+                    "FatorRInput",
+                    "FatorRResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -196,6 +207,8 @@ def render_docs_html(version: str) -> str:
       <li><code>POST /api/v1/funcionario</code> — Custo de 1 ou 2 Empregados</li>
       <li><code>POST /api/v1/preco-nfse</code> — Formação de Preço, NFS-e &amp; MAED</li>
       <li><code>POST /api/v1/compras-publicas</code> — Contrata+Brasil / PNCP</li>
+      <li><code>POST /api/v1/irpf-mei</code> — MEI no IRPF (Lei 15.270/2025)</li>
+      <li><code>POST /api/v1/fator-r</code> — Otimizador Fator R &amp; Pró-Labore (ME)</li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>
     </ul>

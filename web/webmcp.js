@@ -6,6 +6,7 @@ import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateDesenquadramentoMei,
+  evaluateFatorRMe,
   evaluateFuncionarioMei,
   evaluateIrpfMei,
   evaluatePerdaoDividasMei,
@@ -168,6 +169,29 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateIrpfMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "otimizar_fator_r_me",
+      description:
+        "Calcula pró-labore mínimo p/ Fator R >= 28% (Anexo V -> III), DAS, 11% INSS e IRRF Lei 15.270/2025.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          faturamento_mensal: { type: "number" },
+          rbt12_atual: { type: "number" },
+          folha_12m_atual: { type: "number" },
+          folha_empregados_mensal: { type: "number" },
+          pro_labore_atual_mensal: { type: "number" },
+          dependentes_irpf: { type: "integer" },
+          data_referencia: { type: "string" },
+        },
+        required: ["faturamento_mensal"],
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateFatorRMe(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];
