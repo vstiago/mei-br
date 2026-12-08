@@ -748,6 +748,80 @@ class ExportacaoServicosResult(BaseModel):
     aviso_legal: str
 
 
+StatusConflitoItem = Literal["compativel", "atencao", "bloqueado_ou_risco_alto"]
+StatusGeralConflitos = Literal["liberado", "atencao", "impedido"]
+StatusSeguroDesempregoMei = Literal[
+    "nao_aplicavel", "provavel_bloqueio_com_recurso", "inelegivel_renda_propria"
+]
+StatusBolsaFamiliaMei = Literal[
+    "nao_aplicavel", "mantem_integral", "regra_protecao_50_pct", "acima_limite_desligamento"
+]
+
+
+class ConflitoItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tema: str
+    status: StatusConflitoItem
+    resumo: str
+    acao_recomendada: str
+    link_direitos_br: str | None = None
+
+
+class ConflitosMeiInput(StrictZeroPIIModel):
+    """Entrada anônima para conflitos trabalhistas, assistenciais e societários do MEI."""
+
+    possui_emprego_clt: bool = False
+    salario_bruto_clt_mensal: Decimal = Field(
+        default=Decimal("0.00"), ge=ZERO, le=Decimal("100000.00")
+    )
+    tipo_mei: TipoMeiPrevidencia = "mei_geral"
+    demitido_sem_justa_causa_ou_pedindo_seguro: bool = False
+    mei_teve_faturamento_recente: bool = False
+    recebe_bolsa_familia: bool = False
+    pessoas_na_familia: int = Field(default=3, ge=1, le=20)
+    renda_familiar_outras_fontes_mensal: Decimal = Field(
+        default=Decimal("0.00"), ge=ZERO, le=Decimal("100000.00")
+    )
+    lucro_mensal_mei_estimado: Decimal = Field(
+        default=Decimal("0.00"), ge=ZERO, le=Decimal("50000.00")
+    )
+    socio_titular_outra_empresa: bool = False
+    possui_filial: bool = False
+    servidor_publico_federal: bool = False
+    servidor_estadual_ou_municipal: bool = False
+    recebe_beneficio_inss_incapacidade_ou_bpc: bool = False
+    pensionista_ou_aposentado_idade: bool = False
+
+
+class ConflitosMeiResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    pode_ser_mei: bool
+    status_geral: StatusGeralConflitos
+    salario_contribuicao_mei_mensal: Decimal
+    salario_contribuicao_combinado_inss: Decimal
+    teto_inss_mensal: Decimal
+    excede_teto_inss: bool
+    excedente_teto_inss_mensal: Decimal
+    contribuicao_inss_das_mensal: Decimal
+    seguro_desemprego_status: StatusSeguroDesempregoMei
+    checklist_recurso_seguro_desemprego: list[str]
+    bolsa_familia_status: StatusBolsaFamiliaMei
+    renda_per_capita_familiar_mensal: Decimal
+    limite_bolsa_familia_per_capita: Decimal
+    limite_regra_protecao_per_capita: Decimal
+    matriz_conflitos: list[ConflitoItem]
+    links_direitos_br: list[str]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BeneficioCarenciaItem",
@@ -762,6 +836,9 @@ __all__ = [
     "ComparativoMeiVsMe",
     "ComprasPublicasInput",
     "ComprasPublicasResult",
+    "ConflitoItem",
+    "ConflitosMeiInput",
+    "ConflitosMeiResult",
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
@@ -792,7 +869,11 @@ __all__ = [
     "SexoPrevidencia",
     "SituacaoCnpjMei",
     "StatusBeneficioInss",
+    "StatusBolsaFamiliaMei",
+    "StatusConflitoItem",
+    "StatusGeralConflitos",
     "StatusQualidadeSegurado",
+    "StatusSeguroDesempregoMei",
     "TipoClienteNf",
     "TipoMeiPrevidencia",
     "TipoOperacaoNf",

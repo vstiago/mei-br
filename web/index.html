@@ -76,6 +76,7 @@
         <button type="button" class="btn btn-sm" data-preset="inss-mei-gps-1910">INSS MEI + GPS 1910</button>
         <button type="button" class="btn btn-sm" data-preset="reforma-me-b2b">Reforma 2027: ME B2B (DAS vs Híbrido)</button>
         <button type="button" class="btn btn-sm" data-preset="exportacao-dev-usd">Exportação USD: Dev ME (Anexo III 3,05%)</button>
+        <button type="button" class="btn btn-sm" data-preset="conflitos-clt-seguro">Conflitos: CLT R$ 7,5k + Seguro-Desemprego</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -133,6 +134,11 @@
           <span class="hub-tab-num">11 • EXTERIOR</span>
           <span class="hub-tab-title">Exportação (USD/EUR)</span>
           <span class="hub-tab-sub">ISS/PIS/COFINS 0%, IOF 0% &amp; Anexo XI</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-conflitos-mei" data-tool="conflitos-mei" aria-selected="false">
+          <span class="hub-tab-num">12 • CONFLITOS</span>
+          <span class="hub-tab-title">CLT, Seguro &amp; Bolsa</span>
+          <span class="hub-tab-sub">INSS teto, SD &amp; cargos públicos</span>
         </button>
       </nav>
 
@@ -700,6 +706,77 @@
               <label class="check-row">
                 <input id="exp-resultado-ext" type="checkbox" checked />
                 <span>Resultado verificado no exterior (dá direito à isenção de ISS/PIS/COFINS/IBS/CBS)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- FORM 12: CONFLITOS DO MEI -->
+          <div id="form-panel-conflitos-mei" class="tool-form" hidden>
+            <h2 class="card-title">12. Conflitos do MEI (CLT, Seguro-Desemprego, Bolsa Família &amp; Cargos)</h2>
+            <p class="card-desc">Analisa soma CLT + MEI no teto INSS, recurso do Seguro-Desemprego com DASN zerada, Regra de Proteção do Bolsa Família e impedimentos societários/públicos.</p>
+            <div class="form-grid">
+              <label class="check-row">
+                <input id="conf-clt" type="checkbox" />
+                <span>Possui emprego formal com carteira assinada (CLT)</span>
+              </label>
+              <div class="field">
+                <label for="conf-salario-clt">Salário bruto mensal na CLT (R$)</label>
+                <input id="conf-salario-clt" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="conf-tipo-mei">Enquadramento MEI no DAS</label>
+                <select id="conf-tipo-mei">
+                  <option value="mei_geral" selected>MEI Geral (5% SM)</option>
+                  <option value="mei_caminhoneiro">MEI Caminhoneiro (12% SM)</option>
+                </select>
+              </div>
+              <label class="check-row">
+                <input id="conf-seguro-desemprego" type="checkbox" />
+                <span>Foi demitido sem justa causa / pedindo Seguro-Desemprego</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-mei-faturou" type="checkbox" />
+                <span>MEI teve faturamento recente (após demissão ou no período)</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-bolsa-familia" type="checkbox" />
+                <span>Família recebe ou pleiteia Bolsa Família / CadÚnico</span>
+              </label>
+              <div class="field">
+                <label for="conf-pessoas">Pessoas na família (CadÚnico)</label>
+                <input id="conf-pessoas" type="number" min="1" max="20" value="3" />
+              </div>
+              <div class="field">
+                <label for="conf-renda-outras">Outras rendas familiares mensais (R$)</label>
+                <input id="conf-renda-outras" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="conf-lucro-mei">Lucro líquido mensal estimado no MEI (R$)</label>
+                <input id="conf-lucro-mei" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <label class="check-row">
+                <input id="conf-socio" type="checkbox" />
+                <span>É sócio, titular ou administrador de outro CNPJ</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-filial" type="checkbox" />
+                <span>Possui filial vinculada ao estabelecimento</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-serv-federal" type="checkbox" />
+                <span>Servidor público federal civil da ativa (Lei 8.112)</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-serv-local" type="checkbox" />
+                <span>Servidor estadual ou municipal (estatuto próprio)</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-inss-incap" type="checkbox" />
+                <span>Recebe auxílio-doença, invalidez ou BPC-LOAS</span>
+              </label>
+              <label class="check-row">
+                <input id="conf-apos-pens" type="checkbox" />
+                <span>Aposentado por idade/tempo ou pensionista por morte</span>
               </label>
             </div>
           </div>

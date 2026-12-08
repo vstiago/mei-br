@@ -9,6 +9,8 @@ from mei_br.models import (
     CnaeLookupResult,
     ComprasPublicasInput,
     ComprasPublicasResult,
+    ConflitosMeiInput,
+    ConflitosMeiResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
     ExportacaoServicosInput,
@@ -31,6 +33,7 @@ from mei_br.models import (
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
+from mei_br.rules.conflitos_mei import evaluate_conflitos_mei
 from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
 from mei_br.rules.exportacao_servicos import evaluate_exportacao_servicos
 from mei_br.rules.fator_r import evaluate_fator_r_me
@@ -143,9 +146,19 @@ def run_exportacao_servicos(
     return evaluate_exportacao_servicos(inp, params, catalog)
 
 
+def run_conflitos_mei(
+    inp: ConflitosMeiInput,
+    reference_date: date | None = None,
+) -> ConflitosMeiResult:
+    """Diagnostica conflitos do MEI (CLT, INSS, Seguro-Desemprego, Bolsa Família e impedimentos)."""
+    params = load_params(reference_date)
+    return evaluate_conflitos_mei(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
+    "run_conflitos_mei",
     "run_desenquadramento_mei",
     "run_exportacao_servicos",
     "run_fator_r_me",

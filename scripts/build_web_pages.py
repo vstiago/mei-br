@@ -126,6 +126,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "com IOF zero (Decreto 6.306), DAS de 3,05% no Anexo III e alerta de vedação MEI."
         ),
     ),
+    ToolPageSpec(
+        slug="conflitos-mei",
+        tool_id="conflitos-mei",
+        title="Conflitos do MEI: CLT, Seguro-Desemprego, Bolsa Família & INSS — mei-br",
+        description=(
+            "Diagnostique compatibilidade CLT + MEI e teto INSS, recurso do Seguro-Desemprego "
+            "com DASN-SIMEI zerada, Regra de Proteção do Bolsa Família e impedimentos legais."
+        ),
+    ),
 )
 
 

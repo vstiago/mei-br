@@ -37,6 +37,7 @@ def test_cli_commands_and_json_output() -> None:
         "previdencia_mei",
         "reforma_tributaria_me",
         "exportacao_servicos",
+        "conflitos_mei",
     }
 
     for args in (
@@ -58,6 +59,16 @@ def test_cli_commands_and_json_output() -> None:
             "3000",
             "--cotacao",
             "5.80",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "conflitos",
+            "--clt",
+            "--salario-clt",
+            "7500",
+            "--seguro-desemprego",
             "--date",
             "2027-01-15",
             "--json",
@@ -156,6 +167,19 @@ def test_mcp_server_v2_tools_and_resources() -> None:
         )
         assert res7 is not None
 
+        res8 = await server.call_tool(
+            "diagnosticar_conflitos_mei",
+            {
+                "entrada": {
+                    "possui_emprego_clt": True,
+                    "salario_bruto_clt_mensal": "7500.00",
+                    "demitido_sem_justa_causa_ou_pedindo_seguro": True,
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res8 is not None
+
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
         assert "110000.00" in text
@@ -179,6 +203,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/previdencia" in r_openapi.json()["paths"]
         assert "/api/v1/reforma-tributaria" in r_openapi.json()["paths"]
         assert "/api/v1/exportacao-servicos" in r_openapi.json()["paths"]
+        assert "/api/v1/conflitos-mei" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -207,6 +232,10 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             (
                 "/api/v1/exportacao-servicos",
                 {"porte": "me_anexo_3", "valor_mensal_moeda_estrangeira": "3000.00"},
+            ),
+            (
+                "/api/v1/conflitos-mei",
+                {"possui_emprego_clt": True, "salario_bruto_clt_mensal": "7500.00"},
             ),
         ]
         for path, body in endpoints_and_payloads:

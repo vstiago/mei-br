@@ -189,6 +189,37 @@ class ReformaTributariaParams(BaseModel):
     legal_basis: str
 
 
+class AssistenciaParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    bolsa_familia_limite_per_capita: Decimal
+    bolsa_familia_regra_protecao_limite: Decimal
+    bolsa_familia_regra_protecao_meses: int = Field(ge=1)
+    bolsa_familia_regra_protecao_pct: Decimal
+    seguro_desemprego_prazo_recurso_dias: int = Field(ge=1)
+    legal_basis: str
+
+
+class CreditoOficialParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    selic_anual_referencia_pct: Decimal
+    procred_faturamento_max_anual: Decimal
+    procred_limite_pct_geral: Decimal
+    procred_limite_pct_mulher_selo: Decimal
+    procred_teto_operacao: Decimal
+    procred_spread_anual_max_pct: Decimal
+    procred_prazo_max_meses: int = Field(ge=1)
+    procred_carencia_max_meses: int = Field(ge=0)
+    pronampe_faturamento_max_anual: Decimal
+    pronampe_limite_pct: Decimal
+    pronampe_spread_anual_max_pct: Decimal
+    pronampe_prazo_max_meses: int = Field(ge=1)
+    pronampe_carencia_max_meses: int = Field(ge=0)
+    mercado_taxa_mensal_referencia_pct: Decimal
+    legal_basis: str
+
+
 class StatutoryParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -202,6 +233,8 @@ class StatutoryParams(BaseModel):
     irpf: IrpfParams
     inss: InssParams
     reforma_tributaria: ReformaTributariaParams
+    assistencia: AssistenciaParams
+    credito_oficial: CreditoOficialParams
 
 
 class AnexoXIOcupacao(BaseModel):
@@ -280,7 +313,9 @@ def load_anexo_xi_catalog() -> AnexoXICatalog:
 __all__ = [
     "AnexoXICatalog",
     "AnexoXIOcupacao",
+    "AssistenciaParams",
     "ComprasPublicasParams",
+    "CreditoOficialParams",
     "InssParams",
     "IrpfFaixa",
     "IrpfParams",

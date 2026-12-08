@@ -5,6 +5,7 @@
 import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
+  evaluateConflitosMei,
   evaluateDesenquadramentoMei,
   evaluateExportacaoServicos,
   evaluateFatorRMe,
@@ -273,6 +274,37 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateExportacaoServicos(args, paramsPayload, catalog, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "diagnosticar_conflitos_mei",
+      description:
+        "Analisa compatibilidade CLT + MEI e teto INSS, recurso Seguro-Desemprego, Bolsa Família e impedimentos (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          possui_emprego_clt: { type: "boolean" },
+          salario_bruto_clt_mensal: { type: "number" },
+          tipo_mei: { type: "string", enum: ["mei_geral", "mei_caminhoneiro"] },
+          demitido_sem_justa_causa_ou_pedindo_seguro: { type: "boolean" },
+          mei_teve_faturamento_recente: { type: "boolean" },
+          recebe_bolsa_familia: { type: "boolean" },
+          pessoas_na_familia: { type: "integer", minimum: 1, maximum: 20 },
+          renda_familiar_outras_fontes_mensal: { type: "number" },
+          lucro_mensal_mei_estimado: { type: "number" },
+          socio_titular_outra_empresa: { type: "boolean" },
+          possui_filial: { type: "boolean" },
+          servidor_publico_federal: { type: "boolean" },
+          servidor_estadual_ou_municipal: { type: "boolean" },
+          recebe_beneficio_inss_incapacidade_ou_bpc: { type: "boolean" },
+          pensionista_ou_aposentado_idade: { type: "boolean" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateConflitosMei(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

@@ -1,6 +1,7 @@
 import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
+  evaluateConflitosMei,
   evaluateDesenquadramentoMei,
   evaluateExportacaoServicos,
   evaluateFatorRMe,
@@ -37,6 +38,7 @@ const TOOL_IDS = [
   "previdencia-mei",
   "reforma-tributaria",
   "exportacao-servicos",
+  "conflitos-mei",
 ];
 
 const TOOL_TITLES = {
@@ -51,6 +53,7 @@ const TOOL_TITLES = {
   "previdencia-mei": "9. Previdência do MEI, Carências & GPS 1910",
   "reforma-tributaria": "10. Reforma Tributária ME (IBS/CBS: DAS vs. Híbrido)",
   "exportacao-servicos": "11. Exportação de Serviços MEI & ME (USD/EUR & IOF 0%)",
+  "conflitos-mei": "12. Conflitos do MEI (CLT, Seguro-Desemprego & Bolsa Família)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -233,21 +236,43 @@ function readToolInput(toolId) {
         document.getElementById("reforma-contab-extra").value || "0",
     };
   }
-  const rbt12ExpRaw = document.getElementById("exp-rbt12").value.trim();
-  const proLabExpRaw = document.getElementById("exp-prolabore").value.trim();
+  if (toolId === "exportacao-servicos") {
+    const rbt12ExpRaw = document.getElementById("exp-rbt12").value.trim();
+    const proLabExpRaw = document.getElementById("exp-prolabore").value.trim();
+    return {
+      porte: document.getElementById("exp-porte").value,
+      ocupacao_consulta: document.getElementById("exp-ocupacao").value || "",
+      moeda: document.getElementById("exp-moeda").value,
+      valor_mensal_moeda_estrangeira: document.getElementById("exp-valor").value || "3000",
+      cotacao_cambio: document.getElementById("exp-cotacao").value || "5.80",
+      spread_cambio_pct: document.getElementById("exp-spread").value || "0",
+      tarifa_fixa_remessa_brl: document.getElementById("exp-tarifa").value || "0",
+      iof_cambio_pct: document.getElementById("exp-iof").value || "0",
+      resultado_verificado_no_exterior: document.getElementById("exp-resultado-ext").checked,
+      rbt12_atual: rbt12ExpRaw !== "" ? rbt12ExpRaw : null,
+      pro_labore_mensal: proLabExpRaw !== "" ? proLabExpRaw : null,
+      custo_contabilidade_mensal: document.getElementById("exp-contab").value || "0",
+    };
+  }
   return {
-    porte: document.getElementById("exp-porte").value,
-    ocupacao_consulta: document.getElementById("exp-ocupacao").value || "",
-    moeda: document.getElementById("exp-moeda").value,
-    valor_mensal_moeda_estrangeira: document.getElementById("exp-valor").value || "3000",
-    cotacao_cambio: document.getElementById("exp-cotacao").value || "5.80",
-    spread_cambio_pct: document.getElementById("exp-spread").value || "0",
-    tarifa_fixa_remessa_brl: document.getElementById("exp-tarifa").value || "0",
-    iof_cambio_pct: document.getElementById("exp-iof").value || "0",
-    resultado_verificado_no_exterior: document.getElementById("exp-resultado-ext").checked,
-    rbt12_atual: rbt12ExpRaw !== "" ? rbt12ExpRaw : null,
-    pro_labore_mensal: proLabExpRaw !== "" ? proLabExpRaw : null,
-    custo_contabilidade_mensal: document.getElementById("exp-contab").value || "0",
+    possui_emprego_clt: document.getElementById("conf-clt").checked,
+    salario_bruto_clt_mensal: document.getElementById("conf-salario-clt").value || "0",
+    tipo_mei: document.getElementById("conf-tipo-mei").value,
+    demitido_sem_justa_causa_ou_pedindo_seguro:
+      document.getElementById("conf-seguro-desemprego").checked,
+    mei_teve_faturamento_recente: document.getElementById("conf-mei-faturou").checked,
+    recebe_bolsa_familia: document.getElementById("conf-bolsa-familia").checked,
+    pessoas_na_familia: Number(document.getElementById("conf-pessoas").value || 3),
+    renda_familiar_outras_fontes_mensal:
+      document.getElementById("conf-renda-outras").value || "0",
+    lucro_mensal_mei_estimado: document.getElementById("conf-lucro-mei").value || "0",
+    socio_titular_outra_empresa: document.getElementById("conf-socio").checked,
+    possui_filial: document.getElementById("conf-filial").checked,
+    servidor_publico_federal: document.getElementById("conf-serv-federal").checked,
+    servidor_estadual_ou_municipal: document.getElementById("conf-serv-local").checked,
+    recebe_beneficio_inss_incapacidade_ou_bpc:
+      document.getElementById("conf-inss-incap").checked,
+    pensionista_ou_aposentado_idade: document.getElementById("conf-apos-pens").checked,
   };
 }
 
@@ -372,6 +397,22 @@ function applyToolState(toolId, refDate, formState) {
     setVal("exp-rbt12", formState.rbt12_atual ?? "");
     setVal("exp-prolabore", formState.pro_labore_mensal ?? "");
     setVal("exp-contab", formState.custo_contabilidade_mensal);
+  } else if (toolId === "conflitos-mei") {
+    setChk("conf-clt", formState.possui_emprego_clt);
+    setVal("conf-salario-clt", formState.salario_bruto_clt_mensal);
+    setVal("conf-tipo-mei", formState.tipo_mei);
+    setChk("conf-seguro-desemprego", formState.demitido_sem_justa_causa_ou_pedindo_seguro);
+    setChk("conf-mei-faturou", formState.mei_teve_faturamento_recente);
+    setChk("conf-bolsa-familia", formState.recebe_bolsa_familia);
+    setVal("conf-pessoas", formState.pessoas_na_familia);
+    setVal("conf-renda-outras", formState.renda_familiar_outras_fontes_mensal);
+    setVal("conf-lucro-mei", formState.lucro_mensal_mei_estimado);
+    setChk("conf-socio", formState.socio_titular_outra_empresa);
+    setChk("conf-filial", formState.possui_filial);
+    setChk("conf-serv-federal", formState.servidor_publico_federal);
+    setChk("conf-serv-local", formState.servidor_estadual_ou_municipal);
+    setChk("conf-inss-incap", formState.recebe_beneficio_inss_incapacidade_ou_bpc);
+    setChk("conf-apos-pens", formState.pensionista_ou_aposentado_idade);
   }
   switchTool(toolId);
 }
@@ -923,6 +964,90 @@ function renderExportacaoServicosResults(res) {
   `;
 }
 
+function renderConflitosMeiResults(res) {
+  const statusMap = {
+    liberado: [
+      "green",
+      "SEM IMPEDIMENTOS FORMAIS: os parâmetros informados são compatíveis com o SIMEI e os regimes paralelos.",
+    ],
+    atencao: [
+      "amber",
+      "ATENÇÃO RECOMENDADA: pode manter o MEI, mas há pontos críticos (INSS teto, Seguro-Desemprego, Bolsa Família ou estatuto local).",
+    ],
+    impedido: [
+      "red",
+      "IMPEDIMENTO FORMAL AO MEI: há vedação expressa para atuar no SIMEI (outra empresa/filial ou servidor público federal).",
+    ],
+  };
+  const [stCls, stText] = statusMap[res.status_geral] || ["blue", res.status_geral];
+
+  const rowsHtml = (res.matriz_conflitos ?? [])
+    .map((item) => {
+      const badgeCls =
+        item.status === "compativel"
+          ? "badge-green"
+          : item.status === "atencao"
+            ? "badge-amber"
+            : "badge-red";
+      const badgeLbl =
+        item.status === "compativel"
+          ? "Compatível"
+          : item.status === "atencao"
+            ? "Atenção / Recurso"
+            : "Impedido / Risco Alto";
+      const linkHtml = item.link_direitos_br
+        ? `<div style="margin-top:0.3rem;"><a href="${esc(item.link_direitos_br)}" target="_blank" rel="noopener">Abrir no direitos-br ↗</a></div>`
+        : "";
+      return `
+        <tr>
+          <td><strong>${esc(item.tema)}</strong><br/><span class="badge ${badgeCls}" style="margin-top:0.3rem;">${esc(badgeLbl)}</span></td>
+          <td>${esc(item.resumo)}</td>
+          <td>${esc(item.acao_recomendada)}${linkHtml}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const checklistSd = res.checklist_recurso_seguro_desemprego ?? [];
+  const sdHtml =
+    checklistSd.length > 0
+      ? `
+        <div class="alert-box blue">
+          <strong>Checklist Seguro-Desemprego (${esc(res.seguro_desemprego_status)}):</strong>
+          <ul class="steps-list" style="margin-top:0.4rem;">
+            ${checklistSd.map((step) => `<li>${esc(step)}</li>`).join("")}
+          </ul>
+        </div>
+      `
+      : "";
+
+  return `
+    <h2 class="card-title">Diagnóstico de Conflitos MEI (CLT, INSS, Seguro &amp; Bolsa)</h2>
+    <div class="alert-box ${stCls}"><strong>Conclusão Geral:</strong> ${esc(stText)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Pode ser MEI?</span><span class="metric-val">${res.pode_ser_mei ? "Sim" : "Não (Vedado)"}</span></div>
+      <div class="metric-box"><span class="metric-label">Base INSS combinada</span><span class="metric-val">${money(res.salario_contribuicao_combinado_inss)}</span></div>
+      <div class="metric-box"><span class="metric-label">Excede teto INSS?</span><span class="metric-val">${res.excede_teto_inss ? `+${money(res.excedente_teto_inss_mensal)}/mês` : "Não"}</span></div>
+      <div class="metric-box"><span class="metric-label">INSS dentro do DAS</span><span class="metric-val">${money(res.contribuicao_inss_das_mensal)}/mês</span></div>
+      <div class="metric-box"><span class="metric-label">Renda per capita (CadÚnico)</span><span class="metric-val">${money(res.renda_per_capita_familiar_mensal)}</span></div>
+      <div class="metric-box"><span class="metric-label">Teto Regra de Proteção</span><span class="metric-val">${money(res.limite_regra_protecao_per_capita)}/pessoa</span></div>
+    </div>
+    ${sdHtml}
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Matriz de Compatibilidade em 6 Eixos</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Eixo / Norma</th>
+          <th>Diagnóstico</th>
+          <th>Ação &amp; Módulo direitos-br</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -1037,6 +1162,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "exportacao-servicos") {
     LAST_RESULT = evaluateExportacaoServicos(input, PARAMS_PAYLOAD, ANEXO_CATALOG, refDate);
     root.innerHTML = renderExportacaoServicosResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "conflitos-mei") {
+    LAST_RESULT = evaluateConflitosMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderConflitosMeiResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -1182,6 +1310,11 @@ function wireEvents() {
       "exportacao-servicos",
       "2027-01-15",
       { porte: "me_anexo_3", ocupacao_consulta: "programador", moeda: "USD", valor_mensal_moeda_estrangeira: "3000", cotacao_cambio: "5.80", spread_cambio_pct: "1.00", tarifa_fixa_remessa_brl: "0", iof_cambio_pct: "0", resultado_verificado_no_exterior: true, rbt12_atual: null, pro_labore_mensal: null, custo_contabilidade_mensal: "350" },
+    ],
+    "conflitos-clt-seguro": [
+      "conflitos-mei",
+      "2027-01-15",
+      { possui_emprego_clt: true, salario_bruto_clt_mensal: "7500", tipo_mei: "mei_geral", demitido_sem_justa_causa_ou_pedindo_seguro: true, mei_teve_faturamento_recente: false, recebe_bolsa_familia: false, pessoas_na_familia: 3, renda_familiar_outras_fontes_mensal: "0", lucro_mensal_mei_estimado: "0", socio_titular_outra_empresa: false, possui_filial: false, servidor_publico_federal: false, servidor_estadual_ou_municipal: false, recebe_beneficio_inss_incapacidade_ou_bpc: false, pensionista_ou_aposentado_idade: false },
     ],
   };
 

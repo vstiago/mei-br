@@ -15,6 +15,7 @@ from mei_br.core.money import format_brl
 from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
+    run_conflitos_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -32,6 +33,7 @@ from mei_br.models import (
     CategoriaMei,
     CnaeLookupInput,
     ComprasPublicasInput,
+    ConflitosMeiInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FaseReformaTributaria,
@@ -204,6 +206,15 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    conflitos_res = run_conflitos_mei(
+        ConflitosMeiInput(
+            possui_emprego_clt=True,
+            salario_bruto_clt_mensal=Decimal("7500.00"),
+            demitido_sem_justa_causa_ou_pedindo_seguro=True,
+            mei_teve_faturamento_recente=False,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -216,6 +227,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "previdencia_mei": prev_res.model_dump(mode="json"),
         "reforma_tributaria_me": ref_res.model_dump(mode="json"),
         "exportacao_servicos": exp_res.model_dump(mode="json"),
+        "conflitos_mei": conflitos_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -274,6 +286,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"DAS exp.={format_brl(exp_res.das_com_isencao_exportacao_mensal)} "
         f"({exp_res.aliquota_efetiva_exportacao_pct}%), "
         f"líquido={format_brl(exp_res.valor_liquido_mensal_brl)}/mês"
+    )
+    click.echo(
+        f"12) Conflitos MEI (CLT R$ 7,5 mil + SD): status={conflitos_res.status_geral}, "
+        f"teto_INSS_exc={conflitos_res.excede_teto_inss}, "
+        f"SD={conflitos_res.seguro_desemprego_status}"
     )
 
 
@@ -883,6 +900,102 @@ def exportacao(
         f"({res.aliquota_efetiva_exportacao_pct}%) | "
         f"Economia={format_brl(res.economia_tributaria_exportacao_mensal)}/mês | "
         f"Líquido={format_brl(res.valor_liquido_mensal_brl)}/mês"
+    )
+
+
+@main.command(
+    name="conflitos",
+    help=(
+        "Ferramenta 12: Diagnostica conflitos CLT, Seguro-Desemprego, Bolsa Família e impedimentos."
+    ),
+)
+@click.option("--clt", is_flag=True, help="Possui emprego formal com carteira assinada (CLT).")
+@click.option("--salario-clt", default="0.00", help="Salário bruto mensal na CLT (R$).")
+@click.option("--tipo-mei", default="mei_geral", help="mei_geral | mei_caminhoneiro")
+@click.option(
+    "--seguro-desemprego",
+    is_flag=True,
+    help="Foi demitido sem justa causa ou está requerendo Seguro-Desemprego.",
+)
+@click.option(
+    "--mei-faturou",
+    is_flag=True,
+    help="Marca se o MEI teve faturamento recente (descaracteriza hipossuficiência).",
+)
+@click.option("--bolsa-familia", is_flag=True, help="Família recebe ou pleiteia Bolsa Família.")
+@click.option("--pessoas-familia", default=3, type=int, help="Qtd. de pessoas na família (1-20).")
+@click.option("--renda-familia", default="0.00", help="Outras rendas mensais da família (R$).")
+@click.option("--lucro-mei", default="0.00", help="Lucro líquido mensal estimado no MEI (R$).")
+@click.option("--socio-outra", is_flag=True, help="É sócio, titular ou adm. de outra empresa.")
+@click.option("--filial", is_flag=True, help="Possui filial vinculada ao MEI.")
+@click.option("--servidor-federal", is_flag=True, help="É servidor público federal da ativa.")
+@click.option(
+    "--servidor-local",
+    is_flag=True,
+    help="É servidor estadual ou municipal.",
+)
+@click.option(
+    "--beneficio-inss-incap",
+    is_flag=True,
+    help="Recebe auxílio-doença, aposentadoria por invalidez ou BPC-LOAS.",
+)
+@click.option(
+    "--aposentado-pensionista",
+    is_flag=True,
+    help="É aposentado por idade/tempo ou pensionista por morte.",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def conflitos(
+    clt: bool,
+    salario_clt: str,
+    tipo_mei: str,
+    seguro_desemprego: bool,
+    mei_faturou: bool,
+    bolsa_familia: bool,
+    pessoas_familia: int,
+    renda_familia: str,
+    lucro_mei: str,
+    socio_outra: bool,
+    filial: bool,
+    servidor_federal: bool,
+    servidor_local: bool,
+    beneficio_inss_incap: bool,
+    aposentado_pensionista: bool,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if tipo_mei not in {"mei_geral", "mei_caminhoneiro"}:
+        raise click.BadParameter(f"Tipo MEI inválido: {tipo_mei}")
+    parsed_tipo: TipoMeiPrevidencia = tipo_mei  # type: ignore[assignment]
+    res = run_conflitos_mei(
+        ConflitosMeiInput(
+            possui_emprego_clt=clt,
+            salario_bruto_clt_mensal=_parse_decimal(salario_clt, "salario_clt"),
+            tipo_mei=parsed_tipo,
+            demitido_sem_justa_causa_ou_pedindo_seguro=seguro_desemprego,
+            mei_teve_faturamento_recente=mei_faturou,
+            recebe_bolsa_familia=bolsa_familia,
+            pessoas_na_familia=pessoas_familia,
+            renda_familiar_outras_fontes_mensal=_parse_decimal(renda_familia, "renda_familia"),
+            lucro_mensal_mei_estimado=_parse_decimal(lucro_mei, "lucro_mei"),
+            socio_titular_outra_empresa=socio_outra,
+            possui_filial=filial,
+            servidor_publico_federal=servidor_federal,
+            servidor_estadual_ou_municipal=servidor_local,
+            recebe_beneficio_inss_incapacidade_ou_bpc=beneficio_inss_incap,
+            pensionista_ou_aposentado_idade=aposentado_pensionista,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Pode ser MEI={res.pode_ser_mei} | Status={res.status_geral} | "
+        f"INSS comb.={format_brl(res.salario_contribuicao_combinado_inss)} "
+        f"(excede={res.excede_teto_inss}) | SD={res.seguro_desemprego_status} | "
+        f"BF={res.bolsa_familia_status}"
     )
 
 

@@ -14,6 +14,7 @@ import pytest
 from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
+    run_conflitos_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -27,6 +28,7 @@ from mei_br.engine import (
 from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
+    ConflitosMeiInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FatorRInput,
@@ -580,6 +582,57 @@ PARITY_CASES: list[dict[str, Any]] = [
             "pro_labore_mensal": "10000.00",
         },
     },
+    # Tool 12: Conflitos do MEI (5 cases across 2026/2027/2028)
+    {
+        "tool": "conflitos-mei",
+        "date": "2027-01-15",
+        "input": {
+            "possui_emprego_clt": True,
+            "salario_bruto_clt_mensal": "7500.00",
+            "demitido_sem_justa_causa_ou_pedindo_seguro": True,
+            "mei_teve_faturamento_recente": False,
+        },
+    },
+    {
+        "tool": "conflitos-mei",
+        "date": "2026-10-25",
+        "input": {
+            "socio_titular_outra_empresa": True,
+            "possui_filial": True,
+            "servidor_publico_federal": True,
+        },
+    },
+    {
+        "tool": "conflitos-mei",
+        "date": "2027-01-15",
+        "input": {
+            "recebe_bolsa_familia": True,
+            "pessoas_na_familia": 3,
+            "lucro_mensal_mei_estimado": "1500.00",
+        },
+    },
+    {
+        "tool": "conflitos-mei",
+        "date": "2027-01-15",
+        "input": {
+            "recebe_bolsa_familia": True,
+            "pessoas_na_familia": 3,
+            "lucro_mensal_mei_estimado": "2400.00",
+            "servidor_estadual_ou_municipal": True,
+            "demitido_sem_justa_causa_ou_pedindo_seguro": True,
+            "mei_teve_faturamento_recente": True,
+        },
+    },
+    {
+        "tool": "conflitos-mei",
+        "date": "2028-01-15",
+        "input": {
+            "possui_emprego_clt": True,
+            "salario_bruto_clt_mensal": "3000.00",
+            "tipo_mei": "mei_caminhoneiro",
+            "recebe_beneficio_inss_incapacidade_ou_bpc": True,
+        },
+    },
 ]
 
 
@@ -631,6 +684,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_exportacao_servicos(
             ExportacaoServicosInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "conflitos-mei":
+        return run_conflitos_mei(
+            ConflitosMeiInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -639,7 +696,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 49
+    assert len(PARITY_CASES) >= 54
 
     node_script = """
 import fs from "node:fs";
@@ -656,6 +713,7 @@ import {
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
   evaluateExportacaoServicos,
+  evaluateConflitosMei,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -682,6 +740,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "exportacao-servicos") {
     return evaluateExportacaoServicos(c.input, paramsPayload, catalog, c.date);
+  }
+  if (c.tool === "conflitos-mei") {
+    return evaluateConflitosMei(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

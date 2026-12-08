@@ -3144,3 +3144,469 @@ export function evaluateExportacaoServicos(
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 12: Conflitos do MEI (CLT, Seguro-Desemprego, Bolsa Família & Cargos)
+// ---------------------------------------------------------------------------
+const LINKS_DIREITOS_BR = [
+  "https://vstiago.github.io/direitos-br/seguro-desemprego/",
+  "https://vstiago.github.io/direitos-br/bolsa-familia/",
+  "https://vstiago.github.io/direitos-br/salario-liquido/",
+  "https://vstiago.github.io/direitos-br/rescisao/",
+  "https://vstiago.github.io/direitos-br/inss/",
+];
+
+export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const smCents = toCents(params.salario_minimo.valor);
+  const mei = params.mei;
+  const inssCfg = params.inss;
+  const assist = params.assistencia;
+
+  const possuiClt = Boolean(rawInput?.possui_emprego_clt);
+  const tipoMei = rawInput?.tipo_mei === "mei_caminhoneiro" ? "mei_caminhoneiro" : "mei_geral";
+  const pediuSeguro = Boolean(rawInput?.demitido_sem_justa_causa_ou_pedindo_seguro);
+  const meiFaturou = Boolean(rawInput?.mei_teve_faturamento_recente);
+  const recebeBf = Boolean(rawInput?.recebe_bolsa_familia);
+  const pessoasFamilia = clampInt(rawInput?.pessoas_na_familia, 3, 1, 20);
+  const rendaOutrasCents = normalizeNonNegCents(
+    rawInput?.renda_familiar_outras_fontes_mensal,
+    "0.00",
+  );
+  const lucroMeiCents = normalizeNonNegCents(rawInput?.lucro_mensal_mei_estimado, "0.00");
+  const socioOutra = Boolean(rawInput?.socio_titular_outra_empresa);
+  const possuiFilial = Boolean(rawInput?.possui_filial);
+  const servFederal = Boolean(rawInput?.servidor_publico_federal);
+  const servLocal = Boolean(rawInput?.servidor_estadual_ou_municipal);
+  const benIncapBpc = Boolean(rawInput?.recebe_beneficio_inss_incapacidade_ou_bpc);
+  const pensApos = Boolean(rawInput?.pensionista_ou_aposentado_idade);
+
+  const aliquotaDas =
+    tipoMei === "mei_caminhoneiro" ? mei.inss_aliquota_caminhoneiro : mei.inss_aliquota_geral;
+  const dasInssCents = mulScaledHalfUp(smCents, aliquotaDas);
+  const salCltCents = possuiClt
+    ? normalizeNonNegCents(rawInput?.salario_bruto_clt_mensal, "0.00")
+    : 0n;
+  const salCombCents = salCltCents + smCents;
+  const tetoInssCents = toCents(inssCfg.teto_mensal);
+  const excedeTeto = possuiClt && salCombCents > tetoInssCents;
+  const excedenteTetoCents = excedeTeto ? salCombCents - tetoInssCents : 0n;
+
+  const podeSerMei = !(socioOutra || possuiFilial || servFederal);
+
+  let sdStatus;
+  let checklistSd;
+  if (!pediuSeguro) {
+    sdStatus = "nao_aplicavel";
+    checklistSd = [];
+  } else if (!meiFaturou) {
+    sdStatus = "provavel_bloqueio_com_recurso";
+    checklistSd = [
+      "1. Separar a última DASN-SIMEI entregue ZERADA (ou comprovante de baixa CCMEI) para comprovar ausência de renda própria no CNPJ.",
+      "2. Reunir extratos bancários e demonstrar ausência de notas fiscais (NFS-e/NF-e) emitidas após a data de dispensa.",
+      "3. Guardar o TRCT (Termo de Rescisão), o Requerimento de Seguro-Desemprego e a tela com o motivo de bloqueio (código 551).",
+      `4. Protocolar Recurso Administrativo pela Carteira de Trabalho Digital ou Portal Gov.br em até ${assist.seguro_desemprego_prazo_recurso_dias} dias da notificação (Res. CODEFAT nº 957/2022).`,
+      "5. Acompanhar o resultado no aplicativo Carteira de Trabalho Digital / Emprega Brasil até a liberação das parcelas.",
+    ];
+  } else {
+    sdStatus = "inelegivel_renda_propria";
+    checklistSd = [
+      "1. A Lei nº 7.998/1990 (art. 3º, V) impede o Seguro-Desemprego a quem possui renda própria de qualquer natureza suficiente à manutenção.",
+      "2. Com faturamento no MEI, o cruzamento automático bloqueia ou indefere o pedido por presunção de renda própria ativa.",
+      "3. Se a receita foi eventual e comprovadamente insuficiente ao sustento, junte livro-caixa, extratos bancários e DASN-SIMEI em recurso administrativo.",
+      `4. Prazo legal para recurso administrativo (Res. CODEFAT nº 957/2022): ${assist.seguro_desemprego_prazo_recurso_dias} dias contados da notificação.`,
+      "5. Se encerrou as atividades como autônomo antes da demissão, avalie formalizar a baixa gratuita do CNPJ MEI no Portal do Empreendedor (.gov.br).",
+    ];
+  }
+
+  const rendaTotalFamCents = rendaOutrasCents + lucroMeiCents + salCltCents;
+  const rendaPerCapitaCents = divHalfUpBigInt(rendaTotalFamCents, BigInt(pessoasFamilia));
+  const bfLimCents = toCents(assist.bolsa_familia_limite_per_capita);
+  const bfProtCents = toCents(assist.bolsa_familia_regra_protecao_limite);
+
+  let bfStatus;
+  if (!recebeBf) {
+    bfStatus = "nao_aplicavel";
+  } else if (rendaPerCapitaCents <= bfLimCents) {
+    bfStatus = "mantem_integral";
+  } else if (rendaPerCapitaCents <= bfProtCents) {
+    bfStatus = "regra_protecao_50_pct";
+  } else {
+    bfStatus = "acima_limite_desligamento";
+  }
+
+  const matriz = [];
+
+  if (socioOutra || possuiFilial) {
+    const partes = [];
+    if (socioOutra) partes.push("sócio, titular ou administrador de outra empresa");
+    if (possuiFilial) partes.push("possui filial");
+    matriz.push({
+      tema: "Impedimentos Societários & Filial (LC 123 art. 18-A § 4º)",
+      status: "bloqueado_ou_risco_alto",
+      resumo:
+        `IMPEDIMENTO LEGAL NO SIMEI (${partes.join(" e ")}): a LC nº 123/2006 (art. 18-A, § 4º) ` +
+        "proíbe que o MEI tenha filial ou participe de outro CNPJ como titular, sócio ou adm.",
+      acao_recomendada:
+        "Regularize antes da opção ou migre para Microempresa (ME) no Simples Nacional para " +
+        "evitar desenquadramento retroativo.",
+      link_direitos_br: null,
+    });
+  } else {
+    matriz.push({
+      tema: "Impedimentos Societários & Filial (LC 123 art. 18-A § 4º)",
+      status: "compativel",
+      resumo:
+        "Sem impedimento societário ou filial: titular atua em estabelecimento único sem " +
+        "participação em outro CNPJ (LC nº 123/2006 art. 18-A, § 4º).",
+      acao_recomendada: "Manter cadastro sem filiais e sem ingresso no quadro societário de outras EPs.",
+      link_direitos_br: null,
+    });
+  }
+
+  if (servFederal) {
+    matriz.push({
+      tema: "Servidor Público (Lei 8.112 art. 117, X / Estatuto Local)",
+      status: "bloqueado_ou_risco_alto",
+      resumo:
+        "VEDAÇÃO PARA SERVIDOR FEDERAL: a Lei nº 8.112/1990 (art. 117, X) proíbe o servidor " +
+        "público federal da ativa de exercer comércio ou atuar como empresário individual MEI.",
+      acao_recomendada:
+        "Não abra nem mantenha MEI enquanto estiver na ativa federal para não responder a " +
+        "Processo Administrativo Disciplinar (PAD).",
+      link_direitos_br: null,
+    });
+  } else if (servLocal) {
+    matriz.push({
+      tema: "Servidor Público (Lei 8.112 art. 117, X / Estatuto Local)",
+      status: "atencao",
+      resumo:
+        "ATENÇÃO AO ESTATUTO LOCAL: servidores estaduais ou municipais seguem regime próprio " +
+        "(muitos estatutos estaduais/municipais replicam a proibição do art. 117, X).",
+      acao_recomendada:
+        "Verifique o Estatuto dos Servidores do seu ente federativo e consulte o RH/Corregedoria " +
+        "antes de abrir ou movimentar CNPJ MEI.",
+      link_direitos_br: null,
+    });
+  } else {
+    matriz.push({
+      tema: "Servidor Público (Lei 8.112 art. 117, X / Estatuto Local)",
+      status: "compativel",
+      resumo:
+        "Sem restrição funcional informada por vínculo estatutário federal, estadual ou " +
+        "municipal.",
+      acao_recomendada: "Nenhuma restrição de cargo público identificada para os parâmetros informados.",
+      link_direitos_br: null,
+    });
+  }
+
+  if (!possuiClt) {
+    matriz.push({
+      tema: "Emprego CLT + MEI & Teto do INSS (Portaria MPS/MF 13/2026)",
+      status: "compativel",
+      resumo:
+        "A legislação permite acumular emprego com carteira assinada (CLT) e MEI sem perda " +
+        "automática do emprego nem impedimento cadastral.",
+      acao_recomendada:
+        "Se vier a assinar carteira CLT, mantenha os DAS-MEI mensais em dia e verifique " +
+        "eventual cláusula contratual de não concorrência.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/salario-liquido/",
+    });
+  } else if (excedeTeto) {
+    matriz.push({
+      tema: "Emprego CLT + MEI & Teto do INSS (Portaria MPS/MF 13/2026)",
+      status: "atencao",
+      resumo:
+        `CLT + MEI é permitido, porém a soma das bases (${formatBrlFromCents(salCltCents)} CLT + ` +
+        `${formatBrlFromCents(smCents)} MEI = ${formatBrlFromCents(salCombCents)}) supera o teto do INSS ` +
+        `(${formatBrlFromCents(tetoInssCents)}) em ${formatBrlFromCents(excedenteTetoCents)}/mês.`,
+      acao_recomendada:
+        "Como o INSS do MEI integra o DAS fixo, avalie pedido de restituição de excesso ao " +
+        "INSS (PER/DCOMP) e confira seu salário líquido no direitos-br.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/salario-liquido/",
+    });
+  } else {
+    matriz.push({
+      tema: "Emprego CLT + MEI & Teto do INSS (Portaria MPS/MF 13/2026)",
+      status: "compativel",
+      resumo:
+        `CLT + MEI 100% compatíveis: soma das bases (${formatBrlFromCents(salCombCents)}) fica ` +
+        `dentro do teto do INSS (${formatBrlFromCents(tetoInssCents)}), reforçando o histórico previdenciário.`,
+      acao_recomendada:
+        "Mantenha o DAS-MEI em dia mesmo nos meses de férias ou afastamentos e evite " +
+        "prestar serviço concorrente ao empregador.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/salario-liquido/",
+    });
+  }
+
+  if (sdStatus === "nao_aplicavel") {
+    matriz.push({
+      tema: "Seguro-Desemprego (Lei nº 7.998/1990 & Res. CODEFAT 957)",
+      status: "compativel",
+      resumo:
+        "Pedido de Seguro-Desemprego não marcado. Importante: manter CNPJ MEI ativo costuma " +
+        "gerar trava preventiva automática quando há dispensa sem justa causa.",
+      acao_recomendada:
+        "Mantenha a DASN-SIMEI rigorosamente em dia e guardada caso precise comprovar " +
+        "inatividade em futuro recurso do Seguro-Desemprego.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/seguro-desemprego/",
+    });
+  } else if (sdStatus === "provavel_bloqueio_com_recurso") {
+    matriz.push({
+      tema: "Seguro-Desemprego (Lei nº 7.998/1990 & Res. CODEFAT 957)",
+      status: "atencao",
+      resumo:
+        "BLOQUEIO PREVENTIVO PROVÁVEL COM DIREITO A RECURSO: o sistema bloqueia pelo CNPJ ativo " +
+        "(motivo 551), mas o MEI SEM renda própria tem direito às parcelas provando inatividade.",
+      acao_recomendada:
+        `Protocole recurso em até ${assist.seguro_desemprego_prazo_recurso_dias} dias na CTPS ` +
+        "Digital anexando DASN-SIMEI zerada, extratos bancários e TRCT.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/seguro-desemprego/",
+    });
+  } else {
+    matriz.push({
+      tema: "Seguro-Desemprego (Lei nº 7.998/1990 & Res. CODEFAT 957)",
+      status: "bloqueado_ou_risco_alto",
+      resumo:
+        "RISCO ALTO DE INDEFERIMENTO: havendo faturamento recente no MEI, presume-se renda " +
+        "própria ativa (Lei nº 7.998/1990 art. 3º, V), impedindo o Seguro-Desemprego.",
+      acao_recomendada:
+        "Recorra apenas se a receita eventual tiver sido insuficientemente baixa e comprovada; " +
+        "não movimente o CNPJ nem receba parcelas sem documentação.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/seguro-desemprego/",
+    });
+  }
+
+  if (bfStatus === "nao_aplicavel") {
+    matriz.push({
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      status: "compativel",
+      resumo:
+        "Ter CNPJ MEI não impede Bolsa Família nem CadÚnico: o critério único é a renda " +
+        `per capita familiar (calculada em ${formatBrlFromCents(rendaPerCapitaCents)}/pessoa).`,
+      acao_recomendada:
+        "No CadÚnico, informe sempre o lucro líquido mensal real do negócio (não apenas o " +
+        "faturamento bruto) junto ao CRAS.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/bolsa-familia/",
+    });
+  } else if (bfStatus === "mantem_integral") {
+    matriz.push({
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      status: "compativel",
+      resumo:
+        `BOLSA FAMÍLIA MANTIDO A 100%: renda per capita de ${formatBrlFromCents(rendaPerCapitaCents)} ` +
+        `permanece até o limite integral de ${formatBrlFromCents(bfLimCents)} por pessoa.`,
+      acao_recomendada: "Manter CadÚnico atualizado no CRAS e condicionalidades escolares/vacinais.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/bolsa-familia/",
+    });
+  } else if (bfStatus === "regra_protecao_50_pct") {
+    matriz.push({
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      status: "atencao",
+      resumo:
+        `REGRA DE PROTEÇÃO (50%): renda per capita de ${formatBrlFromCents(rendaPerCapitaCents)} está ` +
+        `entre ${formatBrlFromCents(bfLimCents)} e ${formatBrlFromCents(bfProtCents)}; a família recebe metade do ` +
+        `benefício por até ${assist.bolsa_familia_regra_protecao_meses} meses.`,
+      acao_recomendada:
+        "Atualize a renda no CadÚnico com transparência; se a renda cair depois, volta a 100%.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/bolsa-familia/",
+    });
+  } else {
+    matriz.push({
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      status: "bloqueado_ou_risco_alto",
+      resumo:
+        `ACIMA DO TETO DE PROTEÇÃO: renda per capita de ${formatBrlFromCents(rendaPerCapitaCents)} supera ` +
+        `o limite de ${formatBrlFromCents(bfProtCents)} (Portaria MDS nº 1.084/2025), gerando desligamento.`,
+      acao_recomendada:
+        `Se a renda voltar a cair até ${formatBrlFromCents(bfLimCents)}, acione o Retorno Garantido no ` +
+        "CRAS com prioridade por até 36 meses.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/bolsa-familia/",
+    });
+  }
+
+  if (benIncapBpc) {
+    matriz.push({
+      tema: "Benefícios do INSS (Incapacidade, BPC-LOAS, Pensão & Aposentadoria)",
+      status: "bloqueado_ou_risco_alto",
+      resumo:
+        "RISCO CRÍTICO DE CESSAÇÃO/DEVOLUÇÃO: formalizar ou faturar no MEI durante auxílio-" +
+        "doença, aposentadoria por invalidez ou BPC-LOAS leva ao corte do benefício.",
+      acao_recomendada:
+        "Suspenda a abertura ou dê baixa no MEI se não estiver apto ao trabalho; consulte o " +
+        "INSS antes de qualquer recolhimento.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/inss/",
+    });
+  } else if (pensApos) {
+    matriz.push({
+      tema: "Benefícios do INSS (Incapacidade, BPC-LOAS, Pensão & Aposentadoria)",
+      status: "compativel",
+      resumo:
+        "Aposentado por idade/tempo ou pensionista pode ser MEI sem perder o benefício, mas " +
+        "continua obrigado a pagar o DAS-MEI normalmente.",
+      acao_recomendada:
+        "Acompanhe apenas a soma dos rendimentos para verificar obrigatoriedade de IRPF na " +
+        "ferramenta 7.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/inss/",
+    });
+  } else {
+    matriz.push({
+      tema: "Benefícios do INSS (Incapacidade, BPC-LOAS, Pensão & Aposentadoria)",
+      status: "compativel",
+      resumo: "Sem conflito com benefícios ativos por incapacidade ou BPC-LOAS informado.",
+      acao_recomendada: "Manter recolhimentos DAS em dia para preservar coberturas e carências.",
+      link_direitos_br: "https://vstiago.github.io/direitos-br/inss/",
+    });
+  }
+
+  let statusGeral = "liberado";
+  if (!podeSerMei) {
+    statusGeral = "impedido";
+  } else if (matriz.some((item) => item.status !== "compativel")) {
+    statusGeral = "atencao";
+  }
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Parâmetros provisórios (${params.meta.version}): salário mínimo em ${formatBrlFromCents(smCents)} ` +
+        `e teto INSS de referência em ${formatBrlFromCents(tetoInssCents)}.`,
+    );
+  }
+  if (!podeSerMei) {
+    alertas.push(
+      "IMPEDIMENTO FORMAL AO MEI: há vedação expressa para ingresso/permanência no SIMEI " +
+        "(outro CNPJ/filial na LC 123 art. 18-A § 4º ou cargo público federal na Lei 8.112).",
+    );
+  }
+  if (benIncapBpc) {
+    alertas.push(
+      "ALERTA INSS / BPC-LOAS: não atue como MEI enquanto recebe benefício por " +
+        "incapacidade ou BPC-LOAS, sob pena de cessação e cobrança de devolução.",
+    );
+  }
+  if (excedeTeto) {
+    alertas.push(
+      `TETO DO INSS ULTRAPASSADO EM ${formatBrlFromCents(excedenteTetoCents)}/mês: soma CLT ` +
+        `(${formatBrlFromCents(salCltCents)}) + SM do MEI (${formatBrlFromCents(smCents)}) excede ${formatBrlFromCents(tetoInssCents)}.`,
+    );
+  }
+  if (sdStatus === "provavel_bloqueio_com_recurso") {
+    alertas.push(
+      "SEGURO-DESEMPREGO BLOQUEADO PELO CNPJ INATIVO: é possível reverter via recurso " +
+        `administrativo em até ${assist.seguro_desemprego_prazo_recurso_dias} dias com ` +
+        "DASN-SIMEI zerada.",
+    );
+  } else if (sdStatus === "inelegivel_renda_propria") {
+    alertas.push(
+      "SEGURO-DESEMPREGO COM RENDA PRÓPRIA MEI: faturamento no CNPJ descaracteriza o " +
+        "requisito legal de hipossuficiência (Lei nº 7.998/1990 art. 3º, V).",
+    );
+  }
+  if (bfStatus === "regra_protecao_50_pct") {
+    alertas.push(
+      `BOLSA FAMÍLIA NA REGRA DE PROTEÇÃO (50%): renda per capita de ` +
+        `${formatBrlFromCents(rendaPerCapitaCents)} garante metade do benefício por até ` +
+        `${assist.bolsa_familia_regra_protecao_meses} meses.`,
+    );
+  } else if (bfStatus === "acima_limite_desligamento") {
+    alertas.push(
+      `BOLSA FAMÍLIA ACIMA DE ${formatBrlFromCents(bfProtCents)}/PESSOA: haverá desligamento com ` +
+        "direito ao Retorno Garantido prioritário por até 36 meses.",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    pode_ser_mei: podeSerMei,
+    status_geral: statusGeral,
+    salario_contribuicao_mei_mensal: centsToFixed(smCents),
+    salario_contribuicao_combinado_inss: centsToFixed(salCombCents),
+    teto_inss_mensal: centsToFixed(tetoInssCents),
+    excede_teto_inss: excedeTeto,
+    excedente_teto_inss_mensal: centsToFixed(excedenteTetoCents),
+    contribuicao_inss_das_mensal: centsToFixed(dasInssCents),
+    seguro_desemprego_status: sdStatus,
+    checklist_recurso_seguro_desemprego: checklistSd,
+    bolsa_familia_status: bfStatus,
+    renda_per_capita_familiar_mensal: centsToFixed(rendaPerCapitaCents),
+    limite_bolsa_familia_per_capita: centsToFixed(bfLimCents),
+    limite_regra_protecao_per_capita: centsToFixed(bfProtCents),
+    matriz_conflitos: matriz,
+    links_direitos_br: [...LINKS_DIREITOS_BR],
+    alertas,
+    prazos: [
+      {
+        descricao:
+          "Prazo máximo para recurso administrativo de Seguro-Desemprego bloqueado " +
+          "(motivo 551)",
+        prazo_quantidade: assist.seguro_desemprego_prazo_recurso_dias,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Resolução CODEFAT nº 957/2022 e Lei nº 7.998/1990",
+      },
+      {
+        descricao: "Permanência máxima na Regra de Proteção do Bolsa Família (50% do valor)",
+        prazo_quantidade: assist.bolsa_familia_regra_protecao_meses,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Portaria MDS nº 1.084/2025 e Lei nº 14.601/2023",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Carteira de Trabalho Digital / Emprega Brasil (Seguro-Desemprego)",
+        acao:
+          "Se bloqueado por motivo de CNPJ MEI sem movimento, protocolar recurso " +
+          "administrativo anexando DASN-SIMEI zerada (ou CCMEI de baixa) e extratos.",
+        documentos_sugeridos: [
+          "DASN-SIMEI zerada ou CCMEI de baixa",
+          "TRCT + Requerimento SD",
+          "Extratos bancários recentes",
+        ],
+        url_oficial: "https://www.gov.br/pt-br/servicos/solicitar-o-seguro-desemprego",
+      },
+      {
+        ordem: 2,
+        canal: "CRAS / CadÚnico + Hub irmão direitos-br (Módulos CLT / Benefícios)",
+        acao:
+          "Atualizar renda líquida no CadÚnico sem confundir faturamento bruto com lucro, " +
+          "e conferir cálculos trabalhistas/sociais complementares no direitos-br.",
+        documentos_sugeridos: [
+          "Relatório Mensal de Receitas Brutas",
+          "Comprovantes de despesas do negócio",
+        ],
+        url_oficial: "https://vstiago.github.io/direitos-br/bolsa-familia/",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "LC nº 123/2006 e Lei nº 8.112/1990",
+        dispositivo: "Art. 18-A § 4º (vedações SIMEI) e art. 117, X (servidor público federal)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+        resumo:
+          "Impede outro CNPJ/filial no MEI e veda comércio/gerência empresarial por " +
+          "servidor público federal civil da ativa.",
+      },
+      {
+        norma: "Lei nº 7.998/1990 & Resolução CODEFAT nº 957/2022",
+        dispositivo: "Art. 3º, inciso V e prazo de 120 dias para recurso administrativo",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l7998.htm",
+        resumo:
+          "Proíbe cumulação de Seguro-Desemprego apenas quando há renda própria " +
+          "comprovada, assegurando recurso em 120 dias ao MEI inativo.",
+      },
+      {
+        norma: "Lei nº 14.601/2023 & Portaria MDS nº 1.084/2025",
+        dispositivo: "Bolsa Família e Regra de Proteção (R$ 218 / R$ 706 por 12 meses)",
+        url_oficial: "https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia",
+        resumo:
+          "Permite ao MEI receber Bolsa Família pelo critério de renda per capita familiar " +
+          "com transição de 50% por até 12 meses.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

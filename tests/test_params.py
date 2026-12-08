@@ -43,6 +43,9 @@ def test_load_params_by_reference_date() -> None:
     assert p26.simples_nacional.anexo_3_faixas[0].icms_iss_reparticao == Decimal("0.3350")
     assert p26.reforma_tributaria.hibrido_vigente is False
     assert p26.reforma_tributaria.cbs_aliquota_referencia == Decimal("0.088")
+    assert p26.assistencia.bolsa_familia_limite_per_capita == Decimal("218.00")
+    assert p26.assistencia.bolsa_familia_regra_protecao_limite == Decimal("706.00")
+    assert p26.credito_oficial.procred_teto_operacao == Decimal("150000.00")
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
@@ -58,6 +61,9 @@ def test_load_params_by_reference_date() -> None:
     assert p27.inss.carencia_salario_maternidade_meses == 1
     assert p27.reforma_tributaria.hibrido_vigente is True
     assert p27.reforma_tributaria.ibs_aliquota_plena_2033 == Decimal("0.177")
+    assert p27.assistencia.bolsa_familia_regra_protecao_meses == 12
+    assert p27.credito_oficial.procred_spread_anual_max_pct == Decimal("5.00")
+    assert p27.credito_oficial.pronampe_spread_anual_max_pct == Decimal("6.00")
 
     p28 = load_params(date(2028, 2, 1))
     assert p28.meta.version == "2028-01"

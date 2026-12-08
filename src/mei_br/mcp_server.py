@@ -16,6 +16,7 @@ from mei_br import __version__
 from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
+    run_conflitos_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -29,6 +30,7 @@ from mei_br.engine import (
 from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
+    ConflitosMeiInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FatorRInput,
@@ -62,6 +64,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "avaliar_previdencia_mei",
     "simular_reforma_tributaria_me",
     "simular_exportacao_servicos",
+    "diagnosticar_conflitos_mei",
 )
 
 _INSTRUCTIONS = (
@@ -269,6 +272,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_exportacao_servicos(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Diagnosticar Conflitos do MEI (CLT, Seguro-Desemprego, Bolsa Família & Cargos)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def diagnosticar_conflitos_mei(
+        entrada: ConflitosMeiInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Analisa CLT + teto INSS, recurso Seguro-Desemprego, Bolsa Família e impedimentos."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_conflitos_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

@@ -10,6 +10,8 @@ from mei_br.models import (
     CnaeLookupResult,
     ComprasPublicasInput,
     ComprasPublicasResult,
+    ConflitosMeiInput,
+    ConflitosMeiResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
     ExportacaoServicosInput,
@@ -56,6 +58,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ReformaTributariaMeResult,
         ExportacaoServicosInput,
         ExportacaoServicosResult,
+        ConflitosMeiInput,
+        ConflitosMeiResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -205,6 +209,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "ExportacaoServicosResult",
                 )
             },
+            "/api/v1/conflitos-mei": {
+                "post": _post_op(
+                    "Diagnosticar conflitos CLT, INSS, Seguro-Desemprego, Bolsa Família e cargos",
+                    "ConflitosMeiInput",
+                    "ConflitosMeiResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -245,6 +256,9 @@ def render_docs_html(version: str) -> str:
       <li><code>POST /api/v1/previdencia</code> — Previdência MEI &amp; GPS 1910</li>
       <li><code>POST /api/v1/reforma-tributaria</code> — Reforma Tributária ME (IBS/CBS)</li>
       <li><code>POST /api/v1/exportacao-servicos</code> — Exportação de Serviços MEI/ME</li>
+      <li>
+        <code>POST /api/v1/conflitos-mei</code> — Conflitos CLT, Seguro &amp; Bolsa Família
+      </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>
     </ul>

@@ -171,3 +171,28 @@ ibs_aliquota_plena_2033 = "0.177"
 janela_opcao_1_semestre = "Setembro do ano anterior (efeitos a partir de janeiro)"
 janela_opcao_2_semestre = "1º a 31 de março (efeitos a partir de julho)"
 legal_basis = "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. CGSN nº 190/2026 (art. 40-D) e nº 196/2026 (vigência 2027-2028: CBS plena substitui PIS/COFINS + IBS teste 0,1%, com ICMS/ISS ainda vigentes)"
+
+[assistencia]
+bolsa_familia_limite_per_capita = "218.00"
+bolsa_familia_regra_protecao_limite = "706.00"
+bolsa_familia_regra_protecao_meses = 12
+bolsa_familia_regra_protecao_pct = "0.50"
+seguro_desemprego_prazo_recurso_dias = 120
+legal_basis = "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.084/2025 (Regra de Proteção até R$ 706,00 por 12 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
+
+[credito_oficial]
+selic_anual_referencia_pct = "15.00"
+procred_faturamento_max_anual = "360000.00"
+procred_limite_pct_geral = "0.30"
+procred_limite_pct_mulher_selo = "0.50"
+procred_teto_operacao = "150000.00"
+procred_spread_anual_max_pct = "5.00"
+procred_prazo_max_meses = 60
+procred_carencia_max_meses = 12
+pronampe_faturamento_max_anual = "4800000.00"
+pronampe_limite_pct = "0.30"
+pronampe_spread_anual_max_pct = "6.00"
+pronampe_prazo_max_meses = 48
+pronampe_carencia_max_meses = 11
+mercado_taxa_mensal_referencia_pct = "3.20"
+legal_basis = "Lei nº 14.995/2024 (Programa Acredita / ProCred 360: até R$ 360 mil/ano, Selic + 5% a.a., 30% geral ou 50% liderança feminina); Lei nº 13.999/2020 (Pronampe / FGO: até 30% do faturamento, Selic + 6% a.a.)"
