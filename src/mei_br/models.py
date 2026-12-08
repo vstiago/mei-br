@@ -822,6 +822,88 @@ class ConflitosMeiResult(BaseModel):
     aviso_legal: str
 
 
+PorteCredito = Literal["mei", "me_ate_360k", "me_geral"]
+SistemaAmortizacao = Literal["price", "sac"]
+CodigoLinhaCredito = Literal["procred_360", "pronampe", "capital_giro_mercado"]
+
+
+class CreditoOficialInput(StrictZeroPIIModel):
+    """Entrada anônima para comparação ProCred 360 vs. Pronampe vs. Capital de Giro."""
+
+    porte: PorteCredito = "mei"
+    faturamento_anual_declarado: Decimal = Field(
+        default=Decimal("80000.00"), gt=ZERO, le=Decimal("4800000.00")
+    )
+    valor_desejado: Decimal = Field(default=Decimal("20000.00"), gt=ZERO, le=Decimal("1500000.00"))
+    prazo_meses: int = Field(default=36, ge=6, le=60)
+    carencia_meses: int = Field(default=3, ge=0, le=12)
+    sistema: SistemaAmortizacao = "price"
+    lideranca_feminina_ou_selo_mulher: bool = False
+    saldo_devedor_pronampe_ativo: Decimal = Field(default=ZERO, ge=ZERO)
+    taxa_selic_anual_pct: Decimal | None = Field(default=None, ge=ZERO, le=Decimal("50.00"))
+    taxa_mercado_mensal_pct: Decimal | None = Field(default=None, gt=ZERO, le=Decimal("25.00"))
+    pedido_taxa_antecipada_intermediario: bool = False
+
+
+class ParcelaResumo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mes: int
+    saldo_inicial: Decimal
+    amortizacao: Decimal
+    juros: Decimal
+    valor_parcela: Decimal
+    saldo_devedor_final: Decimal
+
+
+class LinhaCreditoResumo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: CodigoLinhaCredito
+    nome: str
+    elegivel: bool
+    motivo_inelegibilidade: str | None
+    limite_maximo_linha: Decimal
+    valor_simulado_brl: Decimal
+    limitado_pelo_teto_linha: bool
+    prazo_aplicado_meses: int
+    carencia_aplicada_meses: int
+    taxa_anual_nominal_pct: Decimal
+    taxa_mensal_equivalente_pct: Decimal
+    cet_anual_aproximado_pct: Decimal
+    juros_capitalizados_carencia: Decimal
+    saldo_apos_carencia: Decimal
+    primeira_parcela: Decimal
+    ultima_parcela: Decimal
+    total_juros: Decimal
+    total_iof_estimado: Decimal
+    total_pago: Decimal
+    economia_vs_mercado_brl: Decimal
+    resumo_amortizacao: list[ParcelaResumo]
+
+
+class CreditoOficialResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    porte: PorteCredito
+    sistema: SistemaAmortizacao
+    taxa_selic_utilizada_pct: Decimal
+    taxa_mercado_mensal_utilizada_pct: Decimal
+    melhor_linha_codigo: CodigoLinhaCredito
+    melhor_linha_nome: str
+    economia_maxima_vs_mercado_brl: Decimal
+    linhas: list[LinhaCreditoResumo]
+    checklist_ecac_compartilhamento: list[str]
+    alerta_golpe_taxa_antecipada: bool
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BeneficioCarenciaItem",
@@ -833,12 +915,15 @@ __all__ = [
     "CnaeLookupInput",
     "CnaeLookupResult",
     "CnaeMatchItem",
+    "CodigoLinhaCredito",
     "ComparativoMeiVsMe",
     "ComprasPublicasInput",
     "ComprasPublicasResult",
     "ConflitoItem",
     "ConflitosMeiInput",
     "ConflitosMeiResult",
+    "CreditoOficialInput",
+    "CreditoOficialResult",
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
@@ -852,12 +937,15 @@ __all__ = [
     "IrpfAtividadeMei",
     "IrpfMeiInput",
     "IrpfMeiResult",
+    "LinhaCreditoResumo",
     "ModalidadeLicitacao",
     "MoedaExportacao",
     "ObjetoLicitacao",
     "OcupacaoVedadaMatch",
+    "ParcelaResumo",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
+    "PorteCredito",
     "PorteExportacao",
     "PrecoNfseInput",
     "PrecoNfseResult",
@@ -867,6 +955,7 @@ __all__ = [
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
     "SexoPrevidencia",
+    "SistemaAmortizacao",
     "SituacaoCnpjMei",
     "StatusBeneficioInss",
     "StatusBolsaFamiliaMei",

@@ -11,6 +11,8 @@ from mei_br.models import (
     ComprasPublicasResult,
     ConflitosMeiInput,
     ConflitosMeiResult,
+    CreditoOficialInput,
+    CreditoOficialResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
     ExportacaoServicosInput,
@@ -34,6 +36,7 @@ from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.conflitos_mei import evaluate_conflitos_mei
+from mei_br.rules.credito_mei import evaluate_credito_oficial_mei
 from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
 from mei_br.rules.exportacao_servicos import evaluate_exportacao_servicos
 from mei_br.rules.fator_r import evaluate_fator_r_me
@@ -155,10 +158,20 @@ def run_conflitos_mei(
     return evaluate_conflitos_mei(inp, params)
 
 
+def run_credito_oficial_mei(
+    inp: CreditoOficialInput,
+    reference_date: date | None = None,
+) -> CreditoOficialResult:
+    """Compara ProCred 360, Pronampe e Capital de Giro com CET e tabela Price/SAC."""
+    params = load_params(reference_date)
+    return evaluate_credito_oficial_mei(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
     "run_conflitos_mei",
+    "run_credito_oficial_mei",
     "run_desenquadramento_mei",
     "run_exportacao_servicos",
     "run_fator_r_me",

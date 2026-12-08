@@ -17,6 +17,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
+    run_credito_oficial_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -31,6 +32,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
+    CreditoOficialInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FatorRInput,
@@ -65,6 +67,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_reforma_tributaria_me",
     "simular_exportacao_servicos",
     "diagnosticar_conflitos_mei",
+    "simular_credito_oficial_mei",
 )
 
 _INSTRUCTIONS = (
@@ -287,6 +290,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_conflitos_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Capital de Giro)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_credito_oficial_mei(
+        entrada: CreditoOficialInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Compara ProCred 360, Pronampe e Capital de Giro com CET, Price/SAC e checklist e-CAC."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_credito_oficial_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

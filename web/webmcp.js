@@ -6,6 +6,7 @@ import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
+  evaluateCreditoOficialMei,
   evaluateDesenquadramentoMei,
   evaluateExportacaoServicos,
   evaluateFatorRMe,
@@ -305,6 +306,33 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateConflitosMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_credito_oficial_mei",
+      description:
+        "Compara ProCred 360 (Lei 14.995/2024), Pronampe e Capital de Giro com CET, Price/SAC e checklist e-CAC (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          porte: { type: "string", enum: ["mei", "me_ate_360k", "me_geral"] },
+          faturamento_anual_declarado: { type: "number" },
+          valor_desejado: { type: "number" },
+          prazo_meses: { type: "integer", minimum: 6, maximum: 60 },
+          carencia_meses: { type: "integer", minimum: 0, maximum: 12 },
+          sistema: { type: "string", enum: ["price", "sac"] },
+          lideranca_feminina_ou_selo_mulher: { type: "boolean" },
+          saldo_devedor_pronampe_ativo: { type: "number" },
+          taxa_selic_anual_pct: { type: "number" },
+          taxa_mercado_mensal_pct: { type: "number" },
+          pedido_taxa_antecipada_intermediario: { type: "boolean" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateCreditoOficialMei(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

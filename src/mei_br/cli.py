@@ -16,6 +16,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
+    run_credito_oficial_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -34,6 +35,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
+    CreditoOficialInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FaseReformaTributaria,
@@ -45,11 +47,13 @@ from mei_br.models import (
     MoedaExportacao,
     ObjetoLicitacao,
     PerdaoDividasInput,
+    PorteCredito,
     PorteExportacao,
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
     SexoPrevidencia,
+    SistemaAmortizacao,
     SituacaoCnpjMei,
     TipoClienteNf,
     TipoMeiPrevidencia,
@@ -215,6 +219,17 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    credito_res = run_credito_oficial_mei(
+        CreditoOficialInput(
+            porte="mei",
+            faturamento_anual_declarado=Decimal("80000.00"),
+            valor_desejado=Decimal("20000.00"),
+            prazo_meses=36,
+            carencia_meses=3,
+            lideranca_feminina_ou_selo_mulher=True,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -228,6 +243,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "reforma_tributaria_me": ref_res.model_dump(mode="json"),
         "exportacao_servicos": exp_res.model_dump(mode="json"),
         "conflitos_mei": conflitos_res.model_dump(mode="json"),
+        "credito_oficial": credito_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -291,6 +307,10 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"12) Conflitos MEI (CLT R$ 7,5 mil + SD): status={conflitos_res.status_geral}, "
         f"teto_INSS_exc={conflitos_res.excede_teto_inss}, "
         f"SD={conflitos_res.seguro_desemprego_status}"
+    )
+    click.echo(
+        f"13) Crédito Oficial R$ 20 mil: melhor={credito_res.melhor_linha_codigo}, "
+        f"economia max.={format_brl(credito_res.economia_maxima_vs_mercado_brl)}"
     )
 
 
@@ -997,6 +1017,92 @@ def conflitos(
         f"(excede={res.excede_teto_inss}) | SD={res.seguro_desemprego_status} | "
         f"BF={res.bolsa_familia_status}"
     )
+
+
+@main.command(
+    name="credito",
+    help="Ferramenta 13: Compara ProCred 360 vs. Pronampe vs. Capital de Giro (CET & Price/SAC).",
+)
+@click.option("--porte", default="mei", help="mei | me_ate_360k | me_geral")
+@click.option("--faturamento", default="80000.00", help="Faturamento anual declarado (R$).")
+@click.option("--valor", default="20000.00", help="Valor desejado do crédito (R$).")
+@click.option("--prazo", default=36, type=int, help="Prazo de amortização em meses (6-60).")
+@click.option("--carencia", default=3, type=int, help="Carência inicial em meses (0-12).")
+@click.option("--sistema", default="price", help="Sistema de amortização: price | sac")
+@click.option(
+    "--lideranca-feminina",
+    is_flag=True,
+    help="Mulher empreendedora / Selo Mulher Emprega Mais (teto 50% no ProCred).",
+)
+@click.option(
+    "--saldo-pronampe",
+    default="0.00",
+    help="Saldo devedor Pronampe ativo em contratos anteriores (R$).",
+)
+@click.option("--selic", default=None, help="Taxa Selic anual personalizada opcional (%).")
+@click.option(
+    "--taxa-mercado",
+    default=None,
+    help="Taxa mensal de referência de capital de giro comum (%).",
+)
+@click.option(
+    "--taxa-antecipada",
+    is_flag=True,
+    help="Marca se houve cobrança prévia/Pix antecipado de intermediário (alerta golpe).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def credito(
+    porte: str,
+    faturamento: str,
+    valor: str,
+    prazo: int,
+    carencia: int,
+    sistema: str,
+    lideranca_feminina: bool,
+    saldo_pronampe: str,
+    selic: str | None,
+    taxa_mercado: str | None,
+    taxa_antecipada: bool,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if porte not in {"mei", "me_ate_360k", "me_geral"}:
+        raise click.BadParameter(f"Porte inválido: {porte}")
+    if sistema not in {"price", "sac"}:
+        raise click.BadParameter(f"Sistema inválido: {sistema}")
+    parsed_porte: PorteCredito = porte  # type: ignore[assignment]
+    parsed_sis: SistemaAmortizacao = sistema  # type: ignore[assignment]
+    res = run_credito_oficial_mei(
+        CreditoOficialInput(
+            porte=parsed_porte,
+            faturamento_anual_declarado=_parse_decimal(faturamento, "faturamento"),
+            valor_desejado=_parse_decimal(valor, "valor"),
+            prazo_meses=prazo,
+            carencia_meses=carencia,
+            sistema=parsed_sis,
+            lideranca_feminina_ou_selo_mulher=lideranca_feminina,
+            saldo_devedor_pronampe_ativo=_parse_decimal(saldo_pronampe, "saldo_pronampe"),
+            taxa_selic_anual_pct=_parse_decimal(selic, "selic") if selic is not None else None,
+            taxa_mercado_mensal_pct=(
+                _parse_decimal(taxa_mercado, "taxa_mercado") if taxa_mercado is not None else None
+            ),
+            pedido_taxa_antecipada_intermediario=taxa_antecipada,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Melhor linha={res.melhor_linha_nome} | Economia vs. mercado="
+        f"{format_brl(res.economia_maxima_vs_mercado_brl)}"
+    )
+    for linha in res.linhas:
+        click.echo(
+            f"- {linha.nome}: elegivel={linha.elegivel} | CET={linha.cet_anual_aproximado_pct}% | "
+            f"1ª parc={format_brl(linha.primeira_parcela)} | total={format_brl(linha.total_pago)}"
+        )
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

@@ -15,6 +15,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
+    run_credito_oficial_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -29,6 +30,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
+    CreditoOficialInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FatorRInput,
@@ -633,6 +635,72 @@ PARITY_CASES: list[dict[str, Any]] = [
             "recebe_beneficio_inss_incapacidade_ou_bpc": True,
         },
     },
+    # Tool 13: Crédito Oficial MEI/ME (5 cases covering ProCred, Pronampe, SAC, Price, carência)
+    {
+        "tool": "credito-mei",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "faturamento_anual_declarado": "80000.00",
+            "valor_desejado": "45000.00",
+            "prazo_meses": 36,
+            "carencia_meses": 3,
+            "sistema": "price",
+            "lideranca_feminina_ou_selo_mulher": True,
+        },
+    },
+    {
+        "tool": "credito-mei",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "faturamento_anual_declarado": "80000.00",
+            "valor_desejado": "20000.00",
+            "prazo_meses": 24,
+            "carencia_meses": 0,
+            "sistema": "sac",
+        },
+    },
+    {
+        "tool": "credito-mei",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "me_geral",
+            "faturamento_anual_declarado": "800000.00",
+            "valor_desejado": "250000.00",
+            "prazo_meses": 48,
+            "carencia_meses": 6,
+            "saldo_devedor_pronampe_ativo": "40000.00",
+        },
+    },
+    {
+        "tool": "credito-mei",
+        "date": "2026-10-25",
+        "input": {
+            "porte": "me_ate_360k",
+            "faturamento_anual_declarado": "300000.00",
+            "valor_desejado": "100000.00",
+            "prazo_meses": 60,
+            "carencia_meses": 12,
+            "sistema": "price",
+            "taxa_selic_anual_pct": "12.50",
+            "taxa_mercado_mensal_pct": "2.80",
+            "pedido_taxa_antecipada_intermediario": True,
+        },
+    },
+    {
+        "tool": "credito-mei",
+        "date": "2028-01-15",
+        "input": {
+            "porte": "me_geral",
+            "faturamento_anual_declarado": "500000.00",
+            "valor_desejado": "100000.00",
+            "prazo_meses": 36,
+            "carencia_meses": 0,
+            "sistema": "sac",
+            "saldo_devedor_pronampe_ativo": "150000.00",
+        },
+    },
 ]
 
 
@@ -688,6 +756,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_conflitos_mei(
             ConflitosMeiInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "credito-mei":
+        return run_credito_oficial_mei(
+            CreditoOficialInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -696,7 +768,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 54
+    assert len(PARITY_CASES) >= 59
 
     node_script = """
 import fs from "node:fs";
@@ -714,6 +786,7 @@ import {
   evaluateReformaTributariaMe,
   evaluateExportacaoServicos,
   evaluateConflitosMei,
+  evaluateCreditoOficialMei,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -743,6 +816,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "conflitos-mei") {
     return evaluateConflitosMei(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "credito-mei") {
+    return evaluateCreditoOficialMei(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

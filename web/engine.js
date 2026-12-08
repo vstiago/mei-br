@@ -3610,3 +3610,538 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 13: Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Mercado)
+// ---------------------------------------------------------------------------
+const CRED_SCALE = 1000000000000n; // 10^12
+const CRED_PPM_BASE = 1000000n; // 10^6
+
+const CHECKLIST_ECAC = [
+  "1. Acessar o Portal e-CAC oficial (cav.receita.fazenda.gov.br) com conta Gov.br Prata ou Ouro vinculada ao perfil do responsável legal.",
+  "2. Abrir o menu 'Pronampe / ProCred 360' -> 'Autorizar Compartilhamento de Dados' e selecionar o banco público/privado ou cooperativa desejada.",
+  "3. Conferir o valor do faturamento autorizado (DASN-SIMEI ou PGDAS-D) antes de solicitar a operação no aplicativo oficial do banco.",
+  "4. Nunca pagar boleto ou Pix antecipado a 'consultores/correspondentes': os bancos habilitados debitam eventuais encargos apenas na própria operação contratada.",
+];
+
+function pow12BigInt(x) {
+  const x2 = (x * x) / CRED_SCALE;
+  const x4 = (x2 * x2) / CRED_SCALE;
+  const x8 = (x4 * x4) / CRED_SCALE;
+  return (x8 * x4) / CRED_SCALE;
+}
+
+function divHalfUpNonNegBig(num, den) {
+  if (num <= 0n) return 0n;
+  return (num * 2n + den) / (2n * den);
+}
+
+function annualPctCentsToMonthlyPpm(annualPctCents) {
+  if (annualPctCents <= 0n) return 0n;
+  const target = (10000n + annualPctCents) * 100000000n;
+  let lo = CRED_SCALE;
+  let hi = 2n * CRED_SCALE;
+  while (lo < hi) {
+    const mid = (lo + hi + 1n) / 2n;
+    if (pow12BigInt(mid) <= target) {
+      lo = mid;
+    } else {
+      hi = mid - 1n;
+    }
+  }
+  return divHalfUpNonNegBig(lo - CRED_SCALE, CRED_PPM_BASE);
+}
+
+function monthlyPpmToAnnualPctCents(monthlyPpm) {
+  if (monthlyPpm <= 0n) return 0n;
+  const x = CRED_SCALE + monthlyPpm * CRED_PPM_BASE;
+  const x12 = pow12BigInt(x);
+  return divHalfUpNonNegBig(x12 - CRED_SCALE, 100000000n);
+}
+
+function computeIofCreditoCents(valorCents, prazoTotalMeses, isSimplesAte30k) {
+  if (valorCents <= 0n) return 0n;
+  const diasNum = prazoTotalMeses * 30 < 365 ? prazoTotalMeses * 30 : 365;
+  const dias = BigInt(diasNum);
+  const iofAdic = divHalfUpNonNegBig(valorCents * 38n, 10000n);
+  const taxaDiariaNum = isSimplesAte30k && valorCents <= 3000000n ? 137n : 410n;
+  const iofDiario = divHalfUpNonNegBig(valorCents * taxaDiariaNum * dias, 10000000n);
+  return iofAdic + iofDiario;
+}
+
+function computeCetMonthlyPpm(valorCents, carenciaMeses, parcelas) {
+  if (valorCents <= 0n || parcelas.length === 0) return 0n;
+  let lo = 0n;
+  let hi = 300000n;
+  for (let iter = 0; iter < 20; iter += 1) {
+    const mid = (lo + hi + 1n) / 2n;
+    const factor = CRED_SCALE + mid * CRED_PPM_BASE;
+    let disc = CRED_SCALE;
+    for (let c = 0; c < carenciaMeses; c += 1) {
+      disc = (disc * factor) / CRED_SCALE;
+    }
+    let pv = 0n;
+    for (const p of parcelas) {
+      disc = (disc * factor) / CRED_SCALE;
+      if (disc <= 0n) break;
+      pv += (p * CRED_SCALE) / disc;
+    }
+    if (pv >= valorCents) {
+      lo = mid;
+    } else {
+      hi = mid - 1n;
+    }
+  }
+  return lo;
+}
+
+function simulateAmortizationCents(
+  valorCents,
+  monthlyPpm,
+  prazoMeses,
+  carenciaMeses,
+  sistema,
+  isSimplesAte30k,
+) {
+  const iofCents = computeIofCreditoCents(
+    valorCents,
+    prazoMeses + carenciaMeses,
+    isSimplesAte30k,
+  );
+  let saldo = valorCents + iofCents;
+  for (let c = 0; c < carenciaMeses; c += 1) {
+    saldo += divHalfUpNonNegBig(saldo * monthlyPpm, CRED_PPM_BASE);
+  }
+  const jurosCarenciaCents = saldo - (valorCents + iofCents);
+  const saldoPosCarencia = saldo;
+
+  const schedule = [];
+  const parcelas = [];
+  let totalJuros = jurosCarenciaCents;
+  const nBig = BigInt(prazoMeses);
+
+  let pmt = 0n;
+  if (sistema === "price") {
+    if (monthlyPpm === 0n) {
+      pmt = divHalfUpNonNegBig(saldoPosCarencia, nBig);
+    } else {
+      const bPow = CRED_PPM_BASE ** nBig;
+      const aPow = (CRED_PPM_BASE + monthlyPpm) ** nBig;
+      pmt = divHalfUpNonNegBig(saldoPosCarencia * monthlyPpm * aPow, CRED_PPM_BASE * (aPow - bPow));
+    }
+  }
+  const amortSacBase = divHalfUpNonNegBig(saldoPosCarencia, nBig);
+
+  for (let k = 1; k <= prazoMeses; k += 1) {
+    const saldoIni = saldo;
+    const jurosK = divHalfUpNonNegBig(saldoIni * monthlyPpm, CRED_PPM_BASE);
+    let amortK;
+    let parcelaK;
+    if (sistema === "sac") {
+      amortK = k === prazoMeses ? saldoIni : saldoIni < amortSacBase ? saldoIni : amortSacBase;
+      parcelaK = amortK + jurosK;
+    } else if (k === prazoMeses) {
+      amortK = saldoIni;
+      parcelaK = amortK + jurosK;
+    } else {
+      parcelaK = pmt;
+      const diff = parcelaK > jurosK ? parcelaK - jurosK : 0n;
+      amortK = saldoIni < diff ? saldoIni : diff;
+    }
+    saldo = saldoIni - amortK;
+    totalJuros += jurosK;
+    parcelas.push(parcelaK);
+    schedule.push([k, saldoIni, amortK, jurosK, parcelaK, saldo]);
+  }
+
+  let totalPago = 0n;
+  for (const p of parcelas) totalPago += p;
+  const cetMonthlyPpm = computeCetMonthlyPpm(valorCents, carenciaMeses, parcelas);
+  const cetAnualCents = monthlyPpmToAnnualPctCents(cetMonthlyPpm);
+
+  const rawCkpts = [
+    1,
+    Math.max(1, Math.floor(prazoMeses / 3)),
+    Math.max(1, Math.floor((2 * prazoMeses) / 3)),
+    prazoMeses,
+  ];
+  const uniqueCkpts = [];
+  for (const c of rawCkpts) {
+    if (!uniqueCkpts.includes(c)) uniqueCkpts.push(c);
+  }
+
+  const resumo = schedule
+    .filter((row) => uniqueCkpts.includes(row[0]))
+    .map((row) => ({
+      mes: row[0],
+      saldo_inicial: centsToFixed(row[1]),
+      amortizacao: centsToFixed(row[2]),
+      juros: centsToFixed(row[3]),
+      valor_parcela: centsToFixed(row[4]),
+      saldo_devedor_final: centsToFixed(row[5]),
+    }));
+
+  return {
+    iofCents,
+    jurosCarenciaCents,
+    saldoPosCarenciaCents: saldoPosCarencia,
+    primeiraParcelaCents: parcelas[0],
+    ultimaParcelaCents: parcelas[parcelas.length - 1],
+    totalJurosCents: totalJuros,
+    totalPagoCents: totalPago,
+    cetAnualCents,
+    resumo,
+  };
+}
+
+export function evaluateCreditoOficialMei(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const cred = params.credito_oficial;
+
+  const porte = ["mei", "me_ate_360k", "me_geral"].includes(rawInput?.porte)
+    ? rawInput.porte
+    : "mei";
+  const sistema = rawInput?.sistema === "sac" ? "sac" : "price";
+  const liderancaFem = Boolean(rawInput?.lideranca_feminina_ou_selo_mulher);
+  const pedidoTaxaAntecipada = Boolean(rawInput?.pedido_taxa_antecipada_intermediario);
+  const prazoMeses = clampInt(rawInput?.prazo_meses, 36, 6, 60);
+  const carenciaMeses = clampInt(rawInput?.carencia_meses, 3, 0, 12);
+
+  const rawFatCents = normalizeNonNegCents(rawInput?.faturamento_anual_declarado, "80000.00");
+  const fatCents = rawFatCents > 0n ? rawFatCents : 100n;
+  const rawDesejCents = normalizeNonNegCents(rawInput?.valor_desejado, "20000.00");
+  const desejadoCents = rawDesejCents > 0n ? rawDesejCents : 100n;
+  const saldoPronampeCents = normalizeNonNegCents(rawInput?.saldo_devedor_pronampe_ativo, "0.00");
+
+  const hasSelic =
+    rawInput?.taxa_selic_anual_pct !== undefined &&
+    rawInput?.taxa_selic_anual_pct !== null &&
+    String(rawInput.taxa_selic_anual_pct).trim() !== "";
+  const selicCents = hasSelic
+    ? normalizeNonNegCents(rawInput.taxa_selic_anual_pct, cred.selic_anual_referencia_pct)
+    : toCents(cred.selic_anual_referencia_pct);
+
+  const hasMercado =
+    rawInput?.taxa_mercado_mensal_pct !== undefined &&
+    rawInput?.taxa_mercado_mensal_pct !== null &&
+    String(rawInput.taxa_mercado_mensal_pct).trim() !== "";
+  let mercadoAmCents = hasMercado
+    ? normalizeNonNegCents(rawInput.taxa_mercado_mensal_pct, cred.mercado_taxa_mensal_referencia_pct)
+    : toCents(cred.mercado_taxa_mensal_referencia_pct);
+  if (mercadoAmCents <= 0n) mercadoAmCents = 1n;
+
+  const mercadoMonthlyPpm = mercadoAmCents * 100n;
+  const mercadoAnualCents = monthlyPpmToAnnualPctCents(mercadoMonthlyPpm);
+  const isSimplesLine = true;
+
+  function buildLine(
+    codigo,
+    nome,
+    elegivel,
+    motivoIneleg,
+    limiteCents,
+    anualNominalCents,
+    monthlyPpm,
+    prazoMax,
+    carenciaMax,
+    compareWithMarket,
+  ) {
+    const prazoAp = Math.min(prazoMeses, prazoMax);
+    const carAp = Math.min(carenciaMeses, carenciaMax);
+    const mensalEqCents = divHalfUpNonNegBig(monthlyPpm, 100n);
+
+    if (!elegivel || limiteCents <= 0n) {
+      return {
+        codigo,
+        nome,
+        elegivel: false,
+        motivo_inelegibilidade: motivoIneleg,
+        limite_maximo_linha: centsToFixed(limiteCents > 0n ? limiteCents : 0n),
+        valor_simulado_brl: "0.00",
+        limitado_pelo_teto_linha: false,
+        prazo_aplicado_meses: prazoAp,
+        carencia_aplicada_meses: carAp,
+        taxa_anual_nominal_pct: centsToFixed(anualNominalCents),
+        taxa_mensal_equivalente_pct: centsToFixed(mensalEqCents),
+        cet_anual_aproximado_pct: "0.00",
+        juros_capitalizados_carencia: "0.00",
+        saldo_apos_carencia: "0.00",
+        primeira_parcela: "0.00",
+        ultima_parcela: "0.00",
+        total_juros: "0.00",
+        total_iof_estimado: "0.00",
+        total_pago: "0.00",
+        economia_vs_mercado_brl: "0.00",
+        resumo_amortizacao: [],
+      };
+    }
+
+    const limitado = desejadoCents > limiteCents;
+    const valorSimCents = desejadoCents < limiteCents ? desejadoCents : limiteCents;
+    const sim = simulateAmortizationCents(
+      valorSimCents,
+      monthlyPpm,
+      prazoAp,
+      carAp,
+      sistema,
+      isSimplesLine,
+    );
+
+    let economiaCents = 0n;
+    if (compareWithMarket) {
+      const mktEquiv = simulateAmortizationCents(
+        valorSimCents,
+        mercadoMonthlyPpm,
+        prazoAp,
+        carAp,
+        sistema,
+        isSimplesLine,
+      );
+      economiaCents =
+        mktEquiv.totalPagoCents > sim.totalPagoCents
+          ? mktEquiv.totalPagoCents - sim.totalPagoCents
+          : 0n;
+    }
+
+    return {
+      codigo,
+      nome,
+      elegivel: true,
+      motivo_inelegibilidade: null,
+      limite_maximo_linha: centsToFixed(limiteCents),
+      valor_simulado_brl: centsToFixed(valorSimCents),
+      limitado_pelo_teto_linha: limitado,
+      prazo_aplicado_meses: prazoAp,
+      carencia_aplicada_meses: carAp,
+      taxa_anual_nominal_pct: centsToFixed(anualNominalCents),
+      taxa_mensal_equivalente_pct: centsToFixed(mensalEqCents),
+      cet_anual_aproximado_pct: centsToFixed(sim.cetAnualCents),
+      juros_capitalizados_carencia: centsToFixed(sim.jurosCarenciaCents),
+      saldo_apos_carencia: centsToFixed(sim.saldoPosCarenciaCents),
+      primeira_parcela: centsToFixed(sim.primeiraParcelaCents),
+      ultima_parcela: centsToFixed(sim.ultimaParcelaCents),
+      total_juros: centsToFixed(sim.totalJurosCents),
+      total_iof_estimado: centsToFixed(sim.iofCents),
+      total_pago: centsToFixed(sim.totalPagoCents),
+      economia_vs_mercado_brl: centsToFixed(economiaCents),
+      resumo_amortizacao: sim.resumo,
+    };
+  }
+
+  // 1) ProCred 360
+  const procredFatMaxCents = toCents(cred.procred_faturamento_max_anual);
+  const procredTetoOpCents = toCents(cred.procred_teto_operacao);
+  const procredPctNum = liderancaFem ? 50n : 30n;
+  const procredAnualCents = selicCents + toCents(cred.procred_spread_anual_max_pct);
+  const procredPpm = annualPctCentsToMonthlyPpm(procredAnualCents);
+
+  const procredElegivel =
+    (porte === "mei" || porte === "me_ate_360k") && fatCents <= procredFatMaxCents;
+  let procredMotivo = null;
+  let procredLimiteCents = 0n;
+  if (!procredElegivel) {
+    procredMotivo =
+      "ProCred 360 restrito a MEI e Microempresas com faturamento anual de até " +
+      `${formatBrlFromCents(procredFatMaxCents)} (Lei nº 14.995/2024).`;
+  } else {
+    const rawLim = divHalfUpNonNegBig(fatCents * procredPctNum, 100n);
+    procredLimiteCents = procredTetoOpCents < rawLim ? procredTetoOpCents : rawLim;
+  }
+
+  const linhaProcred = buildLine(
+    "procred_360",
+    "ProCred 360 (Programa Acredita)",
+    procredElegivel,
+    procredMotivo,
+    procredLimiteCents,
+    procredAnualCents,
+    procredPpm,
+    cred.procred_prazo_max_meses,
+    cred.procred_carencia_max_meses,
+    true,
+  );
+
+  // 2) Pronampe / FGO
+  const pronampeFatMaxCents = toCents(cred.pronampe_faturamento_max_anual);
+  const pronampeAnualCents = selicCents + toCents(cred.pronampe_spread_anual_max_pct);
+  const pronampePpm = annualPctCentsToMonthlyPpm(pronampeAnualCents);
+
+  const rawPronampeLim = divHalfUpNonNegBig(fatCents * 30n, 100n);
+  const pronampeLimiteCents =
+    rawPronampeLim > saldoPronampeCents ? rawPronampeLim - saldoPronampeCents : 0n;
+  const pronampeElegivel = fatCents <= pronampeFatMaxCents && pronampeLimiteCents > 0n;
+  let pronampeMotivo = null;
+  if (fatCents > pronampeFatMaxCents) {
+    pronampeMotivo =
+      `Faturamento supera o teto do Pronampe (${formatBrlFromCents(pronampeFatMaxCents)}).`;
+  } else if (pronampeLimiteCents <= 0n) {
+    pronampeMotivo =
+      "Limite de 30% do faturamento anual já integralmente comprometido pelo saldo " +
+      "devedor Pronampe informado.";
+  }
+
+  const linhaPronampe = buildLine(
+    "pronampe",
+    "Pronampe / FGO (Garantia União)",
+    pronampeElegivel,
+    pronampeMotivo,
+    pronampeLimiteCents,
+    pronampeAnualCents,
+    pronampePpm,
+    cred.pronampe_prazo_max_meses,
+    cred.pronampe_carencia_max_meses,
+    true,
+  );
+
+  // 3) Capital de Giro Bancário
+  const linhaMercado = buildLine(
+    "capital_giro_mercado",
+    "Capital de Giro Bancário (Mercado)",
+    true,
+    null,
+    desejadoCents,
+    mercadoAnualCents,
+    mercadoMonthlyPpm,
+    60,
+    12,
+    false,
+  );
+
+  const linhas = [linhaProcred, linhaPronampe, linhaMercado];
+  const rankTie = { procred_360: 0, pronampe: 1, capital_giro_mercado: 2 };
+  const eligibleLines = linhas.filter((l) => l.elegivel);
+  let bestLine = eligibleLines[0];
+  for (const cand of eligibleLines) {
+    const candCet = toCents(cand.cet_anual_aproximado_pct);
+    const bestCet = toCents(bestLine.cet_anual_aproximado_pct);
+    if (candCet < bestCet || (candCet === bestCet && rankTie[cand.codigo] < rankTie[bestLine.codigo])) {
+      bestLine = cand;
+    }
+  }
+  let econMaxCents = 0n;
+  for (const line of eligibleLines) {
+    const ec = toCents(line.economia_vs_mercado_brl);
+    if (ec > econMaxCents) econMaxCents = ec;
+  }
+
+  const alertas = [];
+  if (pedidoTaxaAntecipada) {
+    alertas.push(
+      "GOLPE DETECTADO (TAXA ANTECIPADA): nenhum banco oficial ou programa do Governo " +
+        "(ProCred 360 / Pronampe) cobra depósito prévio, seguro fiança via Pix ou taxa de " +
+        "liberação para aprovar empréstimo.",
+    );
+  }
+  alertas.push(
+    "Aviso anti-golpe: compartilhe seu faturamento apenas diretamente no Portal e-CAC " +
+      "(.gov.br) e negocie exclusivamente nos canais oficiais do banco habilitado.",
+  );
+  if (liderancaFem && linhaProcred.elegivel) {
+    alertas.push(
+      "CONDIÇÃO ESPECIAL MULHERES EMPREENDEDORAS: teto do ProCred 360 ampliado de 30% " +
+        "para 50% do faturamento anual (limite calculado de " +
+        `${formatBrlFromCents(toCents(linhaProcred.limite_maximo_linha))}).`,
+    );
+  }
+  if (carenciaMeses > 0) {
+    alertas.push(
+      `Efeito da carência (${carenciaMeses} meses): durante a carência sem pagamento ` +
+        "de parcela, os juros são capitalizados mensalmente ao saldo devedor antes da 1ª " +
+        "amortização.",
+    );
+  }
+  if (!linhaProcred.elegivel && linhaPronampe.elegivel) {
+    alertas.push(
+      "ProCred 360 indisponível para este porte/faturamento: o Pronampe passa a ser a " +
+        "melhor linha oficial subsidiada com garantia do FGO.",
+    );
+  }
+  if (
+    (linhaProcred.elegivel && linhaProcred.limitado_pelo_teto_linha) ||
+    (linhaPronampe.elegivel && linhaPronampe.limitado_pelo_teto_linha)
+  ) {
+    alertas.push(
+      "Valor solicitado superior ao teto de pelo menos uma linha oficial: a simulação " +
+        "respeitou automaticamente o limite legal elegível pelo faturamento.",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    porte,
+    sistema,
+    taxa_selic_utilizada_pct: centsToFixed(selicCents),
+    taxa_mercado_mensal_utilizada_pct: centsToFixed(mercadoAmCents),
+    melhor_linha_codigo: bestLine.codigo,
+    melhor_linha_nome: bestLine.nome,
+    economia_maxima_vs_mercado_brl: centsToFixed(econMaxCents),
+    linhas,
+    checklist_ecac_compartilhamento: [...CHECKLIST_ECAC],
+    alerta_golpe_taxa_antecipada: pedidoTaxaAntecipada,
+    alertas,
+    prazos: [
+      {
+        descricao: "Prazo máximo de amortização do ProCred 360 (até 12 meses de carência)",
+        prazo_quantidade: cred.procred_prazo_max_meses,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Lei nº 14.995/2024 e regulamentação operacional do FGO/Acredita",
+      },
+      {
+        descricao: "Prazo máximo de amortização do Pronampe (até 11 meses de carência)",
+        prazo_quantidade: cred.pronampe_prazo_max_meses,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Lei nº 13.999/2020, art. 3º",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Portal e-CAC da Receita Federal (Compartilhamento Faturamento)",
+        acao:
+          "Autorizar o compartilhamento de dados da DASN-SIMEI ou PGDAS-D no módulo " +
+          "'Pronampe / ProCred 360' do e-CAC antes de solicitar a proposta no banco.",
+        documentos_sugeridos: ["Conta Gov.br Prata/Ouro", "Última DASN-SIMEI ou PGDAS-D"],
+        url_oficial: "https://cav.receita.fazenda.gov.br/",
+      },
+      {
+        ordem: 2,
+        canal: "Programa Acredita / Bancos Públicos, Privados e Cooperativas Habilitadas",
+        acao:
+          "Solicitar proposta formal comparando o Custo Efetivo Total (CET) no contrato e " +
+          "dispensando qualquer venda casada de seguros ou títulos de capitalização.",
+        documentos_sugeridos: ["CCMEI ou Contrato Social", "Protocolo de autorização e-CAC"],
+        url_oficial: "https://www.gov.br/memp/pt-br/programa-acredita",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "Lei nº 14.995/2024 (Programa Acredita / ProCred 360)",
+        dispositivo: "Taxa máxima Selic + 5% a.a., 30% (ou 50% liderança feminina) até R$ 150k",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14995.htm",
+        resumo:
+          "Institui crédito com garantia do FGO para MEIs e microempresas com receita bruta " +
+          "anual de até R$ 360 mil.",
+      },
+      {
+        norma: "Lei nº 13.999/2020 (Pronampe / FGO)",
+        dispositivo: "Art. 2º e art. 3º (até 30% do faturamento e Selic + 6% a.a.)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/l13999.htm",
+        resumo:
+          "Linha permanente garantida pelo FGO para capital de giro e investimento de MEs " +
+          "e EPPs até R$ 4,8 milhões/ano.",
+      },
+      {
+        norma: "Decreto nº 6.306/2007 (Regulamento do IOF)",
+        dispositivo: "Art. 7º (IOF adicional 0,38% + alíquota diária reduzida Simples até 30k)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306.htm",
+        resumo:
+          "Define a incidência de IOF em operações de crédito PJ e alíquota diária reduzida " +
+          "para optantes do Simples Nacional em operações até R$ 30 mil.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

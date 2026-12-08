@@ -135,6 +135,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "com DASN-SIMEI zerada, Regra de Proteção do Bolsa Família e impedimentos legais."
         ),
     ),
+    ToolPageSpec(
+        slug="credito-mei",
+        tool_id="credito-mei",
+        title="Crédito Oficial MEI/ME: ProCred 360 vs. Pronampe vs. Capital de Giro — mei-br",
+        description=(
+            "Compare ProCred 360 (Lei 14.995/2024), Pronampe (Lei 13.999/2020) e mercado com "
+            "parcelas Price/SAC, carência, IOF, CET e checklist seguro no Portal e-CAC."
+        ),
+    ),
 )
 
 

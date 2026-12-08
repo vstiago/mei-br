@@ -2,6 +2,7 @@ import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
+  evaluateCreditoOficialMei,
   evaluateDesenquadramentoMei,
   evaluateExportacaoServicos,
   evaluateFatorRMe,
@@ -39,6 +40,7 @@ const TOOL_IDS = [
   "reforma-tributaria",
   "exportacao-servicos",
   "conflitos-mei",
+  "credito-mei",
 ];
 
 const TOOL_TITLES = {
@@ -54,6 +56,7 @@ const TOOL_TITLES = {
   "reforma-tributaria": "10. Reforma Tributária ME (IBS/CBS: DAS vs. Híbrido)",
   "exportacao-servicos": "11. Exportação de Serviços MEI & ME (USD/EUR & IOF 0%)",
   "conflitos-mei": "12. Conflitos do MEI (CLT, Seguro-Desemprego & Bolsa Família)",
+  "credito-mei": "13. Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -254,25 +257,42 @@ function readToolInput(toolId) {
       custo_contabilidade_mensal: document.getElementById("exp-contab").value || "0",
     };
   }
+  if (toolId === "conflitos-mei") {
+    return {
+      possui_emprego_clt: document.getElementById("conf-clt").checked,
+      salario_bruto_clt_mensal: document.getElementById("conf-salario-clt").value || "0",
+      tipo_mei: document.getElementById("conf-tipo-mei").value,
+      demitido_sem_justa_causa_ou_pedindo_seguro:
+        document.getElementById("conf-seguro-desemprego").checked,
+      mei_teve_faturamento_recente: document.getElementById("conf-mei-faturou").checked,
+      recebe_bolsa_familia: document.getElementById("conf-bolsa-familia").checked,
+      pessoas_na_familia: Number(document.getElementById("conf-pessoas").value || 3),
+      renda_familiar_outras_fontes_mensal:
+        document.getElementById("conf-renda-outras").value || "0",
+      lucro_mensal_mei_estimado: document.getElementById("conf-lucro-mei").value || "0",
+      socio_titular_outra_empresa: document.getElementById("conf-socio").checked,
+      possui_filial: document.getElementById("conf-filial").checked,
+      servidor_publico_federal: document.getElementById("conf-serv-federal").checked,
+      servidor_estadual_ou_municipal: document.getElementById("conf-serv-local").checked,
+      recebe_beneficio_inss_incapacidade_ou_bpc:
+        document.getElementById("conf-inss-incap").checked,
+      pensionista_ou_aposentado_idade: document.getElementById("conf-apos-pens").checked,
+    };
+  }
+  const selicCredRaw = document.getElementById("cred-selic").value.trim();
+  const mercadoCredRaw = document.getElementById("cred-mercado").value.trim();
   return {
-    possui_emprego_clt: document.getElementById("conf-clt").checked,
-    salario_bruto_clt_mensal: document.getElementById("conf-salario-clt").value || "0",
-    tipo_mei: document.getElementById("conf-tipo-mei").value,
-    demitido_sem_justa_causa_ou_pedindo_seguro:
-      document.getElementById("conf-seguro-desemprego").checked,
-    mei_teve_faturamento_recente: document.getElementById("conf-mei-faturou").checked,
-    recebe_bolsa_familia: document.getElementById("conf-bolsa-familia").checked,
-    pessoas_na_familia: Number(document.getElementById("conf-pessoas").value || 3),
-    renda_familiar_outras_fontes_mensal:
-      document.getElementById("conf-renda-outras").value || "0",
-    lucro_mensal_mei_estimado: document.getElementById("conf-lucro-mei").value || "0",
-    socio_titular_outra_empresa: document.getElementById("conf-socio").checked,
-    possui_filial: document.getElementById("conf-filial").checked,
-    servidor_publico_federal: document.getElementById("conf-serv-federal").checked,
-    servidor_estadual_ou_municipal: document.getElementById("conf-serv-local").checked,
-    recebe_beneficio_inss_incapacidade_ou_bpc:
-      document.getElementById("conf-inss-incap").checked,
-    pensionista_ou_aposentado_idade: document.getElementById("conf-apos-pens").checked,
+    porte: document.getElementById("cred-porte").value,
+    faturamento_anual_declarado: document.getElementById("cred-faturamento").value || "80000",
+    valor_desejado: document.getElementById("cred-valor").value || "20000",
+    prazo_meses: Number(document.getElementById("cred-prazo").value || 36),
+    carencia_meses: Number(document.getElementById("cred-carencia").value || 3),
+    sistema: document.getElementById("cred-sistema").value,
+    lideranca_feminina_ou_selo_mulher: document.getElementById("cred-mulher").checked,
+    saldo_devedor_pronampe_ativo: document.getElementById("cred-saldo-pronampe").value || "0",
+    taxa_selic_anual_pct: selicCredRaw !== "" ? selicCredRaw : null,
+    taxa_mercado_mensal_pct: mercadoCredRaw !== "" ? mercadoCredRaw : null,
+    pedido_taxa_antecipada_intermediario: document.getElementById("cred-golpe").checked,
   };
 }
 
@@ -413,6 +433,18 @@ function applyToolState(toolId, refDate, formState) {
     setChk("conf-serv-local", formState.servidor_estadual_ou_municipal);
     setChk("conf-inss-incap", formState.recebe_beneficio_inss_incapacidade_ou_bpc);
     setChk("conf-apos-pens", formState.pensionista_ou_aposentado_idade);
+  } else if (toolId === "credito-mei") {
+    setVal("cred-porte", formState.porte);
+    setVal("cred-faturamento", formState.faturamento_anual_declarado);
+    setVal("cred-valor", formState.valor_desejado);
+    setVal("cred-prazo", formState.prazo_meses);
+    setVal("cred-carencia", formState.carencia_meses);
+    setVal("cred-sistema", formState.sistema);
+    setChk("cred-mulher", formState.lideranca_feminina_ou_selo_mulher);
+    setVal("cred-saldo-pronampe", formState.saldo_devedor_pronampe_ativo);
+    setVal("cred-selic", formState.taxa_selic_anual_pct ?? "");
+    setVal("cred-mercado", formState.taxa_mercado_mensal_pct ?? "");
+    setChk("cred-golpe", formState.pedido_taxa_antecipada_intermediario);
   }
   switchTool(toolId);
 }
@@ -1048,6 +1080,108 @@ function renderConflitosMeiResults(res) {
   `;
 }
 
+function renderCreditoOficialResults(res) {
+  const golpeBanner = res.alerta_golpe_taxa_antecipada
+    ? `<div class="alert-box red"><strong>GOLPE DE TAXA ANTECIPADA DETECTADO:</strong> Nenhuma linha oficial (ProCred 360 / Pronampe) nem banco público/privado autorizado cobra Pix, seguro fiança ou depósito prévio para liberar crédito!</div>`
+    : "";
+
+  const linhas = res.linhas ?? [];
+  const bestLine = linhas.find((l) => l.codigo === res.melhor_linha_codigo) || linhas[0];
+
+  const rowsHtml = linhas
+    .map((l) => {
+      const badge = l.elegivel
+        ? l.codigo === res.melhor_linha_codigo
+          ? '<span class="badge badge-green">Melhor opção</span>'
+          : '<span class="badge badge-blue">Elegível</span>'
+        : `<span class="badge badge-red">Inelegível</span>`;
+      const detalheSub = l.elegivel
+        ? `Teto: ${money(l.limite_maximo_linha)} | Simulado: ${money(l.valor_simulado_brl)} (${l.prazo_aplicado_meses}m + ${l.carencia_aplicada_meses}m car.)`
+        : esc(l.motivo_inelegibilidade || "Não enquadrado.");
+      return `
+        <tr>
+          <td><strong>${esc(l.nome)}</strong><br/>${badge}<div style="font-size:0.8rem;color:var(--ink-secondary);margin-top:0.2rem;">${detalheSub}</div></td>
+          <td class="mono">${esc(l.taxa_anual_nominal_pct)}% a.a.<br/><small>(${esc(l.taxa_mensal_equivalente_pct)}% a.m.)</small></td>
+          <td class="mono">${l.elegivel ? `${esc(l.cet_anual_aproximado_pct)}% a.a.` : "—"}</td>
+          <td class="mono">${l.elegivel ? money(l.juros_capitalizados_carencia) : "—"}</td>
+          <td class="mono">${l.elegivel ? `${money(l.primeira_parcela)} → ${money(l.ultima_parcela)}` : "—"}</td>
+          <td class="mono">${l.elegivel ? `${money(l.total_pago)}<br/><small>IOF ${money(l.total_iof_estimado)}</small>` : "—"}</td>
+          <td class="mono"><strong>${l.elegivel ? money(l.economia_vs_mercado_brl) : "—"}</strong></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const resumoHtml = (bestLine?.resumo_amortizacao ?? [])
+    .map(
+      (p) => `
+        <tr>
+          <td class="mono">${p.mes}</td>
+          <td class="mono">${money(p.saldo_inicial)}</td>
+          <td class="mono">${money(p.amortizacao)}</td>
+          <td class="mono">${money(p.juros)}</td>
+          <td class="mono"><strong>${money(p.valor_parcela)}</strong></td>
+          <td class="mono">${money(p.saldo_devedor_final)}</td>
+        </tr>
+      `,
+    )
+    .join("");
+
+  const ecacHtml = (res.checklist_ecac_compartilhamento ?? [])
+    .map((item) => `<li>${esc(item)}</li>`)
+    .join("");
+
+  return `
+    <h2 class="card-title">Crédito Oficial: ProCred 360 vs. Pronampe vs. Mercado</h2>
+    ${golpeBanner}
+    <div class="alert-box green">
+      <strong>Melhor linha elegível:</strong> ${esc(res.melhor_linha_nome)} (${esc(res.sistema.toUpperCase())}) — economia estimada de <strong>${money(res.economia_maxima_vs_mercado_brl)}</strong> em juros vs. capital de giro comum de mercado.
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Selic de referência</span><span class="metric-val">${esc(res.taxa_selic_utilizada_pct)}% a.a.</span></div>
+      <div class="metric-box"><span class="metric-label">Taxa mercado ref.</span><span class="metric-val">${esc(res.taxa_mercado_mensal_utilizada_pct)}% a.m.</span></div>
+      <div class="metric-box"><span class="metric-label">CET a.a. (melhor)</span><span class="metric-val">${esc(bestLine?.cet_anual_aproximado_pct ?? "0.00")}%</span></div>
+      <div class="metric-box"><span class="metric-label">1ª parcela (melhor)</span><span class="metric-val">${money(bestLine?.primeira_parcela ?? "0.00")}</span></div>
+      <div class="metric-box"><span class="metric-label">Juros carência</span><span class="metric-val">${money(bestLine?.juros_capitalizados_carencia ?? "0.00")}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia máxima</span><span class="metric-val">${money(res.economia_maxima_vs_mercado_brl)}</span></div>
+    </div>
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Comparativo Lado a Lado (Faturamento &amp; Custo Total)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Linha &amp; Limite</th>
+          <th>Taxa nominal</th>
+          <th>CET a.a.</th>
+          <th>Carência (juros)</th>
+          <th>1ª → Última parc.</th>
+          <th>Total pago + IOF</th>
+          <th>Economia vs. mercado</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <h3 style="margin:0.9rem 0 0.3rem;font-size:0.96rem;">Marcos de Amortização — ${esc(res.melhor_linha_nome)} (${esc(res.sistema.toUpperCase())})</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Mês</th>
+          <th>Saldo inicial</th>
+          <th>Amortização</th>
+          <th>Juros</th>
+          <th>Parcela</th>
+          <th>Saldo final</th>
+        </tr>
+      </thead>
+      <tbody>${resumoHtml}</tbody>
+    </table>
+    <div class="alert-box blue">
+      <strong>Checklist Seguro de Compartilhamento no Portal e-CAC:</strong>
+      <ul class="steps-list" style="margin-top:0.4rem;">${ecacHtml}</ul>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -1165,6 +1299,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "conflitos-mei") {
     LAST_RESULT = evaluateConflitosMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderConflitosMeiResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "credito-mei") {
+    LAST_RESULT = evaluateCreditoOficialMei(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderCreditoOficialResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -1315,6 +1452,11 @@ function wireEvents() {
       "conflitos-mei",
       "2027-01-15",
       { possui_emprego_clt: true, salario_bruto_clt_mensal: "7500", tipo_mei: "mei_geral", demitido_sem_justa_causa_ou_pedindo_seguro: true, mei_teve_faturamento_recente: false, recebe_bolsa_familia: false, pessoas_na_familia: 3, renda_familiar_outras_fontes_mensal: "0", lucro_mensal_mei_estimado: "0", socio_titular_outra_empresa: false, possui_filial: false, servidor_publico_federal: false, servidor_estadual_ou_municipal: false, recebe_beneficio_inss_incapacidade_ou_bpc: false, pensionista_ou_aposentado_idade: false },
+    ],
+    "credito-procred-mulher": [
+      "credito-mei",
+      "2027-01-15",
+      { porte: "mei", faturamento_anual_declarado: "80000", valor_desejado: "40000", prazo_meses: 36, carencia_meses: 3, sistema: "price", lideranca_feminina_ou_selo_mulher: true, saldo_devedor_pronampe_ativo: "0", taxa_selic_anual_pct: null, taxa_mercado_mensal_pct: null, pedido_taxa_antecipada_intermediario: false },
     ],
   };
 

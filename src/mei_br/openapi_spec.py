@@ -12,6 +12,8 @@ from mei_br.models import (
     ComprasPublicasResult,
     ConflitosMeiInput,
     ConflitosMeiResult,
+    CreditoOficialInput,
+    CreditoOficialResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
     ExportacaoServicosInput,
@@ -60,6 +62,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ExportacaoServicosResult,
         ConflitosMeiInput,
         ConflitosMeiResult,
+        CreditoOficialInput,
+        CreditoOficialResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -216,6 +220,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "ConflitosMeiResult",
                 )
             },
+            "/api/v1/credito-mei": {
+                "post": _post_op(
+                    "Comparar Crédito Oficial ProCred 360 vs. Pronampe vs. Capital de Giro",
+                    "CreditoOficialInput",
+                    "CreditoOficialResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -258,6 +269,9 @@ def render_docs_html(version: str) -> str:
       <li><code>POST /api/v1/exportacao-servicos</code> — Exportação de Serviços MEI/ME</li>
       <li>
         <code>POST /api/v1/conflitos-mei</code> — Conflitos CLT, Seguro &amp; Bolsa Família
+      </li>
+      <li>
+        <code>POST /api/v1/credito-mei</code> — Crédito Oficial (ProCred 360 vs. Pronampe)
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

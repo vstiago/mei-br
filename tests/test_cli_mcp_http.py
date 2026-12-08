@@ -38,6 +38,7 @@ def test_cli_commands_and_json_output() -> None:
         "reforma_tributaria_me",
         "exportacao_servicos",
         "conflitos_mei",
+        "credito_oficial",
     }
 
     for args in (
@@ -69,6 +70,19 @@ def test_cli_commands_and_json_output() -> None:
             "--salario-clt",
             "7500",
             "--seguro-desemprego",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "credito",
+            "--porte",
+            "mei",
+            "--faturamento",
+            "80000",
+            "--valor",
+            "20000",
+            "--lideranca-feminina",
             "--date",
             "2027-01-15",
             "--json",
@@ -180,6 +194,20 @@ def test_mcp_server_v2_tools_and_resources() -> None:
         )
         assert res8 is not None
 
+        res9 = await server.call_tool(
+            "simular_credito_oficial_mei",
+            {
+                "entrada": {
+                    "porte": "mei",
+                    "faturamento_anual_declarado": "80000.00",
+                    "valor_desejado": "20000.00",
+                    "lideranca_feminina_ou_selo_mulher": True,
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res9 is not None
+
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
         assert "110000.00" in text
@@ -204,6 +232,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/reforma-tributaria" in r_openapi.json()["paths"]
         assert "/api/v1/exportacao-servicos" in r_openapi.json()["paths"]
         assert "/api/v1/conflitos-mei" in r_openapi.json()["paths"]
+        assert "/api/v1/credito-mei" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -236,6 +265,14 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             (
                 "/api/v1/conflitos-mei",
                 {"possui_emprego_clt": True, "salario_bruto_clt_mensal": "7500.00"},
+            ),
+            (
+                "/api/v1/credito-mei",
+                {
+                    "porte": "mei",
+                    "faturamento_anual_declarado": "80000.00",
+                    "valor_desejado": "20000.00",
+                },
             ),
         ]
         for path, body in endpoints_and_payloads:

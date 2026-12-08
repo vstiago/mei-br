@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
+    run_credito_oficial_mei,
     run_desenquadramento_mei,
     run_exportacao_servicos,
     run_fator_r_me,
@@ -44,6 +45,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
+    CreditoOficialInput,
     DesenquadramentoInput,
     ExportacaoServicosInput,
     FatorRInput,
@@ -280,6 +282,7 @@ def create_http_app(
                     "reforma_tributaria": "/api/v1/reforma-tributaria",
                     "exportacao_servicos": "/api/v1/exportacao-servicos",
                     "conflitos_mei": "/api/v1/conflitos-mei",
+                    "credito_mei": "/api/v1/credito-mei",
                 },
             }
         )
@@ -347,6 +350,11 @@ def create_http_app(
         Route(
             "/api/v1/conflitos-mei",
             endpoint=_make_tool_endpoint(ConflitosMeiInput, run_conflitos_mei),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/credito-mei",
+            endpoint=_make_tool_endpoint(CreditoOficialInput, run_credito_oficial_mei),
             methods=["POST"],
         ),
     ]
