@@ -818,6 +818,15 @@ def test_pncp_radar_assets_and_sw_rules() -> None:
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     for dom_id in ("pncp-radar-panel", "pncp-uf", "pncp-results-list", "pncp-rss-link"):
         assert f'id="{dom_id}"' in index_html, f"Missing #{dom_id} in web/index.html"
+    assert "btn-secondary" not in index_html
+
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    for token in (
+        'input[type="search"]',
+        "grid-template-columns: minmax(0, 1fr);",
+        "min-width: 0;",
+    ):
+        assert token in styles_css, f"Missing '{token}' in web/styles.css"
 
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
     assert '"./pncp-radar.js"' in sw_js

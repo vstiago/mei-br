@@ -193,6 +193,8 @@ a {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .control-group label {
@@ -203,7 +205,8 @@ a {
 
 select,
 input[type="text"],
-input[type="number"] {
+input[type="number"],
+input[type="search"] {
   font-family: var(--font-sans);
   font-size: 0.92rem;
   padding: 0.48rem 0.65rem;
@@ -212,6 +215,8 @@ input[type="number"] {
   background: var(--bg-surface);
   color: var(--ink-primary);
   min-height: 38px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 input:focus,
@@ -339,7 +344,7 @@ button:focus-visible {
 
 @media (max-width: 860px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -349,6 +354,8 @@ button:focus-visible {
   border-radius: var(--radius-lg);
   padding: 1.15rem 1.2rem;
   box-shadow: var(--shadow-sheet);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .card-title {
@@ -363,8 +370,13 @@ button:focus-visible {
   color: var(--ink-secondary);
 }
 
+.tool-form {
+  min-width: 0;
+}
+
 .form-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -372,6 +384,17 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
+}
+
+.field select,
+.field input[type="text"],
+.field input[type="number"],
+.field input[type="search"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .field label {
@@ -1184,6 +1207,8 @@ button:focus-visible {
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
   padding: 0.75rem 0.9rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pncp-radar-summary {
@@ -1197,6 +1222,15 @@ button:focus-visible {
   font-size: 0.9rem;
   color: var(--ink-primary);
   list-style: none;
+}
+
+.pncp-radar-summary > span:first-child::before {
+  content: "▸ ";
+  color: var(--civic-blue);
+}
+
+.pncp-radar[open] > .pncp-radar-summary > span:first-child::before {
+  content: "▾ ";
 }
 
 .pncp-radar-summary::-webkit-details-marker {
@@ -1222,8 +1256,8 @@ button:focus-visible {
 
 .pncp-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
 }
 
 .pncp-status-row {
@@ -1266,6 +1300,7 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 .pncp-list {
@@ -1275,6 +1310,7 @@ button:focus-visible {
   margin-top: 0.75rem;
   max-height: 520px;
   overflow-y: auto;
+  padding-right: 0.2rem;
 }
 
 .pncp-card {
@@ -1285,6 +1321,7 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .pncp-card-head {
@@ -1326,6 +1363,7 @@ button:focus-visible {
 .pncp-card-meta {
   font-size: 0.76rem;
   color: var(--ink-secondary);
+  overflow-wrap: anywhere;
 }
 
 .pncp-card-obj {
@@ -1333,6 +1371,7 @@ button:focus-visible {
   font-size: 0.82rem;
   color: var(--ink-primary);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .pncp-card-actions {
