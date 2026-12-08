@@ -374,3 +374,255 @@ export function populatePrintDossier({
     footerEl.replaceChildren(...nodes);
   }
 }
+
+function fmtBrl(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return String(val ?? "");
+  return num.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function detectMeiProtocolChannel(toolId, result = null) {
+  switch (toolId) {
+    case "desenquadramento":
+      return {
+        destino: "Escritório de Contabilidade / Contador(a) Responsável",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Escritório Contábil — [NOME DO ESCRITÓRIO]",
+        assuntoPadrao: "Análise de Teto MEI, Regra dos 80% de Compras e Planejamento de Migração MEI -> ME",
+        referenciaLegal: "LC nº 123/2006 art. 18-A; Res. CGSN nº 140/2018 art. 105; Res. CGSN nº 198/2026 art. 144-G",
+        pedidoObjetivo:
+          "Solicito conferência dos totais acumulados, apuração de eventual DAS do excesso no PGDAS-D/DASN-SIMEI, " +
+          "avaliação do momento exato de comunicação de desenquadramento no SIMEI e abertura de escrituração contábil/PGDAS-D como Microempresa (ME).",
+      };
+    case "perdao":
+      return {
+        destino: "Receita Federal (PGMEI) / Procuradoria-Geral da Fazenda Nacional (PGFN Regularize)",
+        destinatarioPlaceholder: "À Receita Federal do Brasil / PGFN (Protocolo Digital e-CAC / Regularize)",
+        assuntoPadrao: "Regularização para Perdão de Dívidas MEI (LC nº 238/2026 art. 5º e Portaria RFB/PGFN nº 740/2026)",
+        referenciaLegal: "LC nº 238/2026 art. 5º; Portaria Conjunta RFB/PGFN nº 740/2026",
+        pedidoObjetivo:
+          "Requeiro verificação de competências marcadas com 'Apurado = Não' no PGMEI, regularização de DASN-SIMEI pendentes, " +
+          "separação dos débitos não remitidos de ICMS/ISS e confirmação do enquadramento nas condições da remissão/manutenção das 6 guias de 2027 em dia.",
+      };
+    case "irpf-mei":
+      return {
+        destino: "Escritório de Contabilidade / Contador(a) Responsável",
+        destinatarioPlaceholder: "Ao(À) Contador(a) — Estudo de Escrituração Contábil MEI × IRPF",
+        assuntoPadrao: "Apuração de Lucro Isento vs. Tributável no IRPF e Viabilidade de Escrituração Formal (LC 123 art. 14)",
+        referenciaLegal: "Lei nº 9.249/1995 art. 15; LC nº 123/2006 art. 14; Lei nº 15.270/2025; IN RFB nº 2.312/2026",
+        pedidoObjetivo:
+          "Solicito validação do balanço/livro-diário com escrituração contábil regular (art. 14 § 2º LC 123) para isentar " +
+          "a integralidade do lucro contábil efetivo no CPF, considerando os limites da DIRPF e o redutor da Lei nº 15.270/2025.",
+      };
+    case "fator-r":
+      return {
+        destino: "Escritório de Contabilidade / Departamento Pessoal",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Folha — Planejamento Fator R >= 28%",
+        assuntoPadrao: "Otimização de Pró-Labore e Enquadramento no Anexo III via Fator R (Simples Nacional ME)",
+        referenciaLegal: "LC nº 123/2006 art. 18 § 5º-J e § 24; Lei nº 15.270/2025; Portaria MPS/MF nº 13/2026",
+        pedidoObjetivo:
+          "Solicito parametrização da folha e do pró-labore mensal no valor ótimo indicado para manter FS12 / RBT12 >= 28% " +
+          "no Anexo III do PGDAS-D, observando teto do INSS e redutor mensal de IRRF da Lei nº 15.270/2025.",
+      };
+    case "previdencia-mei":
+      return {
+        destino: "INSS — Portal Meu INSS / Central 135",
+        destinatarioPlaceholder: "Ao Instituto Nacional do Seguro Social (INSS — Atendimento / Protocolo Meu INSS)",
+        assuntoPadrao: "Conferência de CNIS, Qualidade de Segurado, Carência ou Complementação GPS Código 1910",
+        referenciaLegal: "Lei nº 8.212/1991 art. 21; Lei nº 8.213/1991 art. 25; EC nº 103/2019; IN PRES/INSS nº 188/2025",
+        pedidoObjetivo:
+          "Solicito conferência e acerto de vínculos/contribuições no CNIS, cômputo de carência de benefícios (inclusive regra de " +
+          "1 contribuição para Salário-Maternidade conforme STF ADIs 2.110/2.111 e IN 188/2025) ou validação de guias GPS código 1910.",
+      };
+    case "reforma-tributaria":
+      return {
+        destino: "Escritório de Contabilidade / Consultoria Tributária ME",
+        destinatarioPlaceholder: "Ao(À) Contador(a) — Estratégia Reforma Tributária IBS/CBS (Simples Nacional)",
+        referenciaLegal: "LC nº 214/2025; EC nº 132/2023; Resolução CGSN nº 190/2026 art. 40-D",
+        assuntoPadrao: "Estudo Comparativo Simples Unificado (DAS) vs. Regime Híbrido (IBS/CBS por Fora)",
+        pedidoObjetivo:
+          "Solicito análise de competitividade B2B, conferência de créditos de insumos/ERP e controle das janelas semestrais de opção " +
+          "(março e setembro) conforme Res. CGSN nº 190/2026 e sublimite de R$ 3,6 milhões.",
+      };
+    case "exportacao-servicos":
+      return {
+        destino: "Escritório de Contabilidade / Consultoria Cambial ME",
+        destinatarioPlaceholder: "Ao(À) Contador(a) — Segregação PGDAS-D de Exportação de Serviços",
+        assuntoPadrao: "Segregação de Receita de Exportação de Serviços (ISS/PIS/COFINS/IBS/CBS Zero) & IOF 0%",
+        referenciaLegal: "LC nº 116/2003 art. 2º; LC nº 123/2006 art. 18 § 14; LC nº 214/2025 art. 79; Decreto nº 6.306/2007 art. 15-B I",
+        pedidoObjetivo:
+          "Solicito segregação correta dos valores recebidos do exterior em PGDAS-D (sem ISS, PIS/COFINS nem IBS/CBS quando resultado " +
+          "verificado no exterior), revisão do contrato/invoice internacional e conferência do limite adicional de R$ 4,8 milhões.",
+      };
+    case "conflitos-mei":
+      return {
+        destino: "MTE (Recurso Seguro-Desemprego) / CRAS (CadÚnico) / Meu INSS",
+        destinatarioPlaceholder: "Ao Órgão Competente — [MTE / CRAS CADASTRO ÚNICO / MEU INSS]",
+        assuntoPadrao: "Recurso Administrativo de Seguro-Desemprego / Análise de Renda CadÚnico / Soma Teto INSS CLT+MEI",
+        referenciaLegal: "Lei nº 7.998/1990 art. 3º; Resolução CODEFAT; Lei nº 14.601/2023; LC nº 123/2006 art. 18-A",
+        pedidoObjetivo:
+          "Caso haja bloqueio de Seguro-Desemprego por CNPJ MEI sem faturamento nem retirada de renda, requeiro revisão administrativa " +
+          "no prazo de 120 dias com juntada das últimas DASN-SIMEI zeradas, extratos bancários PJ e Relatórios Mensais (Anexo X).",
+      };
+    case "credito-mei":
+      return {
+        destino: "Banco / Cooperativa Habilitada (Programa Acredita / Pronampe) + Portal e-CAC",
+        destinatarioPlaceholder: "À Instituição Financeira Habilitada — [NOME DO BANCO / COOPERATIVA]",
+        assuntoPadrao: "Solicitação de Proposta ProCred 360 / Pronampe com Autorização e-CAC e Comparativo de CET",
+        referenciaLegal: "Lei nº 14.995/2024 (ProCred 360 / FGO); Lei nº 13.999/2020 (Pronampe); Decreto nº 6.306/2007 (IOF)",
+        pedidoObjetivo:
+          "Informo compartilhamento de faturamento autorizado via Portal e-CAC oficial e solicito simulação formal por escrito contendo " +
+          "taxa nominal, carência, sistema Price/SAC, IOF e Custo Efetivo Total (CET) sem contratação acessória vinculada.",
+      };
+    case "livro-caixa":
+      return {
+        destino: "Escritório de Contabilidade / Conciliação Anual DASN-SIMEI & IRPF",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Arquivo Próprio — [ANO-CALENDÁRIO]",
+        assuntoPadrao: "Encaminhamento de Livro-Caixa / Relatório Mensal (Anexo X Res. CGSN 140) e Espelho DASN-SIMEI",
+        referenciaLegal: "Resolução CGSN nº 140/2018 art. 105 III e art. 106 (Anexo X)",
+        pedidoObjetivo:
+          "Encaminho apuração consolidada dos 12 meses (receitas Com/Sem NF, compras de mercadorias e despesas comprovadas) para " +
+          "conferência da regra dos 80%, transmissão da DASN-SIMEI até 31/05 e separação de lucros no IRPF.",
+      };
+    case "guia-mei":
+      return {
+        destino: "Portal do Empreendedor (.gov.br) / Redesim / Atendimento Sebrae",
+        destinatarioPlaceholder: "Ao Atendimento Oficial (.gov.br / Sebrae / Prefeitura)",
+        assuntoPadrao: "Dossiê de Operação Cadastral Gratuita MEI (.gov.br) e Guarda Documental Quinquenal",
+        referenciaLegal: "LC nº 123/2006 art. 4º §§ 3º e 3º-A; Res. CGSN nº 140/2018 art. 109; CTN arts. 173-174",
+        pedidoObjetivo:
+          "Solicito confirmação cadastral oficial no fluxo gratuito .gov.br indicado (sem intermediação paga de terceiros) e conferência " +
+          "da entrega eventual de DASN-SIMEI Especial de Extinção ou atualização de inscrição municipal/estadual.",
+      };
+    default:
+      return {
+        destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
+        destinatarioPlaceholder: "Ao(À) Contador(a) ou Órgão Oficial — [IDENTIFICAÇÃO DO DESTINATÁRIO]",
+        assuntoPadrao: "Briefing Técnico Zero-PII de Regularidade e Planejamento MEI/ME",
+        referenciaLegal: "LC nº 123/2006; LC nº 238/2026; Resoluções CGSN nº 140/2018, 195/2026, 196/2026 e 198/2026",
+        pedidoObjetivo:
+          "Solicito análise documental e confirmação das obrigações tributárias, cadastrais e fiscais nos portais oficiais aplicáveis.",
+      };
+  }
+}
+
+function extractProtocolHighlights(toolId, res) {
+  if (!res || typeof res !== "object") return [];
+  const rows = [];
+  if (toolId === "desenquadramento") {
+    rows.push(`Status do teto: ${res.status} (${res.percentual_limite_atingido}% do teto de ${fmtBrl(res.limite_proporcional_ano)})`);
+    rows.push(`DAS do excesso estimado: ${fmtBrl(res.das_excesso_estimado)} | Trava 80% violada: ${res.trava_80_compras_violada ? "Sim" : "Não"}`);
+    if (res.comparativo_mei_vs_me) {
+      rows.push(
+        `Lucro líquido anual estimado: MEI ${fmtBrl(res.comparativo_mei_vs_me.lucro_liquido_estimado_mei)} × ME ${fmtBrl(res.comparativo_mei_vs_me.lucro_liquido_estimado_me)}`,
+      );
+    }
+  } else if (toolId === "perdao") {
+    rows.push(`Modalidade LC 238: ${res.modalidade_remissao} | Elegível: ${res.elegivel_remissao_federal ? "Sim" : "Não"}`);
+    rows.push(`Valor federal elegível ao perdão: ${fmtBrl(res.valor_estimado_perdoado)} | ICMS/ISS não remitido: ${fmtBrl(res.valor_icms_iss_nao_remitido)}`);
+  } else if (toolId === "funcionario") {
+    rows.push(`Custo real mensal (${res.quantidade_empregados} empr.): ${fmtBrl(res.custo_real_mensal_total)} (excede limite: ${res.excede_limite_empregados ? "Sim" : "Não"})`);
+  } else if (toolId === "preco-nfse") {
+    rows.push(`Preço sugerido: ${fmtBrl(res.preco_venda_sugerido)} | Modalidade NF: ${res.modalidade_nf}`);
+  } else if (toolId === "compras-publicas") {
+    rows.push(`Rota: ${res.rota_recomendada} | Impacto no teto: ${res.impacto_teto_mei}`);
+  } else if (toolId === "irpf-mei") {
+    rows.push(`Lucro líquido MEI: ${fmtBrl(res.lucro_liquido_mei)} (Isento: ${fmtBrl(res.parcela_isenta_mei)} | Tributável: ${fmtBrl(res.parcela_tributavel_mei)})`);
+    rows.push(`IRPF anual estimado: ${fmtBrl(res.irpf_anual_devido)} | Economia c/ contabilidade: ${fmtBrl(res.economia_escrituracao_contabil)}`);
+  } else if (toolId === "fator-r") {
+    rows.push(`Recomendado: ${res.anexo_recomendado} | Pró-labore ótimo: ${fmtBrl(res.pro_labore_otimo_mensal)}/mês | Economia anual: ${fmtBrl(res.economia_anual_fator_r)}`);
+  } else if (toolId === "previdencia-mei") {
+    rows.push(`Qualidade de segurado: ${res.status_qualidade_segurado} | INSS DAS: ${fmtBrl(res.inss_das_mensal)} | GPS ${res.codigo_gps_complementacao}: ${fmtBrl(res.gps_1910_mensal)}/mês`);
+  } else if (toolId === "reforma-tributaria") {
+    rows.push(`Recomendação: ${res.regime_recomendado} | Saldo competitivo B2B anual: ${fmtBrl(res.saldo_competitivo_b2b_anual)}`);
+  } else if (toolId === "exportacao-servicos") {
+    rows.push(`Liquidez mensal BRL: ${fmtBrl(res.valor_liquido_mensal_brl)} | Economia tributária: ${fmtBrl(res.economia_tributaria_mensal)}/mês`);
+  } else if (toolId === "conflitos-mei") {
+    rows.push(`Status geral: ${res.status_geral} | Excede teto INSS: ${res.excede_teto_inss ? "Sim" : "Não"} | Seguro-Desemprego: ${res.seguro_desemprego_status}`);
+  } else if (toolId === "credito-mei") {
+    rows.push(`Melhor linha: ${res.melhor_linha_nome} (${res.sistema?.toUpperCase()}) | Economia máx. vs. mercado: ${fmtBrl(res.economia_maxima_vs_mercado_brl)}`);
+  } else if (toolId === "livro-caixa") {
+    rows.push(`Receita Bruta Anual (${res.ano}): ${fmtBrl(res.receita_bruta_total_anual)} (${res.percentual_teto_atingido_pct}% do teto)`);
+    rows.push(`Espelho DASN-SIMEI -> Comércio/Indústria: ${fmtBrl(res.dasn_comercio_industria_transporte)} | Serviços: ${fmtBrl(res.dasn_servicos_geral)}`);
+    rows.push(`Compras: ${fmtBrl(res.compras_mercadorias_total)} | Despesas: ${fmtBrl(res.despesas_comprovadas_total)} | Lucro líquido: ${fmtBrl(res.lucro_liquido_anual)}`);
+  } else if (toolId === "guia-mei") {
+    rows.push(`Operação: ${res.titulo_fluxo} | Taxa oficial no portal .gov.br: ${fmtBrl(res.custo_oficial_portal_brl)} | Alerta golpe ativo: ${res.alerta_golpe_ativo ? "SIM" : "Não"}`);
+  }
+  return rows;
+}
+
+export function buildProtocolText({
+  toolId = "cnae",
+  toolTitle = "",
+  refDateLabel = "",
+  versionLabel = "",
+  paramsSummary = [],
+  result = null,
+}) {
+  const channel = detectMeiProtocolChannel(toolId, result);
+  const lines = [
+    `MINUTA DE BRIEFING CONTÁBIL / PROTOCOLO OFICIAL (ZERO-PII) — ${channel.destino}`,
+    `Destinatário: ${channel.destinatarioPlaceholder}`,
+    `Assunto: ${channel.assuntoPadrao}`,
+    `Módulo utilizado: ${cleanText(toolTitle) || toolId}`,
+    `Titular: [NOME DO TITULAR] | CNPJ: [CNPJ DO MEI] | CPF: [CPF DO TITULAR] | Ref.: [DATA / PROTOCOLO]`,
+    "IMPORTANTE: Preencha [NOME DO TITULAR], [CNPJ DO MEI] e [CPF DO TITULAR] APENAS após copiar este texto e fora desta aplicação.",
+    "",
+    "1. PARÂMETROS DA SIMULAÇÃO:",
+  ];
+
+  if (versionLabel) lines.push(`- Tabela normativa: ${cleanText(versionLabel)}`);
+  if (refDateLabel) lines.push(`- Data de vigência selecionada: ${cleanText(refDateLabel)}`);
+  const safeParams = Array.isArray(paramsSummary) ? paramsSummary.slice(0, 16) : [];
+  if (safeParams.length > 0) {
+    for (const item of safeParams) {
+      if (item?.label && item?.value !== undefined) {
+        lines.push(`- ${cleanText(item.label)}: ${cleanText(item.value)}`);
+      }
+    }
+  } else {
+    lines.push("- Parâmetros padrão carregados para a competência selecionada.");
+  }
+
+  lines.push("");
+  lines.push("2. SÍNTESE TÉCNICA E ALERTAS APURADOS:");
+  const highlights = extractProtocolHighlights(toolId, result);
+  for (const h of highlights) {
+    lines.push(`- ${cleanText(h)}`);
+  }
+  for (const alertMsg of (result?.alertas ?? []).slice(0, 5)) {
+    lines.push(`- Alerta: ${cleanText(alertMsg)}`);
+  }
+  if (highlights.length === 0 && !(result?.alertas?.length > 0)) {
+    lines.push("- Resultado informativo gerado offline sem alertas críticos adicionais.");
+  }
+
+  lines.push("");
+  lines.push("3. BASE LEGAL E CANAIS OFICIAIS:");
+  lines.push(`- Referência normativa sintética: ${channel.referenciaLegal}`);
+  const legalList = Array.isArray(result?.fundamento_legal) ? result.fundamento_legal : [];
+  for (const cit of legalList.slice(0, 4)) {
+    lines.push(`- ${cleanText(cit.norma)} (${cleanText(cit.dispositivo)})${cit.url_oficial ? ` — ${cit.url_oficial}` : ""}`);
+  }
+  const stepList = Array.isArray(result?.passos_praticos) ? result.passos_praticos : [];
+  for (const st of stepList.slice(0, 3)) {
+    if (st?.url_oficial) {
+      lines.push(`- Canal oficial (${cleanText(st.canal)}): ${st.url_oficial}`);
+    }
+  }
+
+  lines.push("");
+  lines.push("4. ENCAMINHAMENTO / PEDIDO OBJETIVO:");
+  lines.push(channel.pedidoObjetivo);
+  lines.push("");
+  lines.push(
+    "AVISO: Texto gerado localmente pelo mei-br sem coleta de dados pessoais (Zero-PII). Confira os documentos originais antes de protocolar ou enviar.",
+  );
+
+  return lines.join("\n");
+}
+

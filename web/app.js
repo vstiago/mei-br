@@ -34,6 +34,7 @@ import {
 import {
   buildAnnualMeiIcs,
   buildPerdao2027Ics,
+  buildProtocolText,
   collectPanelParameters,
   populatePrintDossier,
   renderShareQrInto,
@@ -141,6 +142,8 @@ function switchTool(toolId) {
     panel.hidden = !selected;
   }
   document.getElementById("share-panel").hidden = true;
+  const protoPanel = document.getElementById("protocol-panel");
+  if (protoPanel) protoPanel.hidden = true;
   runActiveTool();
 }
 
@@ -1526,6 +1529,29 @@ function refreshOpenSharePanel() {
   }
 }
 
+function refreshOpenProtocolPanel() {
+  const protocolPanel = document.getElementById("protocol-panel");
+  const textarea = document.getElementById("protocol-draft-text");
+  if (!protocolPanel || protocolPanel.hidden || !textarea) return;
+
+  const refSelect = document.getElementById("ref-date-select");
+  const selectedOpt = refSelect?.selectedOptions?.[0];
+  const refDateLabel = selectedOpt ? selectedOpt.textContent.trim() : getRefDate();
+  const versionBadge =
+    document.getElementById("active-version-badge")?.textContent?.trim() || "";
+  const activePanel = document.getElementById(`form-panel-${ACTIVE_TOOL}`);
+  const paramsSummary = collectPanelParameters(activePanel);
+
+  textarea.value = buildProtocolText({
+    toolId: ACTIVE_TOOL,
+    toolTitle: TOOL_TITLES[ACTIVE_TOOL] || "Simulação MEI / ME",
+    refDateLabel,
+    versionLabel: versionBadge,
+    paramsSummary,
+    result: LAST_RESULT,
+  });
+}
+
 function runActiveTool() {
   if (!PARAMS_PAYLOAD || !ANEXO_CATALOG) return;
   const refDate = getRefDate();
@@ -1648,6 +1674,7 @@ function runActiveTool() {
 
   refreshPrintDossier();
   refreshOpenSharePanel();
+  refreshOpenProtocolPanel();
 }
 
 function wireEvents() {
@@ -1699,6 +1726,35 @@ function wireEvents() {
         btnCopySummary.textContent = "Copiar Resumo";
       }, 2200);
     }
+  });
+
+  const btnProtocol = document.getElementById("btn-protocol-text");
+  const protocolPanel = document.getElementById("protocol-panel");
+  const btnCopyProtocol = document.getElementById("btn-copy-protocol");
+  const btnCloseProtocol = document.getElementById("btn-close-protocol");
+
+  btnProtocol?.addEventListener("click", () => {
+    if (!protocolPanel) return;
+    const willOpen = protocolPanel.hidden;
+    protocolPanel.hidden = !willOpen;
+    if (willOpen) {
+      refreshOpenProtocolPanel();
+      protocolPanel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }
+  });
+
+  btnCopyProtocol?.addEventListener("click", async () => {
+    const val = document.getElementById("protocol-draft-text")?.value || "";
+    if (!val || !navigator.clipboard?.writeText) return;
+    await navigator.clipboard.writeText(val).catch(() => {});
+    btnCopyProtocol.textContent = "Texto copiado ✓";
+    setTimeout(() => {
+      btnCopyProtocol.textContent = "Copiar texto";
+    }, 2200);
+  });
+
+  btnCloseProtocol?.addEventListener("click", () => {
+    if (protocolPanel) protocolPanel.hidden = true;
   });
 
   const btnShare = document.getElementById("btn-share-link");

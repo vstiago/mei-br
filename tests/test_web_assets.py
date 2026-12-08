@@ -356,3 +356,140 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_protocol_text_generator_zero_pii_in_node() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  evaluateConflitosMei,
+  evaluateCreditoOficialMei,
+  evaluateDesenquadramentoMei,
+  evaluateFatorRMe,
+  evaluateGuiaOperacaoMei,
+  evaluateIrpfMei,
+  evaluatePerdaoDividasMei,
+  evaluatePrevidenciaMei,
+} from "./engine.js";
+import { computeLivroCaixaSummary, createExampleLivroCaixaState } from "./livro-caixa.js";
+import { buildProtocolText, detectMeiProtocolChannel } from "./report-tools.js";
+import { containsPiiInInput } from "./share-state.js";
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
+const scenarios = [
+  {
+    toolId: "desenquadramento",
+    res: evaluateDesenquadramentoMei(
+      { faturamento_acumulado_ano: "90000" },
+      paramsPayload,
+      "2026-10-25",
+    ),
+    mustContain: ["Escritório de Contabilidade", "DAS do excesso"],
+  },
+  {
+    toolId: "perdao",
+    res: evaluatePerdaoDividasMei(
+      { valor_divida_inss_ate_corte: "3800", possui_meses_nao_apurados_pgmei: true },
+      paramsPayload,
+      "2026-10-25",
+    ),
+    mustContain: ["PGFN Regularize", "LC nº 238/2026"],
+  },
+  {
+    toolId: "irpf-mei",
+    res: evaluateIrpfMei(
+      { receita_bruta_anual: "80000", despesas_comprovadas_anuais: "10000" },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Escritório de Contabilidade", "Lei nº 15.270/2025"],
+  },
+  {
+    toolId: "fator-r",
+    res: evaluateFatorRMe({ faturamento_mensal: "15000" }, paramsPayload, "2027-01-15"),
+    mustContain: ["Fator R", "Anexo III"],
+  },
+  {
+    toolId: "previdencia-mei",
+    res: evaluatePrevidenciaMei(
+      { tipo_mei: "mei_geral", contribuicoes_em_dia_total: 12 },
+      paramsPayload,
+      "2026-10-25",
+    ),
+    mustContain: ["Meu INSS", "GPS"],
+  },
+  {
+    toolId: "conflitos-mei",
+    res: evaluateConflitosMei(
+      {
+        possui_emprego_clt: true,
+        salario_bruto_clt_mensal: "7500",
+        demitido_sem_justa_causa_ou_pedindo_seguro: true,
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Seguro-Desemprego", "120 dias"],
+  },
+  {
+    toolId: "credito-mei",
+    res: evaluateCreditoOficialMei(
+      { porte: "mei", faturamento_anual_declarado: "80000", valor_desejado: "20000" },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["ProCred 360", "CET"],
+  },
+  {
+    toolId: "livro-caixa",
+    res: computeLivroCaixaSummary(
+      createExampleLivroCaixaState(2027, "misto"),
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["DASN-SIMEI", "Anexo X"],
+  },
+  {
+    toolId: "guia-mei",
+    res: evaluateGuiaOperacaoMei(
+      { operacao: "baixar_mei", possui_dividas_das: true },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: [".gov.br", "R$ 0,00"],
+  },
+];
+
+for (const item of scenarios) {
+  const ch = detectMeiProtocolChannel(item.toolId, item.res);
+  assert.ok(ch.destino.length > 0);
+  const txt = buildProtocolText({
+    toolId: item.toolId,
+    toolTitle: item.toolId,
+    refDateLabel: "2027-01-15",
+    versionLabel: "Tabela 2027-01 [Provisório]",
+    paramsSummary: [{ label: "Exemplo", value: "Teste" }],
+    result: item.res,
+  });
+  assert.ok(txt.includes("[NOME DO TITULAR]"), `Missing nome placeholder for ${item.toolId}`);
+  assert.ok(txt.includes("[CNPJ DO MEI]"), `Missing CNPJ placeholder for ${item.toolId}`);
+  const piiReason = containsPiiInInput(txt);
+  assert.equal(piiReason, null, `Unexpected PII in ${item.toolId}: ${piiReason}`);
+  for (const token of item.mustContain) {
+    assert.ok(txt.includes(token), `Missing token '${token}' in ${item.toolId}`);
+  }
+}
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
