@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import email.utils
 import json
 import math
@@ -250,7 +251,8 @@ def fetch_pncp_page(
     modality_code: int,
     page: int,
     page_size: int = 50,
-    timeout: float = 20.0,
+    timeout: float = 40.0,
+    max_attempts: int = 2,
 ) -> dict[str, Any]:
     """Busca uma página de contratações com propostas abertas na API REST pública do PNCP."""
     params = urllib.parse.urlencode(
@@ -268,8 +270,9 @@ def fetch_pncp_page(
         method="GET",
     )
 
+    attempts = max(1, max_attempts)
     last_exc: Exception | None = None
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 status = getattr(resp, "status", 200)
@@ -286,21 +289,23 @@ def fetch_pncp_page(
             last_exc = exc
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
             last_exc = exc
-        if attempt < 2:
-            time.sleep(1.5 if attempt == 0 else 3.5)
+        if attempt + 1 < attempts:
+            time.sleep(1.5)
 
-    raise RuntimeError(f"Falha ao consultar PNCP após 3 tentativas: {last_exc}")
+    raise RuntimeError(f"Falha ao consultar PNCP após {attempts} tentativas: {last_exc}")
 
 
 def fetch_open_notices(
     *,
     now_utc: datetime | None = None,
-    days_ahead: int = 30,
+    days_ahead: int = 15,
     max_pages_per_modality: int = 35,
-    budget_seconds: float = 110.0,
+    budget_seconds: float = 150.0,
     max_value_brl: float = DEFAULT_MAX_VALUE_BRL,
     max_per_uf: int = 250,
     max_total: int = 3500,
+    max_workers: int = 3,
+    request_timeout: float = 40.0,
     inter_page_sleep: float = 0.25,
     page_fetcher: Any = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], bool]:
@@ -322,63 +327,128 @@ def fetch_open_notices(
     any_page_ok = False
     total_kept = 0
 
-    for mod_code in MODALITIES:
-        if total_kept >= max_total or (time.monotonic() - start) >= budget_seconds:
-            break
-        for page in range(1, max_pages_per_modality + 1):
-            if total_kept >= max_total or (time.monotonic() - start) >= budget_seconds:
-                break
-            try:
-                payload = fetcher(
-                    data_final_yyyymmdd=data_final_str,
-                    modality_code=mod_code,
-                    page=page,
-                )
-            except NonRetryablePncpError as exc:
-                print(f"[pncp] Erro de parâmetro na modalidade {mod_code}: {exc}", file=sys.stderr)
-                break
-            except Exception as exc:
-                print(
-                    f"[pncp] Erro transitório mod={mod_code} p={page}: {exc}",
-                    file=sys.stderr,
-                )
+    wave_cap = max(1, max_workers)
+    next_page: dict[int, int] = {m: 1 for m in MODALITIES}
+    max_page: dict[int, int] = {m: max_pages_per_modality for m in MODALITIES}
+    done: dict[int, bool] = {m: False for m in MODALITIES}
+    consec_err: dict[int, int] = {m: 0 for m in MODALITIES}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=wave_cap) as executor:
+        while (
+            total_kept < max_total
+            and (time.monotonic() - start) < budget_seconds
+            and not all(done.values())
+        ):
+            wave: list[tuple[int, int]] = []
+            for mod_code, quota in ((8, 2), (6, 1)):
+                taken = 0
+                while (
+                    len(wave) < wave_cap
+                    and taken < quota
+                    and not done[mod_code]
+                    and next_page[mod_code] <= max_page[mod_code]
+                ):
+                    wave.append((mod_code, next_page[mod_code]))
+                    next_page[mod_code] += 1
+                    taken += 1
+
+            while len(wave) < wave_cap:
+                added_any = False
+                for mod_code in MODALITIES:
+                    if (
+                        len(wave) < wave_cap
+                        and not done[mod_code]
+                        and next_page[mod_code] <= max_page[mod_code]
+                    ):
+                        wave.append((mod_code, next_page[mod_code]))
+                        next_page[mod_code] += 1
+                        added_any = True
+                if not added_any:
+                    break
+
+            if not wave:
                 break
 
-            any_page_ok = True
-            items = payload.get("data")
-            if not isinstance(items, list) or not items:
-                break
-
-            for raw_item in items:
-                if not isinstance(raw_item, dict):
-                    continue
-                normalized = classify_notice(
-                    raw_item,
-                    now_ref,
-                    max_value_brl=max_value_brl,
-                    contratamais_cap=contratamais_cap,
-                    excl_mei_cap=excl_mei_cap,
-                    excl_me_cap=excl_me_cap,
-                    fallback_mod_code=mod_code,
+            futures: list[tuple[int, int, concurrent.futures.Future[dict[str, Any]]]] = [
+                (
+                    mod_code,
+                    page,
+                    executor.submit(
+                        fetcher,
+                        data_final_yyyymmdd=data_final_str,
+                        modality_code=mod_code,
+                        page=page,
+                        timeout=request_timeout,
+                    ),
                 )
-                if normalized is None:
-                    continue
-                nid = str(normalized["id"])
-                if nid in seen_ids:
-                    continue
-                seen_ids.add(nid)
-                uf_bucket = by_uf.setdefault(str(normalized["uf"]), [])
-                uf_bucket.append(normalized)
-                total_kept += 1
+                for mod_code, page in wave
+            ]
 
-            remaining_raw = payload.get("paginasRestantes")
-            try:
-                remaining = int(str(remaining_raw)) if remaining_raw is not None else 0
-            except ValueError:
-                remaining = 0
-            if remaining <= 0 or bool(payload.get("empty")):
-                break
-            if inter_page_sleep > 0 and page < max_pages_per_modality:
+            for mod_code, page, fut in futures:
+                try:
+                    payload = fut.result()
+                except NonRetryablePncpError as exc:
+                    print(
+                        f"[pncp] Erro de parâmetro na modalidade {mod_code}: {exc}",
+                        file=sys.stderr,
+                    )
+                    done[mod_code] = True
+                    continue
+                except Exception as exc:
+                    consec_err[mod_code] += 1
+                    print(
+                        f"[pncp] Erro transitório mod={mod_code} p={page}: {exc}",
+                        file=sys.stderr,
+                    )
+                    if consec_err[mod_code] >= 4:
+                        done[mod_code] = True
+                    continue
+
+                consec_err[mod_code] = 0
+                any_page_ok = True
+                items = payload.get("data")
+                if not isinstance(items, list) or not items:
+                    done[mod_code] = True
+                    continue
+
+                for raw_item in items:
+                    if not isinstance(raw_item, dict):
+                        continue
+                    normalized = classify_notice(
+                        raw_item,
+                        now_ref,
+                        max_value_brl=max_value_brl,
+                        contratamais_cap=contratamais_cap,
+                        excl_mei_cap=excl_mei_cap,
+                        excl_me_cap=excl_me_cap,
+                        fallback_mod_code=mod_code,
+                    )
+                    if normalized is None:
+                        continue
+                    nid = str(normalized["id"])
+                    if nid in seen_ids:
+                        continue
+                    seen_ids.add(nid)
+                    uf_bucket = by_uf.setdefault(str(normalized["uf"]), [])
+                    uf_bucket.append(normalized)
+                    total_kept += 1
+
+                remaining_raw = payload.get("paginasRestantes")
+                try:
+                    remaining = int(str(remaining_raw)) if remaining_raw is not None else 0
+                except ValueError:
+                    remaining = 0
+                if remaining_raw is not None:
+                    max_page[mod_code] = min(max_page[mod_code], page + max(0, remaining))
+                if remaining <= 0 or bool(payload.get("empty")):
+                    done[mod_code] = True
+
+            if (
+                inter_page_sleep > 0
+                and not all(done.values())
+                and total_kept < max_total
+                and (time.monotonic() - start) < budget_seconds
+            ):
                 time.sleep(inter_page_sleep)
 
     for uf, rows in list(by_uf.items()):
@@ -549,9 +619,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--rss-path", type=Path, default=None)
     parser.add_argument("--fallback-base-url", type=str, default=None)
-    parser.add_argument("--days-ahead", type=int, default=30)
+    parser.add_argument("--days-ahead", type=int, default=15)
     parser.add_argument("--max-pages", type=int, default=35)
-    parser.add_argument("--budget-seconds", type=float, default=110.0)
+    parser.add_argument("--budget-seconds", type=float, default=150.0)
+    parser.add_argument("--max-workers", type=int, default=3)
+    parser.add_argument("--timeout", type=float, default=40.0)
     parser.add_argument("--max-value-brl", type=float, default=DEFAULT_MAX_VALUE_BRL)
     args = parser.parse_args(argv)
 
@@ -564,6 +636,8 @@ def main(argv: list[str] | None = None) -> int:
         max_pages_per_modality=args.max_pages,
         budget_seconds=args.budget_seconds,
         max_value_brl=args.max_value_brl,
+        max_workers=args.max_workers,
+        request_timeout=args.timeout,
     )
 
     total_live = sum(len(v) for v in by_uf.values())

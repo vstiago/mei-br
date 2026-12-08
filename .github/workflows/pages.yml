@@ -53,7 +53,10 @@ jobs:
             --output-dir _site/data/pncp \
             --rss-path _site/pncp-mei.xml \
             --fallback-base-url https://vstiago.github.io/mei-br/data/pncp \
-            --budget-seconds 110
+            --days-ahead 15 \
+            --max-workers 3 \
+            --timeout 40 \
+            --budget-seconds 150
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

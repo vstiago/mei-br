@@ -59,6 +59,12 @@ import {
   resolveTriageRecommendation,
 } from "./hub-ux.js";
 import { registerWebMcpTools } from "./webmcp.js";
+import {
+  PNCP_UFS,
+  filterPncpNotices,
+  formatDeadlineCountdown,
+  mapNoticeToComprasInput,
+} from "./pncp-radar.js";
 
 const TOOL_IDS = [
   "cnae",
@@ -100,12 +106,6 @@ let PARAMS_PAYLOAD = null;
 let ANEXO_CATALOG = null;
 let ACTIVE_TOOL = "cnae";
 let ACTIVE_GROUP = "all";
-import {
-  PNCP_UFS,
-  filterPncpNotices,
-  formatDeadlineCountdown,
-  mapNoticeToComprasInput,
-} from "./pncp-radar.js";
 
 let LAST_RESULT = null;
 let SEARCH_TIMER = null;
@@ -182,6 +182,14 @@ function renderPncpNoticeList() {
   if (PNCP_META.__offline) {
     statusEl.textContent =
       "Snapshot PNCP indisponível nesta prévia local ou sem rede. Use os parâmetros da calculadora normalmente.";
+    listEl.replaceChildren();
+    if (moreBtn) moreBtn.hidden = true;
+    return;
+  }
+
+  if (PNCP_META.status === "unavailable" && Number(PNCP_META.total || 0) === 0) {
+    statusEl.textContent =
+      "API pública do PNCP apresentou instabilidade na última coleta agendada. Próxima tentativa automática em até 6h (os simuladores continuam 100% operacionais offline).";
     listEl.replaceChildren();
     if (moreBtn) moreBtn.hidden = true;
     return;
@@ -337,9 +345,13 @@ async function ensurePncpLoaded() {
     PNCP_META = meta;
     populatePncpUfOptions(meta.counts || null);
     if (badge) {
-      const updFmt = formatPncpDateShort(meta.updated_at);
-      const prefix = meta.status === "fallback_cache" ? "Cache anterior · " : "";
-      badge.textContent = `${meta.total ?? 0} editais · ${prefix}${updFmt || "6h"}`;
+      if (meta.status === "unavailable") {
+        badge.textContent = "API PNCP instável · 6h";
+      } else {
+        const updFmt = formatPncpDateShort(meta.updated_at);
+        const prefix = meta.status === "fallback_cache" ? "Cache anterior · " : "";
+        badge.textContent = `${meta.total ?? 0} editais · ${prefix}${updFmt || "6h"}`;
+      }
     }
     const chosenUf = document.getElementById("pncp-uf")?.value || "SP";
     await loadPncpUf(chosenUf);

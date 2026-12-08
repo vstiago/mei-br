@@ -159,6 +159,36 @@ def test_fetch_open_notices_pagination_204_422_and_dedup(monkeypatch: pytest.Mon
     assert any_ok2 is True
     assert len(by_uf2["SP"]) == 1
 
+    # Erro transitório em mod=8 p=1 não aborta p=2, e 4 erros consecutivos encerram mod=6
+    err_calls: list[tuple[int, int]] = []
+
+    def fake_transient_then_recover(
+        *,
+        data_final_yyyymmdd: str,
+        modality_code: int,
+        page: int,
+        page_size: int = 50,
+        timeout: float = 40.0,
+    ) -> dict[str, Any]:
+        err_calls.append((modality_code, page))
+        if modality_code == 8 and page == 1:
+            raise RuntimeError("timeout simulado p1")
+        if modality_code == 8 and page == 2:
+            return {"data": [item_a], "paginasRestantes": 0}
+        raise RuntimeError(f"falha consecutiva mod={modality_code} p={page}")
+
+    monkeypatch.setattr(fetch_pncp_open, "fetch_pncp_page", fake_transient_then_recover)
+    by_uf3, any_ok3 = fetch_pncp_open.fetch_open_notices(
+        now_utc=now,
+        max_workers=1,
+        inter_page_sleep=0.0,
+    )
+    assert any_ok3 is True
+    assert len(by_uf3["SP"]) == 1
+    assert err_calls.count((8, 1)) == 1
+    assert err_calls.count((8, 2)) == 1
+    assert sum(1 for m, _ in err_calls if m == 6) == 4
+
 
 def test_write_snapshot_shards_stale_cleanup_and_valid_rss(tmp_path: Path) -> None:
     now = datetime(2027, 1, 15, 12, 0, tzinfo=UTC)
