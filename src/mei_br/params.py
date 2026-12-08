@@ -103,6 +103,8 @@ class SimplesFaixa(BaseModel):
     limite: Decimal
     aliquota: Decimal
     deducao: Decimal
+    pis_cofins_reparticao: Decimal
+    icms_iss_reparticao: Decimal
 
 
 class SimplesNacionalParams(BaseModel):
@@ -111,6 +113,7 @@ class SimplesNacionalParams(BaseModel):
     fator_r_minimo: Decimal
     inss_pro_labore_aliquota: Decimal
     teto_anual_simples: Decimal
+    teto_exportacao_adicional_simples: Decimal
     sublimite_iss_icms: Decimal
     anexo_1_faixas: list[SimplesFaixa]
     anexo_2_faixas: list[SimplesFaixa]
@@ -173,6 +176,19 @@ class InssParams(BaseModel):
     legal_basis: str
 
 
+class ReformaTributariaParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    hibrido_vigente: bool
+    cbs_aliquota_referencia: Decimal
+    ibs_aliquota_referencia: Decimal
+    cbs_aliquota_plena_2033: Decimal
+    ibs_aliquota_plena_2033: Decimal
+    janela_opcao_1_semestre: str
+    janela_opcao_2_semestre: str
+    legal_basis: str
+
+
 class StatutoryParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -185,6 +201,7 @@ class StatutoryParams(BaseModel):
     simples_nacional: SimplesNacionalParams
     irpf: IrpfParams
     inss: InssParams
+    reforma_tributaria: ReformaTributariaParams
 
 
 class AnexoXIOcupacao(BaseModel):
@@ -272,6 +289,7 @@ __all__ = [
     "NfRegrasParams",
     "OcupacaoVedadaInfo",
     "PerdaoLc238Params",
+    "ReformaTributariaParams",
     "SalarioMinimoParams",
     "SimplesFaixa",
     "SimplesNacionalParams",

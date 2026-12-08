@@ -74,6 +74,7 @@
         <button type="button" class="btn btn-sm" data-preset="mei-irpf-80k">MEI no IRPF (R$ 80 mil)</button>
         <button type="button" class="btn btn-sm" data-preset="fator-r-15k">Fator R ME (R$ 15 mil/mês)</button>
         <button type="button" class="btn btn-sm" data-preset="inss-mei-gps-1910">INSS MEI + GPS 1910</button>
+        <button type="button" class="btn btn-sm" data-preset="reforma-me-b2b">Reforma 2027: ME B2B (DAS vs Híbrido)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -121,6 +122,11 @@
           <span class="hub-tab-num">09 • INSS &amp; GPS</span>
           <span class="hub-tab-title">Previdência &amp; GPS 1910</span>
           <span class="hub-tab-sub">Carências, benefícios &amp; 15%/8%</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-reforma-tributaria" data-tool="reforma-tributaria" aria-selected="false">
+          <span class="hub-tab-num">10 • REFORMA 2027+</span>
+          <span class="hub-tab-title">Reforma ME (IBS/CBS)</span>
+          <span class="hub-tab-sub">DAS vs. Híbrido &amp; crédito B2B</span>
         </button>
       </nav>
 
@@ -574,6 +580,56 @@
                 <input id="prev-outra-contrib" type="checkbox" />
                 <span>Possui outro vínculo/contribuição ao INSS simultânea ao MEI (CLT/CI)</span>
               </label>
+            </div>
+          </div>
+
+          <!-- FORM 10: REFORMA TRIBUTARIA ME (IBS/CBS DENTRO DO DAS vs HIBRIDO) -->
+          <div id="form-panel-reforma-tributaria" class="tool-form" hidden>
+            <h2 class="card-title">10. Reforma Tributária ME (IBS/CBS: DAS vs. Híbrido)</h2>
+            <p class="card-desc">Compara permanecer no Simples Unificado (IBS/CBS dentro do DAS) vs. Regime Híbrido (por fora na LC 214/2025 e Res. CGSN 190/2026) considerando insumos e competitividade B2B.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="reforma-anexo">Anexo do Simples Nacional</label>
+                <select id="reforma-anexo">
+                  <option value="anexo_1">Anexo I (Comércio)</option>
+                  <option value="anexo_2">Anexo II (Indústria)</option>
+                  <option value="anexo_3" selected>Anexo III (Serviços / Fator R)</option>
+                  <option value="anexo_5">Anexo V (Serviços sem Fator R)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reforma-fat">Faturamento mensal estimado (R$)</label>
+                <input id="reforma-fat" type="number" step="0.01" min="1" value="30000" />
+              </div>
+              <div class="field">
+                <label for="reforma-rbt12">RBT12 acumulada 12 meses (R$, opcional)</label>
+                <input id="reforma-rbt12" type="number" step="0.01" min="1" placeholder="Padrão: 12× faturamento" />
+              </div>
+              <div class="field">
+                <label for="reforma-b2b">% de vendas para clientes PJ B2B (0–100%)</label>
+                <input id="reforma-b2b" type="number" step="0.01" min="0" max="100" value="80" />
+                <small>Clientes PJ no regime regular aproveitam crédito de IBS/CBS.</small>
+              </div>
+              <div class="field">
+                <label for="reforma-insumos">% de insumos/despesas c/ crédito IBS/CBS (0–100%)</label>
+                <input id="reforma-insumos" type="number" step="0.01" min="0" max="100" value="25" />
+                <small>Folha de pagamento e pró-labore NÃO geram crédito.</small>
+              </div>
+              <div class="field">
+                <label for="reforma-fase">Cenário da transição</label>
+                <select id="reforma-fase">
+                  <option value="vigente_2027_2028" selected>2027–2028 (CBS plena ~8,8% + IBS teste 0,1%)</option>
+                  <option value="pleno_2033">2033+ Pleno (IBS+CBS ~26,5% sem PIS/COFINS/ICMS/ISS)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reforma-iva">Alíquota IBS+CBS personalizada (%, opcional)</label>
+                <input id="reforma-iva" type="number" step="0.01" min="0" max="40" placeholder="Padrão oficial (8,9% ou 26,5%)" />
+              </div>
+              <div class="field">
+                <label for="reforma-contab-extra">Custo extra mensal contábil/ERP no Híbrido (R$)</label>
+                <input id="reforma-contab-extra" type="number" step="1" min="0" value="350" />
+              </div>
             </div>
           </div>
         </section>

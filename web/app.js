@@ -8,6 +8,7 @@ import {
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
+  evaluateReformaTributariaMe,
   formatBrlFromCents,
   selectParams,
   toCents,
@@ -33,6 +34,7 @@ const TOOL_IDS = [
   "irpf-mei",
   "fator-r",
   "previdencia-mei",
+  "reforma-tributaria",
 ];
 
 const TOOL_TITLES = {
@@ -45,6 +47,7 @@ const TOOL_TITLES = {
   "irpf-mei": "7. MEI no IRPF (Lucro Isento vs. Tributável & Lei 15.270)",
   "fator-r": "8. Otimizador Fator R (28%) & Pró-Labore para ME",
   "previdencia-mei": "9. Previdência do MEI, Carências & GPS 1910",
+  "reforma-tributaria": "10. Reforma Tributária ME (IBS/CBS: DAS vs. Híbrido)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -196,19 +199,34 @@ function readToolInput(toolId) {
       dependentes_irpf: Number(document.getElementById("fatorr-deps").value || 0),
     };
   }
+  if (toolId === "previdencia-mei") {
+    return {
+      tipo_mei: document.getElementById("prev-tipo-mei").value,
+      sexo: document.getElementById("prev-sexo").value,
+      idade_atual: Number(document.getElementById("prev-idade").value || 35),
+      filiado_antes_ec103_2019: document.getElementById("prev-antes-2019").checked,
+      contribuicoes_em_dia_total: Number(document.getElementById("prev-contrib").value || 0),
+      meses_sem_contribuir_recentes: Number(document.getElementById("prev-sem-contrib").value || 0),
+      meses_das_atrasados_ou_perdoados_lc238: Number(
+        document.getElementById("prev-atrasados-lc238").value || 0,
+      ),
+      meses_a_complementar_gps_1910: Number(document.getElementById("prev-meses-gps").value || 0),
+      possui_outra_contribuicao_inss: document.getElementById("prev-outra-contrib").checked,
+      salario_contribuicao_externo_mensal: document.getElementById("prev-sal-ext").value || "0",
+    };
+  }
+  const rbt12RefRaw = document.getElementById("reforma-rbt12").value.trim();
+  const ivaRefRaw = document.getElementById("reforma-iva").value.trim();
   return {
-    tipo_mei: document.getElementById("prev-tipo-mei").value,
-    sexo: document.getElementById("prev-sexo").value,
-    idade_atual: Number(document.getElementById("prev-idade").value || 35),
-    filiado_antes_ec103_2019: document.getElementById("prev-antes-2019").checked,
-    contribuicoes_em_dia_total: Number(document.getElementById("prev-contrib").value || 0),
-    meses_sem_contribuir_recentes: Number(document.getElementById("prev-sem-contrib").value || 0),
-    meses_das_atrasados_ou_perdoados_lc238: Number(
-      document.getElementById("prev-atrasados-lc238").value || 0,
-    ),
-    meses_a_complementar_gps_1910: Number(document.getElementById("prev-meses-gps").value || 0),
-    possui_outra_contribuicao_inss: document.getElementById("prev-outra-contrib").checked,
-    salario_contribuicao_externo_mensal: document.getElementById("prev-sal-ext").value || "0",
+    anexo: document.getElementById("reforma-anexo").value,
+    faturamento_mensal: document.getElementById("reforma-fat").value || "30000",
+    rbt12_atual: rbt12RefRaw !== "" ? rbt12RefRaw : null,
+    percentual_vendas_b2b: document.getElementById("reforma-b2b").value || "0",
+    percentual_insumos_com_credito: document.getElementById("reforma-insumos").value || "0",
+    fase_reforma: document.getElementById("reforma-fase").value,
+    aliquota_iva_personalizada_pct: ivaRefRaw !== "" ? ivaRefRaw : null,
+    custo_contabilidade_extra_hibrido_mensal:
+      document.getElementById("reforma-contab-extra").value || "0",
   };
 }
 
@@ -311,6 +329,15 @@ function applyToolState(toolId, refDate, formState) {
     setVal("prev-sal-ext", formState.salario_contribuicao_externo_mensal);
     setChk("prev-antes-2019", formState.filiado_antes_ec103_2019);
     setChk("prev-outra-contrib", formState.possui_outra_contribuicao_inss);
+  } else if (toolId === "reforma-tributaria") {
+    setVal("reforma-anexo", formState.anexo);
+    setVal("reforma-fat", formState.faturamento_mensal);
+    setVal("reforma-rbt12", formState.rbt12_atual ?? "");
+    setVal("reforma-b2b", formState.percentual_vendas_b2b);
+    setVal("reforma-insumos", formState.percentual_insumos_com_credito);
+    setVal("reforma-fase", formState.fase_reforma);
+    setVal("reforma-iva", formState.aliquota_iva_personalizada_pct ?? "");
+    setVal("reforma-contab-extra", formState.custo_contabilidade_extra_hibrido_mensal);
   }
   switchTool(toolId);
 }
@@ -739,6 +766,66 @@ function renderPrevidenciaMeiResults(res) {
   `;
 }
 
+function renderReformaTributariaResults(res) {
+  const cu = res.cenario_unificado_das;
+  const ch = res.cenario_hibrido_fora_das;
+  const recMap = {
+    simples_hibrido_fora_das: [
+      "green",
+      `Regime Híbrido (por fora do DAS) É MAIS ECONÔMICO diretamente: gera economia própria de ${money(toCents(cu.custo_total_empresa_mensal) - toCents(ch.custo_total_empresa_mensal))}/mês e transfere ${money(res.credito_extra_b2b_hibrido_mensal)}/mês de crédito extra aos clientes B2B.`,
+    ],
+    avaliar_renegociacao_b2b: [
+      "blue",
+      `Avaliar Regime Híbrido c/ Renegociação B2B: seu custo sobe ${money(res.diferenca_custo_empresa_mensal_hibrido_menos_unificado)}/mês, mas o cliente PJ ganha ${money(res.credito_extra_b2b_hibrido_mensal)}/mês de crédito extra (saldo competitivo positivo de +${money(res.saldo_competitivo_b2b_mensal)}/mês).`,
+    ],
+    simples_unificado_das: [
+      "amber",
+      `Permanecer no Simples Unificado (Dentro do DAS): menor carga tributária total (${money(cu.custo_total_empresa_mensal)}/mês vs. ${money(ch.custo_total_empresa_mensal)}/mês no Híbrido) e menos custo acessório contábil.`,
+    ],
+  };
+  const [recCls, recText] = recMap[res.regime_recomendado] || ["blue", res.regime_recomendado];
+
+  return `
+    <h2 class="card-title">Reforma Tributária ME: Unificado (DAS) vs. Híbrido (IBS/CBS)</h2>
+    <div class="alert-box ${recCls}"><strong>Recomendação:</strong> ${esc(recText)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">DAS cheio / Fração subst.</span><span class="metric-val">${esc(res.aliquota_efetiva_das_cheio_pct)}% (${esc(res.fracao_das_substituida_pct)}%)</span></div>
+      <div class="metric-box"><span class="metric-label">IVA externo (IBS+CBS)</span><span class="metric-val">${esc(res.aliquota_iva_externa_utilizada_pct)}%</span></div>
+      <div class="metric-box"><span class="metric-label">Diferença custo ME</span><span class="metric-val">${money(res.diferenca_custo_empresa_mensal_hibrido_menos_unificado)}/mês</span></div>
+      <div class="metric-box"><span class="metric-label">Crédito extra p/ B2B</span><span class="metric-val">${money(res.credito_extra_b2b_hibrido_mensal)}/mês</span></div>
+      <div class="metric-box"><span class="metric-label">Saldo competitivo B2B</span><span class="metric-val">${money(res.saldo_competitivo_b2b_mensal)}/mês</span></div>
+      <div class="metric-box"><span class="metric-label">Saldo competitivo anual</span><span class="metric-val">${money(res.saldo_competitivo_b2b_anual)}/ano</span></div>
+    </div>
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Comparativo Mensal Lado a Lado (Faturamento ${money(res.faturamento_mensal)})</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Indicador mensal</th>
+          <th>Unificado (Dentro do DAS)</th>
+          <th>Híbrido (IBS/CBS por fora)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>DAS mensal devido (PGDAS-D)</td><td class="mono">${money(cu.das_mensal)}</td><td class="mono">${money(ch.das_mensal)}</td></tr>
+        <tr><td>IBS/CBS débito s/ vendas (${esc(res.aliquota_iva_externa_utilizada_pct)}%)</td><td class="mono">Incluso no DAS</td><td class="mono">${money(ch.ibs_cbs_debito_mensal)}</td></tr>
+        <tr><td>(-) Crédito IBS/CBS s/ insumos (${money(res.base_insumos_com_credito_mensal)})</td><td class="mono">R$ 0,00</td><td class="mono">${money(ch.ibs_cbs_credito_insumos_mensal)}</td></tr>
+        <tr><td>IBS/CBS líquido a recolher por fora</td><td class="mono">R$ 0,00</td><td class="mono">${money(ch.ibs_cbs_liquido_mensal)}</td></tr>
+        <tr><td>Custo contábil/ERP extra</td><td class="mono">R$ 0,00</td><td class="mono">${money(ch.custo_contabilidade_extra_mensal)}</td></tr>
+        <tr><td><strong>Custo tributário + acessório total/mês</strong></td><td class="mono"><strong>${money(cu.custo_total_empresa_mensal)}</strong> (${esc(cu.carga_efetiva_empresa_pct)}%)</td><td class="mono"><strong>${money(ch.custo_total_empresa_mensal)}</strong> (${esc(ch.carga_efetiva_empresa_pct)}%)</td></tr>
+        <tr><td>Custo anual (×12)</td><td class="mono">${money(cu.custo_total_empresa_anual)}</td><td class="mono">${money(ch.custo_total_empresa_anual)}</td></tr>
+        <tr><td>Crédito transferido ao cliente B2B (${money(res.receita_b2b_mensal)})</td><td class="mono">${money(cu.credito_gerado_cliente_b2b_mensal)} (${esc(cu.aliquota_credito_transferido_b2b_pct)}%)</td><td class="mono">${money(ch.credito_gerado_cliente_b2b_mensal)} (${esc(ch.aliquota_credito_transferido_b2b_pct)}%)</td></tr>
+        <tr><td>Custo líquido efetivo para o cliente B2B</td><td class="mono">${money(cu.custo_liquido_cliente_b2b_mensal)}</td><td class="mono">${money(ch.custo_liquido_cliente_b2b_mensal)}</td></tr>
+      </tbody>
+    </table>
+    <div class="alert-box blue">
+      <strong>Janelas semestrais de opção (Res. CGSN nº 190/2026 art. 40-D):</strong><br/>
+      • 1º Semestre: ${esc(res.janela_opcao_1_semestre)}<br/>
+      • 2º Semestre: ${esc(res.janela_opcao_2_semestre)}
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -847,6 +934,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "previdencia-mei") {
     LAST_RESULT = evaluatePrevidenciaMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderPrevidenciaMeiResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "reforma-tributaria") {
+    LAST_RESULT = evaluateReformaTributariaMe(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderReformaTributariaResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -982,6 +1072,11 @@ function wireEvents() {
       "previdencia-mei",
       "2026-10-25",
       { tipo_mei: "mei_geral", sexo: "feminino", idade_atual: 35, filiado_antes_ec103_2019: true, contribuicoes_em_dia_total: 24, meses_sem_contribuir_recentes: 0, meses_das_atrasados_ou_perdoados_lc238: 0, meses_a_complementar_gps_1910: 12, possui_outra_contribuicao_inss: false, salario_contribuicao_externo_mensal: "0" },
+    ],
+    "reforma-me-b2b": [
+      "reforma-tributaria",
+      "2027-01-15",
+      { anexo: "anexo_1", faturamento_mensal: "50000", rbt12_atual: null, percentual_vendas_b2b: "90", percentual_insumos_com_credito: "70", fase_reforma: "pleno_2033", aliquota_iva_personalizada_pct: null, custo_contabilidade_extra_hibrido_mensal: "300" },
     ],
   };
 

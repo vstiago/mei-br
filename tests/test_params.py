@@ -38,6 +38,11 @@ def test_load_params_by_reference_date() -> None:
     assert p26.inss.carencia_auxilio_reclusao_meses == 24
     assert p26.inss.carencia_aposentadoria_idade_homem_pos_ec103_meses == 240
     assert p26.inss.teto_baixa_renda_auxilio_reclusao == Decimal("1980.38")
+    assert p26.simples_nacional.teto_exportacao_adicional_simples == Decimal("4800000.00")
+    assert p26.simples_nacional.anexo_3_faixas[0].pis_cofins_reparticao == Decimal("0.1560")
+    assert p26.simples_nacional.anexo_3_faixas[0].icms_iss_reparticao == Decimal("0.3350")
+    assert p26.reforma_tributaria.hibrido_vigente is False
+    assert p26.reforma_tributaria.cbs_aliquota_referencia == Decimal("0.088")
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
@@ -51,6 +56,8 @@ def test_load_params_by_reference_date() -> None:
     assert len(p27.irpf.faixas_anuais) == 5
     assert p27.inss.complementacao_aliquota_geral == Decimal("0.15")
     assert p27.inss.carencia_salario_maternidade_meses == 1
+    assert p27.reforma_tributaria.hibrido_vigente is True
+    assert p27.reforma_tributaria.ibs_aliquota_plena_2033 == Decimal("0.177")
 
     p28 = load_params(date(2028, 2, 1))
     assert p28.meta.version == "2028-01"
@@ -58,6 +65,7 @@ def test_load_params_by_reference_date() -> None:
     assert p28.mei.max_empregados == 2
     assert p28.inss.complementacao_aliquota_caminhoneiro == Decimal("0.08")
     assert p28.inss.carencia_salario_maternidade_meses == 1
+    assert p28.reforma_tributaria.hibrido_vigente is True
 
 
 def test_anexo_xi_catalog_exact_official_counts() -> None:

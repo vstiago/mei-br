@@ -22,6 +22,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_reforma_tributaria_me,
 )
 from mei_br.mcp_server import run_stdio
 from mei_br.models import (
@@ -31,6 +32,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    FaseReformaTributaria,
     FatorRInput,
     FuncionarioMeiInput,
     IrpfAtividadeMei,
@@ -40,6 +42,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    ReformaTributariaMeInput,
     SexoPrevidencia,
     SituacaoCnpjMei,
     TipoClienteNf,
@@ -178,6 +181,15 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    ref_res = run_reforma_tributaria_me(
+        ReformaTributariaMeInput(
+            anexo="anexo_3",
+            faturamento_mensal=Decimal("30000.00"),
+            percentual_vendas_b2b=Decimal("80.00"),
+            percentual_insumos_com_credito=Decimal("25.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -188,6 +200,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "irpf_mei": irpf_res.model_dump(mode="json"),
         "fator_r_me": fator_r_res.model_dump(mode="json"),
         "previdencia_mei": prev_res.model_dump(mode="json"),
+        "reforma_tributaria_me": ref_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -234,6 +247,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"9) Previdência MEI: INSS DAS={format_brl(prev_res.inss_das_mensal)}, "
         f"GPS 1910={format_brl(prev_res.gps_1910_mensal)}/mês, "
         f"qualidade={prev_res.status_qualidade_segurado}"
+    )
+    click.echo(
+        f"10) Reforma ME R$ 30 mil/mês (80% B2B): unificado="
+        f"{format_brl(ref_res.cenario_unificado_das.custo_total_empresa_mensal)}, "
+        f"híbrido={format_brl(ref_res.cenario_hibrido_fora_das.custo_total_empresa_mensal)} "
+        f"({ref_res.regime_recomendado})"
     )
 
 
@@ -700,6 +719,70 @@ def previdencia(
         f"INSS DAS={format_brl(res.inss_das_mensal)} ({res.aliquota_das_inss_pct}%) | "
         f"GPS 1910={format_brl(res.gps_1910_mensal)}/mês | "
         f"Qualidade={res.status_qualidade_segurado}"
+    )
+
+
+@main.command(
+    name="reforma-me",
+    help="Ferramenta 10: Compara Simples Unificado (DAS) vs. Híbrido (IBS/CBS por fora) na ME.",
+)
+@click.option("--anexo", default="anexo_3", help="anexo_1 | anexo_2 | anexo_3 | anexo_5")
+@click.option("--faturamento", default="30000.00", help="Faturamento mensal estimado (R$).")
+@click.option("--rbt12", default=None, help="RBT12 dos últimos 12 meses (padrão: 12x faturamento).")
+@click.option("--b2b", default="80.00", help="Percentual de vendas para clientes PJ B2B (0-100).")
+@click.option("--insumos", default="25.00", help="Insumos/despesas com crédito IBS/CBS (%).")
+@click.option(
+    "--fase",
+    default="vigente_2027_2028",
+    help="vigente_2027_2028 | pleno_2033",
+)
+@click.option("--iva", default=None, help="Alíquota IBS+CBS externa personalizada (%) (opcional).")
+@click.option(
+    "--contab-extra",
+    default="350.00",
+    help="Custo mensal adicional contábil/ERP no Regime Híbrido (R$).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def reforma_me(
+    anexo: str,
+    faturamento: str,
+    rbt12: str | None,
+    b2b: str,
+    insumos: str,
+    fase: str,
+    iva: str | None,
+    contab_extra: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if anexo not in {"anexo_1", "anexo_2", "anexo_3", "anexo_5"}:
+        raise click.BadParameter(f"Anexo inválido: {anexo}")
+    if fase not in {"vigente_2027_2028", "pleno_2033"}:
+        raise click.BadParameter(f"Fase inválida: {fase}")
+    parsed_anexo: AnexoSimplesMe = anexo  # type: ignore[assignment]
+    parsed_fase: FaseReformaTributaria = fase  # type: ignore[assignment]
+    res = run_reforma_tributaria_me(
+        ReformaTributariaMeInput(
+            anexo=parsed_anexo,
+            faturamento_mensal=_parse_decimal(faturamento, "faturamento"),
+            rbt12_atual=_parse_decimal(rbt12, "rbt12") if rbt12 is not None else None,
+            percentual_vendas_b2b=_parse_decimal(b2b, "b2b"),
+            percentual_insumos_com_credito=_parse_decimal(insumos, "insumos"),
+            fase_reforma=parsed_fase,
+            aliquota_iva_personalizada_pct=_parse_decimal(iva, "iva") if iva is not None else None,
+            custo_contabilidade_extra_hibrido_mensal=_parse_decimal(contab_extra, "contab_extra"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Unificado DAS={format_brl(res.cenario_unificado_das.custo_total_empresa_mensal)} | "
+        f"Híbrido={format_brl(res.cenario_hibrido_fora_das.custo_total_empresa_mensal)} | "
+        f"Crédito extra B2B={format_brl(res.credito_extra_b2b_hibrido_mensal)} | "
+        f"Recomendação={res.regime_recomendado}"
     )
 
 

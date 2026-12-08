@@ -12,6 +12,7 @@ import {
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
+  evaluateReformaTributariaMe,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
 
@@ -219,6 +220,30 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluatePrevidenciaMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_reforma_tributaria_me",
+      description:
+        "Compara Simples Unificado (IBS/CBS dentro do DAS) vs. Regime Híbrido (por fora) com crédito B2B e janelas CGSN 190/2026.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          anexo: { type: "string" },
+          faturamento_mensal: { type: "number" },
+          rbt12_atual: { type: "number" },
+          percentual_vendas_b2b: { type: "number" },
+          percentual_insumos_com_credito: { type: "number" },
+          fase_reforma: { type: "string" },
+          aliquota_iva_personalizada_pct: { type: "number" },
+          custo_contabilidade_extra_hibrido_mensal: { type: "number" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateReformaTributariaMe(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

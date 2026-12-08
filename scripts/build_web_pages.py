@@ -108,6 +108,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "aposentadoria por idade (EC 103), custo da GPS 1910 (15%/8%) e impacto da LC 238."
         ),
     ),
+    ToolPageSpec(
+        slug="reforma-tributaria-me",
+        tool_id="reforma-tributaria",
+        title="Reforma Tributária ME: IBS/CBS Dentro do DAS vs. Híbrido — mei-br",
+        description=(
+            "Compare Simples Unificado (Dentro do DAS) vs. Regime Híbrido (por fora) com "
+            "crédito B2B ao cliente PJ, aproveitamento de insumos e janelas CGSN 190/2026."
+        ),
+    ),
 )
 
 

@@ -24,6 +24,8 @@ from mei_br.models import (
     PrecoNfseResult,
     PrevidenciaMeiInput,
     PrevidenciaMeiResult,
+    ReformaTributariaMeInput,
+    ReformaTributariaMeResult,
 )
 
 
@@ -48,6 +50,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         FatorRResult,
         PrevidenciaMeiInput,
         PrevidenciaMeiResult,
+        ReformaTributariaMeInput,
+        ReformaTributariaMeResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -183,6 +187,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "PrevidenciaMeiResult",
                 )
             },
+            "/api/v1/reforma-tributaria": {
+                "post": _post_op(
+                    "Comparar Simples Unificado (DAS) vs. Híbrido (IBS/CBS por fora) na ME",
+                    "ReformaTributariaMeInput",
+                    "ReformaTributariaMeResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -221,6 +232,7 @@ def render_docs_html(version: str) -> str:
       <li><code>POST /api/v1/irpf-mei</code> — MEI no IRPF (Lei 15.270/2025)</li>
       <li><code>POST /api/v1/fator-r</code> — Otimizador Fator R &amp; Pró-Labore (ME)</li>
       <li><code>POST /api/v1/previdencia</code> — Previdência MEI &amp; GPS 1910</li>
+      <li><code>POST /api/v1/reforma-tributaria</code> — Reforma Tributária ME (IBS/CBS)</li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>
     </ul>

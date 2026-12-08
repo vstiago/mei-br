@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from mei_br.core.citations import ActionStep, LegalCitation, StatutoryDeadline
-from mei_br.core.money import ZERO
+from mei_br.core.money import CEM, ZERO
 from mei_br.core.zero_pii import StrictZeroPIIModel
 
 CategoriaMei = Literal[
@@ -612,12 +612,85 @@ class PrevidenciaMeiResult(BaseModel):
     aviso_legal: str
 
 
+FaseReformaTributaria = Literal["vigente_2027_2028", "pleno_2033"]
+RecomendacaoReformaMe = Literal[
+    "simples_unificado_das",
+    "simples_hibrido_fora_das",
+    "avaliar_renegociacao_b2b",
+]
+
+
+class ReformaTributariaMeInput(StrictZeroPIIModel):
+    """Entrada anônima para comparação Simples Unificado (DAS) vs. Híbrido (IBS/CBS fora)."""
+
+    anexo: AnexoSimplesMe = "anexo_3"
+    faturamento_mensal: Decimal = Field(default=Decimal("30000.00"), gt=ZERO)
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO)
+    percentual_vendas_b2b: Decimal = Field(default=Decimal("80.00"), ge=ZERO, le=CEM)
+    percentual_insumos_com_credito: Decimal = Field(default=Decimal("25.00"), ge=ZERO, le=CEM)
+    fase_reforma: FaseReformaTributaria = "vigente_2027_2028"
+    aliquota_iva_personalizada_pct: Decimal | None = Field(
+        default=None, ge=ZERO, le=Decimal("40.00")
+    )
+    custo_contabilidade_extra_hibrido_mensal: Decimal = Field(default=Decimal("350.00"), ge=ZERO)
+
+
+class CenarioReformaMe(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    regime: Literal["unificado_das", "hibrido_fora_das"]
+    das_mensal: Decimal
+    ibs_cbs_debito_mensal: Decimal
+    ibs_cbs_credito_insumos_mensal: Decimal
+    ibs_cbs_liquido_mensal: Decimal
+    custo_contabilidade_extra_mensal: Decimal
+    custo_total_empresa_mensal: Decimal
+    custo_total_empresa_anual: Decimal
+    carga_efetiva_empresa_pct: Decimal
+    aliquota_credito_transferido_b2b_pct: Decimal
+    credito_gerado_cliente_b2b_mensal: Decimal
+    custo_liquido_cliente_b2b_mensal: Decimal
+
+
+class ReformaTributariaMeResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    hibrido_vigente_na_data: bool
+    fase_reforma: FaseReformaTributaria
+    anexo: AnexoSimplesMe
+    faturamento_mensal: Decimal
+    rbt12_utilizada: Decimal
+    receita_b2b_mensal: Decimal
+    base_insumos_com_credito_mensal: Decimal
+    aliquota_efetiva_das_cheio_pct: Decimal
+    fracao_das_substituida_pct: Decimal
+    aliquota_iva_externa_utilizada_pct: Decimal
+    acima_sublimite_icms_iss: bool
+    cenario_unificado_das: CenarioReformaMe
+    cenario_hibrido_fora_das: CenarioReformaMe
+    diferenca_custo_empresa_mensal_hibrido_menos_unificado: Decimal
+    credito_extra_b2b_hibrido_mensal: Decimal
+    saldo_competitivo_b2b_mensal: Decimal
+    saldo_competitivo_b2b_anual: Decimal
+    regime_recomendado: RecomendacaoReformaMe
+    janela_opcao_1_semestre: str
+    janela_opcao_2_semestre: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
     "CategoriaMei",
     "CenarioFatorR",
+    "CenarioReformaMe",
     "ChecklistHabilitacaoItem",
     "CnaeLookupInput",
     "CnaeLookupResult",
@@ -628,6 +701,7 @@ __all__ = [
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
+    "FaseReformaTributaria",
     "FatorRInput",
     "FatorRResult",
     "FuncionarioMeiInput",
@@ -644,6 +718,9 @@ __all__ = [
     "PrecoNfseResult",
     "PrevidenciaMeiInput",
     "PrevidenciaMeiResult",
+    "RecomendacaoReformaMe",
+    "ReformaTributariaMeInput",
+    "ReformaTributariaMeResult",
     "SexoPrevidencia",
     "SituacaoCnpjMei",
     "StatusBeneficioInss",

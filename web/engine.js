@@ -2533,3 +2533,298 @@ export function evaluatePrevidenciaMei(rawInput, paramsPayload, referenceDate = 
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 10: Reforma Tributária ME - Simples Unificado (DAS) vs. Regime Híbrido
+// ---------------------------------------------------------------------------
+export function evaluateReformaTributariaMe(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const sn = params.simples_nacional;
+  const rt = params.reforma_tributaria;
+
+  const validAnexos = new Set(["anexo_1", "anexo_2", "anexo_3", "anexo_5"]);
+  const anexo = validAnexos.has(rawInput?.anexo) ? rawInput.anexo : "anexo_3";
+
+  const rawFatCents = toCents(rawInput?.faturamento_mensal ?? "30000.00");
+  const fatMCents = rawFatCents > 0n ? rawFatCents : toCents("0.01");
+
+  const hasRbt12 =
+    rawInput?.rbt12_atual !== undefined &&
+    rawInput?.rbt12_atual !== null &&
+    String(rawInput.rbt12_atual).trim() !== "";
+  const rawRbt12Cents = hasRbt12 ? toCents(rawInput.rbt12_atual) : fatMCents * 12n;
+  const rbt12Cents = rawRbt12Cents > 0n ? rawRbt12Cents : fatMCents * 12n;
+
+  const pctB2bCents = (() => {
+    const c = normalizeNonNegCents(rawInput?.percentual_vendas_b2b, "80.00");
+    return c > 10000n ? 10000n : c;
+  })();
+  const pctInsumosCents = (() => {
+    const c = normalizeNonNegCents(rawInput?.percentual_insumos_com_credito, "25.00");
+    return c > 10000n ? 10000n : c;
+  })();
+  const faseReforma =
+    rawInput?.fase_reforma === "pleno_2033" ? "pleno_2033" : "vigente_2027_2028";
+
+  const hasCustomIva =
+    rawInput?.aliquota_iva_personalizada_pct !== undefined &&
+    rawInput?.aliquota_iva_personalizada_pct !== null &&
+    String(rawInput.aliquota_iva_personalizada_pct).trim() !== "";
+  const contabExtraCents = normalizeNonNegCents(
+    rawInput?.custo_contabilidade_extra_hibrido_mensal,
+    "350.00",
+  );
+
+  const faixa = selectSimplesBracket(rbt12Cents, anexo, params);
+  const rawDasAnualCents =
+    mulScaledHalfUp(rbt12Cents, faixa.aliquota) - toCents(faixa.deducao);
+  const dasAnualRbt12Cents = rawDasAnualCents > 0n ? rawDasAnualCents : 0n;
+  const aliqEfetivaDasPctCents = divHalfUpBigInt(dasAnualRbt12Cents * 10000n, rbt12Cents);
+  const dasUnificadoCents = divHalfUpBigInt(fatMCents * dasAnualRbt12Cents, rbt12Cents);
+
+  let fracaoSubstPctCents;
+  if (faseReforma === "vigente_2027_2028") {
+    fracaoSubstPctCents = mulScaledHalfUp(10000n, faixa.pis_cofins_reparticao);
+  } else {
+    const pisCofinsPct = mulScaledHalfUp(10000n, faixa.pis_cofins_reparticao);
+    const icmsIssPct = mulScaledHalfUp(10000n, faixa.icms_iss_reparticao);
+    fracaoSubstPctCents = pisCofinsPct + icmsIssPct;
+  }
+
+  let aliqIvaPctCents;
+  if (hasCustomIva) {
+    aliqIvaPctCents = normalizeNonNegCents(rawInput.aliquota_iva_personalizada_pct, "0.00");
+    if (aliqIvaPctCents > 4000n) aliqIvaPctCents = 4000n;
+  } else if (faseReforma === "vigente_2027_2028") {
+    aliqIvaPctCents =
+      mulScaledHalfUp(10000n, rt.cbs_aliquota_referencia) +
+      mulScaledHalfUp(10000n, rt.ibs_aliquota_referencia);
+  } else {
+    aliqIvaPctCents =
+      mulScaledHalfUp(10000n, rt.cbs_aliquota_plena_2033) +
+      mulScaledHalfUp(10000n, rt.ibs_aliquota_plena_2033);
+  }
+
+  const receitaB2bCents = divHalfUpBigInt(fatMCents * pctB2bCents, 10000n);
+  const baseInsumosCents = divHalfUpBigInt(fatMCents * pctInsumosCents, 10000n);
+  const parcelaIbsCbsDasCents = divHalfUpBigInt(dasUnificadoCents * fracaoSubstPctCents, 10000n);
+
+  // Cenario 1: Simples Unificado (IBS/CBS dentro do DAS)
+  const cargaUnifPctCents = divHalfUpBigInt(dasUnificadoCents * 10000n, fatMCents);
+  const aliqCredUnifPctCents = divHalfUpBigInt(parcelaIbsCbsDasCents * 10000n, fatMCents);
+  const credB2bUnifCents = divHalfUpBigInt(parcelaIbsCbsDasCents * pctB2bCents, 10000n);
+  const custoLiqB2bUnifCents =
+    receitaB2bCents > credB2bUnifCents ? receitaB2bCents - credB2bUnifCents : 0n;
+
+  const cenUnificado = {
+    regime: "unificado_das",
+    das_mensal: centsToFixed(dasUnificadoCents),
+    ibs_cbs_debito_mensal: "0.00",
+    ibs_cbs_credito_insumos_mensal: "0.00",
+    ibs_cbs_liquido_mensal: "0.00",
+    custo_contabilidade_extra_mensal: "0.00",
+    custo_total_empresa_mensal: centsToFixed(dasUnificadoCents),
+    custo_total_empresa_anual: centsToFixed(dasUnificadoCents * 12n),
+    carga_efetiva_empresa_pct: centsToFixed(cargaUnifPctCents),
+    aliquota_credito_transferido_b2b_pct: centsToFixed(aliqCredUnifPctCents),
+    credito_gerado_cliente_b2b_mensal: centsToFixed(credB2bUnifCents),
+    custo_liquido_cliente_b2b_mensal: centsToFixed(custoLiqB2bUnifCents),
+  };
+
+  // Cenario 2: Simples Hibrido (IBS/CBS por fora no regime regular)
+  const dasResidualCents =
+    dasUnificadoCents > parcelaIbsCbsDasCents ? dasUnificadoCents - parcelaIbsCbsDasCents : 0n;
+  const ibsCbsDebitoCents = divHalfUpBigInt(fatMCents * aliqIvaPctCents, 10000n);
+  const ibsCbsCreditoCents = divHalfUpBigInt(baseInsumosCents * aliqIvaPctCents, 10000n);
+  const ibsCbsLiquidoCents =
+    ibsCbsDebitoCents > ibsCbsCreditoCents ? ibsCbsDebitoCents - ibsCbsCreditoCents : 0n;
+  const custoTotalHibCents = dasResidualCents + ibsCbsLiquidoCents + contabExtraCents;
+  const cargaHibPctCents = divHalfUpBigInt(custoTotalHibCents * 10000n, fatMCents);
+  const credB2bHibCents = divHalfUpBigInt(ibsCbsDebitoCents * pctB2bCents, 10000n);
+  const custoLiqB2bHibCents =
+    receitaB2bCents > credB2bHibCents ? receitaB2bCents - credB2bHibCents : 0n;
+
+  const cenHibrido = {
+    regime: "hibrido_fora_das",
+    das_mensal: centsToFixed(dasResidualCents),
+    ibs_cbs_debito_mensal: centsToFixed(ibsCbsDebitoCents),
+    ibs_cbs_credito_insumos_mensal: centsToFixed(ibsCbsCreditoCents),
+    ibs_cbs_liquido_mensal: centsToFixed(ibsCbsLiquidoCents),
+    custo_contabilidade_extra_mensal: centsToFixed(contabExtraCents),
+    custo_total_empresa_mensal: centsToFixed(custoTotalHibCents),
+    custo_total_empresa_anual: centsToFixed(custoTotalHibCents * 12n),
+    carga_efetiva_empresa_pct: centsToFixed(cargaHibPctCents),
+    aliquota_credito_transferido_b2b_pct: centsToFixed(aliqIvaPctCents),
+    credito_gerado_cliente_b2b_mensal: centsToFixed(credB2bHibCents),
+    custo_liquido_cliente_b2b_mensal: centsToFixed(custoLiqB2bHibCents),
+  };
+
+  const difCustoCents = custoTotalHibCents - dasUnificadoCents;
+  const credExtraB2bCents =
+    credB2bHibCents > credB2bUnifCents ? credB2bHibCents - credB2bUnifCents : 0n;
+  const saldoCompMCents = credExtraB2bCents - difCustoCents;
+  const saldoCompACents = saldoCompMCents * 12n;
+
+  const tetoSimplesCents = toCents(sn.teto_anual_simples);
+  const sublimiteCents = toCents(sn.sublimite_iss_icms);
+  const acimaSublimite = rbt12Cents > sublimiteCents;
+
+  let regimeRec;
+  if (custoTotalHibCents <= dasUnificadoCents) {
+    regimeRec = "simples_hibrido_fora_das";
+  } else if (pctB2bCents >= 5000n && saldoCompMCents > 0n) {
+    regimeRec = "avaliar_renegociacao_b2b";
+  } else {
+    regimeRec = "simples_unificado_das";
+  }
+
+  const alertas = [];
+  if (!rt.hibrido_vigente) {
+    alertas.push(
+      "ANO DE TESTE EM 2026: optantes pelo Simples Nacional e MEI estão dispensados do " +
+        "recolhimento teste de 0,9% CBS + 0,1% IBS em 2026 (LC nº 214/2025, art. 348). " +
+        "A opção pelo regime híbrido passa a produzir efeitos a partir de 2027 (simulação " +
+        "projeta a carga de 2027-2028 ou 2033+).",
+    );
+  }
+  if (params.meta.provisional) {
+    alertas.push(
+      `Parâmetros provisórios (${params.meta.version}): alíquotas de referência ` +
+        "(CBS 8,8% / IBS 0,1% em 2027-2028 ou 26,5% pleno em 2033) são estimativas oficiais " +
+        "editáveis até resolução definitiva do Senado Federal / Comitê Gestor.",
+    );
+  }
+  if (rbt12Cents > tetoSimplesCents) {
+    alertas.push(
+      `ATENÇÃO (TETO DO SIMPLES NACIONAL): a RBT12 informada (${formatBrlFromCents(rbt12Cents)}) ` +
+        `ultrapassa o teto de ${formatBrlFromCents(tetoSimplesCents)}, gerando exclusão do ` +
+        "Simples Nacional e migração obrigatória para Lucro Presumido ou Real.",
+    );
+  } else if (acimaSublimite) {
+    alertas.push(
+      `SUBLIMITE ESTADUAL/MUNICIPAL (${formatBrlFromCents(sublimiteCents)}): com RBT12 de ` +
+        `${formatBrlFromCents(rbt12Cents)}, ICMS/ISS/IBS já saem obrigatoriamente do DAS na 6ª faixa, ` +
+        "reduzindo a fração unificada e aproximando os regimes.",
+    );
+  }
+  if (pctB2bCents < 3000n) {
+    alertas.push(
+      `CARTEIRA PREDOMINANTEMENTE B2C (${centsToFixed(pctB2bCents)}% B2B): vendas ao consumidor final não ` +
+        "exigem transferência de crédito de IBS/CBS. Permanecer no Simples Unificado (Dentro " +
+        "do DAS) evita elevar a alíquota na ponta final.",
+    );
+  }
+  alertas.push(
+    "Regra crítica de créditos na Reforma: folha de pagamento e pró-labore NÃO geram " +
+      "crédito de IBS/CBS. Empresas de serviços com poucos insumos tributados tendem a " +
+      "pagar mais no Regime Híbrido se não houver repasse ou exigência de crédito B2B.",
+  );
+  if (regimeRec === "avaliar_renegociacao_b2b") {
+    alertas.push(
+      "VANTAGEM COMPETITIVA B2B NO HÍBRIDO: embora o custo direto da ME suba " +
+        `${formatBrlFromCents(difCustoCents)}/mês no Híbrido, seus clientes PJ (regime regular) ` +
+        `aproveitam ${formatBrlFromCents(credExtraB2bCents)}/mês de crédito extra (saldo competitivo ` +
+        `positivo de ${formatBrlFromCents(saldoCompMCents)}/mês). Avalie renegociar preço/contrato ` +
+        "B2B antes da janela semestral.",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    hibrido_vigente_na_data: Boolean(rt.hibrido_vigente),
+    fase_reforma: faseReforma,
+    anexo,
+    faturamento_mensal: centsToFixed(fatMCents),
+    rbt12_utilizada: centsToFixed(rbt12Cents),
+    receita_b2b_mensal: centsToFixed(receitaB2bCents),
+    base_insumos_com_credito_mensal: centsToFixed(baseInsumosCents),
+    aliquota_efetiva_das_cheio_pct: centsToFixed(aliqEfetivaDasPctCents),
+    fracao_das_substituida_pct: centsToFixed(fracaoSubstPctCents),
+    aliquota_iva_externa_utilizada_pct: centsToFixed(aliqIvaPctCents),
+    acima_sublimite_icms_iss: acimaSublimite,
+    cenario_unificado_das: cenUnificado,
+    cenario_hibrido_fora_das: cenHibrido,
+    diferenca_custo_empresa_mensal_hibrido_menos_unificado: centsToFixed(difCustoCents),
+    credito_extra_b2b_hibrido_mensal: centsToFixed(credExtraB2bCents),
+    saldo_competitivo_b2b_mensal: centsToFixed(saldoCompMCents),
+    saldo_competitivo_b2b_anual: centsToFixed(saldoCompACents),
+    regime_recomendado: regimeRec,
+    janela_opcao_1_semestre: rt.janela_opcao_1_semestre,
+    janela_opcao_2_semestre: rt.janela_opcao_2_semestre,
+    alertas,
+    prazos: [
+      {
+        descricao:
+          "1ª janela semestral de opção/desistência do Regime Híbrido " +
+          `(efeitos no 1º semestre seguinte): ${rt.janela_opcao_1_semestre}`,
+        prazo_quantidade: 9,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 190/2026, art. 40-D e LC nº 214/2025, art. 41 § 3º",
+      },
+      {
+        descricao:
+          "2ª janela semestral de opção/desistência do Regime Híbrido " +
+          `(efeitos a partir de julho): ${rt.janela_opcao_2_semestre}`,
+        prazo_quantidade: 3,
+        unidade: "meses",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 190/2026, art. 40-D (irretratável dentro do semestre)",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Portal do Simples Nacional (Opção Híbrida IBS/CBS)",
+        acao:
+          "Registrar ou cancelar a opção pelo recolhimento de IBS/CBS por fora do DAS " +
+          "exclusivamente dentro das janelas de março (para 2º semestre) ou setembro (para " +
+          "o 1º semestre do ano seguinte).",
+        documentos_sugeridos: [
+          "Levantamento % vendas B2B (clientes no Lucro Real/Presumido) vs. B2C",
+          "Extrato de despesas/insumos com NF-e ou NFS-e que geram crédito",
+        ],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+      },
+      {
+        ordem: 2,
+        canal: "ERP / Emissor de NF-e e NFS-e Nacional",
+        acao:
+          "Caso opte pelo Regime Híbrido, parametrizar destaque em nota e apuração " +
+          "assistida de IBS/CBS no sistema e revisar cláusulas de preço bruto/líquido " +
+          "nos contratos B2B.",
+        documentos_sugeridos: ["Leiaute NF-e / NFS-e com campos IBS e CBS"],
+        url_oficial: "https://www.nfse.gov.br/",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "LC nº 214/2025 (Reforma Tributária do Consumo)",
+        dispositivo: "Arts. 41 § 3º, 343-347, 516-519 e Anexos XVIII-XXII",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
+        resumo:
+          "Institui IBS e CBS, prevê a opção semestral pelo regime híbrido no Simples " +
+          "Nacional e limita a transferência de crédito no Simples Unificado ao efetivo " +
+          "embutido no DAS.",
+      },
+      {
+        norma: "Resolução CGSN nº 190/2026 e nº 196/2026",
+        dispositivo: "Art. 40-D (janelas semestrais) e segregação PGDAS-D",
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+        resumo:
+          "Regulamenta as janelas de março e setembro para exercer ou cancelar a apuração " +
+          "regular de IBS/CBS por fora do DAS.",
+      },
+      {
+        norma: "LC nº 123/2006 (Anexos I, II, III e V)",
+        dispositivo: "Art. 13-A (sublimite R$ 3,6M) e percentuais de repartição",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+        resumo:
+          "Define a partilha de PIS/COFINS e ICMS/ISS dentro de cada faixa do DAS para " +
+          "abatimento no regime híbrido.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

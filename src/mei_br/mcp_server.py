@@ -23,6 +23,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_reforma_tributaria_me,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -34,6 +35,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    ReformaTributariaMeInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -56,6 +58,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_irpf_mei",
     "otimizar_fator_r_me",
     "avaliar_previdencia_mei",
+    "simular_reforma_tributaria_me",
 )
 
 _INSTRUCTIONS = (
@@ -79,16 +82,16 @@ def _parse_reference_date(data_referencia: str | None) -> date | None:
 
 
 def create_mcp_server() -> MCPServer:
-    """Constrói e registra as 9 ferramentas e o recurso de parâmetros no `MCPServer` (SDK v2)."""
+    """Constrói e registra as 10 ferramentas e o recurso de parâmetros no `MCPServer` (SDK v2)."""
     server = MCPServer(
         name="mei-br",
-        title="MEI Brasil (Zero-PII) — LC 238/2026, Lei 15.270/2025 & CGSN 196/198",
+        title="MEI Brasil (Zero-PII) — LC 238/2026, Lei 15.270/2025 & CGSN 190/196/198",
         description=(
             "Motor determinístico, offline e zero-PII para Microempreendedor Individual (MEI) e "
-            "transição para ME: busca nas 471 ocupações do Anexo XI + art. 18-B, desenquadramento "
-            "e regra dos 80% de compras, perdão federal de dívidas (LC 238 art. 5º), custo de 1 "
-            "ou 2 empregados, precificação/NFS-e 2027, vendas para o governo "
-            "(Contrata+Brasil & PNCP), MEI no IRPF, Fator R/Pró-Labore e Previdência GPS 1910."
+            "Microempresa (ME): Anexo XI + art. 18-B, desenquadramento e 80% de compras, "
+            "perdão federal (LC 238), custo de 1 ou 2 empregados, precificação/NFS-e 2027, "
+            "Contrata+Brasil & PNCP, IRPF, Fator R/Pró-Labore, Previdência GPS 1910 e "
+            "Reforma Tributária IBS/CBS (Simples Unificado vs. Híbrido)."
         ),
         instructions=_INSTRUCTIONS,
         version=__version__,
@@ -231,6 +234,23 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_previdencia_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Reforma Tributária ME: Simples Unificado vs. Híbrido (IBS/CBS)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_reforma_tributaria_me(
+        entrada: ReformaTributariaMeInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Compara IBS/CBS dentro do DAS vs. por fora (crédito B2B e janelas CGSN 190/2026)."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_reforma_tributaria_me(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

@@ -23,6 +23,8 @@ from mei_br.models import (
     PrecoNfseResult,
     PrevidenciaMeiInput,
     PrevidenciaMeiResult,
+    ReformaTributariaMeInput,
+    ReformaTributariaMeResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
@@ -34,6 +36,7 @@ from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
+from mei_br.rules.reforma_tributaria import evaluate_reforma_tributaria_me
 
 
 def run_cnae_mei(
@@ -118,6 +121,15 @@ def run_previdencia_mei(
     return evaluate_previdencia_mei(inp, params)
 
 
+def run_reforma_tributaria_me(
+    inp: ReformaTributariaMeInput,
+    reference_date: date | None = None,
+) -> ReformaTributariaMeResult:
+    """Compara Simples Unificado (DAS) vs. Regime Híbrido (IBS/CBS por fora) na ME."""
+    params = load_params(reference_date)
+    return evaluate_reforma_tributaria_me(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -128,4 +140,5 @@ __all__ = [
     "run_perdao_dividas_mei",
     "run_preco_nfse_mei",
     "run_previdencia_mei",
+    "run_reforma_tributaria_me",
 ]

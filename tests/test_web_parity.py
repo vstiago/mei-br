@@ -21,6 +21,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_reforma_tributaria_me,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -32,6 +33,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    ReformaTributariaMeInput,
 )
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -463,6 +465,61 @@ PARITY_CASES: list[dict[str, Any]] = [
             "meses_a_complementar_gps_1910": 24,
         },
     },
+    # Tool 10: Reforma Tributária ME (5 cases across 2026/2027/2028)
+    {
+        "tool": "reforma-tributaria",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_3",
+            "faturamento_mensal": "30000.00",
+            "percentual_vendas_b2b": "80.00",
+            "percentual_insumos_com_credito": "25.00",
+        },
+    },
+    {
+        "tool": "reforma-tributaria",
+        "date": "2028-01-15",
+        "input": {
+            "anexo": "anexo_1",
+            "faturamento_mensal": "50000.00",
+            "percentual_vendas_b2b": "90.00",
+            "percentual_insumos_com_credito": "70.00",
+            "fase_reforma": "pleno_2033",
+            "custo_contabilidade_extra_hibrido_mensal": "300.00",
+        },
+    },
+    {
+        "tool": "reforma-tributaria",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_1",
+            "faturamento_mensal": "100000.00",
+            "percentual_vendas_b2b": "50.00",
+            "percentual_insumos_com_credito": "90.00",
+            "fase_reforma": "pleno_2033",
+            "custo_contabilidade_extra_hibrido_mensal": "0.00",
+        },
+    },
+    {
+        "tool": "reforma-tributaria",
+        "date": "2026-10-25",
+        "input": {
+            "anexo": "anexo_5",
+            "faturamento_mensal": "20000.00",
+            "percentual_vendas_b2b": "10.00",
+            "aliquota_iva_personalizada_pct": "25.00",
+        },
+    },
+    {
+        "tool": "reforma-tributaria",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_3",
+            "faturamento_mensal": "350000.00",
+            "rbt12_atual": "4200000.00",
+            "fase_reforma": "pleno_2033",
+        },
+    },
 ]
 
 
@@ -506,6 +563,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_previdencia_mei(
             PrevidenciaMeiInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "reforma-tributaria":
+        return run_reforma_tributaria_me(
+            ReformaTributariaMeInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -514,7 +575,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 39
+    assert len(PARITY_CASES) >= 44
 
     node_script = """
 import fs from "node:fs";
@@ -529,6 +590,7 @@ import {
   evaluateIrpfMei,
   evaluateFatorRMe,
   evaluatePrevidenciaMei,
+  evaluateReformaTributariaMe,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -550,6 +612,9 @@ const outputs = cases.map((c) => {
   if (c.tool === "irpf-mei") return evaluateIrpfMei(c.input, paramsPayload, c.date);
   if (c.tool === "fator-r") return evaluateFatorRMe(c.input, paramsPayload, c.date);
   if (c.tool === "previdencia-mei") return evaluatePrevidenciaMei(c.input, paramsPayload, c.date);
+  if (c.tool === "reforma-tributaria") {
+    return evaluateReformaTributariaMe(c.input, paramsPayload, c.date);
+  }
   throw new Error("Unknown tool: " + c.tool);
 });
 process.stdout.write(JSON.stringify(outputs));

@@ -76,40 +76,41 @@ legal_basis = "Lei nº 14.133/2021 (arts. 70, III; 75, I-II; 95, § 2º); Decret
 fator_r_minimo = "0.28"
 inss_pro_labore_aliquota = "0.11"
 teto_anual_simples = "4800000.00"
+teto_exportacao_adicional_simples = "4800000.00"
 sublimite_iss_icms = "3600000.00"
 anexo_1_faixas = [
-  { limite = "180000.00", aliquota = "0.040", deducao = "0.00" },
-  { limite = "360000.00", aliquota = "0.073", deducao = "5940.00" },
-  { limite = "720000.00", aliquota = "0.095", deducao = "13860.00" },
-  { limite = "1800000.00", aliquota = "0.107", deducao = "22500.00" },
-  { limite = "3600000.00", aliquota = "0.143", deducao = "87300.00" },
-  { limite = "4800000.00", aliquota = "0.190", deducao = "378000.00" },
+  { limite = "180000.00", aliquota = "0.040", deducao = "0.00", pis_cofins_reparticao = "0.1550", icms_iss_reparticao = "0.3400" },
+  { limite = "360000.00", aliquota = "0.073", deducao = "5940.00", pis_cofins_reparticao = "0.1550", icms_iss_reparticao = "0.3400" },
+  { limite = "720000.00", aliquota = "0.095", deducao = "13860.00", pis_cofins_reparticao = "0.1550", icms_iss_reparticao = "0.3350" },
+  { limite = "1800000.00", aliquota = "0.107", deducao = "22500.00", pis_cofins_reparticao = "0.1550", icms_iss_reparticao = "0.3350" },
+  { limite = "3600000.00", aliquota = "0.143", deducao = "87300.00", pis_cofins_reparticao = "0.1550", icms_iss_reparticao = "0.3350" },
+  { limite = "4800000.00", aliquota = "0.190", deducao = "378000.00", pis_cofins_reparticao = "0.3440", icms_iss_reparticao = "0.0000" },
 ]
 anexo_2_faixas = [
-  { limite = "180000.00", aliquota = "0.045", deducao = "0.00" },
-  { limite = "360000.00", aliquota = "0.078", deducao = "5940.00" },
-  { limite = "720000.00", aliquota = "0.100", deducao = "13860.00" },
-  { limite = "1800000.00", aliquota = "0.112", deducao = "22500.00" },
-  { limite = "3600000.00", aliquota = "0.147", deducao = "85500.00" },
-  { limite = "4800000.00", aliquota = "0.300", deducao = "720000.00" },
+  { limite = "180000.00", aliquota = "0.045", deducao = "0.00", pis_cofins_reparticao = "0.1400", icms_iss_reparticao = "0.3200" },
+  { limite = "360000.00", aliquota = "0.078", deducao = "5940.00", pis_cofins_reparticao = "0.1400", icms_iss_reparticao = "0.3200" },
+  { limite = "720000.00", aliquota = "0.100", deducao = "13860.00", pis_cofins_reparticao = "0.1400", icms_iss_reparticao = "0.3200" },
+  { limite = "1800000.00", aliquota = "0.112", deducao = "22500.00", pis_cofins_reparticao = "0.1400", icms_iss_reparticao = "0.3200" },
+  { limite = "3600000.00", aliquota = "0.147", deducao = "85500.00", pis_cofins_reparticao = "0.1400", icms_iss_reparticao = "0.3200" },
+  { limite = "4800000.00", aliquota = "0.300", deducao = "720000.00", pis_cofins_reparticao = "0.2550", icms_iss_reparticao = "0.0000" },
 ]
 anexo_3_faixas = [
-  { limite = "180000.00", aliquota = "0.060", deducao = "0.00" },
-  { limite = "360000.00", aliquota = "0.112", deducao = "9360.00" },
-  { limite = "720000.00", aliquota = "0.135", deducao = "17640.00" },
-  { limite = "1800000.00", aliquota = "0.160", deducao = "35640.00" },
-  { limite = "3600000.00", aliquota = "0.210", deducao = "125640.00" },
-  { limite = "4800000.00", aliquota = "0.330", deducao = "648000.00" },
+  { limite = "180000.00", aliquota = "0.060", deducao = "0.00", pis_cofins_reparticao = "0.1560", icms_iss_reparticao = "0.3350" },
+  { limite = "360000.00", aliquota = "0.112", deducao = "9360.00", pis_cofins_reparticao = "0.1710", icms_iss_reparticao = "0.3200" },
+  { limite = "720000.00", aliquota = "0.135", deducao = "17640.00", pis_cofins_reparticao = "0.1660", icms_iss_reparticao = "0.3250" },
+  { limite = "1800000.00", aliquota = "0.160", deducao = "35640.00", pis_cofins_reparticao = "0.1660", icms_iss_reparticao = "0.3250" },
+  { limite = "3600000.00", aliquota = "0.210", deducao = "125640.00", pis_cofins_reparticao = "0.1560", icms_iss_reparticao = "0.3350" },
+  { limite = "4800000.00", aliquota = "0.330", deducao = "648000.00", pis_cofins_reparticao = "0.1950", icms_iss_reparticao = "0.0000" },
 ]
 anexo_5_faixas = [
-  { limite = "180000.00", aliquota = "0.155", deducao = "0.00" },
-  { limite = "360000.00", aliquota = "0.180", deducao = "4500.00" },
-  { limite = "720000.00", aliquota = "0.195", deducao = "9900.00" },
-  { limite = "1800000.00", aliquota = "0.205", deducao = "17100.00" },
-  { limite = "3600000.00", aliquota = "0.230", deducao = "62100.00" },
-  { limite = "4800000.00", aliquota = "0.305", deducao = "540000.00" },
+  { limite = "180000.00", aliquota = "0.155", deducao = "0.00", pis_cofins_reparticao = "0.1715", icms_iss_reparticao = "0.1400" },
+  { limite = "360000.00", aliquota = "0.180", deducao = "4500.00", pis_cofins_reparticao = "0.1715", icms_iss_reparticao = "0.1700" },
+  { limite = "720000.00", aliquota = "0.195", deducao = "9900.00", pis_cofins_reparticao = "0.1815", icms_iss_reparticao = "0.1900" },
+  { limite = "1800000.00", aliquota = "0.205", deducao = "17100.00", pis_cofins_reparticao = "0.1915", icms_iss_reparticao = "0.2100" },
+  { limite = "3600000.00", aliquota = "0.230", deducao = "62100.00", pis_cofins_reparticao = "0.1715", icms_iss_reparticao = "0.2350" },
+  { limite = "4800000.00", aliquota = "0.305", deducao = "540000.00", pis_cofins_reparticao = "0.2000", icms_iss_reparticao = "0.0000" },
 ]
-legal_basis = "LC nº 123/2006 (Anexos I, II, III e V; art. 18, § 5º-J Fator R >= 28%); Resolução CGSN nº 140/2018"
+legal_basis = "LC nº 123/2006 (Anexos I, II, III e V; art. 3º § 14 exportação; art. 18 § 5º-J Fator R >= 28%); Resolução CGSN nº 140/2018"
 
 [irpf]
 presuncao_comercio_industria_carga = "0.08"
@@ -162,3 +163,13 @@ idade_minima_aposentadoria_mulher = 62
 idade_minima_aposentadoria_homem = 65
 teto_baixa_renda_auxilio_reclusao = "1980.38"
 legal_basis = "Lei nº 8.212/1991 (art. 21, §§ 2º e 3º); Lei nº 8.213/1991 (arts. 15, 25 e 26); EC nº 103/2019 (arts. 18 e 19); STF ADIs 2.110 e 2.111 + IN PRES/INSS nº 188/2025 (salário-maternidade); Portaria Interministerial MPS/MF nº 13/2026"
+
+[reforma_tributaria]
+hibrido_vigente = false
+cbs_aliquota_referencia = "0.088"
+ibs_aliquota_referencia = "0.001"
+cbs_aliquota_plena_2033 = "0.088"
+ibs_aliquota_plena_2033 = "0.177"
+janela_opcao_1_semestre = "Setembro do ano anterior (efeitos a partir de janeiro)"
+janela_opcao_2_semestre = "1º a 31 de março (efeitos a partir de julho)"
+legal_basis = "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. CGSN nº 190/2026 (art. 40-D) e nº 196/2026 (em 2026 MEI/Simples dispensado do recolhimento teste; projeção usa referência 2027)"
