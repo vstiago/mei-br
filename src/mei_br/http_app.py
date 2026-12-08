@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
@@ -42,6 +43,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
     IrpfMeiInput,
@@ -274,6 +276,7 @@ def create_http_app(
                     "fator_r": "/api/v1/fator-r",
                     "previdencia": "/api/v1/previdencia",
                     "reforma_tributaria": "/api/v1/reforma-tributaria",
+                    "exportacao_servicos": "/api/v1/exportacao-servicos",
                 },
             }
         )
@@ -331,6 +334,11 @@ def create_http_app(
         Route(
             "/api/v1/reforma-tributaria",
             endpoint=_make_tool_endpoint(ReformaTributariaMeInput, run_reforma_tributaria_me),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/exportacao-servicos",
+            endpoint=_make_tool_endpoint(ExportacaoServicosInput, run_exportacao_servicos),
             methods=["POST"],
         ),
     ]

@@ -684,6 +684,70 @@ class ReformaTributariaMeResult(BaseModel):
     aviso_legal: str
 
 
+PorteExportacao = Literal["mei", "me_anexo_3", "me_anexo_5"]
+MoedaExportacao = Literal["USD", "EUR", "GBP"]
+
+
+class ExportacaoServicosInput(StrictZeroPIIModel):
+    """Entrada anônima para simulação de exportação de serviços (MEI vs. ME) e câmbio."""
+
+    porte: PorteExportacao = "me_anexo_3"
+    ocupacao_consulta: str = Field(default="", max_length=120)
+    moeda: MoedaExportacao = "USD"
+    valor_mensal_moeda_estrangeira: Decimal = Field(default=Decimal("3000.00"), gt=ZERO)
+    cotacao_cambio: Decimal = Field(default=Decimal("5.80"), gt=ZERO, le=Decimal("100.00"))
+    spread_cambio_pct: Decimal = Field(default=Decimal("1.00"), ge=ZERO, le=Decimal("20.00"))
+    tarifa_fixa_remessa_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    iof_cambio_pct: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("10.00"))
+    resultado_verificado_no_exterior: bool = True
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO)
+    pro_labore_mensal: Decimal | None = Field(default=None, ge=ZERO)
+    custo_contabilidade_mensal: Decimal = Field(default=Decimal("350.00"), ge=ZERO)
+
+
+class ExportacaoServicosResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    porte: PorteExportacao
+    moeda: MoedaExportacao
+    valor_mensal_moeda_estrangeira: Decimal
+    cotacao_cambio: Decimal
+    receita_bruta_mensal_brl: Decimal
+    receita_bruta_anual_brl: Decimal
+    custo_spread_cambio_mensal: Decimal
+    custo_iof_cambio_mensal: Decimal
+    tarifa_fixa_remessa_brl: Decimal
+    custo_cambial_total_mensal: Decimal
+    valor_creditado_conta_brl: Decimal
+    resultado_verificado_no_exterior: bool
+    fracao_das_isenta_exportacao_pct: Decimal
+    aliquota_efetiva_domestica_pct: Decimal
+    aliquota_efetiva_exportacao_pct: Decimal
+    das_sem_isencao_exportacao_mensal: Decimal
+    das_com_isencao_exportacao_mensal: Decimal
+    economia_tributaria_exportacao_mensal: Decimal
+    economia_tributaria_exportacao_anual: Decimal
+    pro_labore_utilizado_mensal: Decimal
+    inss_pro_labore_mensal: Decimal
+    irrf_pro_labore_mensal: Decimal
+    tributos_totais_mensais: Decimal
+    custo_contabilidade_aplicado: Decimal
+    valor_liquido_mensal_brl: Decimal
+    valor_liquido_anual_brl: Decimal
+    carga_total_combinada_pct: Decimal
+    teto_anual_aplicavel: Decimal
+    excede_teto_enquadramento: bool
+    ocupacao_vedada_mei: bool
+    ocupacao_vedada_motivo: str | None
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "BeneficioCarenciaItem",
@@ -701,6 +765,8 @@ __all__ = [
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
+    "ExportacaoServicosInput",
+    "ExportacaoServicosResult",
     "FaseReformaTributaria",
     "FatorRInput",
     "FatorRResult",
@@ -710,10 +776,12 @@ __all__ = [
     "IrpfMeiInput",
     "IrpfMeiResult",
     "ModalidadeLicitacao",
+    "MoedaExportacao",
     "ObjetoLicitacao",
     "OcupacaoVedadaMatch",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
+    "PorteExportacao",
     "PrecoNfseInput",
     "PrecoNfseResult",
     "PrevidenciaMeiInput",

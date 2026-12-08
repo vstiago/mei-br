@@ -75,6 +75,7 @@
         <button type="button" class="btn btn-sm" data-preset="fator-r-15k">Fator R ME (R$ 15 mil/mês)</button>
         <button type="button" class="btn btn-sm" data-preset="inss-mei-gps-1910">INSS MEI + GPS 1910</button>
         <button type="button" class="btn btn-sm" data-preset="reforma-me-b2b">Reforma 2027: ME B2B (DAS vs Híbrido)</button>
+        <button type="button" class="btn btn-sm" data-preset="exportacao-dev-usd">Exportação USD: Dev ME (Anexo III 3,05%)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -127,6 +128,11 @@
           <span class="hub-tab-num">10 • REFORMA 2027+</span>
           <span class="hub-tab-title">Reforma ME (IBS/CBS)</span>
           <span class="hub-tab-sub">DAS vs. Híbrido &amp; crédito B2B</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-exportacao-servicos" data-tool="exportacao-servicos" aria-selected="false">
+          <span class="hub-tab-num">11 • EXTERIOR</span>
+          <span class="hub-tab-title">Exportação (USD/EUR)</span>
+          <span class="hub-tab-sub">ISS/PIS/COFINS 0%, IOF 0% &amp; Anexo XI</span>
         </button>
       </nav>
 
@@ -630,6 +636,71 @@
                 <label for="reforma-contab-extra">Custo extra mensal contábil/ERP no Híbrido (R$)</label>
                 <input id="reforma-contab-extra" type="number" step="1" min="0" value="350" />
               </div>
+            </div>
+          </div>
+
+          <!-- FORM 11: EXPORTACAO DE SERVICOS MEI & ME -->
+          <div id="form-panel-exportacao-servicos" class="tool-form" hidden>
+            <h2 class="card-title">11. Exportação de Serviços MEI &amp; ME (USD / EUR / GBP)</h2>
+            <p class="card-desc">Apura isenção de ISS, PIS, COFINS e IBS/CBS (LC 116 art. 2º e LC 123 art. 18 § 14), IOF 0% no câmbio (Decreto 6.306 art. 15-B) e checa vedação no Anexo XI.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="exp-porte">Enquadramento tributário</label>
+                <select id="exp-porte">
+                  <option value="mei">MEI (DAS fixo — sem redução PGDAS-D)</option>
+                  <option value="me_anexo_3" selected>Microempresa (ME) — Anexo III (Fator R)</option>
+                  <option value="me_anexo_5">Microempresa (ME) — Anexo V (sem Fator R)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="exp-ocupacao">Ocupação (checar vedação Anexo XI MEI)</label>
+                <input id="exp-ocupacao" type="text" value="programador" placeholder="Ex.: programador, designer, editor..." />
+              </div>
+              <div class="field">
+                <label for="exp-moeda">Moeda da invoice / contrato</label>
+                <select id="exp-moeda">
+                  <option value="USD" selected>USD (Dólar americano)</option>
+                  <option value="EUR">EUR (Euro)</option>
+                  <option value="GBP">GBP (Libra esterlina)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="exp-valor">Receita mensal em moeda estrangeira</label>
+                <input id="exp-valor" type="number" step="0.01" min="1" value="3000" />
+              </div>
+              <div class="field">
+                <label for="exp-cotacao">Cotação do câmbio comercial (R$)</label>
+                <input id="exp-cotacao" type="number" step="0.01" min="0.01" max="100" value="5.80" />
+              </div>
+              <div class="field">
+                <label for="exp-spread">Spread cambial da plataforma/banco (%)</label>
+                <input id="exp-spread" type="number" step="0.01" min="0" max="20" value="1.00" />
+              </div>
+              <div class="field">
+                <label for="exp-tarifa">Tarifa fixa / SWIFT por remessa (R$)</label>
+                <input id="exp-tarifa" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="exp-iof">IOF aplicado (padrão exportação = 0%)</label>
+                <input id="exp-iof" type="number" step="0.01" min="0" max="10" value="0" />
+                <small>Decreto 6.306 art. 15-B I: ingresso de exportação de serviços tem IOF 0%.</small>
+              </div>
+              <div class="field">
+                <label for="exp-rbt12">RBT12 dos últimos 12 meses (R$, opcional)</label>
+                <input id="exp-rbt12" type="number" step="0.01" min="1" placeholder="Padrão: 12× receita em R$" />
+              </div>
+              <div class="field">
+                <label for="exp-prolabore">Pró-labore mensal na ME (R$, opcional)</label>
+                <input id="exp-prolabore" type="number" step="0.01" min="0" placeholder="Padrão: 1 salário mínimo" />
+              </div>
+              <div class="field">
+                <label for="exp-contab">Custo mensal de contabilidade ME (R$)</label>
+                <input id="exp-contab" type="number" step="1" min="0" value="350" />
+              </div>
+              <label class="check-row">
+                <input id="exp-resultado-ext" type="checkbox" checked />
+                <span>Resultado verificado no exterior (dá direito à isenção de ISS/PIS/COFINS/IBS/CBS)</span>
+              </label>
             </div>
           </div>
         </section>

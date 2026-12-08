@@ -2828,3 +2828,319 @@ export function evaluateReformaTributariaMe(rawInput, paramsPayload, referenceDa
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 11: Exportação de Serviços MEI & ME (USD/EUR/GBP & IOF 0%)
+// ---------------------------------------------------------------------------
+export function evaluateExportacaoServicos(
+  rawInput,
+  paramsPayload,
+  catalog,
+  referenceDate = null,
+) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const smCents = toCents(params.salario_minimo.valor);
+  const mei = params.mei;
+  const sn = params.simples_nacional;
+  const rt = params.reforma_tributaria;
+
+  const validPortes = new Set(["mei", "me_anexo_3", "me_anexo_5"]);
+  const porte = validPortes.has(rawInput?.porte) ? rawInput.porte : "me_anexo_3";
+  const validMoedas = new Set(["USD", "EUR", "GBP"]);
+  const moeda = validMoedas.has(rawInput?.moeda) ? rawInput.moeda : "USD";
+  const ocupacaoConsulta = String(rawInput?.ocupacao_consulta ?? "").trim();
+
+  const rawValFxCents = toCents(rawInput?.valor_mensal_moeda_estrangeira ?? "3000.00");
+  const valFxCents = rawValFxCents > 0n ? rawValFxCents : toCents("0.01");
+
+  const rawCotCents = toCents(rawInput?.cotacao_cambio ?? "5.80");
+  const cotacaoCents =
+    rawCotCents > 0n ? (rawCotCents > 10000n ? 10000n : rawCotCents) : toCents("0.01");
+
+  const receitaBrutaMCents = divHalfUpBigInt(valFxCents * cotacaoCents, 100n);
+  const receitaBrutaACents = receitaBrutaMCents * 12n;
+
+  const spreadPctCents = (() => {
+    const c = normalizeNonNegCents(rawInput?.spread_cambio_pct, "1.00");
+    return c > 2000n ? 2000n : c;
+  })();
+  const iofPctCents = (() => {
+    const c = normalizeNonNegCents(rawInput?.iof_cambio_pct, "0.00");
+    return c > 1000n ? 1000n : c;
+  })();
+  const tarifaCents = normalizeNonNegCents(rawInput?.tarifa_fixa_remessa_brl, "0.00");
+
+  const custoSpreadCents = divHalfUpBigInt(receitaBrutaMCents * spreadPctCents, 10000n);
+  const custoIofCents = divHalfUpBigInt(receitaBrutaMCents * iofPctCents, 10000n);
+  const custoCambialCents = custoSpreadCents + custoIofCents + tarifaCents;
+  const valorCreditadoCents =
+    receitaBrutaMCents > custoCambialCents ? receitaBrutaMCents - custoCambialCents : 0n;
+
+  const resultadoExterior =
+    rawInput?.resultado_verificado_no_exterior !== undefined
+      ? Boolean(rawInput.resultado_verificado_no_exterior)
+      : true;
+
+  let ocupacaoVedadaMei = false;
+  let ocupacaoVedadaMotivo = null;
+  if (ocupacaoConsulta.length > 0 && catalog) {
+    const cnaeRes = evaluateCnaeMei(
+      { consulta: ocupacaoConsulta, limite_resultados: 1 },
+      paramsPayload,
+      catalog,
+      referenceDate,
+    );
+    ocupacaoVedadaMei = Boolean(cnaeRes.provavel_vedado);
+    if (ocupacaoVedadaMei && (cnaeRes.vedadas_relacionadas ?? []).length > 0) {
+      ocupacaoVedadaMotivo = cnaeRes.vedadas_relacionadas[0].motivo_vedacao;
+    }
+  }
+
+  let fracaoIsentaPctCents = 0n;
+  let aliqDomPctCents = 0n;
+  let aliqExpPctCents = 0n;
+  let dasSemIsencaoCents = 0n;
+  let dasComIsencaoCents = 0n;
+  let economiaMensalCents = 0n;
+  let proLaboreCents = 0n;
+  let inssPlCents = 0n;
+  let irrfPlCents = 0n;
+  let contabAplicadoCents = 0n;
+  let tetoAplicavelCents = 0n;
+
+  if (porte === "mei") {
+    const dasFixoCents = mulScaledHalfUp(smCents, mei.inss_aliquota_geral) + toCents(mei.iss_fixo);
+    fracaoIsentaPctCents = 0n;
+    dasSemIsencaoCents = dasFixoCents;
+    dasComIsencaoCents = dasFixoCents;
+    economiaMensalCents = 0n;
+    aliqDomPctCents =
+      receitaBrutaMCents > 0n ? divHalfUpBigInt(dasFixoCents * 10000n, receitaBrutaMCents) : 0n;
+    aliqExpPctCents = aliqDomPctCents;
+    tetoAplicavelCents = toCents(mei.limite_anual_geral);
+  } else {
+    const anexo = porte === "me_anexo_3" ? "anexo_3" : "anexo_5";
+    const hasRbt12 =
+      rawInput?.rbt12_atual !== undefined &&
+      rawInput?.rbt12_atual !== null &&
+      String(rawInput.rbt12_atual).trim() !== "";
+    let rbt12Cents = hasRbt12 ? toCents(rawInput.rbt12_atual) : receitaBrutaACents;
+    if (rbt12Cents <= 0n) rbt12Cents = 1n;
+
+    const faixa = selectSimplesBracket(rbt12Cents, anexo, params);
+    const rawDasAnualCents =
+      mulScaledHalfUp(rbt12Cents, faixa.aliquota) - toCents(faixa.deducao);
+    const dasAnualRbt12Cents = rawDasAnualCents > 0n ? rawDasAnualCents : 0n;
+    aliqDomPctCents = divHalfUpBigInt(dasAnualRbt12Cents * 10000n, rbt12Cents);
+    dasSemIsencaoCents = divHalfUpBigInt(receitaBrutaMCents * dasAnualRbt12Cents, rbt12Cents);
+
+    fracaoIsentaPctCents =
+      mulScaledHalfUp(10000n, faixa.pis_cofins_reparticao) +
+      mulScaledHalfUp(10000n, faixa.icms_iss_reparticao);
+
+    if (resultadoExterior) {
+      economiaMensalCents = divHalfUpBigInt(dasSemIsencaoCents * fracaoIsentaPctCents, 10000n);
+      dasComIsencaoCents = dasSemIsencaoCents - economiaMensalCents;
+    } else {
+      economiaMensalCents = 0n;
+      dasComIsencaoCents = dasSemIsencaoCents;
+    }
+    aliqExpPctCents =
+      receitaBrutaMCents > 0n
+        ? divHalfUpBigInt(dasComIsencaoCents * 10000n, receitaBrutaMCents)
+        : 0n;
+
+    const hasPl =
+      rawInput?.pro_labore_mensal !== undefined &&
+      rawInput?.pro_labore_mensal !== null &&
+      String(rawInput.pro_labore_mensal).trim() !== "";
+    proLaboreCents = hasPl ? normalizeNonNegCents(rawInput.pro_labore_mensal, "0.00") : smCents;
+    const tetoInssCents = toCents(params.inss.teto_mensal);
+    const baseInssCents = proLaboreCents < tetoInssCents ? proLaboreCents : tetoInssCents;
+    inssPlCents = mulScaledHalfUp(baseInssCents, sn.inss_pro_labore_aliquota);
+    irrfPlCents = computeMonthlyIrrfCents(proLaboreCents, inssPlCents, 0, params.irpf).irrfDevidoCents;
+    contabAplicadoCents = normalizeNonNegCents(rawInput?.custo_contabilidade_mensal, "350.00");
+    tetoAplicavelCents = toCents(sn.teto_exportacao_adicional_simples);
+  }
+
+  const excedeTeto = receitaBrutaACents > tetoAplicavelCents;
+  const tributosTotaisCents = dasComIsencaoCents + inssPlCents + irrfPlCents;
+  const economiaAnualCents = economiaMensalCents * 12n;
+  const liquidoMensalCents = valorCreditadoCents - tributosTotaisCents - contabAplicadoCents;
+  const liquidoAnualCents = liquidoMensalCents * 12n;
+  const cargaCombinadaPctCents =
+    receitaBrutaMCents > 0n
+      ? divHalfUpBigInt(
+          (custoCambialCents + tributosTotaisCents + contabAplicadoCents) * 10000n,
+          receitaBrutaMCents,
+        )
+      : 0n;
+
+  const tetoMeiFmt = formatBrlFromCents(toCents(mei.limite_anual_geral));
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Parâmetros provisórios (${params.meta.version}): salário mínimo em ` +
+        `${formatBrlFromCents(smCents)} e teto MEI em ${tetoMeiFmt}.`,
+    );
+  }
+  if (porte === "mei" && ocupacaoVedadaMei) {
+    alertas.push(
+      `ATIVIDADE CRÍTICA VEDADA AO MEI ('${ocupacaoConsulta}'): profissões intelectuais e de TI ` +
+        "não podem operar no MEI pelo Anexo XI. Abra como Microempresa (SLU/LTDA) com " +
+        "Fator R >= 28% no Anexo III (~3,05% de DAS na 1ª faixa após isenção de exportação).",
+    );
+  } else if (porte !== "mei" && ocupacaoVedadaMei) {
+    alertas.push(
+      `Atividade confirmada fora do MEI ('${ocupacaoConsulta}'): enquadramento como Microempresa ` +
+        "está juridicamente adequado para prestação regular de serviços ao exterior.",
+    );
+  }
+  if (excedeTeto) {
+    if (porte === "mei") {
+      alertas.push(
+        `ESTOURO DO TETO DO MEI: receita anual em reais (${formatBrlFromCents(receitaBrutaACents)}) ` +
+          `ultrapassa o teto de ${formatBrlFromCents(tetoAplicavelCents)} — na exportação, o MEI não possui ` +
+          "teto adicional separado como a ME; avalie migrar para Microempresa.",
+      );
+    } else {
+      alertas.push(
+        `ESTOURO DO LIMITE ADICIONAL DE EXPORTAÇÃO: receita externa (${formatBrlFromCents(receitaBrutaACents)}) ` +
+          `ultrapassa o teto exclusivo de ${formatBrlFromCents(tetoAplicavelCents)} da LC 123 art. 3º § 14.`,
+      );
+    }
+  }
+  if (porte === "mei") {
+    alertas.push(
+      "Regra do DAS fixo no MEI: diferentemente da Microempresa (que reduz o DAS no PGDAS-D " +
+        "ao exportar), o DAS mensal fixo do MEI (5% SM + R$ 5,00 ISS) NÃO sofre abatimento na " +
+        "exportação de serviços.",
+    );
+  } else if (porte === "me_anexo_5") {
+    alertas.push(
+      "DICA DO FATOR R (>= 28%): nesta faixa de exportação, manter pró-labore >= 28% do " +
+        "faturamento migra a ME do Anexo V para o Anexo III, reduzindo o DAS de exportação de " +
+        "~10,67% para apenas ~3,05% na 1ª faixa (consulte a ferramenta 8).",
+    );
+  }
+  if (!resultadoExterior) {
+    alertas.push(
+      "SEM ISENÇÃO (RESULTADO NO BRASIL): pela LC nº 116/2003 art. 2º parágrafo único, " +
+        "quando o resultado do serviço se verifica no país, não se aplicam as imunidades/isenções " +
+        "de ISS, PIS e COFINS sobre a receita cambial.",
+    );
+  }
+  if (iofPctCents > 0n) {
+    alertas.push(
+      "ATENÇÃO AO IOF CÂMBIO (DECRETO 6.306 ART. 15-B, I): o ingresso de divisas decorrente " +
+        "de exportação de serviços tem alíquota ZERO (0,00%) de IOF! Confira a classificação " +
+        "da ordem de pagamento/invoice no banco ou plataforma para não pagar IOF indevido.",
+    );
+  }
+  if (rt.hibrido_vigente) {
+    alertas.push(
+      "Imunidade garantida na Reforma Tributária (LC nº 214/2025, art. 79): em 2027+, a " +
+        "exportação de serviços com resultado no exterior mantém imunidade integral também " +
+        "quanto ao IBS e à CBS (inclusive no Regime Híbrido).",
+    );
+  }
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    porte,
+    moeda,
+    valor_mensal_moeda_estrangeira: centsToFixed(valFxCents),
+    cotacao_cambio: centsToFixed(cotacaoCents),
+    receita_bruta_mensal_brl: centsToFixed(receitaBrutaMCents),
+    receita_bruta_anual_brl: centsToFixed(receitaBrutaACents),
+    custo_spread_cambio_mensal: centsToFixed(custoSpreadCents),
+    custo_iof_cambio_mensal: centsToFixed(custoIofCents),
+    tarifa_fixa_remessa_brl: centsToFixed(tarifaCents),
+    custo_cambial_total_mensal: centsToFixed(custoCambialCents),
+    valor_creditado_conta_brl: centsToFixed(valorCreditadoCents),
+    resultado_verificado_no_exterior: resultadoExterior,
+    fracao_das_isenta_exportacao_pct: centsToFixed(fracaoIsentaPctCents),
+    aliquota_efetiva_domestica_pct: centsToFixed(aliqDomPctCents),
+    aliquota_efetiva_exportacao_pct: centsToFixed(aliqExpPctCents),
+    das_sem_isencao_exportacao_mensal: centsToFixed(dasSemIsencaoCents),
+    das_com_isencao_exportacao_mensal: centsToFixed(dasComIsencaoCents),
+    economia_tributaria_exportacao_mensal: centsToFixed(economiaMensalCents),
+    economia_tributaria_exportacao_anual: centsToFixed(economiaAnualCents),
+    pro_labore_utilizado_mensal: centsToFixed(proLaboreCents),
+    inss_pro_labore_mensal: centsToFixed(inssPlCents),
+    irrf_pro_labore_mensal: centsToFixed(irrfPlCents),
+    tributos_totais_mensais: centsToFixed(tributosTotaisCents),
+    custo_contabilidade_aplicado: centsToFixed(contabAplicadoCents),
+    valor_liquido_mensal_brl: centsToFixed(liquidoMensalCents),
+    valor_liquido_anual_brl: centsToFixed(liquidoAnualCents),
+    carga_total_combinada_pct: centsToFixed(cargaCombinadaPctCents),
+    teto_anual_aplicavel: centsToFixed(tetoAplicavelCents),
+    excede_teto_enquadramento: excedeTeto,
+    ocupacao_vedada_mei: ocupacaoVedadaMei,
+    ocupacao_vedada_motivo: ocupacaoVedadaMotivo,
+    alertas,
+    prazos: [
+      {
+        descricao: "Emissão da NFS-e Nacional de Exportação e fechamento da ordem de câmbio/invoice",
+        prazo_quantidade: 30,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018, art. 106 / Padrão Portal Nacional NFS-e",
+      },
+      {
+        descricao: "Segregação de receita de exportação no PGDAS-D (ME) até o dia 20 do mês seguinte",
+        prazo_quantidade: 20,
+        unidade: "dias_corridos",
+        data_limite: null,
+        base_legal: "Res. CGSN nº 140/2018, art. 40 e LC nº 123/2006, art. 18 § 14",
+      },
+    ],
+    passos_praticos: [
+      {
+        ordem: 1,
+        canal: "Portal Nacional da NFS-e (Emitir NFS-e de Exportação)",
+        acao:
+          "Emitir a Nota Fiscal de Serviço Eletrônica indicando tomador domiciliado no " +
+          "exterior, código do país, moeda estrangeira e vinculação ao resultado no exterior.",
+        documentos_sugeridos: ["Contrato / Service Agreement ou Invoice comercial em USD/EUR/GBP"],
+        url_oficial: "https://www.nfse.gov.br/",
+      },
+      {
+        ordem: 2,
+        canal: "PGDAS-D / Banco ou Corretora de Câmbio Autorizada BACEN",
+        acao:
+          "No fechamento do câmbio, exigir natureza de 'Exportação de Serviços' (IOF 0,00%) " +
+          "e, se Microempresa, segregar a receita como 'Prestação de serviços para o " +
+          "exterior' no PGDAS-D para abater ISS, PIS e COFINS do DAS.",
+        documentos_sugeridos: ["Comprovante de Liquidação de Câmbio / SWIFT", "Recibo PGDAS-D"],
+        url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+      },
+    ],
+    fundamento_legal: [
+      {
+        norma: "LC nº 116/2003 & LC nº 123/2006",
+        dispositivo: "Art. 2º, I / par. único (ISS) e art. 3º § 14 + art. 18 § 14 (Simples)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+        resumo:
+          "Estabelece isenção de ISS, PIS e COFINS na exportação de serviços com resultado " +
+          "no exterior e concede teto adicional exclusivo de exportação para ME/EPP.",
+      },
+      {
+        norma: "Decreto nº 6.306/2007 (Regulamento do IOF)",
+        dispositivo: "Art. 15-B, inciso I (IOF Câmbio = 0%)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306.htm",
+        resumo:
+          "Fixa alíquota zero de IOF nas operações de câmbio relativas ao ingresso de " +
+          "receitas de exportação de bens e serviços.",
+      },
+      {
+        norma: "LC nº 214/2025 (Reforma Tributária)",
+        dispositivo: "Art. 79 (Imunidade de IBS e CBS nas exportações)",
+        url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
+        resumo: "Assegura imunidade de IBS e CBS na exportação de serviços para o exterior.",
+      },
+    ],
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

@@ -11,6 +11,8 @@ from mei_br.models import (
     ComprasPublicasResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    ExportacaoServicosInput,
+    ExportacaoServicosResult,
     FatorRInput,
     FatorRResult,
     FuncionarioMeiInput,
@@ -30,6 +32,7 @@ from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
+from mei_br.rules.exportacao_servicos import evaluate_exportacao_servicos
 from mei_br.rules.fator_r import evaluate_fator_r_me
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
@@ -130,10 +133,21 @@ def run_reforma_tributaria_me(
     return evaluate_reforma_tributaria_me(inp, params)
 
 
+def run_exportacao_servicos(
+    inp: ExportacaoServicosInput,
+    reference_date: date | None = None,
+) -> ExportacaoServicosResult:
+    """Simula exportação de serviços (MEI vs. ME), isenções PGDAS-D, IOF 0% e vedação CNAE."""
+    params = load_params(reference_date)
+    catalog = load_anexo_xi_catalog()
+    return evaluate_exportacao_servicos(inp, params, catalog)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
     "run_desenquadramento_mei",
+    "run_exportacao_servicos",
     "run_fator_r_me",
     "run_funcionario_mei",
     "run_irpf_mei",

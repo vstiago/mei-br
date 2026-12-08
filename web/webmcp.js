@@ -6,6 +6,7 @@ import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateDesenquadramentoMei,
+  evaluateExportacaoServicos,
   evaluateFatorRMe,
   evaluateFuncionarioMei,
   evaluateIrpfMei,
@@ -244,6 +245,34 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateReformaTributariaMe(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_exportacao_servicos",
+      description:
+        "Calcula isenção ISS/PIS/COFINS/IBS/CBS no PGDAS-D, spread/IOF 0%, pro-labore e vedação Anexo XI na exportação de serviços.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          porte: { type: "string" },
+          ocupacao_consulta: { type: "string" },
+          moeda: { type: "string" },
+          valor_mensal_moeda_estrangeira: { type: "number" },
+          cotacao_cambio: { type: "number" },
+          spread_cambio_pct: { type: "number" },
+          tarifa_fixa_remessa_brl: { type: "number" },
+          iof_cambio_pct: { type: "number" },
+          resultado_verificado_no_exterior: { type: "boolean" },
+          rbt12_atual: { type: "number" },
+          pro_labore_mensal: { type: "number" },
+          custo_contabilidade_mensal: { type: "number" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateExportacaoServicos(args, paramsPayload, catalog, args?.data_referencia ?? null);
       },
     },
   ];

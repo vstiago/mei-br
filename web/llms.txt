@@ -17,7 +17,7 @@
 - `2027-01` (`effective_from = 2027-01-01`, `provisional = true`): LC nº 238/2026 MEI cap R$ 110.000,00 and max 2 employees (art. 18-C), PLOA provisional minimum wage R$ 1.744,00, mandatory PF invoice with simplified 2027 DASN/consolidated options (CGSN nº 190/195/196/2026), LC nº 238 art. 8º procurement tiers (ME/EPP exclusive R$ 130.984,20; optional MEI-exclusive R$ 32.746,05) and CGSN nº 196/2026 public-contract segregation.
 - `2028-01` (`effective_from = 2028-01-01`, `provisional = true`): LC nº 238/2026 art. 1º MEI general cap R$ 140.000,00.
 
-## 9 Read-Only MCP Tools (`mei-br-mcp`)
+## 11 Read-Only MCP Tools (`mei-br-mcp`)
 
 1. `consultar_cnae_mei` — Full search across all 471 official Anexo XI occupations (467 Tabela A + 4 Tabela B Caminhoneiro) + common blocked activities, DAS calculation, and LC 123 art. 18-B 20% patronal INSS alert.
 2. `simular_desenquadramento_mei` — Proportional cap, 20% tolerance & exact RFB Manual DASN-SIMEI 4.7.1 DAS excesso, 80% purchases-to-revenue exclusion trap, CGSN 198 art. 144-G transition, and net MEI vs. ME comparison (Anexos I, II, III & V Fator R).
@@ -28,3 +28,5 @@
 7. `simular_irpf_mei` — Tax-exempt vs. taxable MEI profit split (8%/16%/32% presumption + LC 123 art. 14 bookkeeping), DIRPF obligation check (IN RFB nº 2.312/2026), Lei nº 15.270/2025 R$ 5k/month (R$ 60k–R$ 88.2k/year) reduction, and accountant break-even analysis.
 8. `otimizar_fator_r_me` — Fator R >= 28% (FS12/RBT12) gap analysis and optimal minimum pró-labore calculator for Microempresas (Anexo V vs. Anexo III), combining Simples DAS, 11% INSS capped at MPS/MF nº 13/2026 ceiling, and Lei nº 15.270/2025 monthly IRRF exemption.
 9. `avaliar_previdencia_mei` — INSS insured status & grace period (12/24m), benefit eligibility matrix (1-month maternity under STF ADIs 2.110/2.111 & IN PRES/INSS nº 188/2025, disability, pension, reclusion, EC 103 age retirement), GPS 1910 (15% geral / 8% caminhoneiro) cost & anti-myth check, late/LC 238 forgiven month warnings, and external-contribution INSS ceiling check.
+10. `simular_reforma_tributaria_me` — Simples Unificado (IBS/CBS inside DAS) vs. Regime Híbrido (outside DAS per LC nº 214/2025) comparison for 2027–2028 and 2033+, factoring B2B credit transfer, deductible inputs vs. payroll, CGSN nº 190/2026 semestral windows (March/September), and R$ 3.6M sublimit.
+11. `simular_exportacao_servicos` — Services export simulator (USD/EUR/GBP) for MEI and ME: PGDAS-D export exemption removing ISS/PIS/COFINS/IBS/CBS (LC nº 116/2003 art. 2º, LC nº 123 art. 18 § 14, LC nº 214 art. 79), 0% IOF exchange rule (Decreto nº 6.306/2007 art. 15-B I), FX spread/SWIFT deductions, Anexo XI MEI prohibition check, and additional R$ 4.8M export cap.

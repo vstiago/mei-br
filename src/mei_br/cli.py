@@ -16,6 +16,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
@@ -32,14 +33,17 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    ExportacaoServicosInput,
     FaseReformaTributaria,
     FatorRInput,
     FuncionarioMeiInput,
     IrpfAtividadeMei,
     IrpfMeiInput,
     ModalidadeLicitacao,
+    MoedaExportacao,
     ObjetoLicitacao,
     PerdaoDividasInput,
+    PorteExportacao,
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
@@ -190,6 +194,16 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    exp_res = run_exportacao_servicos(
+        ExportacaoServicosInput(
+            porte="me_anexo_3",
+            ocupacao_consulta="programador",
+            moeda="USD",
+            valor_mensal_moeda_estrangeira=Decimal("3000.00"),
+            cotacao_cambio=Decimal("5.80"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -201,6 +215,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "fator_r_me": fator_r_res.model_dump(mode="json"),
         "previdencia_mei": prev_res.model_dump(mode="json"),
         "reforma_tributaria_me": ref_res.model_dump(mode="json"),
+        "exportacao_servicos": exp_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -253,6 +268,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"{format_brl(ref_res.cenario_unificado_das.custo_total_empresa_mensal)}, "
         f"híbrido={format_brl(ref_res.cenario_hibrido_fora_das.custo_total_empresa_mensal)} "
         f"({ref_res.regime_recomendado})"
+    )
+    click.echo(
+        f"11) Exportação USD 3.000 ({exp_res.porte}): "
+        f"DAS exp.={format_brl(exp_res.das_com_isencao_exportacao_mensal)} "
+        f"({exp_res.aliquota_efetiva_exportacao_pct}%), "
+        f"líquido={format_brl(exp_res.valor_liquido_mensal_brl)}/mês"
     )
 
 
@@ -783,6 +804,85 @@ def reforma_me(
         f"Híbrido={format_brl(res.cenario_hibrido_fora_das.custo_total_empresa_mensal)} | "
         f"Crédito extra B2B={format_brl(res.credito_extra_b2b_hibrido_mensal)} | "
         f"Recomendação={res.regime_recomendado}"
+    )
+
+
+@main.command(
+    name="exportacao",
+    help="Ferramenta 11: Simula exportação de serviços (MEI vs. ME), isenções PGDAS-D e IOF 0%.",
+)
+@click.option("--porte", default="me_anexo_3", help="mei | me_anexo_3 | me_anexo_5")
+@click.option(
+    "--ocupacao",
+    default="",
+    help="Ocupação/CNAE opcional para checar vedação do MEI no Anexo XI (ex.: programador).",
+)
+@click.option("--moeda", default="USD", help="USD | EUR | GBP")
+@click.option("--valor", default="3000.00", help="Faturamento mensal em moeda estrangeira.")
+@click.option("--cotacao", default="5.80", help="Taxa de câmbio (R$ por 1 unidade de moeda).")
+@click.option("--spread", default="1.00", help="Spread cambial cobrado pelo banco/plataforma (%).")
+@click.option("--tarifa", default="0.00", help="Tarifa fixa por remessa (R$).")
+@click.option("--iof", default="0.00", help="IOF informado (padrão oficial exportação = 0,00%).")
+@click.option(
+    "--resultado-brasil",
+    is_flag=True,
+    help="Marca se o resultado do serviço se verifica no Brasil (perde isenções).",
+)
+@click.option("--rbt12", default=None, help="RBT12 dos últimos 12 meses (padrão: 12x receita BRL).")
+@click.option("--pro-labore", default=None, help="Pró-labore mensal usado na ME (padrão: 1 SM).")
+@click.option("--contab", default="350.00", help="Custo mensal de contabilidade na ME (R$).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def exportacao(
+    porte: str,
+    ocupacao: str,
+    moeda: str,
+    valor: str,
+    cotacao: str,
+    spread: str,
+    tarifa: str,
+    iof: str,
+    resultado_brasil: bool,
+    rbt12: str | None,
+    pro_labore: str | None,
+    contab: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if porte not in {"mei", "me_anexo_3", "me_anexo_5"}:
+        raise click.BadParameter(f"Porte inválido: {porte}")
+    if moeda not in {"USD", "EUR", "GBP"}:
+        raise click.BadParameter(f"Moeda inválida: {moeda}")
+    parsed_porte: PorteExportacao = porte  # type: ignore[assignment]
+    parsed_moeda: MoedaExportacao = moeda  # type: ignore[assignment]
+    res = run_exportacao_servicos(
+        ExportacaoServicosInput(
+            porte=parsed_porte,
+            ocupacao_consulta=ocupacao,
+            moeda=parsed_moeda,
+            valor_mensal_moeda_estrangeira=_parse_decimal(valor, "valor"),
+            cotacao_cambio=_parse_decimal(cotacao, "cotacao"),
+            spread_cambio_pct=_parse_decimal(spread, "spread"),
+            tarifa_fixa_remessa_brl=_parse_decimal(tarifa, "tarifa"),
+            iof_cambio_pct=_parse_decimal(iof, "iof"),
+            resultado_verificado_no_exterior=not resultado_brasil,
+            rbt12_atual=_parse_decimal(rbt12, "rbt12") if rbt12 is not None else None,
+            pro_labore_mensal=_parse_decimal(pro_labore, "pro_labore")
+            if pro_labore is not None
+            else None,
+            custo_contabilidade_mensal=_parse_decimal(contab, "contab"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Bruto={format_brl(res.receita_bruta_mensal_brl)} | "
+        f"DAS exp.={format_brl(res.das_com_isencao_exportacao_mensal)} "
+        f"({res.aliquota_efetiva_exportacao_pct}%) | "
+        f"Economia={format_brl(res.economia_tributaria_exportacao_mensal)}/mês | "
+        f"Líquido={format_brl(res.valor_liquido_mensal_brl)}/mês"
     )
 
 

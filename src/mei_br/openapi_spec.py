@@ -12,6 +12,8 @@ from mei_br.models import (
     ComprasPublicasResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    ExportacaoServicosInput,
+    ExportacaoServicosResult,
     FatorRInput,
     FatorRResult,
     FuncionarioMeiInput,
@@ -52,6 +54,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         PrevidenciaMeiResult,
         ReformaTributariaMeInput,
         ReformaTributariaMeResult,
+        ExportacaoServicosInput,
+        ExportacaoServicosResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -194,6 +198,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "ReformaTributariaMeResult",
                 )
             },
+            "/api/v1/exportacao-servicos": {
+                "post": _post_op(
+                    "Simular exportação de serviços (MEI/ME), isenções PGDAS-D e IOF 0%",
+                    "ExportacaoServicosInput",
+                    "ExportacaoServicosResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -233,6 +244,7 @@ def render_docs_html(version: str) -> str:
       <li><code>POST /api/v1/fator-r</code> — Otimizador Fator R &amp; Pró-Labore (ME)</li>
       <li><code>POST /api/v1/previdencia</code> — Previdência MEI &amp; GPS 1910</li>
       <li><code>POST /api/v1/reforma-tributaria</code> — Reforma Tributária ME (IBS/CBS)</li>
+      <li><code>POST /api/v1/exportacao-servicos</code> — Exportação de Serviços MEI/ME</li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>
     </ul>

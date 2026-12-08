@@ -2,6 +2,7 @@ import {
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateDesenquadramentoMei,
+  evaluateExportacaoServicos,
   evaluateFatorRMe,
   evaluateFuncionarioMei,
   evaluateIrpfMei,
@@ -35,6 +36,7 @@ const TOOL_IDS = [
   "fator-r",
   "previdencia-mei",
   "reforma-tributaria",
+  "exportacao-servicos",
 ];
 
 const TOOL_TITLES = {
@@ -48,6 +50,7 @@ const TOOL_TITLES = {
   "fator-r": "8. Otimizador Fator R (28%) & Pró-Labore para ME",
   "previdencia-mei": "9. Previdência do MEI, Carências & GPS 1910",
   "reforma-tributaria": "10. Reforma Tributária ME (IBS/CBS: DAS vs. Híbrido)",
+  "exportacao-servicos": "11. Exportação de Serviços MEI & ME (USD/EUR & IOF 0%)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -215,18 +218,36 @@ function readToolInput(toolId) {
       salario_contribuicao_externo_mensal: document.getElementById("prev-sal-ext").value || "0",
     };
   }
-  const rbt12RefRaw = document.getElementById("reforma-rbt12").value.trim();
-  const ivaRefRaw = document.getElementById("reforma-iva").value.trim();
+  if (toolId === "reforma-tributaria") {
+    const rbt12RefRaw = document.getElementById("reforma-rbt12").value.trim();
+    const ivaRefRaw = document.getElementById("reforma-iva").value.trim();
+    return {
+      anexo: document.getElementById("reforma-anexo").value,
+      faturamento_mensal: document.getElementById("reforma-fat").value || "30000",
+      rbt12_atual: rbt12RefRaw !== "" ? rbt12RefRaw : null,
+      percentual_vendas_b2b: document.getElementById("reforma-b2b").value || "0",
+      percentual_insumos_com_credito: document.getElementById("reforma-insumos").value || "0",
+      fase_reforma: document.getElementById("reforma-fase").value,
+      aliquota_iva_personalizada_pct: ivaRefRaw !== "" ? ivaRefRaw : null,
+      custo_contabilidade_extra_hibrido_mensal:
+        document.getElementById("reforma-contab-extra").value || "0",
+    };
+  }
+  const rbt12ExpRaw = document.getElementById("exp-rbt12").value.trim();
+  const proLabExpRaw = document.getElementById("exp-prolabore").value.trim();
   return {
-    anexo: document.getElementById("reforma-anexo").value,
-    faturamento_mensal: document.getElementById("reforma-fat").value || "30000",
-    rbt12_atual: rbt12RefRaw !== "" ? rbt12RefRaw : null,
-    percentual_vendas_b2b: document.getElementById("reforma-b2b").value || "0",
-    percentual_insumos_com_credito: document.getElementById("reforma-insumos").value || "0",
-    fase_reforma: document.getElementById("reforma-fase").value,
-    aliquota_iva_personalizada_pct: ivaRefRaw !== "" ? ivaRefRaw : null,
-    custo_contabilidade_extra_hibrido_mensal:
-      document.getElementById("reforma-contab-extra").value || "0",
+    porte: document.getElementById("exp-porte").value,
+    ocupacao_consulta: document.getElementById("exp-ocupacao").value || "",
+    moeda: document.getElementById("exp-moeda").value,
+    valor_mensal_moeda_estrangeira: document.getElementById("exp-valor").value || "3000",
+    cotacao_cambio: document.getElementById("exp-cotacao").value || "5.80",
+    spread_cambio_pct: document.getElementById("exp-spread").value || "0",
+    tarifa_fixa_remessa_brl: document.getElementById("exp-tarifa").value || "0",
+    iof_cambio_pct: document.getElementById("exp-iof").value || "0",
+    resultado_verificado_no_exterior: document.getElementById("exp-resultado-ext").checked,
+    rbt12_atual: rbt12ExpRaw !== "" ? rbt12ExpRaw : null,
+    pro_labore_mensal: proLabExpRaw !== "" ? proLabExpRaw : null,
+    custo_contabilidade_mensal: document.getElementById("exp-contab").value || "0",
   };
 }
 
@@ -338,6 +359,19 @@ function applyToolState(toolId, refDate, formState) {
     setVal("reforma-fase", formState.fase_reforma);
     setVal("reforma-iva", formState.aliquota_iva_personalizada_pct ?? "");
     setVal("reforma-contab-extra", formState.custo_contabilidade_extra_hibrido_mensal);
+  } else if (toolId === "exportacao-servicos") {
+    setVal("exp-porte", formState.porte);
+    setVal("exp-ocupacao", formState.ocupacao_consulta ?? "");
+    setVal("exp-moeda", formState.moeda);
+    setVal("exp-valor", formState.valor_mensal_moeda_estrangeira);
+    setVal("exp-cotacao", formState.cotacao_cambio);
+    setVal("exp-spread", formState.spread_cambio_pct);
+    setVal("exp-tarifa", formState.tarifa_fixa_remessa_brl);
+    setVal("exp-iof", formState.iof_cambio_pct);
+    setChk("exp-resultado-ext", formState.resultado_verificado_no_exterior);
+    setVal("exp-rbt12", formState.rbt12_atual ?? "");
+    setVal("exp-prolabore", formState.pro_labore_mensal ?? "");
+    setVal("exp-contab", formState.custo_contabilidade_mensal);
   }
   switchTool(toolId);
 }
@@ -826,6 +860,69 @@ function renderReformaTributariaResults(res) {
   `;
 }
 
+function renderExportacaoServicosResults(res) {
+  const porteLabel = {
+    mei: "MEI (DAS fixo)",
+    me_anexo_3: "Microempresa - Anexo III (Fator R >= 28%)",
+    me_anexo_5: "Microempresa - Anexo V",
+  }[res.porte] || res.porte;
+
+  let verdictCls = "green";
+  let verdictMsg = `Líquido estimado no bolso de ${money(res.valor_liquido_mensal_brl)}/mês (${money(res.valor_liquido_anual_brl)}/ano), com DAS de exportação de ${esc(res.aliquota_efetiva_exportacao_pct)}% e carga total combinada de ${esc(res.carga_total_combinada_pct)}%.`;
+  if (res.porte === "mei" && res.ocupacao_vedada_mei) {
+    verdictCls = "red";
+    verdictMsg = `Atividade vedada ao MEI pelo Anexo XI! Mesmo com liquidez mensal simulada de ${money(res.valor_liquido_mensal_brl)}, migre para ME (SLU/LTDA) no Anexo III com Fator R >= 28%.`;
+  } else if (res.excede_teto_enquadramento) {
+    verdictCls = "red";
+    verdictMsg = `Receita anual (${money(res.receita_bruta_anual_brl)}) excede o teto de ${money(res.teto_anual_aplicavel)} para ${porteLabel}. Líquido simulado: ${money(res.valor_liquido_mensal_brl)}/mês.`;
+  } else if (!res.resultado_verificado_no_exterior) {
+    verdictCls = "amber";
+    verdictMsg = `Sem isenção de exportação (resultado no Brasil): alíquota efetiva cheia de ${esc(res.aliquota_efetiva_exportacao_pct)}% e líquido de ${money(res.valor_liquido_mensal_brl)}/mês (carga total ${esc(res.carga_total_combinada_pct)}%).`;
+  }
+
+  const vedacaoHtml =
+    res.ocupacao_vedada_mei && res.ocupacao_vedada_motivo
+      ? `<div class="alert-box ${res.porte === "mei" ? "red" : "blue"}"><strong>Enquadramento CNAE / Anexo XI:</strong> ${esc(res.ocupacao_vedada_motivo)}</div>`
+      : "";
+
+  return `
+    <h2 class="card-title">Exportação de Serviços MEI &amp; ME (${esc(res.moeda)} → BRL)</h2>
+    <div class="alert-box ${verdictCls}"><strong>Diagnóstico (${esc(porteLabel)}):</strong> ${esc(verdictMsg)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Receita bruta/mês</span><span class="metric-val">${money(res.receita_bruta_mensal_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Creditado pós-câmbio</span><span class="metric-val">${money(res.valor_creditado_conta_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">DAS exportação/mês</span><span class="metric-val">${money(res.das_com_isencao_exportacao_mensal)} (${esc(res.aliquota_efetiva_exportacao_pct)}%)</span></div>
+      <div class="metric-box"><span class="metric-label">Economia tributária/ano</span><span class="metric-val">${money(res.economia_tributaria_exportacao_anual)}</span></div>
+      <div class="metric-box"><span class="metric-label">Líquido no bolso/mês</span><span class="metric-val">${money(res.valor_liquido_mensal_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Carga combinada total</span><span class="metric-val">${esc(res.carga_total_combinada_pct)}%</span></div>
+    </div>
+    ${vedacaoHtml}
+    <h3 style="margin:0.8rem 0 0.3rem;font-size:0.96rem;">Detalhamento Cambial, PGDAS-D &amp; Líquido Mensal</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Componente</th>
+          <th>Detalhe / Base</th>
+          <th>Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Faturamento bruto convertido</td><td>${esc(res.moeda)} ${esc(res.valor_mensal_moeda_estrangeira)} × R$ ${esc(res.cotacao_cambio)}</td><td class="mono">${money(res.receita_bruta_mensal_brl)} (${money(res.receita_bruta_anual_brl)}/ano)</td></tr>
+        <tr><td>(-) Spread cambial + Tarifa + IOF</td><td>IOF ${money(res.custo_iof_cambio_mensal)} | Tarifa ${money(res.tarifa_fixa_remessa_brl)} | Spread ${money(res.custo_spread_cambio_mensal)}</td><td class="mono">${money(res.custo_cambial_total_mensal)}</td></tr>
+        <tr><td>(=) Valor creditado em conta BRL</td><td>Receita bruta menos custos de câmbio</td><td class="mono">${money(res.valor_creditado_conta_brl)}</td></tr>
+        <tr><td>DAS doméstico (sem segregação)</td><td>Alíquota efetiva ${esc(res.aliquota_efetiva_domestica_pct)}%</td><td class="mono">${money(res.das_sem_isencao_exportacao_mensal)}</td></tr>
+        <tr><td>(-) Isenção ISS/PIS/COFINS exportação</td><td>Fração isenta: ${esc(res.fracao_das_isenta_exportacao_pct)}% (${res.resultado_verificado_no_exterior ? "resultado no exterior" : "sem isenção"})</td><td class="mono">-${money(res.economia_tributaria_exportacao_mensal)}/mês</td></tr>
+        <tr><td>DAS devido na exportação</td><td>Alíquota efetiva exportação: ${esc(res.aliquota_efetiva_exportacao_pct)}%</td><td class="mono">${money(res.das_com_isencao_exportacao_mensal)}</td></tr>
+        <tr><td>Pró-labore / INSS / IRRF</td><td>Pró-labore ${money(res.pro_labore_utilizado_mensal)} | INSS ${money(res.inss_pro_labore_mensal)} | IRRF ${money(res.irrf_pro_labore_mensal)}</td><td class="mono">${money(res.tributos_totais_mensais)} (tributos totais)</td></tr>
+        <tr><td>Contabilidade / ERP aplicada</td><td>Custo operacional informado</td><td class="mono">${money(res.custo_contabilidade_aplicado)}</td></tr>
+        <tr><td>Teto anual aplicável (${esc(porteLabel)})</td><td>${res.excede_teto_enquadramento ? "EXCEDE O TETO" : "Dentro do teto"}</td><td class="mono">${money(res.teto_anual_aplicavel)}</td></tr>
+        <tr><td><strong>Líquido disponível no bolso</strong></td><td><strong>Carga combinada total: ${esc(res.carga_total_combinada_pct)}%</strong></td><td class="mono"><strong>${money(res.valor_liquido_mensal_brl)}/mês (${money(res.valor_liquido_anual_brl)}/ano)</strong></td></tr>
+      </tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const frag = serializeShareFragment(ACTIVE_TOOL, getRefDate(), readToolInput(ACTIVE_TOOL));
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
@@ -937,6 +1034,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "reforma-tributaria") {
     LAST_RESULT = evaluateReformaTributariaMe(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderReformaTributariaResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "exportacao-servicos") {
+    LAST_RESULT = evaluateExportacaoServicos(input, PARAMS_PAYLOAD, ANEXO_CATALOG, refDate);
+    root.innerHTML = renderExportacaoServicosResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -1077,6 +1177,11 @@ function wireEvents() {
       "reforma-tributaria",
       "2027-01-15",
       { anexo: "anexo_1", faturamento_mensal: "50000", rbt12_atual: null, percentual_vendas_b2b: "90", percentual_insumos_com_credito: "70", fase_reforma: "pleno_2033", aliquota_iva_personalizada_pct: null, custo_contabilidade_extra_hibrido_mensal: "300" },
+    ],
+    "exportacao-dev-usd": [
+      "exportacao-servicos",
+      "2027-01-15",
+      { porte: "me_anexo_3", ocupacao_consulta: "programador", moeda: "USD", valor_mensal_moeda_estrangeira: "3000", cotacao_cambio: "5.80", spread_cambio_pct: "1.00", tarifa_fixa_remessa_brl: "0", iof_cambio_pct: "0", resultado_verificado_no_exterior: true, rbt12_atual: null, pro_labore_mensal: null, custo_contabilidade_mensal: "350" },
     ],
   };
 

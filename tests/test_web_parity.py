@@ -15,6 +15,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
@@ -27,6 +28,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
     IrpfMeiInput,
@@ -520,6 +522,64 @@ PARITY_CASES: list[dict[str, Any]] = [
             "fase_reforma": "pleno_2033",
         },
     },
+    # Tool 11: Exportação de Serviços MEI & ME (5 cases across 2026/2027/2028)
+    {
+        "tool": "exportacao-servicos",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "me_anexo_3",
+            "ocupacao_consulta": "programador",
+            "moeda": "USD",
+            "valor_mensal_moeda_estrangeira": "3000.00",
+            "cotacao_cambio": "5.80",
+            "spread_cambio_pct": "1.00",
+            "iof_cambio_pct": "0.00",
+        },
+    },
+    {
+        "tool": "exportacao-servicos",
+        "date": "2026-10-25",
+        "input": {
+            "porte": "me_anexo_3",
+            "valor_mensal_moeda_estrangeira": "2000.00",
+            "cotacao_cambio": "5.00",
+        },
+    },
+    {
+        "tool": "exportacao-servicos",
+        "date": "2026-10-25",
+        "input": {
+            "porte": "mei",
+            "ocupacao_consulta": "programador",
+            "moeda": "USD",
+            "valor_mensal_moeda_estrangeira": "2000.00",
+            "cotacao_cambio": "5.00",
+            "iof_cambio_pct": "0.38",
+        },
+    },
+    {
+        "tool": "exportacao-servicos",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "me_anexo_5",
+            "moeda": "GBP",
+            "valor_mensal_moeda_estrangeira": "4000.00",
+            "cotacao_cambio": "7.20",
+            "tarifa_fixa_remessa_brl": "50.00",
+            "resultado_verificado_no_exterior": False,
+        },
+    },
+    {
+        "tool": "exportacao-servicos",
+        "date": "2028-01-15",
+        "input": {
+            "porte": "me_anexo_3",
+            "moeda": "EUR",
+            "valor_mensal_moeda_estrangeira": "70000.00",
+            "cotacao_cambio": "6.20",
+            "pro_labore_mensal": "10000.00",
+        },
+    },
 ]
 
 
@@ -567,6 +627,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_reforma_tributaria_me(
             ReformaTributariaMeInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "exportacao-servicos":
+        return run_exportacao_servicos(
+            ExportacaoServicosInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -575,7 +639,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 44
+    assert len(PARITY_CASES) >= 49
 
     node_script = """
 import fs from "node:fs";
@@ -591,6 +655,7 @@ import {
   evaluateFatorRMe,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateExportacaoServicos,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -614,6 +679,9 @@ const outputs = cases.map((c) => {
   if (c.tool === "previdencia-mei") return evaluatePrevidenciaMei(c.input, paramsPayload, c.date);
   if (c.tool === "reforma-tributaria") {
     return evaluateReformaTributariaMe(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "exportacao-servicos") {
+    return evaluateExportacaoServicos(c.input, paramsPayload, catalog, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

@@ -117,6 +117,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "crédito B2B ao cliente PJ, aproveitamento de insumos e janelas CGSN 190/2026."
         ),
     ),
+    ToolPageSpec(
+        slug="exportacao-servicos",
+        tool_id="exportacao-servicos",
+        title="Exportação de Serviços MEI & ME (USD/EUR, PGDAS-D & IOF 0%) — mei-br",
+        description=(
+            "Simule isenção de ISS, PIS, COFINS e IBS/CBS na exportação de serviços, câmbio "
+            "com IOF zero (Decreto 6.306), DAS de 3,05% no Anexo III e alerta de vedação MEI."
+        ),
+    ),
 )
 
 

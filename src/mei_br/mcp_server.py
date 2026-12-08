@@ -17,6 +17,7 @@ from mei_br.engine import (
     run_cnae_mei,
     run_compras_publicas_mei,
     run_desenquadramento_mei,
+    run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
     run_irpf_mei,
@@ -29,6 +30,7 @@ from mei_br.models import (
     CnaeLookupInput,
     ComprasPublicasInput,
     DesenquadramentoInput,
+    ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
     IrpfMeiInput,
@@ -59,6 +61,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "otimizar_fator_r_me",
     "avaliar_previdencia_mei",
     "simular_reforma_tributaria_me",
+    "simular_exportacao_servicos",
 )
 
 _INSTRUCTIONS = (
@@ -82,7 +85,7 @@ def _parse_reference_date(data_referencia: str | None) -> date | None:
 
 
 def create_mcp_server() -> MCPServer:
-    """Constrói e registra as 10 ferramentas e o recurso de parâmetros no `MCPServer` (SDK v2)."""
+    """Constrói e registra as 11 ferramentas e o recurso de parâmetros no `MCPServer` (SDK v2)."""
     server = MCPServer(
         name="mei-br",
         title="MEI Brasil (Zero-PII) — LC 238/2026, Lei 15.270/2025 & CGSN 190/196/198",
@@ -90,8 +93,8 @@ def create_mcp_server() -> MCPServer:
             "Motor determinístico, offline e zero-PII para Microempreendedor Individual (MEI) e "
             "Microempresa (ME): Anexo XI + art. 18-B, desenquadramento e 80% de compras, "
             "perdão federal (LC 238), custo de 1 ou 2 empregados, precificação/NFS-e 2027, "
-            "Contrata+Brasil & PNCP, IRPF, Fator R/Pró-Labore, Previdência GPS 1910 e "
-            "Reforma Tributária IBS/CBS (Simples Unificado vs. Híbrido)."
+            "Contrata+Brasil & PNCP, IRPF, Fator R/Pró-Labore, Previdência GPS 1910, "
+            "Reforma Tributária IBS/CBS (DAS vs. Híbrido) e Exportação de Serviços (USD/EUR)."
         ),
         instructions=_INSTRUCTIONS,
         version=__version__,
@@ -251,6 +254,21 @@ def create_mcp_server() -> MCPServer:
             return run_reforma_tributaria_me(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Exportação de Serviços MEI/ME (USD/EUR/GBP & IOF 0%)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_exportacao_servicos(
+        entrada: ExportacaoServicosInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula isenção ISS/PIS/COFINS/IBS/CBS no PGDAS-D, spread/IOF 0% e vedação Anexo XI."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_exportacao_servicos(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

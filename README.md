@@ -2,17 +2,19 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 9 Ferramentas Integradas (`v0.2.0`)
+## 11 Ferramentas Integradas (`v0.3.0`)
 
-1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará.
-2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (Simples Anexos I, II, III e V com Fator R).
-3. **Perdão de Dívidas MEI (LC 238/2026 art. 5º) & Anti-Golpe:** Elegibilidade até 13/10/2026, pendências de PGMEI (`Apurado = Não`) e DASN-SIMEI, calendário dos **6 meses obrigatórios em dia (01/2027–06/2027)** com exportação `.ics` e detector de boletos/golpes.
-4. **Custo Real de 1 ou 2 Funcionários (LC 238/2026 art. 18-C):** Teto de 1 empregado em 2026 e até 2 em 2027, validação salarial (1 SM ou piso), 3% INSS + 8% FGTS, provisões de 13º, 1/3 de férias e 40% FGTS.
-5. **Formação de Preço, Margem & Nota Fiscal (NFS-e / NF-e / CGSN 195–196):** Preço sugerido exato, ponto de equilíbrio, roteador de emissão fiscal 2026 vs. 2027 (PF vs. PJ/Governo, DASN como documento fiscal e nota consolidada mensal), alerta IBS/CBS B2B e multa MAED.
-6. **Vender para o Governo (Compras Públicas):** Rota **Contrata+Brasil**, novo teto **MEI-exclusivo 2027 (LC 123 art. 48, IV)**, novo teto **ME/EPP-exclusivo (art. 48, I → art. 75, I Lei 14.133)**, impacto no teto anual, **art. 18-B (+20% comparativo)**, segregação CGSN 196/2026 e checklist de habilitação.
-7. **MEI no IRPF (Lucro Isento 8%/16%/32% vs. Tributável + Lei 15.270/2025):** Apura parcela isenta vs. tributável do lucro no CPF, checa obrigatoriedade da DIRPF (IN RFB nº 2.312/2026), aplica a faixa de isenção de R\$ 5 mil/mês (Lei 15.270) e calcula quando a escrituração contábil paga o contador.
-8. **Otimizador Fator R & Pró-Labore para ME (Anexo V → Anexo III):** Calcula o pró-labore mínimo exato para atingir Fator R >= 28%, identifica o gap na folha 12 meses (FS12/RBT12) e compara carga total mensal/anual (DAS + 11% INSS limitado ao teto + IRRF mensal com isenção da Lei 15.270).
-9. **Previdência do MEI, Carências & Complementação GPS 1910:** Verifica qualidade de segurado (período de graça 12/24 meses), matriz de benefícios (Salário-Maternidade com 1 contribuição pelas ADIs 2.110/2.111 e IN PRES/INSS nº 188/2025, auxílio por incapacidade, pensão, auxílio-reclusão e aposentadoria EC 103), custo da GPS 1910 (`15%` geral / `8%` caminhoneiro) sem elevar o valor acima de 1 SM e armadilhas de atrasos/LC 238.
+1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
+2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
+3. **Perdão de Dívidas MEI (LC 238/2026 art. 5º) & Anti-Golpe:** Elegibilidade até 13/10/2026, pendências de PGMEI (`Apurado = Não`) e DASN-SIMEI, calendário dos **6 meses obrigatórios em dia (01/2027–06/2027)** com `.ics` e detector de golpes (`/perdao-dividas/`).
+4. **Custo Real de 1 ou 2 Funcionários (LC 238/2026 art. 18-C):** Teto de 1 empregado em 2026 e até 2 em 2027, validação salarial (1 SM ou piso), 3% INSS + 8% FGTS, provisões de 13º, 1/3 de férias e 40% FGTS (`/funcionario-mei/`).
+5. **Formação de Preço, Margem & Nota Fiscal (NFS-e / NF-e / CGSN 195–196):** Preço sugerido exato, ponto de equilíbrio, roteador de emissão fiscal 2026 vs. 2027 (PF vs. PJ/Governo, DASN como documento fiscal e nota consolidada mensal) e multa MAED (`/preco-nota-fiscal/`).
+6. **Vender para o Governo (Compras Públicas):** Rota **Contrata+Brasil**, novo teto **MEI-exclusivo 2027 (LC 123 art. 48, IV)**, novo teto **ME/EPP-exclusivo (art. 48, I → art. 75, I Lei 14.133)**, impacto no teto anual, **art. 18-B (+20% comparativo)**, segregação CGSN 196/2026 e checklist SICAF (`/vender-governo/`).
+7. **MEI no IRPF (Lucro Isento 8%/16%/32% vs. Tributável + Lei 15.270/2025):** Apura parcela isenta vs. tributável do lucro no CPF, checa obrigatoriedade da DIRPF (IN RFB nº 2.312/2026), aplica a faixa de isenção de R\$ 5 mil/mês (Lei 15.270) e ponto de equilíbrio da contabilidade formal (`/mei-irpf/`).
+8. **Otimizador Fator R & Pró-Labore para ME (Anexo V → Anexo III):** Calcula o pró-labore mínimo exato para atingir Fator R >= 28%, identifica gap na folha 12m e compara carga total mensal/anual (`/fator-r/`).
+9. **Previdência do MEI, Carências & Complementação GPS 1910:** Verifica qualidade de segurado (12/24m), matriz de benefícios (Salário-Maternidade 1 mês pela IN PRES/INSS nº 188/2025), aposentadoria EC 103 e custo/anti-mito da GPS 1910 (`/previdencia-mei/`).
+10. **Reforma Tributária ME (IBS/CBS Dentro do DAS vs. Regime Híbrido):** Compara Simples Unificado vs. apuração por fora (LC 214/2025 e Res. CGSN 190/2026) em 2027–2028 e 2033+, calculando crédito de insumos, crédito extra ao cliente B2B, saldo competitivo e janelas semestrais (`/reforma-tributaria-me/`).
+11. **Exportação de Serviços MEI & ME (USD/EUR/GBP & IOF 0%):** Segregação PGDAS-D zerando ISS, PIS, COFINS e IBS/CBS (LC 116/2003, LC 123 art. 18 § 14, LC 214 art. 79), IOF 0% (Decreto 6.306 art. 15-B I), spread/tarifa cambial e verificação de vedação Anexo XI (`/exportacao-servicos/`).
 
 Projeto irmão e complementar ao [`direitos-br`](https://vstiago.github.io/direitos-br/) (direitos sociais/CPF/CLT × PJ).
 
@@ -22,5 +24,7 @@ Projeto irmão e complementar ao [`direitos-br`](https://vstiago.github.io/direi
 uv sync
 uv run mei-br params --list
 uv run mei-br demo --date 2027-01-15
+uv run mei-br reforma-me --faturamento 30000 --b2b 80 --date 2027-01-15
+uv run mei-br exportacao --porte me_anexo_3 --valor 3000 --cotacao 5.80 --date 2027-01-15
 uv run mei-br-mcp
 ```
