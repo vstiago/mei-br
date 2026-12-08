@@ -33,7 +33,7 @@
 12. `diagnosticar_conflitos_mei` — Cross-system eligibility & conflict analyzer: CLT + MEI dual INSS contribution ceiling check (Portaria MPS/MF nº 13/2026), Seguro-Desemprego blocking vs. zero-revenue administrative appeal (120 days), Bolsa Família per capita R$ 218 vs. Regra de Proteção R$ 706, other-company ownership, public servant bans, BPC/LOAS & INSS disability benefits.
 13. `simular_credito_oficial_mei` — Official credit comparator: ProCred 360 (Lei nº 14.995/2024; 30%/50% female leadership cap up to R$ 150k at Selic + 5% a.a.) vs. Pronampe (Lei nº 13.999/2020) vs. market working capital, with Price/SAC schedules, grace-period capitalization, IOF, IRR CET, e-CAC sharing checklist, and advance-fee scam detector.
 14. `guia_oficial_mei_antigolpe` — Anti-scam 100% `.gov.br` official guide for opening, altering, migrating MEI → ME, or closing (extinção + DASN Especial) with R$ 0.00 portal fee confirmation, red-flag detector, and 5-year statutory document retention table.
-15. **Web-Only Tool (`#livro-caixa` / `/livro-caixa/`):** Interactive Zero-PII 12-month Anexo X (Res. CGSN nº 140/2018 art. 106) cash ledger with local JSON backup/restore, Excel semicolon CSV export, DASN-SIMEI mirror, 80% purchase-rule alert, and direct hand-off to Tools 2 and 7.
+15. **Web-Only Tool (`#livro-caixa` / `/livro-caixa/`):** Adaptive 12-month Anexo X (Res. CGSN nº 140/2018 art. 106) cash ledger filtered by MEI category (*Enquadramento*) with optional simplified mode, two-way Excel (`.xlsx` with live formulas and DASN-SIMEI sheet) and Google Sheets (`.xlsx`, `.csv`/TSV copy-paste with `=SUM(...)`) import/export, local JSON backup/restore, 80% purchase-rule alert, and direct hand-off to Tools 2 and 7.
 
 ## Hub UX, Briefing & Comparison Architecture (`v0.5.0`)
 

@@ -3,7 +3,7 @@
   "name": "io.github.vstiago/mei-br",
   "title": "mei-br",
   "description": "Zero-PII Brazilian MEI/ME toolkit: Anexo XI CNAEs, caps, LC 238/2026 remission, employees, pricing/NFS-e, public procurement, IRPF, Fator R, INSS GPS 1910, IBS/CBS Reform, Services Export, CLT/benefits conflicts, ProCred 360/Pronampe credit, anti-scam .gov.br guide, side-by-side comparator & accountant briefing.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "websiteUrl": "https://vstiago.github.io/mei-br/",
   "repository": {
     "url": "https://github.com/vstiago/mei-br",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "mei-br",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "runtimeHint": "uvx",
       "packageArguments": [
         {

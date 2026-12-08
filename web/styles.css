@@ -806,7 +806,7 @@ button:focus-visible {
 
 .ledger-table {
   width: 100%;
-  min-width: 820px;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 0.78rem;
 }
@@ -843,7 +843,7 @@ button:focus-visible {
 }
 
 .ledger-cell-input {
-  width: 78px;
+  width: 88px;
   padding: 0.25rem 0.35rem;
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
@@ -863,6 +863,70 @@ button:focus-visible {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 600;
   color: var(--ink-primary);
+}
+
+.ledger-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.25rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 0.82rem;
+}
+
+.ledger-fill-col-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.28rem;
+  padding: 0.05rem 0.32rem;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.ledger-fill-col-btn:hover {
+  border-color: var(--civic-green);
+  color: var(--civic-green);
+}
+
+.ledger-paste-panel {
+  margin-top: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.ledger-paste-panel label {
+  display: block;
+  font-size: 0.82rem;
+  margin-bottom: 0.35rem;
+}
+
+.ledger-paste-panel textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  padding: 0.45rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.ledger-tip {
+  margin: 0.4rem 0 0;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
 }
 
 .dasn-mirror-grid {

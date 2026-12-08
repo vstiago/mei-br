@@ -7,6 +7,7 @@ import {
   toCents,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
+import { buildXlsxBytes, colIndexToLetter, readXlsxFirstSheetRows } from "./xlsx-mini.js";
 
 export const LIVRO_CAIXA_SCHEMA = "mei-br-livro-caixa-v1";
 
@@ -35,6 +36,65 @@ export const LIVRO_CAIXA_FIELDS = [
   "compras_mercadorias",
   "despesas_comprovadas",
 ];
+
+export const CATEGORIA_LABELS = {
+  servicos: "Prestação de Serviços em geral",
+  comercio: "Comércio / Indústria",
+  misto: "Comércio + Serviços (misto)",
+  transporte_passageiros: "Transporte de Passageiros",
+  caminhoneiro: "MEI Caminhoneiro (teto especial)",
+};
+
+const FIELD_META = {
+  comercio_sem_nf: {
+    label: "Comércio Sem NF",
+    shortLabel: "Com. s/ NF",
+    csvHeader: "Revenda Sem NF",
+    role: "revenue",
+  },
+  comercio_com_nf: {
+    label: "Comércio Com NF",
+    shortLabel: "Com. c/ NF",
+    csvHeader: "Revenda Com NF",
+    role: "revenue",
+  },
+  industria_sem_nf: {
+    label: "Indústria Sem NF",
+    shortLabel: "Ind. s/ NF",
+    csvHeader: "Industria Sem NF",
+    role: "revenue",
+  },
+  industria_com_nf: {
+    label: "Indústria Com NF",
+    shortLabel: "Ind. c/ NF",
+    csvHeader: "Industria Com NF",
+    role: "revenue",
+  },
+  servicos_sem_nf: {
+    label: "Serviços Sem NF",
+    shortLabel: "Serv. s/ NF",
+    csvHeader: "Servicos Sem NF",
+    role: "revenue",
+  },
+  servicos_com_nf: {
+    label: "Serviços Com NF",
+    shortLabel: "Serv. c/ NF",
+    csvHeader: "Servicos Com NF",
+    role: "revenue",
+  },
+  compras_mercadorias: {
+    label: "Compras de Mercadorias",
+    shortLabel: "Compras",
+    csvHeader: "Compras Mercadorias",
+    role: "purchases",
+  },
+  despesas_comprovadas: {
+    label: "Despesas Comprovadas",
+    shortLabel: "Despesas",
+    csvHeader: "Despesas Comprovadas",
+    role: "expenses",
+  },
+};
 
 const FORBIDDEN_PII_KEYS = new Set([
   "cpf",
@@ -66,10 +126,22 @@ function normalizeMoneyInput(raw) {
   }
   let s = String(raw).trim();
   if (!s) return 0n;
+  if (/^-/.test(s)) return 0n;
   s = s.replace(/^R\$\s*/i, "").replace(/\s+/g, "");
-  if (s.includes(",")) {
-    // Formato BR: 1.234,56 -> 1234.56
-    s = s.replace(/\./g, "").replace(",", ".");
+  const lastDot = s.lastIndexOf(".");
+  const lastComma = s.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    if (lastComma > lastDot) {
+      s = s.replace(/\./g, "").replace(",", ".");
+    } else {
+      s = s.replace(/,/g, "");
+    }
+  } else if (lastComma >= 0) {
+    const commaCount = (s.match(/,/g) || []).length;
+    s = commaCount > 1 ? s.replace(/,/g, "") : s.replace(",", ".");
+  } else if (lastDot >= 0) {
+    const dotCount = (s.match(/\./g) || []).length;
+    if (dotCount > 1) s = s.replace(/\./g, "");
   }
   s = s.replace(/[^\d.]/g, "");
   if (!s || s === ".") return 0n;
@@ -77,6 +149,11 @@ function normalizeMoneyInput(raw) {
   if (!/^\d+(\.\d+)?$/.test(s)) return 0n;
   const cents = toCents(s);
   return cents < 0n ? 0n : cents;
+}
+
+function centsToNumber(cents) {
+  const fixed = centsToFixed(cents);
+  return Number(fixed);
 }
 
 function emptyMonthRow(mes) {
@@ -93,17 +170,285 @@ function emptyMonthRow(mes) {
   };
 }
 
+function makeFieldColumn(field, custom = {}) {
+  const meta = FIELD_META[field];
+  return {
+    id: custom.id || field,
+    fields: [field],
+    primaryField: field,
+    label: custom.label || meta.label,
+    shortLabel: custom.shortLabel || meta.shortLabel,
+    csvHeader: custom.csvHeader || meta.csvHeader,
+    role: meta.role,
+  };
+}
+
+export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = null, options = {}) {
+  const cat = CATEGORIA_LABELS[categoriaMei] ? categoriaMei : "servicos";
+  const showAll = Boolean(options.showAll);
+  const simplified = Boolean(options.simplified);
+  const includeNonZeroHidden = Boolean(options.includeNonZeroHidden);
+
+  let cols;
+  if (showAll) {
+    if (simplified) {
+      cols = [
+        {
+          id: "rec_comercio",
+          fields: ["comercio_sem_nf", "comercio_com_nf"],
+          primaryField: "comercio_com_nf",
+          label: "Receita Comércio",
+          shortLabel: "Rec. Comércio",
+          csvHeader: "Receita Comercio",
+          role: "revenue",
+        },
+        {
+          id: "rec_industria",
+          fields: ["industria_sem_nf", "industria_com_nf"],
+          primaryField: "industria_com_nf",
+          label: "Receita Indústria",
+          shortLabel: "Rec. Indústria",
+          csvHeader: "Receita Industria",
+          role: "revenue",
+        },
+        {
+          id: "rec_servicos",
+          fields: ["servicos_sem_nf", "servicos_com_nf"],
+          primaryField: "servicos_com_nf",
+          label: "Receita Serviços",
+          shortLabel: "Rec. Serviços",
+          csvHeader: "Receita Servicos",
+          role: "revenue",
+        },
+        makeFieldColumn("compras_mercadorias"),
+        makeFieldColumn("despesas_comprovadas"),
+      ];
+    } else {
+      cols = LIVRO_CAIXA_FIELDS.map((f) => makeFieldColumn(f));
+    }
+  } else if (cat === "servicos") {
+    cols = simplified
+      ? [
+          {
+            id: "rec_servicos",
+            fields: ["servicos_sem_nf", "servicos_com_nf"],
+            primaryField: "servicos_com_nf",
+            label: "Receita Serviços",
+            shortLabel: "Receita Serviços",
+            csvHeader: "Receita Servicos",
+            role: "revenue",
+          },
+          makeFieldColumn("despesas_comprovadas"),
+        ]
+      : [
+          makeFieldColumn("servicos_sem_nf"),
+          makeFieldColumn("servicos_com_nf"),
+          makeFieldColumn("despesas_comprovadas"),
+        ];
+  } else if (cat === "comercio") {
+    cols = simplified
+      ? [
+          {
+            id: "rec_comercio",
+            fields: ["comercio_sem_nf", "comercio_com_nf"],
+            primaryField: "comercio_com_nf",
+            label: "Receita Comércio",
+            shortLabel: "Receita Comércio",
+            csvHeader: "Receita Comercio",
+            role: "revenue",
+          },
+          makeFieldColumn("compras_mercadorias"),
+          makeFieldColumn("despesas_comprovadas"),
+        ]
+      : [
+          makeFieldColumn("comercio_sem_nf"),
+          makeFieldColumn("comercio_com_nf"),
+          makeFieldColumn("compras_mercadorias"),
+          makeFieldColumn("despesas_comprovadas"),
+        ];
+  } else if (cat === "transporte_passageiros") {
+    cols = simplified
+      ? [
+          {
+            id: "rec_transporte",
+            fields: ["servicos_sem_nf", "servicos_com_nf"],
+            primaryField: "servicos_com_nf",
+            label: "Receita Transporte",
+            shortLabel: "Receita Transp.",
+            csvHeader: "Receita Transporte",
+            role: "revenue",
+          },
+          makeFieldColumn("despesas_comprovadas"),
+        ]
+      : [
+          makeFieldColumn("servicos_sem_nf", {
+            shortLabel: "Transp. s/ NF",
+            label: "Transporte Sem NF",
+            csvHeader: "Transporte Sem NF",
+          }),
+          makeFieldColumn("servicos_com_nf", {
+            shortLabel: "Transp. c/ NF",
+            label: "Transporte Com NF",
+            csvHeader: "Transporte Com NF",
+          }),
+          makeFieldColumn("despesas_comprovadas"),
+        ];
+  } else if (cat === "caminhoneiro") {
+    cols = simplified
+      ? [
+          {
+            id: "rec_frete",
+            fields: ["comercio_sem_nf", "comercio_com_nf"],
+            primaryField: "comercio_com_nf",
+            label: "Receita Frete",
+            shortLabel: "Receita Frete",
+            csvHeader: "Receita Frete",
+            role: "revenue",
+          },
+          makeFieldColumn("despesas_comprovadas"),
+        ]
+      : [
+          makeFieldColumn("comercio_sem_nf", {
+            shortLabel: "Frete s/ NF",
+            label: "Frete Sem CT-e/NF",
+            csvHeader: "Frete Sem NF",
+          }),
+          makeFieldColumn("comercio_com_nf", {
+            shortLabel: "Frete c/ CT-e/NF",
+            label: "Frete Com CT-e/NF",
+            csvHeader: "Frete Com CTe/NF",
+          }),
+          makeFieldColumn("despesas_comprovadas"),
+        ];
+  } else {
+    // misto
+    cols = simplified
+      ? [
+          {
+            id: "rec_comercio",
+            fields: ["comercio_sem_nf", "comercio_com_nf"],
+            primaryField: "comercio_com_nf",
+            label: "Receita Comércio",
+            shortLabel: "Rec. Comércio",
+            csvHeader: "Receita Comercio",
+            role: "revenue",
+          },
+          {
+            id: "rec_servicos",
+            fields: ["servicos_sem_nf", "servicos_com_nf"],
+            primaryField: "servicos_com_nf",
+            label: "Receita Serviços",
+            shortLabel: "Rec. Serviços",
+            csvHeader: "Receita Servicos",
+            role: "revenue",
+          },
+          makeFieldColumn("compras_mercadorias"),
+          makeFieldColumn("despesas_comprovadas"),
+        ]
+      : [
+          makeFieldColumn("comercio_sem_nf"),
+          makeFieldColumn("comercio_com_nf"),
+          makeFieldColumn("servicos_sem_nf"),
+          makeFieldColumn("servicos_com_nf"),
+          makeFieldColumn("compras_mercadorias"),
+          makeFieldColumn("despesas_comprovadas"),
+        ];
+  }
+
+  if (includeNonZeroHidden && state && Array.isArray(state.meses)) {
+    const hiddenItems = getHiddenNonZeroFields(state, cols);
+    if (hiddenItems.length > 0) {
+      const extraCols = hiddenItems.map((h) => makeFieldColumn(h.field));
+      const merged = [...cols, ...extraCols];
+      const rev = merged.filter((c) => c.role === "revenue");
+      const pur = merged.filter((c) => c.role === "purchases");
+      const exp = merged.filter((c) => c.role === "expenses");
+      cols = [...rev, ...pur, ...exp];
+    }
+  }
+
+  return cols;
+}
+
+export function getHiddenNonZeroFields(state, visibleColumns) {
+  const covered = new Set();
+  for (const col of visibleColumns || []) {
+    for (const f of col.fields || []) covered.add(f);
+  }
+  const hiddenTotals = new Map();
+  for (const f of LIVRO_CAIXA_FIELDS) {
+    if (!covered.has(f)) hiddenTotals.set(f, 0n);
+  }
+  if (hiddenTotals.size === 0 || !Array.isArray(state?.meses)) return [];
+
+  for (const row of state.meses) {
+    for (const [f, acc] of hiddenTotals.entries()) {
+      hiddenTotals.set(f, acc + normalizeMoneyInput(row?.[f]));
+    }
+  }
+
+  const out = [];
+  for (const [field, totalCents] of hiddenTotals.entries()) {
+    if (totalCents > 0n) {
+      const meta = FIELD_META[field];
+      out.push({
+        field,
+        label: meta.shortLabel,
+        fullLabel: meta.label,
+        totalFixed: centsToFixed(totalCents),
+      });
+    }
+  }
+  return out;
+}
+
+export function clearHiddenLivroCaixaFields(state, visibleColumns) {
+  const normalized = normalizeLivroCaixaState(state);
+  const covered = new Set();
+  for (const col of visibleColumns || []) {
+    for (const f of col.fields || []) covered.add(f);
+  }
+  normalized.meses = normalized.meses.map((row) => {
+    const next = { ...row };
+    for (const f of LIVRO_CAIXA_FIELDS) {
+      if (!covered.has(f)) next[f] = "0.00";
+    }
+    return next;
+  });
+  return normalized;
+}
+
+export function getColumnCellCents(row, col) {
+  let sum = 0n;
+  for (const f of col?.fields || []) {
+    sum += normalizeMoneyInput(row?.[f]);
+  }
+  return sum;
+}
+
+export function setColumnCellValue(row, col, rawValue) {
+  const cents = normalizeMoneyInput(rawValue);
+  const fixed = centsToFixed(cents);
+  for (const f of col?.fields || []) {
+    row[f] = f === col.primaryField ? fixed : "0.00";
+  }
+  return row;
+}
+
 export function createDefaultLivroCaixaState(ano = 2027, categoriaMei = "servicos") {
   const safeYear = Math.min(2035, Math.max(2020, Math.trunc(Number(ano) || 2027)));
   return {
     schema: LIVRO_CAIXA_SCHEMA,
     ano: safeYear,
-    categoria_mei: categoriaMei || "servicos",
+    categoria_mei: CATEGORIA_LABELS[categoriaMei] ? categoriaMei : "servicos",
     meses: MESES_LABELS.map((_, idx) => emptyMonthRow(idx + 1)),
   };
 }
 
 export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto") {
+  const safeYear = Math.min(2035, Math.max(2020, Math.trunc(Number(ano) || 2027)));
+  const cat = CATEGORIA_LABELS[categoriaMei] ? categoriaMei : "misto";
+
   const servicosComNf = [
     "3400.00",
     "3650.00",
@@ -189,10 +534,138 @@ export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto")
     "720.00",
   ];
 
+  if (cat === "servicos" || cat === "transporte_passageiros") {
+    return {
+      schema: LIVRO_CAIXA_SCHEMA,
+      ano: safeYear,
+      categoria_mei: cat,
+      meses: MESES_LABELS.map((_, idx) => ({
+        ...emptyMonthRow(idx + 1),
+        servicos_sem_nf: servicosSemNf[idx],
+        servicos_com_nf: servicosComNf[idx],
+        despesas_comprovadas: despesas[idx],
+      })),
+    };
+  }
+
+  if (cat === "comercio") {
+    const comVendasSemNf = [
+      "2100.00",
+      "1950.00",
+      "2250.00",
+      "2300.00",
+      "2500.00",
+      "2600.00",
+      "2450.00",
+      "2700.00",
+      "2850.00",
+      "3000.00",
+      "3300.00",
+      "3800.00",
+    ];
+    const comVendasComNf = [
+      "3100.00",
+      "3200.00",
+      "3400.00",
+      "3500.00",
+      "3700.00",
+      "3650.00",
+      "3800.00",
+      "3950.00",
+      "4100.00",
+      "4250.00",
+      "4600.00",
+      "5200.00",
+    ];
+    const comCompras = [
+      "2400.00",
+      "2350.00",
+      "2600.00",
+      "2550.00",
+      "2800.00",
+      "2750.00",
+      "2850.00",
+      "2950.00",
+      "3100.00",
+      "3200.00",
+      "3500.00",
+      "4100.00",
+    ];
+    return {
+      schema: LIVRO_CAIXA_SCHEMA,
+      ano: safeYear,
+      categoria_mei: cat,
+      meses: MESES_LABELS.map((_, idx) => ({
+        ...emptyMonthRow(idx + 1),
+        comercio_sem_nf: comVendasSemNf[idx],
+        comercio_com_nf: comVendasComNf[idx],
+        compras_mercadorias: comCompras[idx],
+        despesas_comprovadas: despesas[idx],
+      })),
+    };
+  }
+
+  if (cat === "caminhoneiro") {
+    const freteSemNf = [
+      "1800.00",
+      "1950.00",
+      "2100.00",
+      "2000.00",
+      "2250.00",
+      "2400.00",
+      "2300.00",
+      "2500.00",
+      "2450.00",
+      "2600.00",
+      "2750.00",
+      "2900.00",
+    ];
+    const freteComCte = [
+      "12800.00",
+      "13200.00",
+      "13900.00",
+      "14100.00",
+      "14600.00",
+      "15100.00",
+      "14800.00",
+      "15400.00",
+      "15800.00",
+      "16200.00",
+      "16900.00",
+      "17800.00",
+    ];
+    const dieselManutencao = [
+      "4600.00",
+      "4750.00",
+      "4900.00",
+      "4850.00",
+      "5100.00",
+      "5250.00",
+      "5050.00",
+      "5300.00",
+      "5400.00",
+      "5500.00",
+      "5750.00",
+      "5950.00",
+    ];
+    return {
+      schema: LIVRO_CAIXA_SCHEMA,
+      ano: safeYear,
+      categoria_mei: cat,
+      meses: MESES_LABELS.map((_, idx) => ({
+        ...emptyMonthRow(idx + 1),
+        comercio_sem_nf: freteSemNf[idx],
+        comercio_com_nf: freteComCte[idx],
+        despesas_comprovadas: dieselManutencao[idx],
+      })),
+    };
+  }
+
+  // misto: preservado exatamente como na referência original para compatibilidade com testes
   return {
     schema: LIVRO_CAIXA_SCHEMA,
-    ano: Math.min(2035, Math.max(2020, Math.trunc(Number(ano) || 2027))),
-    categoria_mei: categoriaMei || "misto",
+    ano: safeYear,
+    categoria_mei: cat,
     meses: MESES_LABELS.map((_, idx) => ({
       mes: idx + 1,
       comercio_sem_nf: comercioSemNf[idx],
@@ -213,9 +686,10 @@ export function normalizeLivroCaixaState(input) {
   const byMes = new Map();
   for (let i = 0; i < incoming.length && i < 12; i++) {
     const row = incoming[i] || {};
-    const mesNum = Number.isInteger(Number(row.mes)) && Number(row.mes) >= 1 && Number(row.mes) <= 12
-      ? Number(row.mes)
-      : i + 1;
+    const mesNum =
+      Number.isInteger(Number(row.mes)) && Number(row.mes) >= 1 && Number(row.mes) <= 12
+        ? Number(row.mes)
+        : i + 1;
     byMes.set(mesNum, row);
   }
   base.meses = base.meses.map((defRow) => {
@@ -259,7 +733,10 @@ export function expandLivroCaixaFromShare(payload) {
   if (Array.isArray(payload.meses)) {
     return normalizeLivroCaixaState(payload);
   }
-  const base = createDefaultLivroCaixaState(payload.ano ?? payload.y, payload.categoria_mei ?? payload.c);
+  const base = createDefaultLivroCaixaState(
+    payload.ano ?? payload.y,
+    payload.categoria_mei ?? payload.c,
+  );
   const compactMap = payload.m && typeof payload.m === "object" ? payload.m : {};
   for (const row of base.meses) {
     const arr = compactMap[String(row.mes)];
@@ -361,8 +838,6 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
   const dasnComercioIndustriaCents = totalComercioCents + totalIndustriaCents;
   const lucroLiquidoAnualCents = receitaBrutaTotalCents - totalComprasCents - totalDespesasCents;
 
-  // Parcela isenta IRPF sem contabilidade formal (art. 15 Lei 9.249/95):
-  // 8% (0.08) comércio/indústria, 16% (0.16) transporte de passageiros, 32% (0.32) serviços.
   const presComIndPctInt = toCents(params.irpf?.presuncao_comercio_industria_carga || "0.08");
   const presServPctInt = toCents(params.irpf?.presuncao_servicos || "0.32");
   const presTranspPctInt = toCents(params.irpf?.presuncao_transporte_passageiros || "0.16");
@@ -532,58 +1007,59 @@ function ptBrDecimal(fixedStr) {
   return String(fixedStr || "0.00").replace(".", ",");
 }
 
-export function buildLivroCaixaCsv(summary, state) {
+function tsvNumericValue(cents) {
+  const fixed = centsToFixed(cents);
+  if (fixed.endsWith(".00")) {
+    return fixed.slice(0, -3);
+  }
+  return fixed.replace(".", ",");
+}
+
+export function buildLivroCaixaCsv(summary, state, viewOptions = {}) {
   const normalized = normalizeLivroCaixaState(state);
+  const cols = getActiveLivroCaixaColumns(normalized.categoria_mei, normalized, {
+    ...viewOptions,
+    includeNonZeroHidden: true,
+  });
+
   const lines = [
     `# Relatorio Mensal das Receitas Brutas MEI (Anexo X Res. CGSN 140/2018) - Zero-PII`,
     `# Ano-calendario;${normalized.ano};Categoria;${normalized.categoria_mei};Tabela;${summary.versao_tabela}`,
     [
       "Mes",
-      "Revenda Sem NF",
-      "Revenda Com NF",
-      "Industria Sem NF",
-      "Industria Com NF",
-      "Servicos Sem NF",
-      "Servicos Com NF",
+      ...cols.map((c) => c.csvHeader || c.label),
       "Total Receita Bruta",
-      "Compras Mercadorias",
-      "Despesas Comprovadas",
       "Saldo Caixa Mensal",
       "Acumulado Ano",
     ].join(";"),
   ];
 
-  for (const m of summary.meses) {
+  for (let i = 0; i < 12; i++) {
+    const srcRow = normalized.meses[i];
+    const sumRow = summary.meses[i];
+    const colCells = cols.map((c) => ptBrDecimal(centsToFixed(getColumnCellCents(srcRow, c))));
     lines.push(
       [
-        `${m.mes} - ${m.label}`,
-        ptBrDecimal(m.comercio_sem_nf),
-        ptBrDecimal(m.comercio_com_nf),
-        ptBrDecimal(m.industria_sem_nf),
-        ptBrDecimal(m.industria_com_nf),
-        ptBrDecimal(m.servicos_sem_nf),
-        ptBrDecimal(m.servicos_com_nf),
-        ptBrDecimal(m.total_mes),
-        ptBrDecimal(m.compras_mercadorias),
-        ptBrDecimal(m.despesas_comprovadas),
-        ptBrDecimal(m.saldo_caixa_mes),
-        ptBrDecimal(m.acumulado_ano),
+        `${sumRow.mes} - ${sumRow.label}`,
+        ...colCells,
+        ptBrDecimal(sumRow.total_mes),
+        ptBrDecimal(sumRow.saldo_caixa_mes),
+        ptBrDecimal(sumRow.acumulado_ano),
       ].join(";"),
     );
   }
 
+  const totalColCells = cols.map((c) => {
+    let acc = 0n;
+    for (const row of normalized.meses) acc += getColumnCellCents(row, c);
+    return ptBrDecimal(centsToFixed(acc));
+  });
+
   lines.push(
     [
       "TOTAL ANUAL",
-      ptBrDecimal(summary.comercio_sem_nf_total),
-      ptBrDecimal(summary.comercio_com_nf_total),
-      ptBrDecimal(summary.industria_sem_nf_total),
-      ptBrDecimal(summary.industria_com_nf_total),
-      ptBrDecimal(summary.servicos_sem_nf_total),
-      ptBrDecimal(summary.servicos_com_nf_total),
+      ...totalColCells,
       ptBrDecimal(summary.receita_bruta_total_anual),
-      ptBrDecimal(summary.compras_mercadorias_total),
-      ptBrDecimal(summary.despesas_comprovadas_total),
       ptBrDecimal(summary.lucro_liquido_anual),
       ptBrDecimal(summary.receita_bruta_total_anual),
     ].join(";"),
@@ -600,5 +1076,752 @@ export function buildLivroCaixaCsv(summary, state) {
     `Parcela Tributavel Estimada s/ Contabilidade;${ptBrDecimal(summary.parcela_tributavel_sem_contabilidade)}`,
   );
 
-  return `\uFEFF${lines.join("\r\n")}\r\n`;
+  const output = `\uFEFF${lines.join("\r\n")}\r\n`;
+  if (containsPiiInInput(output)) {
+    throw new Error("CSV bloqueado pela política Zero-PII antes da exportação.");
+  }
+  return output;
+}
+
+function buildRowFormulas(cols, dataStartRow, rowNum) {
+  const revLetters = [];
+  let purLetter = null;
+  let expLetter = null;
+  cols.forEach((c, idx) => {
+    const letter = colIndexToLetter(1 + idx);
+    if (c.role === "revenue") revLetters.push(letter);
+    else if (c.role === "purchases") purLetter = letter;
+    else if (c.role === "expenses") expLetter = letter;
+  });
+
+  const totalLetter = colIndexToLetter(1 + cols.length);
+  let totalFormula = "0";
+  if (revLetters.length === 1) {
+    totalFormula = `${revLetters[0]}${rowNum}`;
+  } else if (revLetters.length > 1) {
+    totalFormula = `SUM(${revLetters[0]}${rowNum}:${revLetters[revLetters.length - 1]}${rowNum})`;
+  }
+
+  let saldoFormula = `${totalLetter}${rowNum}`;
+  if (purLetter) saldoFormula += `-${purLetter}${rowNum}`;
+  if (expLetter) saldoFormula += `-${expLetter}${rowNum}`;
+
+  const acumFormula = `SUM($${totalLetter}$${dataStartRow}:${totalLetter}${rowNum})`;
+  return { totalFormula, saldoFormula, acumFormula, totalLetter };
+}
+
+export function buildLivroCaixaSheetsTsv(summary, state, viewOptions = {}) {
+  const normalized = normalizeLivroCaixaState(state);
+  const cols = getActiveLivroCaixaColumns(normalized.categoria_mei, normalized, {
+    ...viewOptions,
+    includeNonZeroHidden: true,
+  });
+
+  const headers = [
+    "Mes",
+    ...cols.map((c) => c.csvHeader || c.label),
+    "Total Receita Mes",
+    "Saldo Caixa Mes",
+    "Acumulado Ano",
+  ];
+  const lines = [headers.join("\t")];
+
+  const dataStartRow = 2;
+  for (let i = 0; i < 12; i++) {
+    const rowNum = dataStartRow + i;
+    const srcRow = normalized.meses[i];
+    const sumRow = summary.meses[i];
+    const valCells = cols.map((c) => tsvNumericValue(getColumnCellCents(srcRow, c)));
+    const { totalFormula, saldoFormula, acumFormula } = buildRowFormulas(cols, dataStartRow, rowNum);
+    lines.push(
+      [
+        `${sumRow.mes} - ${sumRow.label}`,
+        ...valCells,
+        `=${totalFormula}`,
+        `=${saldoFormula}`,
+        `=${acumFormula}`,
+      ].join("\t"),
+    );
+  }
+
+  const totalRowNum = 14;
+  const totalLetter = colIndexToLetter(1 + cols.length);
+  const colSums = [];
+  for (let i = 0; i < cols.length + 2; i++) {
+    const letter = colIndexToLetter(1 + i);
+    colSums.push(`=SUM(${letter}${dataStartRow}:${letter}${dataStartRow + 11})`);
+  }
+  lines.push(["TOTAL ANUAL", ...colSums, `=${totalLetter}${totalRowNum}`].join("\t"));
+
+  const tsv = `${lines.join("\n")}\n`;
+  if (containsPiiInInput(tsv)) {
+    throw new Error("Conteúdo TSV bloqueado pela política Zero-PII.");
+  }
+  return tsv;
+}
+
+export function buildLivroCaixaXlsx(summary, state, viewOptions = {}) {
+  const normalized = normalizeLivroCaixaState(state);
+  const checkStr = JSON.stringify(normalized);
+  if (containsPiiInInput(checkStr)) {
+    throw new Error("Dados bloqueados pela política Zero-PII antes da exportação .xlsx.");
+  }
+
+  const cols = getActiveLivroCaixaColumns(normalized.categoria_mei, normalized, {
+    ...viewOptions,
+    includeNonZeroHidden: true,
+  });
+  const catLabel = CATEGORIA_LABELS[normalized.categoria_mei] || normalized.categoria_mei;
+  const sheet1Name = `Livro-Caixa ${normalized.ano}`;
+
+  const dataStartRow = 5;
+  const totalRowNum = 17;
+
+  const headerRow = [
+    { v: "Mês", type: "s", style: 2 },
+    ...cols.map((c) => ({ v: c.csvHeader || c.label, type: "s", style: 2 })),
+    { v: "Total Receita Mês", type: "s", style: 2 },
+    { v: "Saldo Caixa Mês", type: "s", style: 2 },
+    { v: "Acumulado Ano", type: "s", style: 2 },
+  ];
+
+  const monthRows = [];
+  for (let i = 0; i < 12; i++) {
+    const rowNum = dataStartRow + i;
+    const srcRow = normalized.meses[i];
+    const sumRow = summary.meses[i];
+    const { totalFormula, saldoFormula, acumFormula } = buildRowFormulas(cols, dataStartRow, rowNum);
+
+    monthRows.push([
+      { v: `${sumRow.mes} - ${sumRow.label}`, type: "s" },
+      ...cols.map((c) => ({
+        v: centsToNumber(getColumnCellCents(srcRow, c)),
+        type: "n",
+        style: 3,
+      })),
+      { type: "f", formula: totalFormula, v: Number(sumRow.total_mes), style: 3 },
+      { type: "f", formula: saldoFormula, v: Number(sumRow.saldo_caixa_mes), style: 3 },
+      { type: "f", formula: acumFormula, v: Number(sumRow.acumulado_ano), style: 3 },
+    ]);
+  }
+
+  const totalColIdx = 1 + cols.length;
+  const totalColLetter = colIndexToLetter(totalColIdx);
+  const totalRow = [
+    { v: "TOTAL ANUAL", type: "s", style: 6 },
+    ...cols.map((c, idx) => {
+      const letter = colIndexToLetter(1 + idx);
+      let acc = 0n;
+      for (const r of normalized.meses) acc += getColumnCellCents(r, c);
+      return {
+        type: "f",
+        formula: `SUM(${letter}${dataStartRow}:${letter}${totalRowNum - 1})`,
+        v: centsToNumber(acc),
+        style: 4,
+      };
+    }),
+    {
+      type: "f",
+      formula: `SUM(${totalColLetter}${dataStartRow}:${totalColLetter}${totalRowNum - 1})`,
+      v: Number(summary.receita_bruta_total_anual),
+      style: 4,
+    },
+    {
+      type: "f",
+      formula: `SUM(${colIndexToLetter(totalColIdx + 1)}${dataStartRow}:${colIndexToLetter(totalColIdx + 1)}${totalRowNum - 1})`,
+      v: Number(summary.lucro_liquido_anual),
+      style: 4,
+    },
+    {
+      type: "f",
+      formula: `${totalColLetter}${totalRowNum}`,
+      v: Number(summary.receita_bruta_total_anual),
+      style: 4,
+    },
+  ];
+
+  const sheet1Rows = [
+    [{ v: `Livro-Caixa & Relatório Mensal MEI (Anexo X Res. CGSN 140/2018) — ${normalized.ano}`, type: "s", style: 1 }],
+    [
+      { v: "Enquadramento", type: "s" },
+      { v: catLabel, type: "s" },
+      { v: "Categoria (ID)", type: "s" },
+      { v: normalized.categoria_mei, type: "s" },
+      { v: "Ano", type: "s" },
+      { v: String(normalized.ano), type: "s" },
+      { v: "Tabela", type: "s" },
+      { v: summary.versao_tabela, type: "s" },
+    ],
+    [],
+    headerRow,
+    ...monthRows,
+    totalRow,
+  ];
+
+  const sheet1Ref = `'${sheet1Name}'!`;
+  const comIndRefs = [];
+  const servRefs = [];
+  let purRef = null;
+  let expRef = null;
+  cols.forEach((c, idx) => {
+    const cellRef = `${sheet1Ref}${colIndexToLetter(1 + idx)}${totalRowNum}`;
+    if (c.role === "purchases") {
+      purRef = cellRef;
+      return;
+    }
+    if (c.role === "expenses") {
+      expRef = cellRef;
+      return;
+    }
+    const isServ = c.fields.some((f) => f.startsWith("servicos_"));
+    if (isServ) servRefs.push(cellRef);
+    else comIndRefs.push(cellRef);
+  });
+
+  const dasnCampo1Cell = comIndRefs.length
+    ? { type: "f", formula: comIndRefs.join("+"), v: Number(summary.dasn_comercio_industria_transporte), style: 3 }
+    : { v: 0, type: "n", style: 3 };
+  const dasnCampo2Cell = servRefs.length
+    ? { type: "f", formula: servRefs.join("+"), v: Number(summary.dasn_servicos_geral), style: 3 }
+    : { v: 0, type: "n", style: 3 };
+  const comprasCell = purRef
+    ? { type: "f", formula: purRef, v: Number(summary.compras_mercadorias_total), style: 3 }
+    : { v: 0, type: "n", style: 3 };
+  const despesasCell = expRef
+    ? { type: "f", formula: expRef, v: Number(summary.despesas_comprovadas_total), style: 3 }
+    : { v: 0, type: "n", style: 3 };
+
+  const sheet2Rows = [
+    [{ v: `Espelho DASN-SIMEI & Termômetro Fiscal — ${normalized.ano} (Zero-PII)`, type: "s", style: 1 }],
+    [
+      { v: "Indicador Oficial (DASN-SIMEI / IRPF CPF)", type: "s", style: 2 },
+      { v: "Valor / Referência", type: "s", style: 2 },
+    ],
+    [{ v: "1. Receita Bruta Comércio / Indústria / Transporte Interm.", type: "s" }, dasnCampo1Cell],
+    [{ v: "2. Receita Bruta Prestação de Serviços em Geral", type: "s" }, dasnCampo2Cell],
+    [
+      { v: "3. Receita Bruta Total Anual", type: "s", style: 6 },
+      { type: "f", formula: "SUM(B3:B4)", v: Number(summary.receita_bruta_total_anual), style: 4 },
+    ],
+    [
+      { v: `4. Teto Anual MEI (${catLabel})`, type: "s" },
+      { v: Number(summary.limite_anual), type: "n", style: 3 },
+    ],
+    [
+      { v: "5. Uso do Teto Anual MEI (%)", type: "s" },
+      {
+        type: "f",
+        formula: "IF(B6>0,B5/B6,0)",
+        v: Number(summary.percentual_teto_atingido_pct) / 100,
+        style: 5,
+      },
+    ],
+    [{ v: "6. Compras de Mercadorias (Trava 80%)", type: "s" }, comprasCell],
+    [
+      { v: "7. % Compras sobre Receita Bruta", type: "s" },
+      {
+        type: "f",
+        formula: "IF(B5>0,B8/B5,0)",
+        v: summary.percentual_compras_sobre_receita_pct
+          ? Number(summary.percentual_compras_sobre_receita_pct) / 100
+          : 0,
+        style: 5,
+      },
+    ],
+    [{ v: "8. Despesas Comprovadas", type: "s" }, despesasCell],
+    [
+      { v: "9. Lucro Líquido Anual Estimado", type: "s", style: 6 },
+      { type: "f", formula: "B5-B8-B10", v: Number(summary.lucro_liquido_anual), style: 4 },
+    ],
+    [
+      { v: "10. Parcela Isenta Estimada no IRPF (CPF)", type: "s" },
+      { v: Number(summary.parcela_isenta_estimada), type: "n", style: 3 },
+    ],
+    [
+      { v: "11. Parcela Tributável Estimada sem Contabilidade", type: "s" },
+      { v: Number(summary.parcela_tributavel_sem_contabilidade), type: "n", style: 3 },
+    ],
+    [
+      {
+        v: "Zero-PII ativo: preencha CNPJ, Razão Social e assinatura apenas no portal .gov.br ou documento impresso.",
+        type: "s",
+      },
+    ],
+  ];
+
+  const colWidths1 = [18, ...cols.map(() => 18), 18, 18, 18];
+  const colWidths2 = [52, 22];
+
+  return buildXlsxBytes([
+    { name: sheet1Name, colWidths: colWidths1, freezeRow: 4, rows: sheet1Rows },
+    { name: "Espelho DASN-SIMEI", colWidths: colWidths2, freezeRow: 2, rows: sheet2Rows },
+  ]);
+}
+
+function normalizeToken(str) {
+  return String(str ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function splitDelimitedLine(line, delim) {
+  const cells = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function countUnquoted(line, ch) {
+  let count = 0;
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQuotes && line[i + 1] === '"') i += 1;
+      else inQuotes = !inQuotes;
+    } else if (!inQuotes && c === ch) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function parseDelimitedText(rawText) {
+  const clean = String(rawText ?? "").replace(/^\uFEFF/, "");
+  const rawLines = clean.split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (rawLines.length === 0) return [];
+
+  let tabScore = 0;
+  let semiScore = 0;
+  let commaScore = 0;
+  for (const line of rawLines.slice(0, 12)) {
+    tabScore += countUnquoted(line, "\t");
+    semiScore += countUnquoted(line, ";");
+    commaScore += countUnquoted(line, ",");
+  }
+  if (tabScore === 0 && semiScore === 0 && commaScore > 0) {
+    const commaLines = rawLines.filter((l) => l.includes(","));
+    const allBrDecimals = commaLines.every((l) =>
+      /^\s*(?:R\$\s*)?-?\d[\d.]*,\d{1,2}\s*$/i.test(l),
+    );
+    if (allBrDecimals) {
+      return rawLines.map((line) => [line.trim()]);
+    }
+  }
+  const delim =
+    tabScore > 0 && tabScore >= semiScore && tabScore >= commaScore
+      ? "\t"
+      : semiScore >= commaScore && semiScore > 0
+        ? ";"
+        : commaScore > 0
+          ? ","
+          : ";";
+
+  return rawLines.map((line) => splitDelimitedLine(line, delim));
+}
+
+const MONTH_NAME_MAP = {
+  janeiro: 1,
+  jan: 1,
+  fevereiro: 2,
+  fev: 2,
+  feb: 2,
+  marco: 3,
+  mar: 3,
+  abril: 4,
+  abr: 4,
+  apr: 4,
+  maio: 5,
+  mai: 5,
+  may: 5,
+  junho: 6,
+  jun: 6,
+  julho: 7,
+  jul: 7,
+  agosto: 8,
+  ago: 8,
+  aug: 8,
+  setembro: 9,
+  set: 9,
+  sep: 9,
+  outubro: 10,
+  out: 10,
+  oct: 10,
+  novembro: 11,
+  nov: 11,
+  dezembro: 12,
+  dez: 12,
+  dec: 12,
+};
+
+function parseMonthIndex(cell) {
+  const raw = String(cell ?? "").trim();
+  if (!raw) return null;
+
+  const isoYm = raw.match(/^(20\d{2})[-/](0?[1-9]|1[0-2])$/);
+  if (isoYm) return Number(isoYm[2]);
+
+  const brYm = raw.match(/^(0?[1-9]|1[0-2])\/(20\d{2}|\d{2})$/);
+  if (brYm) return Number(brYm[1]);
+
+  const numPrefix = raw.match(/^(0?[1-9]|1[0-2])(?:\s*[-–.]\s*[A-Za-zÀ-ÿ].*)?$/);
+  if (numPrefix) return Number(numPrefix[1]);
+
+  const norm = normalizeToken(raw);
+  if (!norm) return null;
+  const firstWord = norm.split(" ")[0];
+  if (MONTH_NAME_MAP[firstWord]) return MONTH_NAME_MAP[firstWord];
+  return null;
+}
+
+function mapHeaderToField(headerText, categoriaMei) {
+  const tok = normalizeToken(headerText);
+  if (!tok) return null;
+  if (
+    tok === "mes" ||
+    tok === "month" ||
+    tok.includes("total") ||
+    tok.includes("saldo") ||
+    tok.includes("acumulado") ||
+    tok.includes("teto") ||
+    tok.includes("percentual") ||
+    tok.includes("irpf")
+  ) {
+    return "IGNORE";
+  }
+
+  const hasSem = /\b(sem nf|s nf|sem nota|s nota)\b/.test(tok);
+
+  if (/\b(industria|ind)\b/.test(tok)) {
+    if (hasSem) return "industria_sem_nf";
+    return "industria_com_nf";
+  }
+  if (/\b(servicos|servico|serv|transporte|transp)\b/.test(tok)) {
+    if (hasSem) return "servicos_sem_nf";
+    return "servicos_com_nf";
+  }
+  if (/\b(frete)\b/.test(tok)) {
+    if (hasSem) return "comercio_sem_nf";
+    return "comercio_com_nf";
+  }
+  if (/\b(comercio|revenda)\b/.test(tok) || /^com\s+(s|c|sem|com)\b/.test(tok)) {
+    if (hasSem) return "comercio_sem_nf";
+    return "comercio_com_nf";
+  }
+  if (/\b(compra|compras|mercadoria|mercadorias)\b/.test(tok)) {
+    return "compras_mercadorias";
+  }
+  if (/\b(despesa|despesas|custo|custos|gastos)\b/.test(tok)) {
+    return "despesas_comprovadas";
+  }
+  if (/\b(receita|faturamento|entrada|entradas|vendas|venda|bruto|valor)\b/.test(tok)) {
+    if (hasSem) {
+      return categoriaMei === "comercio" || categoriaMei === "caminhoneiro"
+        ? "comercio_sem_nf"
+        : "servicos_sem_nf";
+    }
+    return categoriaMei === "comercio" || categoriaMei === "caminhoneiro"
+      ? "comercio_com_nf"
+      : "servicos_com_nf";
+  }
+  return null;
+}
+
+function isStopFooterRow(firstCell) {
+  const tok = normalizeToken(firstCell);
+  if (!tok) return false;
+  return (
+    tok.startsWith("total") ||
+    tok.startsWith("espelho") ||
+    tok.startsWith("dasn") ||
+    tok.startsWith("parcela") ||
+    tok.startsWith("observ") ||
+    tok.startsWith("aviso") ||
+    tok.startsWith("receita bruta")
+  );
+}
+
+export function parseLivroCaixaTableRows(rows, fallbackState = null, visibleColumns = null) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error("Planilha vazia ou sem linhas legíveis.");
+  }
+
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r] || [];
+    for (const cell of row) {
+      if (cell !== null && cell !== undefined) {
+        const s = String(cell);
+        if (s && containsPiiInInput(s)) {
+          throw new Error(
+            "Planilha rejeitada pela política Zero-PII: remova CPF, CNPJ, e-mail, telefone ou chaves Pix.",
+          );
+        }
+      }
+    }
+  }
+
+  let detectedAno = Number(fallbackState?.ano) || 2027;
+  let detectedCat = CATEGORIA_LABELS[fallbackState?.categoria_mei]
+    ? fallbackState.categoria_mei
+    : "servicos";
+
+  const metaRowIndices = new Set();
+  for (let r = 0; r < Math.min(rows.length, 6); r++) {
+    const cells = rows[r] || [];
+    const firstTok = normalizeToken(cells[0]);
+    if (
+      firstTok === "enquadramento" ||
+      firstTok === "categoria" ||
+      firstTok === "ano" ||
+      firstTok === "ano calendario" ||
+      firstTok.startsWith("livro caixa") ||
+      firstTok.startsWith("relatorio mensal")
+    ) {
+      metaRowIndices.add(r);
+    }
+    for (let c = 0; c < cells.length; c++) {
+      const tok = normalizeToken(cells[c]);
+      const nextRaw = String(cells[c + 1] ?? "").trim();
+      if (tok.includes("ano") && /^\d{4}$/.test(nextRaw)) {
+        const y = Number(nextRaw);
+        if (y >= 2020 && y <= 2035) {
+          detectedAno = y;
+          metaRowIndices.add(r);
+        }
+      } else if (tok === "categoria" || tok === "categoria id" || tok === "enquadramento") {
+        const candidate = nextRaw.toLowerCase();
+        if (CATEGORIA_LABELS[candidate]) {
+          detectedCat = candidate;
+          metaRowIndices.add(r);
+        }
+      }
+    }
+  }
+
+  let headerRowIdx = -1;
+  let colMap = null;
+  let fallbackHeaderRowIdx = -1;
+  let fallbackColMap = null;
+  for (let r = 0; r < Math.min(rows.length, 15); r++) {
+    const cells = rows[r] || [];
+    const firstRaw = String(cells[0] ?? "").trim();
+    if (firstRaw.startsWith("#") || metaRowIndices.has(r)) continue;
+
+    const candidateMap = new Map();
+    let recognizedInputs = 0;
+    let hasMesHeader = false;
+    for (let c = 0; c < cells.length; c++) {
+      const tok = normalizeToken(cells[c]);
+      if (c === 0 && (tok === "mes" || tok === "month")) hasMesHeader = true;
+      const mapped = mapHeaderToField(cells[c], detectedCat);
+      if (mapped && mapped !== "IGNORE") {
+        candidateMap.set(c, mapped);
+        recognizedInputs += 1;
+      }
+    }
+    const distinctFields = new Set(candidateMap.values()).size;
+    if (hasMesHeader && recognizedInputs >= 1) {
+      headerRowIdx = r;
+      colMap = candidateMap;
+      break;
+    }
+    if (fallbackHeaderRowIdx < 0 && distinctFields >= 2) {
+      fallbackHeaderRowIdx = r;
+      fallbackColMap = candidateMap;
+    }
+  }
+  if (headerRowIdx < 0 && fallbackHeaderRowIdx >= 0) {
+    headerRowIdx = fallbackHeaderRowIdx;
+    colMap = fallbackColMap;
+  }
+
+  const nextState = createDefaultLivroCaixaState(detectedAno, detectedCat);
+  let importedMonths = 0;
+
+  if (headerRowIdx >= 0 && colMap) {
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+      const cells = rows[r] || [];
+      const firstCell = String(cells[0] ?? "").trim();
+      if (!firstCell || firstCell.startsWith("#")) continue;
+      if (isStopFooterRow(firstCell)) break;
+
+      const mesIdx = parseMonthIndex(firstCell);
+      if (!mesIdx) continue;
+
+      const targetRow = nextState.meses[mesIdx - 1];
+      for (const [colIdx, field] of colMap.entries()) {
+        const prevCents = normalizeMoneyInput(targetRow[field]);
+        const addCents = normalizeMoneyInput(cells[colIdx]);
+        targetRow[field] = centsToFixed(prevCents + addCents);
+      }
+      importedMonths += 1;
+    }
+  } else {
+    const fallbackCols =
+      Array.isArray(visibleColumns) && visibleColumns.length > 0
+        ? visibleColumns
+        : getActiveLivroCaixaColumns(detectedCat, nextState);
+    let sequentialMes = 1;
+    for (let r = 0; r < rows.length && sequentialMes <= 12; r++) {
+      const cells = rows[r] || [];
+      const firstCell = String(cells[0] ?? "").trim();
+      if (!firstCell && cells.every((x) => !String(x ?? "").trim())) continue;
+      if (firstCell.startsWith("#")) continue;
+      if (isStopFooterRow(firstCell)) break;
+
+      const parsedMes = parseMonthIndex(firstCell);
+      const hasMonthCol = parsedMes !== null;
+      const mesIdx = hasMonthCol ? parsedMes : sequentialMes;
+      const valueOffset = hasMonthCol ? 1 : 0;
+
+      if (mesIdx < 1 || mesIdx > 12) continue;
+      const numericSlices = cells.slice(valueOffset);
+      if (numericSlices.length === 0) continue;
+
+      const targetRow = nextState.meses[mesIdx - 1];
+      let anyInRow = false;
+      for (let cIdx = 0; cIdx < fallbackCols.length && cIdx < numericSlices.length; cIdx++) {
+        const rawCell = numericSlices[cIdx];
+        if (String(rawCell ?? "").trim() !== "") anyInRow = true;
+        setColumnCellValue(targetRow, fallbackCols[cIdx], rawCell);
+      }
+      if (anyInRow || hasMonthCol) {
+        importedMonths += 1;
+        sequentialMes = mesIdx + 1;
+      }
+    }
+  }
+
+  if (importedMonths === 0) {
+    throw new Error(
+      "Não foi possível reconhecer meses (Janeiro..Dezembro ou 1..12) ou colunas compatíveis na planilha.",
+    );
+  }
+
+  return {
+    state: normalizeLivroCaixaState(nextState),
+    importedMonths,
+    detectedFormat: headerRowIdx >= 0 ? "headers" : "positional",
+  };
+}
+
+export function parseLivroCaixaCsvOrTsv(rawText, fallbackState = null, visibleColumns = null) {
+  if (typeof rawText !== "string" || !rawText.trim()) {
+    throw new Error("Arquivo CSV/TSV vazio.");
+  }
+  if (containsPiiInInput(rawText)) {
+    throw new Error(
+      "Planilha CSV/TSV rejeitada pela política Zero-PII: remova CPF, CNPJ, e-mail, telefone ou chaves Pix.",
+    );
+  }
+  const rows = parseDelimitedText(rawText);
+  return parseLivroCaixaTableRows(rows, fallbackState, visibleColumns);
+}
+
+export async function parseLivroCaixaXlsx(
+  arrayBuffer,
+  fallbackState = null,
+  visibleColumns = null,
+) {
+  const { rows } = await readXlsxFirstSheetRows(arrayBuffer);
+  return parseLivroCaixaTableRows(rows, fallbackState, visibleColumns);
+}
+
+export function applyPastedGridToLivroCaixa(
+  currentState,
+  rawText,
+  startMes = 1,
+  startColIdx = 0,
+  visibleColumns = null,
+) {
+  if (typeof rawText !== "string" || !rawText.trim()) {
+    throw new Error("Área de transferência vazia.");
+  }
+  if (containsPiiInInput(rawText)) {
+    throw new Error(
+      "Dados colados rejeitados pela política Zero-PII: remova CPF, CNPJ, e-mail, telefone ou Pix.",
+    );
+  }
+
+  const rows = parseDelimitedText(rawText);
+  if (rows.length === 0) {
+    throw new Error("Nenhuma célula reconhecida ao colar.");
+  }
+
+  const normalized = normalizeLivroCaixaState(currentState);
+  const cols =
+    Array.isArray(visibleColumns) && visibleColumns.length > 0
+      ? visibleColumns
+      : getActiveLivroCaixaColumns(normalized.categoria_mei, normalized);
+
+  const firstRow = rows[0] || [];
+  let headerHits = 0;
+  for (const cell of firstRow) {
+    const mapped = mapHeaderToField(cell, normalized.categoria_mei);
+    if (mapped && mapped !== "IGNORE") headerHits += 1;
+  }
+  const firstColHasMonths = rows.filter((r) => parseMonthIndex(r?.[0]) !== null).length >= 2;
+  if (headerHits >= 1 || firstColHasMonths) {
+    const tableRes = parseLivroCaixaTableRows(rows, normalized, cols);
+    return {
+      state: tableRes.state,
+      cellsUpdated: tableRes.importedMonths * cols.length,
+      mode: "table",
+      importedMonths: tableRes.importedMonths,
+    };
+  }
+
+  const safeStartMes = Math.min(12, Math.max(1, Math.trunc(Number(startMes) || 1)));
+  const safeStartCol = Math.max(0, Math.trunc(Number(startColIdx) || 0));
+  let cellsUpdated = 0;
+
+  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+    const mes = safeStartMes + rIdx;
+    if (mes > 12) break;
+    const rowValues = rows[rIdx] || [];
+    const targetRow = normalized.meses[mes - 1];
+    for (let cOffset = 0; cOffset < rowValues.length; cOffset++) {
+      const col = cols[safeStartCol + cOffset];
+      if (!col) break;
+      setColumnCellValue(targetRow, col, rowValues[cOffset]);
+      cellsUpdated += 1;
+    }
+  }
+
+  if (cellsUpdated === 0) {
+    throw new Error("Nenhuma célula válida pôde ser aplicada na grade atual.");
+  }
+
+  return {
+    state: normalizeLivroCaixaState(normalized),
+    cellsUpdated,
+    mode: "cells",
+    importedMonths: Math.min(12 - safeStartMes + 1, rows.length),
+  };
 }

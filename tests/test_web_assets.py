@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -44,6 +46,7 @@ def test_pwa_and_discovery_assets_exist() -> None:
         "qrcode.js",
         "report-tools.js",
         "livro-caixa.js",
+        "xlsx-mini.js",
         "hub-ux.js",
         "webmcp.js",
         "sw.js",
@@ -61,6 +64,11 @@ def test_pwa_and_discovery_assets_exist() -> None:
         'id="print-dossier-footer"',
         'id="chk-print-qr"',
         'id="share-qr-slot"',
+        'id="lc-simplified-mode"',
+        'id="lc-show-all-cols"',
+        'id="btn-lc-export-xlsx"',
+        'id="btn-lc-copy-sheets"',
+        'id="btn-lc-toggle-paste"',
     ):
         assert required_id in index_html
 
@@ -592,3 +600,214 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def _write_deflated_test_xlsx(path: Path, strings: list[str], extra_cpf: bool = False) -> None:
+    ss_items = "".join(f"<si><t>{s}</t></si>" for s in strings)
+    wb_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="Planilha1" sheetId="1" r:id="rId1"/></sheets>'
+        "</workbook>"
+    )
+    rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+        'Target="/xl/worksheets/sheet1.xml"/>'
+        "</Relationships>"
+    )
+    ss_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f"{ss_items}</sst>"
+    )
+    pii_row = '<row r="3"><c r="A3" t="s"><v>4</v></c></row>' if extra_cpf else ""
+    sheet_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        "<sheetData>"
+        '<row r="1">'
+        '<c r="A1" t="s"><v>0</v></c>'
+        '<c r="B1" t="s"><v>1</v></c>'
+        '<c r="C1" t="s"><v>2</v></c>'
+        "</row>"
+        '<row r="2">'
+        '<c r="A2" t="s"><v>3</v></c>'
+        '<c r="B2"><v>5250.75</v></c>'
+        '<c r="C2"><v>910.25</v></c>'
+        "</row>"
+        f"{pii_row}"
+        "</sheetData>"
+        "</worksheet>"
+    )
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("xl/workbook.xml", wb_xml)
+        zf.writestr("xl/_rels/workbook.xml.rels", rels_xml)
+        zf.writestr("xl/sharedStrings.xml", ss_xml)
+        zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+
+
+def test_livro_caixa_adaptive_columns_xlsx_and_sheets_roundtrip(tmp_path: Path) -> None:
+    node = shutil.which("node")
+    assert node is not None
+
+    deflated_ok = tmp_path / "deflated_ok.xlsx"
+    deflated_pii = tmp_path / "deflated_pii.xlsx"
+    _write_deflated_test_xlsx(
+        deflated_ok,
+        ["Mes", "Servicos Sem NF", "Despesas Comprovadas", "Janeiro"],
+    )
+    _write_deflated_test_xlsx(
+        deflated_pii,
+        ["Mes", "Servicos Sem NF", "Despesas Comprovadas", "Janeiro", "123.456.789-01"],
+        extra_cpf=True,
+    )
+
+    out_serv = tmp_path / "servicos.xlsx"
+    out_misto = tmp_path / "misto.xlsx"
+
+    raw_script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  applyPastedGridToLivroCaixa,
+  buildLivroCaixaCsv,
+  buildLivroCaixaSheetsTsv,
+  buildLivroCaixaXlsx,
+  computeLivroCaixaSummary,
+  createDefaultLivroCaixaState,
+  createExampleLivroCaixaState,
+  getActiveLivroCaixaColumns,
+  parseLivroCaixaCsvOrTsv,
+  parseLivroCaixaXlsx,
+} from "./livro-caixa.js";
+
+const params = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
+
+assert.equal(getActiveLivroCaixaColumns("servicos").length, 3);
+assert.equal(getActiveLivroCaixaColumns("servicos", null, { simplified: true }).length, 2);
+assert.equal(getActiveLivroCaixaColumns("comercio").length, 4);
+assert.equal(getActiveLivroCaixaColumns("comercio", null, { simplified: true }).length, 3);
+assert.equal(getActiveLivroCaixaColumns("transporte_passageiros").length, 3);
+assert.equal(getActiveLivroCaixaColumns("caminhoneiro").length, 3);
+assert.equal(getActiveLivroCaixaColumns("misto").length, 6);
+assert.equal(getActiveLivroCaixaColumns("misto", null, { simplified: true }).length, 4);
+assert.equal(getActiveLivroCaixaColumns("servicos", null, { showAll: true }).length, 8);
+assert.equal(
+  getActiveLivroCaixaColumns("servicos", null, { showAll: true, simplified: true }).length,
+  5,
+);
+
+const servEx = createExampleLivroCaixaState(2027, "servicos");
+for (const row of servEx.meses) {
+  assert.equal(row.comercio_com_nf, "0.00");
+  assert.equal(row.compras_mercadorias, "0.00");
+}
+const camEx = createExampleLivroCaixaState(2027, "caminhoneiro");
+const camSum = computeLivroCaixaSummary(camEx, params, "2027-01-15");
+assert.equal(camSum.dasn_servicos_geral, "0.00");
+assert.ok(Number(camSum.dasn_comercio_industria_transporte) > 0);
+
+const servSum = computeLivroCaixaSummary(servEx, params, "2027-01-15");
+const servXlsx = buildLivroCaixaXlsx(servSum, servEx);
+fs.writeFileSync(__OUT_SERV__, servXlsx);
+
+const servBack = await parseLivroCaixaXlsx(servXlsx);
+assert.equal(servBack.importedMonths, 12);
+assert.equal(servBack.state.ano, 2027);
+assert.equal(servBack.state.categoria_mei, "servicos");
+assert.equal(servBack.state.meses[0].servicos_com_nf, servEx.meses[0].servicos_com_nf);
+assert.equal(servBack.state.meses[11].despesas_comprovadas, servEx.meses[11].despesas_comprovadas);
+
+const mistoEx = createExampleLivroCaixaState(2027, "misto");
+const mistoSum = computeLivroCaixaSummary(mistoEx, params, "2027-01-15");
+const mistoXlsx = buildLivroCaixaXlsx(mistoSum, mistoEx);
+fs.writeFileSync(__OUT_MISTO__, mistoXlsx);
+const mistoBack = await parseLivroCaixaXlsx(mistoXlsx);
+assert.equal(mistoBack.state.categoria_mei, "misto");
+assert.equal(mistoBack.state.meses[0].comercio_sem_nf, mistoEx.meses[0].comercio_sem_nf);
+
+const csvOut = buildLivroCaixaCsv(mistoSum, mistoEx);
+const csvBack = parseLivroCaixaCsvOrTsv(csvOut);
+assert.equal(csvBack.state.categoria_mei, "misto");
+assert.equal(csvBack.state.meses[0].servicos_com_nf, mistoEx.meses[0].servicos_com_nf);
+
+const tsvOut = buildLivroCaixaSheetsTsv(servSum, servEx);
+assert.ok(tsvOut.includes("=SUM(B2:C2)"));
+assert.ok(!tsvOut.includes("=SUM(B2;"));
+
+const genericTsv = "Mês\tReceita\tDespesas\nJaneiro\tR$ 4.500,50\t800,00\nFev\t3200\t500";
+const genericRes = parseLivroCaixaCsvOrTsv(
+  genericTsv,
+  createDefaultLivroCaixaState(2027, "servicos"),
+);
+assert.equal(genericRes.importedMonths, 2);
+assert.equal(genericRes.state.meses[0].servicos_com_nf, "4500.50");
+assert.equal(genericRes.state.meses[0].despesas_comprovadas, "800.00");
+assert.equal(genericRes.state.meses[1].servicos_com_nf, "3200.00");
+
+const baseServ = createDefaultLivroCaixaState(2027, "servicos");
+const servCols = getActiveLivroCaixaColumns("servicos", baseServ);
+const pasteBlock = applyPastedGridToLivroCaixa(
+  baseServ,
+  "1200\t300\n1400,50\t350",
+  3,
+  0,
+  servCols,
+);
+assert.equal(pasteBlock.mode, "cells");
+assert.equal(pasteBlock.state.meses[2].servicos_sem_nf, "1200.00");
+assert.equal(pasteBlock.state.meses[3].servicos_sem_nf, "1400.50");
+assert.equal(pasteBlock.state.meses[3].servicos_com_nf, "350.00");
+
+const singlePaste = applyPastedGridToLivroCaixa(baseServ, "R$ 4.500,50", 1, 1, servCols);
+assert.equal(singlePaste.state.meses[0].servicos_com_nf, "4500.50");
+
+assert.throws(() => applyPastedGridToLivroCaixa(baseServ, "123.456.789-01\t100", 1, 0, servCols));
+assert.throws(() => parseLivroCaixaCsvOrTsv("Mes;Receita\nJan;a@b.com"));
+
+const defOkBytes = fs.readFileSync(__DEFLATED_OK__);
+const defOk = await parseLivroCaixaXlsx(defOkBytes);
+assert.equal(defOk.state.meses[0].servicos_sem_nf, "5250.75");
+assert.equal(defOk.state.meses[0].despesas_comprovadas, "910.25");
+
+const defPiiBytes = fs.readFileSync(__DEFLATED_PII__);
+await assert.rejects(() => parseLivroCaixaXlsx(defPiiBytes), /Zero-PII/i);
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    script = (
+        raw_script.replace("__OUT_SERV__", json.dumps(str(out_serv)))
+        .replace("__OUT_MISTO__", json.dumps(str(out_misto)))
+        .replace("__DEFLATED_OK__", json.dumps(str(deflated_ok)))
+        .replace("__DEFLATED_PII__", json.dumps(str(deflated_pii)))
+    )
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+    with zipfile.ZipFile(out_serv, "r") as zf:
+        assert zf.testzip() is None
+        names = set(zf.namelist())
+        assert "xl/worksheets/sheet1.xml" in names
+        assert "xl/worksheets/sheet2.xml" in names
+        for name in names:
+            if name.endswith((".xml", ".rels")):
+                ET.fromstring(zf.read(name))
+        styles_xml = zf.read("xl/styles.xml").decode("utf-8")
+        assert 'patternType="gray125"' in styles_xml
+        sheet1_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert "<f>SUM(" in sheet1_xml
+        assert "<f>=" not in sheet1_xml
+        sheet2_tree = ET.fromstring(zf.read("xl/worksheets/sheet2.xml"))
+        ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        formulas = [el.text or "" for el in sheet2_tree.findall(f".//{ns}f")]
+        assert any("'Livro-Caixa 2027'!" in f for f in formulas)

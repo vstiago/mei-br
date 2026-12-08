@@ -19,17 +19,26 @@ import {
   toCents,
 } from "./engine.js";
 import {
-  LIVRO_CAIXA_FIELDS,
   MESES_LABELS,
+  applyPastedGridToLivroCaixa,
   buildLivroCaixaCsv,
+  buildLivroCaixaSheetsTsv,
+  buildLivroCaixaXlsx,
+  clearHiddenLivroCaixaFields,
   compactLivroCaixaForShare,
   computeLivroCaixaSummary,
   createDefaultLivroCaixaState,
   createExampleLivroCaixaState,
   expandLivroCaixaFromShare,
+  getActiveLivroCaixaColumns,
+  getColumnCellCents,
+  getHiddenNonZeroFields,
   normalizeLivroCaixaState,
+  parseLivroCaixaCsvOrTsv,
   parseLivroCaixaJson,
+  parseLivroCaixaXlsx,
   serializeLivroCaixaJson,
+  setColumnCellValue,
 } from "./livro-caixa.js";
 import {
   buildAnnualMeiIcs,
@@ -94,6 +103,7 @@ let ACTIVE_GROUP = "all";
 let LAST_RESULT = null;
 let SEARCH_TIMER = null;
 const PINNED_SCENARIOS = new Map();
+let LIVRO_CAIXA_STATE = createDefaultLivroCaixaState(2027, "servicos");
 
 function esc(str) {
   return String(str ?? "")
@@ -347,20 +357,12 @@ function readToolInput(toolId) {
   if (toolId === "livro-caixa") {
     const anoEl = document.getElementById("lc-ano");
     const catEl = document.getElementById("lc-categoria");
-    const byMes = new Map();
-    for (const inp of document.querySelectorAll("#lc-grid-container .ledger-cell-input")) {
-      const mes = Number(inp.getAttribute("data-lc-mes") || 0);
-      const field = inp.getAttribute("data-lc-field");
-      if (!mes || !field) continue;
-      if (!byMes.has(mes)) byMes.set(mes, { mes });
-      byMes.get(mes)[field] = inp.value;
-    }
-    const meses = MESES_LABELS.map((_, idx) => byMes.get(idx + 1) || { mes: idx + 1 });
-    return normalizeLivroCaixaState({
-      ano: Number(anoEl?.value || 2027),
-      categoria_mei: catEl?.value || "misto",
-      meses,
+    LIVRO_CAIXA_STATE = normalizeLivroCaixaState({
+      ...LIVRO_CAIXA_STATE,
+      ano: Number(anoEl?.value || LIVRO_CAIXA_STATE?.ano || 2027),
+      categoria_mei: catEl?.value || LIVRO_CAIXA_STATE?.categoria_mei || "servicos",
     });
+    return LIVRO_CAIXA_STATE;
   }
   return {
     operacao: document.getElementById("guia-operacao").value,
@@ -372,35 +374,80 @@ function readToolInput(toolId) {
   };
 }
 
+function getLcViewOptions() {
+  return {
+    simplified: Boolean(document.getElementById("lc-simplified-mode")?.checked),
+    showAll: Boolean(document.getElementById("lc-show-all-cols")?.checked),
+  };
+}
+
+function refreshLcHiddenWarning(cols) {
+  const box = document.getElementById("lc-hidden-warning");
+  if (!box) return;
+  const hiddenItems = getHiddenNonZeroFields(LIVRO_CAIXA_STATE, cols);
+  if (!hiddenItems.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  const itemsText = hiddenItems
+    .map((h) => `${esc(h.label)} (${money(h.totalFixed)})`)
+    .join(", ");
+  box.hidden = false;
+  box.innerHTML = `<div class="alert-box amber">
+    <strong>Colunas ocultas com valores neste enquadramento:</strong> ${itemsText}. Os totais preservam esses lançamentos até que você exiba ou zere essas colunas.
+    <div class="ledger-toolbar" style="margin-top:0.45rem;">
+      <button type="button" id="btn-lc-warn-show-all" class="btn btn-sm">Mostrar todas as colunas</button>
+      <button type="button" id="btn-lc-warn-clear-hidden" class="btn btn-sm">Zerar colunas ocultas</button>
+    </div>
+  </div>`;
+  document.getElementById("btn-lc-warn-show-all")?.addEventListener("click", () => {
+    const chkAll = document.getElementById("lc-show-all-cols");
+    if (chkAll) chkAll.checked = true;
+    renderLivroCaixaGrid(LIVRO_CAIXA_STATE);
+    runActiveTool();
+  });
+  document.getElementById("btn-lc-warn-clear-hidden")?.addEventListener("click", () => {
+    LIVRO_CAIXA_STATE = clearHiddenLivroCaixaFields(LIVRO_CAIXA_STATE, cols);
+    renderLivroCaixaGrid(LIVRO_CAIXA_STATE);
+    runActiveTool();
+  });
+}
+
 function renderLivroCaixaGrid(state) {
-  const normalized = normalizeLivroCaixaState(state);
+  LIVRO_CAIXA_STATE = normalizeLivroCaixaState(state);
   const anoEl = document.getElementById("lc-ano");
   const catEl = document.getElementById("lc-categoria");
-  if (anoEl) anoEl.value = String(normalized.ano);
-  if (catEl) catEl.value = String(normalized.categoria_mei);
+  if (anoEl) anoEl.value = String(LIVRO_CAIXA_STATE.ano);
+  if (catEl) catEl.value = String(LIVRO_CAIXA_STATE.categoria_mei);
 
   const container = document.getElementById("lc-grid-container");
   if (!container) return;
 
-  const colHeaders = [
-    "Mês",
-    "Com. s/ NF",
-    "Com. c/ NF",
-    "Ind. s/ NF",
-    "Ind. c/ NF",
-    "Serv. s/ NF",
-    "Serv. c/ NF",
-    "Compras",
-    "Despesas",
-    "Total Mês",
-  ];
+  const cols = getActiveLivroCaixaColumns(
+    LIVRO_CAIXA_STATE.categoria_mei,
+    LIVRO_CAIXA_STATE,
+    getLcViewOptions(),
+  );
 
-  const rowsHtml = normalized.meses
+  const headHtml = [
+    "<th>Mês</th>",
+    ...cols.map(
+      (col, colIdx) =>
+        `<th title="${esc(col.label)}">${esc(col.shortLabel)} <button type="button" class="ledger-fill-col-btn" data-lc-fill-col="${colIdx}" title="Repetir último valor preenchido desta coluna nos meses vazios abaixo" aria-label="Repetir ${esc(col.shortLabel)} nos meses vazios">↓</button></th>`,
+    ),
+    "<th>Total Mês</th>",
+  ].join("");
+
+  const rowsHtml = LIVRO_CAIXA_STATE.meses
     .map((row) => {
-      const cells = LIVRO_CAIXA_FIELDS.map((field) => {
-        const val = row[field] === "0.00" ? "" : row[field];
-        return `<td><input type="number" step="0.01" min="0" class="ledger-cell-input" data-lc-mes="${row.mes}" data-lc-field="${field}" placeholder="0" aria-label="${esc(MESES_LABELS[row.mes - 1])} ${esc(field)}" value="${esc(val)}" /></td>`;
-      }).join("");
+      const cells = cols
+        .map((col, colIdx) => {
+          const centsVal = getColumnCellCents(row, col);
+          const val = centsVal === 0n ? "" : centsToFixed(centsVal);
+          return `<td><input type="number" step="0.01" min="0" class="ledger-cell-input" data-lc-mes="${row.mes}" data-lc-col-idx="${colIdx}" data-lc-col-id="${esc(col.id)}" placeholder="0" aria-label="${esc(MESES_LABELS[row.mes - 1])} ${esc(col.label)}" value="${esc(val)}" /></td>`;
+        })
+        .join("");
       return `<tr>
         <td>${esc(MESES_LABELS[row.mes - 1])}</td>
         ${cells}
@@ -411,10 +458,11 @@ function renderLivroCaixaGrid(state) {
 
   container.innerHTML = `
     <table class="ledger-table">
-      <thead><tr>${colHeaders.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+      <thead><tr>${headHtml}</tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table>
   `;
+  refreshLcHiddenWarning(cols);
 }
 
 function applyToolState(toolId, refDate, formState) {
@@ -1330,16 +1378,40 @@ function renderLivroCaixaResults(res) {
   };
   const [stCls, stMsg] = statusBannerMap[res.status_teto] || ["blue", res.status_teto];
 
+  const hasCom = toCents(res.total_comercio) > 0n;
+  const hasInd = toCents(res.total_industria) > 0n;
+  const hasServ = toCents(res.total_servicos) > 0n;
+  const hasPur = toCents(res.compras_mercadorias_total) > 0n;
+
+  const showCom =
+    hasCom ||
+    res.categoria_mei === "comercio" ||
+    res.categoria_mei === "misto" ||
+    res.categoria_mei === "caminhoneiro";
+  const showInd = hasInd;
+  const showServ =
+    hasServ ||
+    res.categoria_mei === "servicos" ||
+    res.categoria_mei === "misto" ||
+    res.categoria_mei === "transporte_passageiros";
+  const showPur = hasPur || res.categoria_mei === "comercio" || res.categoria_mei === "misto";
+
+  const comHeader = res.categoria_mei === "caminhoneiro" ? "Frete s/ CT-e / c/ CT-e" : "Comércio Sem/Com NF";
+  const servHeader =
+    res.categoria_mei === "transporte_passageiros"
+      ? "Transporte Sem/Com NF"
+      : "Serviços Sem/Com NF";
+
   const rowsHtml = (res.meses ?? [])
     .map(
       (m) => `
       <tr>
         <td>${esc(m.label)}</td>
-        <td class="mono">${money(m.comercio_sem_nf)} / ${money(m.comercio_com_nf)}</td>
-        <td class="mono">${money(m.industria_sem_nf)} / ${money(m.industria_com_nf)}</td>
-        <td class="mono">${money(m.servicos_sem_nf)} / ${money(m.servicos_com_nf)}</td>
+        ${showCom ? `<td class="mono">${money(m.comercio_sem_nf)} / ${money(m.comercio_com_nf)}</td>` : ""}
+        ${showInd ? `<td class="mono">${money(m.industria_sem_nf)} / ${money(m.industria_com_nf)}</td>` : ""}
+        ${showServ ? `<td class="mono">${money(m.servicos_sem_nf)} / ${money(m.servicos_com_nf)}</td>` : ""}
         <td class="mono"><strong>${money(m.total_mes)}</strong></td>
-        <td class="mono">${money(m.compras_mercadorias)}</td>
+        ${showPur ? `<td class="mono">${money(m.compras_mercadorias)}</td>` : ""}
         <td class="mono">${money(m.despesas_comprovadas)}</td>
         <td class="mono">${money(m.saldo_caixa_mes)}</td>
         <td class="mono">${money(m.acumulado_ano)}</td>
@@ -1353,7 +1425,11 @@ function renderLivroCaixaResults(res) {
     <div class="metrics-grid">
       <div class="metric-box"><span class="metric-label">Receita bruta anual</span><span class="metric-val">${money(res.receita_bruta_total_anual)}</span></div>
       <div class="metric-box"><span class="metric-label">Uso do teto MEI</span><span class="metric-val">${esc(res.percentual_teto_atingido_pct)}%</span></div>
-      <div class="metric-box"><span class="metric-label">Compras mercadorias</span><span class="metric-val">${money(res.compras_mercadorias_total)} (${res.percentual_compras_sobre_receita_pct ? `${esc(res.percentual_compras_sobre_receita_pct)}%` : "0%"})</span></div>
+      ${
+        showPur
+          ? `<div class="metric-box"><span class="metric-label">Compras mercadorias</span><span class="metric-val">${money(res.compras_mercadorias_total)} (${res.percentual_compras_sobre_receita_pct ? `${esc(res.percentual_compras_sobre_receita_pct)}%` : "0%"})</span></div>`
+          : ""
+      }
       <div class="metric-box"><span class="metric-label">Despesas comprovadas</span><span class="metric-val">${money(res.despesas_comprovadas_total)}</span></div>
       <div class="metric-box"><span class="metric-label">Lucro líquido anual</span><span class="metric-val">${money(res.lucro_liquido_anual)}</span></div>
       <div class="metric-box"><span class="metric-label">Receita Sem NF</span><span class="metric-val">${money(res.receita_sem_nf_total)} (${esc(res.percentual_sem_nf_pct)}%)</span></div>
@@ -1386,11 +1462,11 @@ function renderLivroCaixaResults(res) {
         <thead>
           <tr>
             <th>Mês</th>
-            <th>Comércio Sem/Com NF</th>
-            <th>Indústria Sem/Com NF</th>
-            <th>Serviços Sem/Com NF</th>
+            ${showCom ? `<th>${esc(comHeader)}</th>` : ""}
+            ${showInd ? "<th>Indústria Sem/Com NF</th>" : ""}
+            ${showServ ? `<th>${esc(servHeader)}</th>` : ""}
             <th>Total Mês</th>
-            <th>Compras</th>
+            ${showPur ? "<th>Compras</th>" : ""}
             <th>Despesas</th>
             <th>Saldo Caixa</th>
             <th>Acumulado</th>
@@ -1400,11 +1476,11 @@ function renderLivroCaixaResults(res) {
         <tfoot>
           <tr>
             <td><strong>TOTAL</strong></td>
-            <td class="mono"><strong>${money(res.comercio_sem_nf_total)} / ${money(res.comercio_com_nf_total)}</strong></td>
-            <td class="mono"><strong>${money(res.industria_sem_nf_total)} / ${money(res.industria_com_nf_total)}</strong></td>
-            <td class="mono"><strong>${money(res.servicos_sem_nf_total)} / ${money(res.servicos_com_nf_total)}</strong></td>
+            ${showCom ? `<td class="mono"><strong>${money(res.comercio_sem_nf_total)} / ${money(res.comercio_com_nf_total)}</strong></td>` : ""}
+            ${showInd ? `<td class="mono"><strong>${money(res.industria_sem_nf_total)} / ${money(res.industria_com_nf_total)}</strong></td>` : ""}
+            ${showServ ? `<td class="mono"><strong>${money(res.servicos_sem_nf_total)} / ${money(res.servicos_com_nf_total)}</strong></td>` : ""}
             <td class="mono"><strong>${money(res.receita_bruta_total_anual)}</strong></td>
-            <td class="mono"><strong>${money(res.compras_mercadorias_total)}</strong></td>
+            ${showPur ? `<td class="mono"><strong>${money(res.compras_mercadorias_total)}</strong></td>` : ""}
             <td class="mono"><strong>${money(res.despesas_comprovadas_total)}</strong></td>
             <td class="mono"><strong>${money(res.lucro_liquido_anual)}</strong></td>
             <td class="mono"><strong>${money(res.receita_bruta_total_anual)}</strong></td>
@@ -1807,15 +1883,25 @@ function wireEvents() {
   for (const id of TOOL_IDS) {
     document.getElementById(`tab-${id}`).addEventListener("click", () => switchTool(id));
     const formPanel = document.getElementById(`form-panel-${id}`);
-    formPanel.addEventListener("input", () => {
+    formPanel.addEventListener("input", (evt) => {
       if (id === "cnae") {
         clearTimeout(SEARCH_TIMER);
         SEARCH_TIMER = setTimeout(runActiveTool, 90);
+      } else if (id === "livro-caixa") {
+        const tgt = evt.target;
+        if (tgt?.id === "lc-ano") runActiveTool();
       } else {
         runActiveTool();
       }
     });
-    formPanel.addEventListener("change", runActiveTool);
+    formPanel.addEventListener("change", (evt) => {
+      if (id === "livro-caixa") {
+        const tgt = evt.target;
+        if (tgt?.id === "lc-ano") runActiveTool();
+        return;
+      }
+      runActiveTool();
+    });
   }
 
   document.getElementById("ref-date-select").addEventListener("change", () => {
@@ -2013,8 +2099,7 @@ function wireEvents() {
     });
   }
 
-  const downloadTextFile = (filename, content, mimeType) => {
-    const blob = new Blob([content], { type: mimeType });
+  const downloadFileBlob = (filename, blob) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -2025,17 +2110,153 @@ function wireEvents() {
     URL.revokeObjectURL(url);
   };
 
-  const setLcFeedback = (msg, kind = "green") => {
+  const downloadTextFile = (filename, content, mimeType) => {
+    downloadFileBlob(filename, new Blob([content], { type: mimeType }));
+  };
+
+  const setLcFeedback = (msg, kind = "green", isHtml = false) => {
     const box = document.getElementById("lc-import-feedback");
     if (!box) return;
-    box.innerHTML = msg ? `<div class="alert-box ${kind}">${esc(msg)}</div>` : "";
+    if (!msg) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `<div class="alert-box ${kind}">${isHtml ? msg : esc(msg)}</div>`;
   };
+
+  const getCurrentLcColumns = () =>
+    getActiveLivroCaixaColumns(
+      LIVRO_CAIXA_STATE.categoria_mei,
+      LIVRO_CAIXA_STATE,
+      getLcViewOptions(),
+    );
+
+  document.getElementById("lc-categoria")?.addEventListener("change", (evt) => {
+    const nextCat = evt.target?.value || "servicos";
+    renderLivroCaixaGrid({
+      ...readToolInput("livro-caixa"),
+      categoria_mei: nextCat,
+    });
+    runActiveTool();
+  });
+
+  document.getElementById("lc-simplified-mode")?.addEventListener("change", () => {
+    renderLivroCaixaGrid(readToolInput("livro-caixa"));
+    runActiveTool();
+  });
+
+  document.getElementById("lc-show-all-cols")?.addEventListener("change", () => {
+    renderLivroCaixaGrid(readToolInput("livro-caixa"));
+    runActiveTool();
+  });
+
+  const lcGridContainer = document.getElementById("lc-grid-container");
+  lcGridContainer?.addEventListener("input", (evt) => {
+    const inp = evt.target?.closest?.(".ledger-cell-input");
+    if (!inp) return;
+    const mes = Number(inp.getAttribute("data-lc-mes") || 0);
+    const colIdx = Number(inp.getAttribute("data-lc-col-idx") || -1);
+    const cols = getCurrentLcColumns();
+    const col = cols[colIdx];
+    if (!mes || !col || !LIVRO_CAIXA_STATE.meses[mes - 1]) return;
+    setColumnCellValue(LIVRO_CAIXA_STATE.meses[mes - 1], col, inp.value);
+    runActiveTool();
+  });
+
+  lcGridContainer?.addEventListener("keydown", (evt) => {
+    const inp = evt.target?.closest?.(".ledger-cell-input");
+    if (!inp) return;
+    if (evt.key !== "Enter" && evt.key !== "ArrowDown" && evt.key !== "ArrowUp") return;
+    const mes = Number(inp.getAttribute("data-lc-mes") || 0);
+    const colIdx = Number(inp.getAttribute("data-lc-col-idx") || -1);
+    const nextMes = evt.key === "ArrowUp" ? mes - 1 : mes + 1;
+    if (nextMes >= 1 && nextMes <= 12) {
+      evt.preventDefault();
+      const target = lcGridContainer.querySelector(
+        `.ledger-cell-input[data-lc-mes="${nextMes}"][data-lc-col-idx="${colIdx}"]`,
+      );
+      target?.focus();
+      target?.select?.();
+    }
+  });
+
+  lcGridContainer?.addEventListener("click", (evt) => {
+    const btn = evt.target?.closest?.(".ledger-fill-col-btn");
+    if (!btn) return;
+    const colIdx = Number(btn.getAttribute("data-lc-fill-col") || -1);
+    const cols = getCurrentLcColumns();
+    const col = cols[colIdx];
+    if (!col) return;
+
+    const current = readToolInput("livro-caixa");
+    let sourceIdx = -1;
+    let sourceCents = 0n;
+    for (let i = 0; i < current.meses.length; i++) {
+      const c = getColumnCellCents(current.meses[i], col);
+      if (c > 0n) {
+        sourceIdx = i;
+        sourceCents = c;
+      }
+    }
+    if (sourceIdx < 0 || sourceCents === 0n) {
+      setLcFeedback(`Preencha ao menos um mês em "${col.shortLabel}" antes de repetir.`, "amber");
+      return;
+    }
+    let filled = 0;
+    const sourceFixed = centsToFixed(sourceCents);
+    for (let i = sourceIdx + 1; i < current.meses.length; i++) {
+      if (getColumnCellCents(current.meses[i], col) === 0n) {
+        setColumnCellValue(current.meses[i], col, sourceFixed);
+        filled += 1;
+      }
+    }
+    if (filled === 0) {
+      setLcFeedback(`Todos os meses abaixo de ${MESES_LABELS[sourceIdx]} já estão preenchidos em "${col.shortLabel}".`, "blue");
+      return;
+    }
+    renderLivroCaixaGrid(current);
+    setLcFeedback(
+      `Repetido ${money(sourceFixed)} em ${filled} ${filled === 1 ? "mês vazio" : "meses vazios"} de "${col.shortLabel}".`,
+      "green",
+    );
+    runActiveTool();
+  });
+
+  lcGridContainer?.addEventListener("paste", (evt) => {
+    const inp = evt.target?.closest?.(".ledger-cell-input");
+    if (!inp) return;
+    const pasted = evt.clipboardData?.getData("text/plain") || "";
+    if (!pasted || !/[\t\r\n,a-zA-Z$]/.test(pasted)) return;
+
+    evt.preventDefault();
+    const mes = Number(inp.getAttribute("data-lc-mes") || 1);
+    const colIdx = Number(inp.getAttribute("data-lc-col-idx") || 0);
+    try {
+      const res = applyPastedGridToLivroCaixa(
+        readToolInput("livro-caixa"),
+        pasted,
+        mes,
+        colIdx,
+        getCurrentLcColumns(),
+      );
+      renderLivroCaixaGrid(res.state);
+      setLcFeedback(
+        res.mode === "table"
+          ? `Tabela colada com sucesso (${res.importedMonths} meses, Zero-PII validado).`
+          : `${res.cellsUpdated} ${res.cellsUpdated === 1 ? "célula colada" : "células coladas"} a partir de ${MESES_LABELS[mes - 1]} (Zero-PII validado).`,
+        "green",
+      );
+      runActiveTool();
+    } catch (err) {
+      setLcFeedback(err?.message || "Falha ao colar dados da planilha.", "red");
+    }
+  });
 
   document.getElementById("btn-lc-example")?.addEventListener("click", () => {
     const ano = Number(document.getElementById("lc-ano")?.value || 2027);
-    const cat = document.getElementById("lc-categoria")?.value || "misto";
+    const cat = document.getElementById("lc-categoria")?.value || "servicos";
     renderLivroCaixaGrid(createExampleLivroCaixaState(ano, cat));
-    setLcFeedback("Exemplo realista de 12 meses preenchido (Anexo X).", "blue");
+    setLcFeedback("Exemplo realista de 12 meses preenchido para o Enquadramento selecionado.", "blue");
     runActiveTool();
   });
 
@@ -2045,6 +2266,52 @@ function wireEvents() {
     renderLivroCaixaGrid(createDefaultLivroCaixaState(ano, cat));
     setLcFeedback("Planilha zerada.", "blue");
     runActiveTool();
+  });
+
+  document.getElementById("btn-lc-export-xlsx")?.addEventListener("click", () => {
+    try {
+      const st = readToolInput("livro-caixa");
+      const summary = computeLivroCaixaSummary(st, PARAMS_PAYLOAD, getRefDate());
+      const xlsxBytes = buildLivroCaixaXlsx(summary, st, getLcViewOptions());
+      downloadFileBlob(
+        `livro-caixa-mei-${st.ano}.xlsx`,
+        new Blob([xlsxBytes], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+      );
+      setLcFeedback(
+        "Planilha Excel / Google Sheets (.xlsx) com fórmulas e aba DASN-SIMEI baixada.",
+        "green",
+      );
+    } catch (err) {
+      setLcFeedback(err?.message || "Erro ao gerar .xlsx.", "red");
+    }
+  });
+
+  document.getElementById("btn-lc-copy-sheets")?.addEventListener("click", async () => {
+    try {
+      const st = readToolInput("livro-caixa");
+      const summary = computeLivroCaixaSummary(st, PARAMS_PAYLOAD, getRefDate());
+      const tsvStr = buildLivroCaixaSheetsTsv(summary, st, getLcViewOptions());
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(tsvStr);
+        setLcFeedback(
+          'Tabela com fórmulas copiada! Cole na célula A1 do Excel ou <a href="https://sheets.new" target="_blank" rel="noopener">abrir nova planilha em sheets.new ↗</a>.',
+          "green",
+          true,
+        );
+      } else {
+        const pastePanel = document.getElementById("lc-paste-panel");
+        const pasteTa = document.getElementById("lc-paste-textarea");
+        if (pastePanel && pasteTa) {
+          pasteTa.value = tsvStr;
+          pastePanel.hidden = false;
+        }
+        setLcFeedback("Copie o texto exibido abaixo e cole na célula A1 do Google Sheets.", "blue");
+      }
+    } catch (err) {
+      setLcFeedback(err?.message || "Erro ao copiar tabela para Google Sheets.", "red");
+    }
   });
 
   document.getElementById("btn-lc-export-json")?.addEventListener("click", () => {
@@ -2062,7 +2329,7 @@ function wireEvents() {
     try {
       const st = readToolInput("livro-caixa");
       const summary = computeLivroCaixaSummary(st, PARAMS_PAYLOAD, getRefDate());
-      const csvStr = buildLivroCaixaCsv(summary, st);
+      const csvStr = buildLivroCaixaCsv(summary, st, getLcViewOptions());
       downloadTextFile(`relatorio-mensal-anexo-x-${st.ano}.csv`, csvStr, "text/csv;charset=utf-8");
       setLcFeedback("Planilha CSV (Anexo X + DASN-SIMEI) exportada com sucesso.", "green");
     } catch (err) {
@@ -2071,7 +2338,7 @@ function wireEvents() {
   });
 
   const lcFileInput = document.getElementById("lc-file-input");
-  document.getElementById("btn-lc-import-json")?.addEventListener("click", () => {
+  document.getElementById("btn-lc-import-file")?.addEventListener("click", () => {
     lcFileInput?.click();
   });
 
@@ -2079,18 +2346,84 @@ function wireEvents() {
     const file = evt.target?.files?.[0];
     if (!file) return;
     try {
-      const raw = await file.text();
-      const restored = parseLivroCaixaJson(raw);
-      renderLivroCaixaGrid(restored);
+      const lowerName = (file.name || "").toLowerCase();
+      const buf = await file.arrayBuffer();
+      const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+      const isZipXlsx = lowerName.endsWith(".xlsx") || (head[0] === 0x50 && head[1] === 0x4b);
+
+      if (isZipXlsx) {
+        const res = await parseLivroCaixaXlsx(
+          buf,
+          readToolInput("livro-caixa"),
+          getCurrentLcColumns(),
+        );
+        renderLivroCaixaGrid(res.state);
+        setLcFeedback(
+          `Planilha Excel/Sheets (.xlsx — ${res.importedMonths} meses, ${res.state.ano}) importada e validada como Zero-PII.`,
+          "green",
+        );
+      } else {
+        const rawText = new TextDecoder("utf-8").decode(buf);
+        const trimmed = rawText.replace(/^\uFEFF/, "").trim();
+        if (lowerName.endsWith(".json") || trimmed.startsWith("{")) {
+          const restored = parseLivroCaixaJson(rawText);
+          renderLivroCaixaGrid(restored);
+          setLcFeedback(
+            `Backup JSON (${restored.ano}, ${restored.categoria_mei}) restaurado e validado como Zero-PII.`,
+            "green",
+          );
+        } else {
+          const res = parseLivroCaixaCsvOrTsv(
+            rawText,
+            readToolInput("livro-caixa"),
+            getCurrentLcColumns(),
+          );
+          renderLivroCaixaGrid(res.state);
+          setLcFeedback(
+            `Planilha CSV/TSV (${res.importedMonths} meses, ${res.state.ano}) importada e validada como Zero-PII.`,
+            "green",
+          );
+        }
+      }
+      runActiveTool();
+    } catch (err) {
+      setLcFeedback(err?.message || "Falha ao importar arquivo.", "red");
+    } finally {
+      lcFileInput.value = "";
+    }
+  });
+
+  const lcPastePanel = document.getElementById("lc-paste-panel");
+  const lcPasteTextarea = document.getElementById("lc-paste-textarea");
+  document.getElementById("btn-lc-toggle-paste")?.addEventListener("click", () => {
+    if (!lcPastePanel) return;
+    lcPastePanel.hidden = !lcPastePanel.hidden;
+    if (!lcPastePanel.hidden) lcPasteTextarea?.focus();
+  });
+  document.getElementById("btn-lc-close-paste")?.addEventListener("click", () => {
+    if (lcPastePanel) lcPastePanel.hidden = true;
+  });
+  document.getElementById("btn-lc-apply-paste")?.addEventListener("click", () => {
+    const raw = lcPasteTextarea?.value || "";
+    try {
+      const res = applyPastedGridToLivroCaixa(
+        readToolInput("livro-caixa"),
+        raw,
+        1,
+        0,
+        getCurrentLcColumns(),
+      );
+      renderLivroCaixaGrid(res.state);
+      if (lcPastePanel) lcPastePanel.hidden = true;
       setLcFeedback(
-        `Backup JSON (${restored.ano}, ${restored.categoria_mei}) restaurado e validado como Zero-PII.`,
+        res.mode === "table"
+          ? `Tabela colada com sucesso (${res.importedMonths} meses, Zero-PII validado).`
+          : `${res.cellsUpdated} células coladas a partir de Janeiro (Zero-PII validado).`,
         "green",
       );
       runActiveTool();
     } catch (err) {
-      setLcFeedback(err?.message || "Falha ao importar JSON.", "red");
-    } finally {
-      lcFileInput.value = "";
+      setLcFeedback(err?.message || "Falha ao processar dados colados.", "red");
     }
   });
 
@@ -2180,7 +2513,7 @@ async function init() {
   ANEXO_CATALOG = await anexoResp.json();
 
   updateVersionBadge();
-  renderLivroCaixaGrid(createDefaultLivroCaixaState(2027, "misto"));
+  renderLivroCaixaGrid(createDefaultLivroCaixaState(2027, "servicos"));
   wireEvents();
   registerWebMcpTools(PARAMS_PAYLOAD, ANEXO_CATALOG);
 

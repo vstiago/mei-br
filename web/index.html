@@ -884,36 +884,61 @@
           <!-- FORM 14: LIVRO-CAIXA -->
           <div id="form-panel-livro-caixa" class="tool-form" hidden>
             <h2 class="card-title">14. Livro-Caixa Zero-PII &amp; Relatório Mensal (Anexo X)</h2>
-            <p class="card-desc">Controle os 12 meses de receitas (Sem NF e Com NF), compras (regra dos 80%) e despesas no padrão Anexo X da Res. CGSN 140/2018 — 100% no navegador, com backup JSON/CSV e Espelho da DASN-SIMEI.</p>
+            <p class="card-desc">Colunas adaptadas ao seu Enquadramento MEI (padrão Anexo X Res. CGSN 140/2018) — 100% offline no navegador, com Excel (<code>.xlsx</code>), Google Sheets (<code>Ctrl+V</code> / TSV / <code>.csv</code>), backup <code>.json</code> e Espelho DASN-SIMEI.</p>
             <div class="form-grid">
               <div class="field">
                 <label for="lc-ano">Ano-calendário do Livro-Caixa</label>
                 <input id="lc-ano" type="number" min="2020" max="2035" step="1" value="2027" />
               </div>
               <div class="field">
-                <label for="lc-categoria">Enquadramento MEI (teto e presunção)</label>
+                <label for="lc-categoria">Enquadramento MEI (colunas, teto e presunção)</label>
                 <select id="lc-categoria">
-                  <option value="misto" selected>Comércio + Serviços (misto)</option>
-                  <option value="servicos">Prestação de Serviços em geral</option>
+                  <option value="servicos" selected>Prestação de Serviços em geral</option>
                   <option value="comercio">Comércio / Indústria</option>
+                  <option value="misto">Comércio + Serviços (misto)</option>
                   <option value="transporte_passageiros">Transporte de Passageiros</option>
                   <option value="caminhoneiro">MEI Caminhoneiro (teto especial)</option>
                 </select>
               </div>
             </div>
 
-            <div class="ledger-toolbar">
-              <button type="button" id="btn-lc-example" class="btn btn-sm">Preencher exemplo realista</button>
-              <button type="button" id="btn-lc-clear" class="btn btn-sm">Zerar 12 meses</button>
-              <button type="button" id="btn-lc-export-json" class="btn btn-sm">Exportar JSON Zero-PII</button>
-              <button type="button" id="btn-lc-import-json" class="btn btn-sm">Importar JSON</button>
-              <button type="button" id="btn-lc-export-csv" class="btn btn-sm">Exportar CSV (Excel)</button>
-              <input id="lc-file-input" type="file" accept=".json,application/json" hidden />
+            <div class="ledger-view-bar">
+              <label class="check-row" style="margin:0;">
+                <input id="lc-simplified-mode" type="checkbox" />
+                <span>Modo simplificado (total único por mês, sem dividir Sem/Com NF)</span>
+              </label>
+              <label class="check-row" style="margin:0;">
+                <input id="lc-show-all-cols" type="checkbox" />
+                <span>Mostrar todas as 8 colunas do Anexo X</span>
+              </label>
             </div>
 
+            <div class="ledger-toolbar">
+              <button type="button" id="btn-lc-export-xlsx" class="btn btn-primary btn-sm">Baixar Excel / Sheets (.xlsx)</button>
+              <button type="button" id="btn-lc-copy-sheets" class="btn btn-sm">Copiar p/ Google Sheets</button>
+              <button type="button" id="btn-lc-export-csv" class="btn btn-sm">Exportar CSV</button>
+              <button type="button" id="btn-lc-export-json" class="btn btn-sm">Backup JSON</button>
+              <button type="button" id="btn-lc-import-file" class="btn btn-sm">Importar .xlsx / .csv / .json</button>
+              <button type="button" id="btn-lc-toggle-paste" class="btn btn-sm">Colar do Sheets / Excel</button>
+              <button type="button" id="btn-lc-example" class="btn btn-sm">Exemplo realista</button>
+              <button type="button" id="btn-lc-clear" class="btn btn-sm">Zerar 12 meses</button>
+              <input id="lc-file-input" type="file" accept=".xlsx,.csv,.tsv,.json,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+            </div>
+
+            <div id="lc-paste-panel" class="ledger-paste-panel" hidden>
+              <label for="lc-paste-textarea"><strong>Colar células ou tabela do Google Sheets / Excel (Ctrl+V):</strong></label>
+              <textarea id="lc-paste-textarea" rows="5" placeholder="Cole aqui a tabela ou faixa copiada do Google Sheets / Excel (com ou sem cabeçalho; zero-PII — não cole CPF/CNPJ/e-mail)..."></textarea>
+              <div class="ledger-toolbar" style="margin-top:0.4rem;">
+                <button type="button" id="btn-lc-apply-paste" class="btn btn-primary btn-sm">Aplicar na planilha</button>
+                <button type="button" id="btn-lc-close-paste" class="btn btn-sm">Fechar</button>
+              </div>
+            </div>
+
+            <div id="lc-hidden-warning" style="margin-top:0.5rem;" hidden></div>
             <div id="lc-import-feedback" style="margin-top:0.5rem;"></div>
 
             <div id="lc-grid-container" class="ledger-scroll" data-report-ignore="true" aria-label="Planilha de 12 meses do Relatório Mensal Anexo X"></div>
+            <p class="ledger-tip">Dica: pressione <code>Ctrl+V</code> direto em qualquer célula para colar do Google Sheets/Excel, use <code>Enter</code> / <code>↑</code> / <code>↓</code> para navegar e clique em <code>↓</code> no cabeçalho para repetir o último valor nos meses vazios abaixo.</p>
           </div>
 
           <!-- FORM 15: GUIA OFICIAL .GOV.BR ANTI-GOLPE -->
