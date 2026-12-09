@@ -1,0 +1,148 @@
+name: Release (PyPI & Official MCP Registry)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Verify git tag matches pyproject, server.json & sw.js
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PY_VERSION="$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "$TAG_VERSION" != "$PY_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pyproject.toml version $PY_VERSION"
+            exit 1
+          fi
+          uv run python scripts/check_versions.py
+
+      - name: Ruff lint & format check
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Mypy strict type check
+        run: uv run mypy --strict src tests scripts
+
+      - name: Pytest suite
+        run: uv run pytest -v
+
+  build:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Build distribution archives
+        run: uv build
+
+      - name: Verify wheel metadata and bundled data files
+        run: |
+          uv run python - <<'PY'
+          import glob, zipfile
+          wheels = glob.glob("dist/*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+              meta_files = [n for n in names if n.endswith(".dist-info/METADATA")]
+              assert len(meta_files) == 1, names
+              meta = zf.read(meta_files[0]).decode("utf-8")
+              assert "mcp-name: io.github.vstiago/mei-br" in meta, "Missing mcp-name in wheel METADATA"
+              assert "mei_br/data/anexo_xi.json" in names, "Missing bundled anexo_xi.json"
+              assert any(n.startswith("mei_br/data/params/") and n.endswith(".json") for n in names), "Missing params JSONs"
+              print("OK: wheel METADATA and bundled data files verified.")
+          PY
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish-pypi:
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/mei-br
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish package distributions to PyPI (OIDC Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-mcp:
+    needs: [publish-pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait for PyPI metadata propagation
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          URL="https://pypi.org/pypi/mei-br/${VERSION}/json"
+          for i in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$URL" || true)
+            if [ "$code" = "200" ]; then
+              echo "PyPI metadata ready at $URL"
+              break
+            fi
+            if [ "$i" = "18" ]; then
+              echo "Timed out waiting for PyPI JSON at $URL (last HTTP $code)"
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - name: Install mcp-publisher v1.8.23
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.23/mcp-publisher_linux_amd64.tar.gz" | tar -xz mcp-publisher
+          chmod +x mcp-publisher
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
+      - name: Authenticate to Official MCP Registry via GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server.json to Official MCP Registry
+        run: ./mcp-publisher publish

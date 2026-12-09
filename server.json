@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vstiago/mei-br",
   "title": "mei-br",
-  "description": "Zero-PII Brazilian MEI/ME toolkit: Anexo XI CNAEs, caps, LC 238/2026 remission, employees, pricing/NFS-e, public procurement, IRPF, Fator R, INSS GPS 1910, IBS/CBS Reform, Services Export, CLT/benefits conflicts, ProCred 360/Pronampe credit, anti-scam .gov.br guide, side-by-side comparator & accountant briefing.",
+  "description": "Zero-PII Brazilian MEI/ME MCP server: CNAE Anexo XI, caps, LC 238/2026, IRPF, Fator R & gov sales.",
   "version": "0.5.2",
   "websiteUrl": "https://vstiago.github.io/mei-br/",
   "repository": {

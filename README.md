@@ -1,5 +1,7 @@
 # mei-br
 
+<!-- mcp-name: io.github.vstiago/mei-br -->
+
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
 ## 15 Ferramentas Integradas (`v0.5.2`)
@@ -20,15 +22,63 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 14. **Livro-Caixa Interativo Zero-PII, Excel (`.xlsx`) & Google Sheets (`/livro-caixa/`):** Grade inteligente de 12 meses adaptada ao Enquadramento MEI (com modo simplificado, atalhos de teclado e repetição `↓`), exportação/importação bidirecional **`.xlsx` (fórmulas + aba Espelho DASN-SIMEI)**, **`.csv`/TSV** e **colagem direta (`Ctrl+V`) do Google Sheets/Excel**, backup `.json` local e integração com Ferramentas 2 e 7.
 15. **Guia Oficial `.gov.br` Anti-Golpe (Abrir, Alterar, Migrar ou Baixar):** Passos gratuitos 100% `.gov.br`, detecção de cobranças abusivas de terceiros, prazos da DASN Especial de Extinção e retenção documental de 5 anos (`/guia-mei/`).
 
-## Recursos do Hub & Dossiês (`v0.5.0`)
+## Recursos do Hub & Dossiês (`v0.5.2`)
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
-- **Comparador Lado a Lado (`Cenário A vs. B`) + Ecossistema `direitos-br`:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para o projeto irmão [`direitos-br`](https://vstiago.github.io/direitos-br/).
+- **Comparador Lado a Lado (`Cenário A vs. B`) + Links Complementares:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para o portal [`direitos-br`](https://vstiago.github.io/direitos-br/).
 
-Projeto irmão e complementar ao [`direitos-br`](https://vstiago.github.io/direitos-br/) (direitos sociais/CPF/CLT × PJ).
+## Servidor MCP (`uvx`)
 
-## Uso Rápido
+O `mei-br` expõe **14 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+
+### Claude Desktop (`claude_desktop_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "mei-br": {
+      "command": "uvx",
+      "args": ["mei-br", "serve"]
+    }
+  }
+}
+```
+
+### Cursor (`.cursor/mcp.json` ou `~/.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "mei-br": {
+      "command": "uvx",
+      "args": ["mei-br", "serve"]
+    }
+  }
+}
+```
+
+### Claude Code
+
+```bash
+claude mcp add mei-br -- uvx mei-br serve
+```
+
+### VS Code (`.vscode/mcp.json`)
+
+```json
+{
+  "servers": {
+    "mei-br": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mei-br", "serve"]
+    }
+  }
+}
+```
+
+## Uso Rápido (CLI & Desenvolvimento Local)
 
 ```bash
 uv sync
@@ -39,3 +89,9 @@ uv run mei-br credito --porte mei --faturamento 80000 --valor 40000 --lideranca-
 uv run mei-br guia --operacao baixar_mei --dividas --cobranca-taxa --valor-taxa 380 --date 2027-01-15
 uv run mei-br-mcp
 ```
+
+## Ecossistema Aberto BR
+
+- [**vstiago/mei-br**](https://github.com/vstiago/mei-br) ([Web App](https://vstiago.github.io/mei-br/)) — Regras operacionais, tributárias, previdenciárias e compras públicas para MEI e transição para ME.
+- [**vstiago/direitos-br**](https://github.com/vstiago/direitos-br) ([Web App](https://vstiago.github.io/direitos-br/)) — Direitos sociais federais, CPF, CLT × PJ, benefícios e cálculos trabalhistas.
+- [**vstiago/atlas-risco-br**](https://github.com/vstiago/atlas-risco-br) — Motor aberto local-first de risco climático e de desastres no Brasil (GeoParquet / DuckDB / MCP v2).
