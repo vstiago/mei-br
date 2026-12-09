@@ -78,7 +78,7 @@ jobs:
               meta = zf.read(meta_files[0]).decode("utf-8")
               assert "mcp-name: io.github.vstiago/mei-br" in meta, "Missing mcp-name in wheel METADATA"
               assert "mei_br/data/anexo_xi.json" in names, "Missing bundled anexo_xi.json"
-              assert any(n.startswith("mei_br/data/params/") and n.endswith(".json") for n in names), "Missing params JSONs"
+              assert any(n.startswith("mei_br/data/") and n.endswith(".toml") for n in names), "Missing params TOMLs"
               print("OK: wheel METADATA and bundled data files verified.")
           PY
 
