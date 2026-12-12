@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (15 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (16 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -94,15 +94,16 @@
           <button type="button" class="btn btn-sm" data-preset="credito-procred-mulher">Crédito: ProCred 360 Mulheres vs Pronampe</button>
           <button type="button" class="btn btn-sm" data-preset="livro-caixa-exemplo">Livro-Caixa: 12 Meses Preenchidos</button>
           <button type="button" class="btn btn-sm" data-preset="guia-baixar-antigolpe">Guia .gov.br: Baixar MEI + Alerta Golpe</button>
+          <button type="button" class="btn btn-sm" data-preset="segregacao-comercio-st">Segregação PGDAS-D: Comércio ST + Monofásico</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (15)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (16)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (4)</button>
-        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (4)</button>
+        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (5)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -180,6 +181,11 @@
           <span class="hub-tab-num">15 • GUIA .GOV.BR</span>
           <span class="hub-tab-title">Abrir, Alterar, Migrar &amp; Baixar</span>
           <span class="hub-tab-sub">100% gratuito &amp; anti-golpe</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-segregacao-pgdas" data-tool="segregacao-pgdas" data-group="estrategia_me" aria-selected="false">
+          <span class="hub-tab-num">16 • PGDAS-D</span>
+          <span class="hub-tab-title">Segregação PGDAS-D</span>
+          <span class="hub-tab-sub">Monofásicos, ICMS-ST &amp; 5 anos</span>
         </button>
       </nav>
 
@@ -1048,6 +1054,64 @@
                 <input id="guia-cobranca-taxa" type="checkbox" />
                 <span>Recebeu boleto, Pix ou cobrança de taxa para abrir/alterar/baixar</span>
               </label>
+            </div>
+          </div>
+
+          <!-- FORM 16: SEGREGAÇÃO PGDAS-D -->
+          <div id="form-panel-segregacao-pgdas" class="tool-form" hidden>
+            <h2 class="card-title">16. Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST &amp; ISS Retido)</h2>
+            <p class="card-desc">Calcule a economia mensal no DAS ao segregar receitas monofásicas, com ICMS-ST (CSOSN 500) ou ISS retido na fonte e estime a recuperação retroativa de até 60 meses.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="seg-anexo">Anexo do Simples Nacional</label>
+                <select id="seg-anexo">
+                  <option value="anexo_1" selected>Anexo I — Comércio (Monofásico / ICMS-ST)</option>
+                  <option value="anexo_2">Anexo II — Indústria (Monofásico / ICMS-ST)</option>
+                  <option value="anexo_3">Anexo III — Serviços (ISS Retido)</option>
+                  <option value="anexo_4">Anexo IV — Serviços c/ CPP fora (ISS Retido)</option>
+                  <option value="anexo_5">Anexo V — Serviços Fator R &lt; 28% (ISS Retido)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="seg-rbt12">RBT12 atual — últimos 12 meses (R$, opcional)</label>
+                <input id="seg-rbt12" type="number" step="0.01" min="1" max="4800000" placeholder="Vazio = 12× o mês" />
+                <small>Se vazio, projeta 12× o faturamento mensal total.</small>
+              </div>
+              <div class="field">
+                <label for="seg-normal">Receita tributação normal no mês (R$)</label>
+                <input id="seg-normal" type="number" step="0.01" min="0" value="10000" />
+              </div>
+              <div class="field">
+                <label for="seg-monofasico">Receita PIS/COFINS monofásico no mês (R$)</label>
+                <input id="seg-monofasico" type="number" step="0.01" min="0" value="0" />
+                <small>Ex.: bebidas frias, farmácia, perfumaria, autopeças, ração/pet.</small>
+              </div>
+              <div class="field">
+                <label for="seg-icms-st">Receita com ICMS-ST no mês (R$)</label>
+                <input id="seg-icms-st" type="number" step="0.01" min="0" value="7000" />
+                <small>Mercadorias com substituição tributária (CSOSN 500).</small>
+              </div>
+              <div class="field">
+                <label for="seg-monofasico-st">Receita monofásico + ICMS-ST simultâneos (R$)</label>
+                <input id="seg-monofasico-st" type="number" step="0.01" min="0" value="8000" />
+              </div>
+              <div class="field">
+                <label for="seg-iss-retido">Receita serviços c/ ISS retido na fonte (R$)</label>
+                <input id="seg-iss-retido" type="number" step="0.01" min="0" value="0" />
+                <small>Aplicável a serviços nos Anexos III, IV ou V.</small>
+              </div>
+              <div class="field">
+                <label for="seg-meses-ret">Janela retroativa (meses, máx. 60)</label>
+                <input id="seg-meses-ret" type="number" step="1" min="1" max="60" value="60" />
+              </div>
+              <div class="field">
+                <label for="seg-honorarios">Honorários estimados na recuperação (%)</label>
+                <input id="seg-honorarios" type="number" step="0.5" min="0" max="50" value="0" />
+              </div>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="segregacao-comercio-st">Exemplo: Comércio Bebidas/Autopeças (Anexo I)</button>
+              <button type="button" class="btn btn-sm" data-preset="segregacao-servicos-iss">Exemplo: Serviços c/ ISS Retido (Anexo III)</button>
             </div>
           </div>
         </section>

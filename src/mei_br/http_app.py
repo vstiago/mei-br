@@ -40,6 +40,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_segregacao_pgdas,
 )
 from mei_br.mcp_server import create_mcp_server
 from mei_br.models import (
@@ -57,6 +58,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    SegregacaoPgdasInput,
 )
 from mei_br.openapi_spec import build_openapi_schema, render_docs_html
 from mei_br.params import list_parameter_versions, load_params
@@ -286,6 +288,7 @@ def create_http_app(
                     "conflitos_mei": "/api/v1/conflitos-mei",
                     "credito_mei": "/api/v1/credito-mei",
                     "guia_mei": "/api/v1/guia-mei",
+                    "segregacao_pgdas": "/api/v1/segregacao-pgdas",
                 },
             }
         )
@@ -363,6 +366,11 @@ def create_http_app(
         Route(
             "/api/v1/guia-mei",
             endpoint=_make_tool_endpoint(GuiaOperacaoMeiInput, run_guia_operacao_mei),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/segregacao-pgdas",
+            endpoint=_make_tool_endpoint(SegregacaoPgdasInput, run_segregacao_pgdas),
             methods=["POST"],
         ),
     ]

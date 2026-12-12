@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 14 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 15 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -17,6 +17,7 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateSegregacaoPgdas,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
 
@@ -359,6 +360,34 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateGuiaOperacaoMei(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_segregacao_pgdas",
+      description:
+        "Simula economia no DAS ao segregar monofásicos PIS/COFINS, ICMS-ST e ISS retido no PGDAS-D + estimativa retroativa de 5 anos.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          anexo: {
+            type: "string",
+            enum: ["anexo_1", "anexo_2", "anexo_3", "anexo_4", "anexo_5"],
+          },
+          rbt12_atual: { type: "number", minimum: 1, maximum: 4800000 },
+          receita_tributacao_normal_mensal: { type: "number", minimum: 0 },
+          receita_monofasico_pis_cofins_mensal: { type: "number", minimum: 0 },
+          receita_icms_st_mensal: { type: "number", minimum: 0 },
+          receita_monofasico_e_icms_st_mensal: { type: "number", minimum: 0 },
+          receita_iss_retido_mensal: { type: "number", minimum: 0 },
+          meses_retroativos_recuperacao: { type: "integer", minimum: 1, maximum: 60 },
+          taxa_honorarios_recuperacao_pct: { type: "number", minimum: 0, maximum: 50 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateSegregacaoPgdas(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

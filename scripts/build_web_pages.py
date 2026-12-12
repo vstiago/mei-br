@@ -162,6 +162,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "ou baixar MEI sem cair em cobranças falsas, com prazos de guarda documental."
         ),
     ),
+    ToolPageSpec(
+        slug="segregacao-pgdas",
+        tool_id="segregacao-pgdas",
+        title="Segregação PGDAS-D (Monofásicos, ICMS-ST & ISS Retido) + 5 Anos — mei-br",
+        description=(
+            "Calcule a economia mensal no DAS ao segregar produtos monofásicos PIS/COFINS, "
+            "ICMS-ST e ISS retido no PGDAS-D e estime a recuperação retroativa de 60 meses."
+        ),
+    ),
 )
 
 

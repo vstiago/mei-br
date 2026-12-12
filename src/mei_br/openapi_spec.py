@@ -34,6 +34,8 @@ from mei_br.models import (
     PrevidenciaMeiResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
+    SegregacaoPgdasInput,
+    SegregacaoPgdasResult,
 )
 
 
@@ -68,6 +70,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         CreditoOficialResult,
         GuiaOperacaoMeiInput,
         GuiaOperacaoMeiResult,
+        SegregacaoPgdasInput,
+        SegregacaoPgdasResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -238,6 +242,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "GuiaOperacaoMeiResult",
                 )
             },
+            "/api/v1/segregacao-pgdas": {
+                "post": _post_op(
+                    "Simular Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST e ISS Retido)",
+                    "SegregacaoPgdasInput",
+                    "SegregacaoPgdasResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -286,6 +297,9 @@ def render_docs_html(version: str) -> str:
       </li>
       <li>
         <code>POST /api/v1/guia-mei</code> — Guia Oficial .gov.br Anti-Golpe (Abrir/Alterar/Baixar)
+      </li>
+      <li>
+        <code>POST /api/v1/segregacao-pgdas</code> — Segregação PGDAS-D (Monofásicos, ST &amp; ISS)
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

@@ -498,6 +498,16 @@ export function detectMeiProtocolChannel(toolId, result = null) {
           "Solicito confirmação cadastral oficial no fluxo gratuito .gov.br indicado (sem intermediação paga de terceiros) e conferência " +
           "da entrega eventual de DASN-SIMEI Especial de Extinção ou atualização de inscrição municipal/estadual.",
       };
+    case "segregacao-pgdas":
+      return {
+        destino: "Escritório de Contabilidade / Auditoria PGDAS-D",
+        destinatarioPlaceholder: "Ao(À) Contador(a) Responsável — [NOME DO ESCRITÓRIO / CRC]",
+        assuntoPadrao: "Auditoria de Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido) e Recuperação de 5 Anos",
+        referenciaLegal: "LC nº 123/2006 art. 18 § 4º-A I; Resolução CGSN nº 140/2018 art. 25-A; CTN art. 168",
+        pedidoObjetivo:
+          "Solicito auditoria de NCMs monofásicos/ICMS-ST (CSOSN 500) ou NFS-e com ISS retido, parametrização da segregação mensal no PGDAS-D " +
+          "e análise de retificação e pedido eletrônico de restituição/compensação dos últimos 60 meses.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -551,6 +561,9 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Compras: ${fmtBrl(res.compras_mercadorias_total)} | Despesas: ${fmtBrl(res.despesas_comprovadas_total)} | Lucro líquido: ${fmtBrl(res.lucro_liquido_anual)}`);
   } else if (toolId === "guia-mei") {
     rows.push(`Operação: ${res.titulo_fluxo} | Taxa oficial no portal .gov.br: ${fmtBrl(res.custo_oficial_portal_brl)} | Alerta golpe ativo: ${res.alerta_golpe_ativo ? "SIM" : "Não"}`);
+  } else if (toolId === "segregacao-pgdas") {
+    rows.push(`PGDAS-D (${res.anexo}, faixa ${res.faixa_simples}): DAS cheio ${fmtBrl(res.das_sem_segregacao_mensal)} -> segregado ${fmtBrl(res.das_com_segregacao_mensal)}/mês`);
+    rows.push(`Economia mensal: ${fmtBrl(res.economia_mensal)} (${fmtBrl(res.economia_anual)}/ano) | Recuperação líquida ${res.meses_retroativos_recuperacao}m: ${fmtBrl(res.recuperacao_liquida_estimada)}`);
   }
   return rows;
 }

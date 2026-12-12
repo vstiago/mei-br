@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (15)",
-    description: "Visão completa das 15 ferramentas MEI & ME",
+    label: "Todas (16)",
+    description: "Visão completa das 16 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -29,6 +29,7 @@ export const HUB_GROUPS = [
       "credito-mei",
       "livro-caixa",
       "guia-mei",
+      "segregacao-pgdas",
     ],
   },
   {
@@ -53,9 +54,9 @@ export const HUB_GROUPS = [
   },
   {
     id: "estrategia_me",
-    label: "Estratégia ME & Crédito (4)",
-    description: "Fator R 28%, IBS/CBS Reforma Tributária, Exportação USD/EUR & Crédito Oficial",
-    tools: ["fator-r", "reforma-tributaria", "exportacao-servicos", "credito-mei"],
+    label: "Estratégia ME & Crédito (5)",
+    description: "Fator R 28%, Segregação PGDAS-D, IBS/CBS Reforma Tributária, Exportação USD/EUR & Crédito",
+    tools: ["fator-r", "reforma-tributaria", "exportacao-servicos", "credito-mei", "segregacao-pgdas"],
   },
 ];
 
@@ -223,6 +224,13 @@ export const TRIAGE_MOMENTS = [
         refDate: "2027-01-15",
         hint: "Limites por faturamento até R$ 360k ou ME geral e abatimento de saldo ativo.",
       },
+      {
+        id: "jame-segregacao",
+        label: "Reduzir DAS com Monofásicos, ICMS-ST ou ISS Retido",
+        toolId: "segregacao-pgdas",
+        refDate: "2027-01-15",
+        hint: "Segregação exata no PGDAS-D e potencial de recuperação retroativa dos últimos 5 anos.",
+      },
     ],
   },
 ];
@@ -373,6 +381,13 @@ export function extractComparableMetrics(toolId, result) {
         makeMetric("custo_oficial_portal_brl", "Taxa oficial portal .gov.br", result.custo_oficial_portal_brl, "money", "lower"),
         makeMetric("retencao_itens", "Documentos em guarda quinquenal", (result.retencao_documental ?? []).length, "int", "neutral"),
       ];
+    case "segregacao-pgdas":
+      return [
+        makeMetric("das_sem_segregacao_mensal", "DAS sem segregação/mês", result.das_sem_segregacao_mensal, "money", "lower"),
+        makeMetric("das_com_segregacao_mensal", "DAS segregado/mês", result.das_com_segregacao_mensal, "money", "lower"),
+        makeMetric("economia_mensal", "Economia mensal PGDAS-D", result.economia_mensal, "money", "higher"),
+        makeMetric("recuperacao_liquida_estimada", "Recuperação líquida (5 anos)", result.recuperacao_liquida_estimada, "money", "higher"),
+      ];
     default:
       return [];
   }
@@ -497,6 +512,7 @@ const COMPANION_BY_TOOL = {
   "credito-mei": ["acredita", "mei"],
   "livro-caixa": ["mei", "irpf-anual", "acredita"],
   "guia-mei": ["mei", "inss", "acredita"],
+  "segregacao-pgdas": ["mei", "irpf-anual"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

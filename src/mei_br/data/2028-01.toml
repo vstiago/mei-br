@@ -97,6 +97,16 @@ anexo_3_faixas = [
   { limite = "3600000.00", aliquota = "0.210", deducao = "125640.00", pis_cofins_reparticao = "0.1560", icms_iss_reparticao = "0.3350" },
   { limite = "4800000.00", aliquota = "0.330", deducao = "648000.00", pis_cofins_reparticao = "0.1950", icms_iss_reparticao = "0.0000" },
 ]
+anexo_4_cpp_patronal_fora_das = "0.20"
+anexo_4_rat_padrao = "0.02"
+anexo_4_faixas = [
+  { limite = "180000.00", aliquota = "0.045", deducao = "0.00", pis_cofins_reparticao = "0.2150", icms_iss_reparticao = "0.4450" },
+  { limite = "360000.00", aliquota = "0.090", deducao = "8100.00", pis_cofins_reparticao = "0.2500", icms_iss_reparticao = "0.4000" },
+  { limite = "720000.00", aliquota = "0.102", deducao = "12420.00", pis_cofins_reparticao = "0.2400", icms_iss_reparticao = "0.4000" },
+  { limite = "1800000.00", aliquota = "0.140", deducao = "39780.00", pis_cofins_reparticao = "0.2300", icms_iss_reparticao = "0.4000" },
+  { limite = "3600000.00", aliquota = "0.220", deducao = "183780.00", pis_cofins_reparticao = "0.2200", icms_iss_reparticao = "0.4000" },
+  { limite = "4800000.00", aliquota = "0.330", deducao = "828000.00", pis_cofins_reparticao = "0.2500", icms_iss_reparticao = "0.0000" },
+]
 anexo_5_faixas = [
   { limite = "180000.00", aliquota = "0.155", deducao = "0.00", pis_cofins_reparticao = "0.1715", icms_iss_reparticao = "0.1400" },
   { limite = "360000.00", aliquota = "0.180", deducao = "4500.00", pis_cofins_reparticao = "0.1715", icms_iss_reparticao = "0.1700" },
@@ -105,7 +115,7 @@ anexo_5_faixas = [
   { limite = "3600000.00", aliquota = "0.230", deducao = "62100.00", pis_cofins_reparticao = "0.1715", icms_iss_reparticao = "0.2350" },
   { limite = "4800000.00", aliquota = "0.305", deducao = "540000.00", pis_cofins_reparticao = "0.2000", icms_iss_reparticao = "0.0000" },
 ]
-legal_basis = "LC nº 123/2006 (Anexos I, II, III e V; art. 3º § 14 exportação)"
+legal_basis = "LC nº 123/2006 (Anexos I, II, III, IV e V; art. 3º § 14 exportação; art. 18 §§ 4º-A segregação PGDAS-D e 5º-C Anexo IV CPP fora do DAS)"
 
 [irpf]
 presuncao_comercio_industria_carga = "0.08"
@@ -193,3 +203,95 @@ pronampe_prazo_max_meses = 48
 pronampe_carencia_max_meses = 11
 mercado_taxa_mensal_referencia_pct = "3.20"
 legal_basis = "Lei nº 14.995/2024 (Programa Acredita / ProCred 360: até R$ 360 mil/ano, Selic + 5% a.a., 30% geral ou 50% liderança feminina); Lei nº 13.999/2020 (Pronampe / FGO: até 30% do faturamento, Selic + 6% a.a.)"
+
+[lucro_presumido]
+presuncao_irpj_comercio = "0.08"
+presuncao_irpj_servicos = "0.32"
+presuncao_irpj_transporte_passageiros = "0.16"
+presuncao_csll_comercio = "0.12"
+presuncao_csll_servicos = "0.32"
+aliquota_irpj = "0.15"
+adicional_irpj_aliquota = "0.10"
+adicional_irpj_limite_mensal = "20000.00"
+aliquota_csll = "0.09"
+aliquota_pis = "0.0065"
+aliquota_cofins = "0.0300"
+iss_aliquota_min = "0.02"
+iss_aliquota_max = "0.05"
+iss_aliquota_padrao = "0.05"
+cpp_patronal_folha = "0.20"
+terceiros_sistema_s_padrao = "0.058"
+rat_padrao = "0.02"
+teto_anual_faturamento = "78000000.00"
+legal_basis = "Lei nº 9.249/1995 (arts. 15 e 20); Lei nº 9.430/1996 (IRPJ 15% + adicional 10% > R$ 20 mil/mês; CSLL 9%); Lei nº 9.718/1998 (PIS 0,65% e COFINS 3%, enquanto vigente transição CBS/IBS); LC nº 116/2003 (ISS 2%-5%); Lei nº 8.212/1991 art. 22 (scaffold provisório 2028)"
+
+[nanoempreendedor]
+vigente = true
+limite_pct_teto_mei = "0.50"
+limite_anual_referencia = "70000.00"
+fator_receita_app = "0.25"
+inss_autonomo_aliquota_normal = "0.20"
+inss_autonomo_aliquota_simplificada = "0.11"
+legal_basis = "LC nº 214/2025 art. 9º § 1º (Nanoempreendedor: 50% do teto MEI — R$ 70.000/ano na projeção de R$ 140 mil da LC 238/2026 — e base de 25% para plataformas digitais; scaffold provisório 2028); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
+
+[dividendos_me]
+irrf_aliquota_excesso = "0.10"
+limite_mensal_isento_por_pj = "50000.00"
+incide_sobre_total_efeito_degrau = true
+irpfm_limite_anual_renda_total = "600000.00"
+legal_basis = "Lei nº 15.270/2025 (IRRF 10% sobre lucros e dividendos > R$ 50.000,00/mês pagos pela mesma PJ ao mesmo sócio PF — efeito degrau sobre o total); LC nº 123/2006 art. 14 (scaffold provisório 2028)"
+
+[parcelamento]
+ordinario_max_parcelas = 60
+parcela_minima_mei = "50.00"
+parcela_minima_me = "300.00"
+multa_mora_diaria_pct = "0.0033"
+multa_mora_max_pct = "0.20"
+selic_anual_mora_pct = "15.00"
+pgfn_pequeno_valor_limite_sm = 60
+pgfn_pequeno_valor_entrada_pct = "0.05"
+pgfn_pequeno_valor_max_parcelas = 55
+pgfn_pequeno_valor_desconto_max_pct = "0.50"
+pgfn_capag_max_parcelas_me_epp = 120
+pgfn_capag_desconto_max_encargos_pct = "0.70"
+prazo_regularizacao_exclusao_dias = 30
+legal_basis = "LC nº 123/2006 (arts. 17 V, 21 §§ 15-24 e 29-31); Lei nº 9.430/1996 art. 61 (multa 0,33%/dia até 20% + Selic); Lei nº 13.988/2020 e editais PGFN (scaffold provisório 2028)"
+
+[difal_icms]
+aliquota_interestadual_padrao = "0.120"
+aliquota_interestadual_reduzida = "0.070"
+aliquota_interestadual_importados = "0.040"
+origens_aliquota_reduzida = ["MG", "PR", "RJ", "RS", "SC", "SP"]
+legal_basis = "LC nº 123/2006 art. 13 § 1º XIII 'h'; STF Tema 517 (RE 970.821) e ADI 6.030/DF; Resoluções Senado nº 22/1989 e nº 13/2012; alíquotas modais estaduais mantidas no scaffold provisório 2028"
+
+[difal_icms.aliquotas_internas_uf]
+AC = "0.190"
+AL = "0.205"
+AM = "0.200"
+AP = "0.180"
+BA = "0.205"
+CE = "0.200"
+DF = "0.200"
+ES = "0.170"
+GO = "0.190"
+MA = "0.230"
+MG = "0.180"
+MS = "0.170"
+MT = "0.170"
+PA = "0.190"
+PB = "0.200"
+PE = "0.205"
+PI = "0.225"
+PR = "0.195"
+RJ = "0.200"
+RN = "0.200"
+RO = "0.195"
+RR = "0.200"
+RS = "0.170"
+SC = "0.170"
+SE = "0.190"
+SP = "0.180"
+TO = "0.200"
+
+[difal_icms.fecp_padrao_uf]
+RJ = "0.020"

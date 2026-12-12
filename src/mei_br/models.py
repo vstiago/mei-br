@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from mei_br.core.citations import ActionStep, LegalCitation, StatutoryDeadline
 from mei_br.core.money import CEM, ZERO
@@ -23,6 +23,7 @@ CategoriaMei = Literal[
 ]
 
 AnexoSimplesMe = Literal["anexo_1", "anexo_2", "anexo_3", "anexo_5"]
+AnexoSimplesTodos = Literal["anexo_1", "anexo_2", "anexo_3", "anexo_4", "anexo_5"]
 SituacaoCnpjMei = Literal["mei_ativo", "cnpj_baixado", "desenquadrado_me"]
 BoletoSuspeitoTipo = Literal[
     "nenhum",
@@ -953,8 +954,101 @@ class GuiaOperacaoMeiResult(BaseModel):
     aviso_legal: str
 
 
+CodigoParcelaSegregacao = Literal[
+    "normal",
+    "monofasico_pis_cofins",
+    "icms_st",
+    "monofasico_e_icms_st",
+    "iss_retido",
+]
+
+
+class SegregacaoPgdasInput(StrictZeroPIIModel):
+    """Entrada anônima para Segregação PGDAS-D (Monofásicos, ICMS-ST e ISS Retido)."""
+
+    anexo: AnexoSimplesTodos = "anexo_1"
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO, le=Decimal("4800000.00"))
+    receita_tributacao_normal_mensal: Decimal = Field(
+        default=ZERO, ge=ZERO, le=Decimal("1000000.00")
+    )
+    receita_monofasico_pis_cofins_mensal: Decimal = Field(
+        default=ZERO, ge=ZERO, le=Decimal("1000000.00")
+    )
+    receita_icms_st_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("1000000.00"))
+    receita_monofasico_e_icms_st_mensal: Decimal = Field(
+        default=ZERO, ge=ZERO, le=Decimal("1000000.00")
+    )
+    receita_iss_retido_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("1000000.00"))
+    meses_retroativos_recuperacao: int = Field(default=60, ge=1, le=60)
+    taxa_honorarios_recuperacao_pct: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("50.00"))
+
+    @model_validator(mode="after")
+    def _ensure_positive_total_revenue(self) -> SegregacaoPgdasInput:
+        total = (
+            self.receita_tributacao_normal_mensal
+            + self.receita_monofasico_pis_cofins_mensal
+            + self.receita_icms_st_mensal
+            + self.receita_monofasico_e_icms_st_mensal
+            + self.receita_iss_retido_mensal
+        )
+        if total <= ZERO:
+            raise ValueError("Informe ao menos uma parcela de receita mensal maior que zero.")
+        return self
+
+
+class ParcelaSegregacaoPgdas(BaseModel):
+    """Detalhe de uma parcela de receita mensal com e sem segregação no PGDAS-D."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: CodigoParcelaSegregacao
+    descricao: str
+    receita_mensal: Decimal
+    aplicavel_ao_anexo: bool
+    reducao_reparticao_pct: Decimal
+    das_sem_segregacao_mensal: Decimal
+    das_com_segregacao_mensal: Decimal
+    economia_mensal: Decimal
+    aliquota_efetiva_parcela_pct: Decimal
+
+
+class SegregacaoPgdasResult(BaseModel):
+    """Resultado completo da segregação PGDAS-D e potencial de recuperação em 5 anos."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    anexo: AnexoSimplesTodos
+    faixa_simples: int = Field(ge=1, le=6)
+    acima_sublimite_iss_icms: bool
+    faturamento_mensal_total: Decimal
+    rbt12_utilizada: Decimal
+    aliquota_efetiva_sem_segregacao_pct: Decimal
+    aliquota_efetiva_com_segregacao_pct: Decimal
+    reparticao_pis_cofins_pct: Decimal
+    reparticao_icms_iss_pct: Decimal
+    das_sem_segregacao_mensal: Decimal
+    das_com_segregacao_mensal: Decimal
+    economia_mensal: Decimal
+    economia_anual: Decimal
+    reducao_carga_pct: Decimal
+    meses_retroativos_recuperacao: int = Field(ge=1, le=60)
+    recuperacao_bruta_retroativa: Decimal
+    honorarios_recuperacao_estimados: Decimal
+    recuperacao_liquida_estimada: Decimal
+    parcelas: list[ParcelaSegregacaoPgdas]
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
+    "AnexoSimplesTodos",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
     "CategoriaMei",
@@ -965,6 +1059,7 @@ __all__ = [
     "CnaeLookupResult",
     "CnaeMatchItem",
     "CodigoLinhaCredito",
+    "CodigoParcelaSegregacao",
     "ComparativoMeiVsMe",
     "ComprasPublicasInput",
     "ComprasPublicasResult",
@@ -995,6 +1090,7 @@ __all__ = [
     "OcupacaoVedadaMatch",
     "OperacaoGuiaMei",
     "ParcelaResumo",
+    "ParcelaSegregacaoPgdas",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
     "PorteCredito",
@@ -1007,6 +1103,8 @@ __all__ = [
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
     "RetencaoDocumentalItem",
+    "SegregacaoPgdasInput",
+    "SegregacaoPgdasResult",
     "SexoPrevidencia",
     "SistemaAmortizacao",
     "SituacaoCnpjMei",

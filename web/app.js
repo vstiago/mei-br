@@ -13,6 +13,7 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateSegregacaoPgdas,
   centsToFixed,
   formatBrlFromCents,
   selectParams,
@@ -82,6 +83,7 @@ const TOOL_IDS = [
   "credito-mei",
   "livro-caixa",
   "guia-mei",
+  "segregacao-pgdas",
 ];
 
 const TOOL_TITLES = {
@@ -100,6 +102,7 @@ const TOOL_TITLES = {
   "credito-mei": "13. Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe)",
   "livro-caixa": "14. Livro-Caixa Zero-PII & Relatório Mensal (Anexo X)",
   "guia-mei": "15. Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar & Baixar)",
+  "segregacao-pgdas": "16. Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -624,13 +627,27 @@ function readToolInput(toolId) {
     });
     return LIVRO_CAIXA_STATE;
   }
+  if (toolId === "guia-mei") {
+    return {
+      operacao: document.getElementById("guia-operacao").value,
+      possui_empregado: document.getElementById("guia-empregado").checked,
+      possui_dividas_das: document.getElementById("guia-dividas").checked,
+      possui_inscricao_municipal_ou_estadual: document.getElementById("guia-inscricao").checked,
+      recebeu_cobranca_taxa_abertura_ou_baixa: document.getElementById("guia-cobranca-taxa").checked,
+      valor_taxa_cobrada_brl: document.getElementById("guia-valor-taxa").value || "0",
+    };
+  }
+  const rbt12SegRaw = document.getElementById("seg-rbt12").value.trim();
   return {
-    operacao: document.getElementById("guia-operacao").value,
-    possui_empregado: document.getElementById("guia-empregado").checked,
-    possui_dividas_das: document.getElementById("guia-dividas").checked,
-    possui_inscricao_municipal_ou_estadual: document.getElementById("guia-inscricao").checked,
-    recebeu_cobranca_taxa_abertura_ou_baixa: document.getElementById("guia-cobranca-taxa").checked,
-    valor_taxa_cobrada_brl: document.getElementById("guia-valor-taxa").value || "0",
+    anexo: document.getElementById("seg-anexo").value,
+    rbt12_atual: rbt12SegRaw !== "" ? rbt12SegRaw : null,
+    receita_tributacao_normal_mensal: document.getElementById("seg-normal").value || "0",
+    receita_monofasico_pis_cofins_mensal: document.getElementById("seg-monofasico").value || "0",
+    receita_icms_st_mensal: document.getElementById("seg-icms-st").value || "0",
+    receita_monofasico_e_icms_st_mensal: document.getElementById("seg-monofasico-st").value || "0",
+    receita_iss_retido_mensal: document.getElementById("seg-iss-retido").value || "0",
+    meses_retroativos_recuperacao: Number(document.getElementById("seg-meses-ret").value || 60),
+    taxa_honorarios_recuperacao_pct: document.getElementById("seg-honorarios").value || "0",
   };
 }
 
@@ -883,6 +900,16 @@ function applyToolState(toolId, refDate, formState) {
     setChk("guia-inscricao", formState.possui_inscricao_municipal_ou_estadual);
     setChk("guia-cobranca-taxa", formState.recebeu_cobranca_taxa_abertura_ou_baixa);
     setVal("guia-valor-taxa", formState.valor_taxa_cobrada_brl);
+  } else if (toolId === "segregacao-pgdas") {
+    setVal("seg-anexo", formState.anexo);
+    setVal("seg-rbt12", formState.rbt12_atual ?? "");
+    setVal("seg-normal", formState.receita_tributacao_normal_mensal);
+    setVal("seg-monofasico", formState.receita_monofasico_pis_cofins_mensal);
+    setVal("seg-icms-st", formState.receita_icms_st_mensal);
+    setVal("seg-monofasico-st", formState.receita_monofasico_e_icms_st_mensal);
+    setVal("seg-iss-retido", formState.receita_iss_retido_mensal);
+    setVal("seg-meses-ret", formState.meses_retroativos_recuperacao);
+    setVal("seg-honorarios", formState.taxa_honorarios_recuperacao_pct);
   }
   switchTool(toolId);
 }
@@ -1807,6 +1834,70 @@ function renderGuiaMeiResults(res) {
   `;
 }
 
+function renderSegregacaoPgdasResults(res) {
+  const hasEcon = toCents(res.economia_mensal) > 0n;
+  const verdictCls = hasEcon ? "green" : "amber";
+  const verdictMsg = hasEcon
+    ? `ECONOMIA IDENTIFICADA: ${money(res.economia_mensal)}/mês (${money(res.economia_anual)}/ano, -${esc(res.reducao_carga_pct)}% no DAS) e potencial líquido retroativo de ${money(res.recuperacao_liquida_estimada)} em ${esc(res.meses_retroativos_recuperacao)} meses.`
+    : "Sem redução aplicável para a combinação de Anexo e parcelas informadas.";
+
+  const rowsHtml = (res.parcelas ?? [])
+    .map(
+      (p) => `
+      <tr>
+        <td><strong>${esc(p.descricao)}</strong><br/><span class="badge ${p.aplicavel_ao_anexo ? "badge-blue" : "badge-amber"}">${p.aplicavel_ao_anexo ? "Segregável neste Anexo" : "Não segregável neste Anexo"}</span></td>
+        <td class="mono">${money(p.receita_mensal)}</td>
+        <td class="mono">${esc(p.reducao_reparticao_pct)}%</td>
+        <td class="mono">${money(p.das_sem_segregacao_mensal)}</td>
+        <td class="mono">${money(p.das_com_segregacao_mensal)} (${esc(p.aliquota_efetiva_parcela_pct)}%)</td>
+        <td class="mono"><strong>${money(p.economia_mensal)}</strong></td>
+      </tr>`,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Segregação PGDAS-D (${esc(res.anexo.replace("_", " ").toUpperCase())} • Faixa ${esc(res.faixa_simples)})</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge badge-blue">PIS/COFINS na faixa: ${esc(res.reparticao_pis_cofins_pct)}%</span>
+      <span class="badge badge-blue">ICMS/ISS na faixa: ${esc(res.reparticao_icms_iss_pct)}%</span>
+      <span class="badge ${res.acima_sublimite_iss_icms ? "badge-amber" : "badge-green"}">${res.acima_sublimite_iss_icms ? "Acima do Sublimite (ICMS/ISS fora do DAS)" : "Dentro do Sublimite"}</span>
+    </div>
+    <div class="alert-box ${verdictCls}"><strong>Diagnóstico PGDAS-D:</strong> ${esc(verdictMsg)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">DAS cheio sem segregação</span><span class="metric-val">${money(res.das_sem_segregacao_mensal)} (${esc(res.aliquota_efetiva_sem_segregacao_pct)}%)</span></div>
+      <div class="metric-box"><span class="metric-label">DAS segregado/mês</span><span class="metric-val">${money(res.das_com_segregacao_mensal)} (${esc(res.aliquota_efetiva_com_segregacao_pct)}%)</span></div>
+      <div class="metric-box"><span class="metric-label">Economia mensal / anual</span><span class="metric-val">${money(res.economia_mensal)} (${money(res.economia_anual)}/ano)</span></div>
+      <div class="metric-box"><span class="metric-label">Recuperação ${esc(res.meses_retroativos_recuperacao)}m (bruta)</span><span class="metric-val">${money(res.recuperacao_bruta_retroativa)}</span></div>
+      <div class="metric-box"><span class="metric-label">Honorários estimados</span><span class="metric-val">${money(res.honorarios_recuperacao_estimados)}</span></div>
+      <div class="metric-box"><span class="metric-label">Recuperação líquida est.</span><span class="metric-val">${money(res.recuperacao_liquida_estimada)}</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Detalhamento por Parcela de Receita</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Parcela</th>
+          <th>Receita/mês</th>
+          <th>Redução DAS</th>
+          <th>DAS cheio</th>
+          <th>DAS segregado</th>
+          <th>Economia/mês</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+
+    <div class="protocol-panel" style="margin-top:0.85rem;">
+      <div class="protocol-header">
+        <strong>Texto Pronto para o Contador (Auditoria PGDAS-D / NCM)</strong>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-copy-seg-minuta">Copiar minuta</button>
+      </div>
+      <textarea class="protocol-textarea" readonly rows="10" aria-label="Texto pronto para o contador sobre segregação PGDAS-D">${esc(res.minuta_contador)}</textarea>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -2133,6 +2224,18 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "guia-mei") {
     LAST_RESULT = evaluateGuiaOperacaoMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderGuiaMeiResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "segregacao-pgdas") {
+    LAST_RESULT = evaluateSegregacaoPgdas(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderSegregacaoPgdasResults(LAST_RESULT);
+    document.getElementById("btn-copy-seg-minuta")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(LAST_RESULT.minuta_contador);
+        const btn = document.getElementById("btn-copy-seg-minuta");
+        if (btn) btn.textContent = "Minuta copiada!";
+      } catch {
+        // Clipboard API bloqueado no ambiente atual.
+      }
+    });
   }
 
   refreshPrintDossier();
@@ -2389,6 +2492,36 @@ function wireEvents() {
       "guia-mei",
       "2027-01-15",
       { operacao: "baixar_mei", possui_empregado: false, possui_dividas_das: true, possui_inscricao_municipal_ou_estadual: false, recebeu_cobranca_taxa_abertura_ou_baixa: true, valor_taxa_cobrada_brl: "380.00" },
+    ],
+    "segregacao-comercio-st": [
+      "segregacao-pgdas",
+      "2027-01-15",
+      {
+        anexo: "anexo_1",
+        rbt12_atual: null,
+        receita_tributacao_normal_mensal: "10000",
+        receita_monofasico_pis_cofins_mensal: "0",
+        receita_icms_st_mensal: "7000",
+        receita_monofasico_e_icms_st_mensal: "8000",
+        receita_iss_retido_mensal: "0",
+        meses_retroativos_recuperacao: 60,
+        taxa_honorarios_recuperacao_pct: "0",
+      },
+    ],
+    "segregacao-servicos-iss": [
+      "segregacao-pgdas",
+      "2027-01-15",
+      {
+        anexo: "anexo_3",
+        rbt12_atual: null,
+        receita_tributacao_normal_mensal: "8000",
+        receita_monofasico_pis_cofins_mensal: "0",
+        receita_icms_st_mensal: "0",
+        receita_monofasico_e_icms_st_mensal: "0",
+        receita_iss_retido_mensal: "12000",
+        meses_retroativos_recuperacao: 60,
+        taxa_honorarios_recuperacao_pct: "0",
+      },
     ],
   };
 

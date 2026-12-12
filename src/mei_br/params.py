@@ -118,6 +118,9 @@ class SimplesNacionalParams(BaseModel):
     anexo_1_faixas: list[SimplesFaixa]
     anexo_2_faixas: list[SimplesFaixa]
     anexo_3_faixas: list[SimplesFaixa]
+    anexo_4_cpp_patronal_fora_das: Decimal
+    anexo_4_rat_padrao: Decimal
+    anexo_4_faixas: list[SimplesFaixa]
     anexo_5_faixas: list[SimplesFaixa]
     legal_basis: str
 
@@ -220,6 +223,83 @@ class CreditoOficialParams(BaseModel):
     legal_basis: str
 
 
+class LucroPresumidoParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    presuncao_irpj_comercio: Decimal
+    presuncao_irpj_servicos: Decimal
+    presuncao_irpj_transporte_passageiros: Decimal
+    presuncao_csll_comercio: Decimal
+    presuncao_csll_servicos: Decimal
+    aliquota_irpj: Decimal
+    adicional_irpj_aliquota: Decimal
+    adicional_irpj_limite_mensal: Decimal
+    aliquota_csll: Decimal
+    aliquota_pis: Decimal
+    aliquota_cofins: Decimal
+    iss_aliquota_min: Decimal
+    iss_aliquota_max: Decimal
+    iss_aliquota_padrao: Decimal
+    cpp_patronal_folha: Decimal
+    terceiros_sistema_s_padrao: Decimal
+    rat_padrao: Decimal
+    teto_anual_faturamento: Decimal
+    legal_basis: str
+
+
+class NanoempreendedorParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    vigente: bool
+    limite_pct_teto_mei: Decimal
+    limite_anual_referencia: Decimal
+    fator_receita_app: Decimal
+    inss_autonomo_aliquota_normal: Decimal
+    inss_autonomo_aliquota_simplificada: Decimal
+    legal_basis: str
+
+
+class DividendosMeParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    irrf_aliquota_excesso: Decimal
+    limite_mensal_isento_por_pj: Decimal
+    incide_sobre_total_efeito_degrau: bool
+    irpfm_limite_anual_renda_total: Decimal
+    legal_basis: str
+
+
+class ParcelamentoParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ordinario_max_parcelas: int = Field(ge=1)
+    parcela_minima_mei: Decimal
+    parcela_minima_me: Decimal
+    multa_mora_diaria_pct: Decimal
+    multa_mora_max_pct: Decimal
+    selic_anual_mora_pct: Decimal
+    pgfn_pequeno_valor_limite_sm: int = Field(ge=1)
+    pgfn_pequeno_valor_entrada_pct: Decimal
+    pgfn_pequeno_valor_max_parcelas: int = Field(ge=1)
+    pgfn_pequeno_valor_desconto_max_pct: Decimal
+    pgfn_capag_max_parcelas_me_epp: int = Field(ge=1)
+    pgfn_capag_desconto_max_encargos_pct: Decimal
+    prazo_regularizacao_exclusao_dias: int = Field(ge=1)
+    legal_basis: str
+
+
+class DifalIcmsParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    aliquota_interestadual_padrao: Decimal
+    aliquota_interestadual_reduzida: Decimal
+    aliquota_interestadual_importados: Decimal
+    origens_aliquota_reduzida: list[str]
+    aliquotas_internas_uf: dict[str, Decimal]
+    fecp_padrao_uf: dict[str, Decimal]
+    legal_basis: str
+
+
 class StatutoryParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -235,6 +315,11 @@ class StatutoryParams(BaseModel):
     reforma_tributaria: ReformaTributariaParams
     assistencia: AssistenciaParams
     credito_oficial: CreditoOficialParams
+    lucro_presumido: LucroPresumidoParams
+    nanoempreendedor: NanoempreendedorParams
+    dividendos_me: DividendosMeParams
+    parcelamento: ParcelamentoParams
+    difal_icms: DifalIcmsParams
 
 
 class AnexoXIOcupacao(BaseModel):
@@ -316,13 +401,18 @@ __all__ = [
     "AssistenciaParams",
     "ComprasPublicasParams",
     "CreditoOficialParams",
+    "DifalIcmsParams",
+    "DividendosMeParams",
     "InssParams",
     "IrpfFaixa",
     "IrpfParams",
+    "LucroPresumidoParams",
     "MeiParams",
     "MetaParams",
+    "NanoempreendedorParams",
     "NfRegrasParams",
     "OcupacaoVedadaInfo",
+    "ParcelamentoParams",
     "PerdaoLc238Params",
     "ReformaTributariaParams",
     "SalarioMinimoParams",

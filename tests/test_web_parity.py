@@ -26,6 +26,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_segregacao_pgdas,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -42,6 +43,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    SegregacaoPgdasInput,
 )
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -746,6 +748,71 @@ PARITY_CASES: list[dict[str, Any]] = [
             "valor_taxa_cobrada_brl": "380.00",
         },
     },
+    # Tool 16: Segregação PGDAS-D (6 cases covering Anexos I-V, sublimite 6a faixa)
+    {
+        "tool": "segregacao-pgdas",
+        "date": "2026-10-25",
+        "input": {
+            "anexo": "anexo_1",
+            "receita_tributacao_normal_mensal": "10000.00",
+            "receita_monofasico_pis_cofins_mensal": "4000.00",
+            "receita_icms_st_mensal": "7000.00",
+            "receita_monofasico_e_icms_st_mensal": "8000.00",
+            "meses_retroativos_recuperacao": 60,
+            "taxa_honorarios_recuperacao_pct": "20.00",
+        },
+    },
+    {
+        "tool": "segregacao-pgdas",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_2",
+            "rbt12_atual": "480000.00",
+            "receita_tributacao_normal_mensal": "20000.00",
+            "receita_monofasico_pis_cofins_mensal": "15000.00",
+            "receita_icms_st_mensal": "5000.00",
+            "meses_retroativos_recuperacao": 36,
+            "taxa_honorarios_recuperacao_pct": "15.00",
+        },
+    },
+    {
+        "tool": "segregacao-pgdas",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_3",
+            "receita_tributacao_normal_mensal": "8000.00",
+            "receita_iss_retido_mensal": "12000.00",
+            "meses_retroativos_recuperacao": 60,
+        },
+    },
+    {
+        "tool": "segregacao-pgdas",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_4",
+            "rbt12_atual": "300000.00",
+            "receita_tributacao_normal_mensal": "10000.00",
+            "receita_iss_retido_mensal": "15000.00",
+        },
+    },
+    {
+        "tool": "segregacao-pgdas",
+        "date": "2028-01-15",
+        "input": {
+            "anexo": "anexo_1",
+            "rbt12_atual": "4000000.00",
+            "receita_monofasico_pis_cofins_mensal": "100000.00",
+            "receita_icms_st_mensal": "100000.00",
+        },
+    },
+    {
+        "tool": "segregacao-pgdas",
+        "date": "2027-01-15",
+        "input": {
+            "anexo": "anexo_1",
+            "receita_iss_retido_mensal": "10000.00",
+        },
+    },
 ]
 
 
@@ -809,6 +876,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_guia_operacao_mei(
             GuiaOperacaoMeiInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "segregacao-pgdas":
+        return run_segregacao_pgdas(
+            SegregacaoPgdasInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -817,7 +888,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 63
+    assert len(PARITY_CASES) >= 69
 
     node_script = """
 import fs from "node:fs";
@@ -837,6 +908,7 @@ import {
   evaluateConflitosMei,
   evaluateCreditoOficialMei,
   evaluateGuiaOperacaoMei,
+  evaluateSegregacaoPgdas,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -872,6 +944,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "guia-mei") {
     return evaluateGuiaOperacaoMei(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "segregacao-pgdas") {
+    return evaluateSegregacaoPgdas(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

@@ -40,6 +40,7 @@ def test_cli_commands_and_json_output() -> None:
         "conflitos_mei",
         "credito_oficial",
         "guia_operacao_mei",
+        "segregacao_pgdas",
     }
 
     for args in (
@@ -96,6 +97,20 @@ def test_cli_commands_and_json_output() -> None:
             "--cobranca-taxa",
             "--valor-taxa",
             "380",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "segregacao-pgdas",
+            "--anexo",
+            "anexo_1",
+            "--normal",
+            "10000",
+            "--monofasico-st",
+            "8000",
+            "--icms-st",
+            "7000",
             "--date",
             "2027-01-15",
             "--json",
@@ -234,7 +249,21 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res10 is not None
-        assert len(names) == 14
+
+        res11 = await server.call_tool(
+            "simular_segregacao_pgdas",
+            {
+                "entrada": {
+                    "anexo": "anexo_1",
+                    "receita_tributacao_normal_mensal": "10000.00",
+                    "receita_monofasico_e_icms_st_mensal": "8000.00",
+                    "receita_icms_st_mensal": "7000.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res11 is not None
+        assert len(names) == 15
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -249,6 +278,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         r_disc = d_client.get("/")
         assert r_disc.status_code == 200
         assert r_disc.json()["endpoints"]["guia_mei"] == "/api/v1/guia-mei"
+        assert r_disc.json()["endpoints"]["segregacao_pgdas"] == "/api/v1/segregacao-pgdas"
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -268,6 +298,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/conflitos-mei" in r_openapi.json()["paths"]
         assert "/api/v1/credito-mei" in r_openapi.json()["paths"]
         assert "/api/v1/guia-mei" in r_openapi.json()["paths"]
+        assert "/api/v1/segregacao-pgdas" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -316,6 +347,15 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "possui_dividas_das": True,
                     "recebeu_cobranca_taxa_abertura_ou_baixa": True,
                     "valor_taxa_cobrada_brl": "380.00",
+                },
+            ),
+            (
+                "/api/v1/segregacao-pgdas",
+                {
+                    "anexo": "anexo_1",
+                    "receita_tributacao_normal_mensal": "10000.00",
+                    "receita_monofasico_e_icms_st_mensal": "8000.00",
+                    "receita_icms_st_mensal": "7000.00",
                 },
             ),
         ]

@@ -41,11 +41,27 @@ def test_load_params_by_reference_date() -> None:
     assert p26.simples_nacional.teto_exportacao_adicional_simples == Decimal("4800000.00")
     assert p26.simples_nacional.anexo_3_faixas[0].pis_cofins_reparticao == Decimal("0.1560")
     assert p26.simples_nacional.anexo_3_faixas[0].icms_iss_reparticao == Decimal("0.3350")
+    assert len(p26.simples_nacional.anexo_4_faixas) == 6
+    assert p26.simples_nacional.anexo_4_cpp_patronal_fora_das == Decimal("0.20")
+    assert p26.simples_nacional.anexo_4_faixas[0].icms_iss_reparticao == Decimal("0.4450")
+    assert p26.simples_nacional.anexo_4_faixas[-1].deducao == Decimal("828000.00")
     assert p26.reforma_tributaria.hibrido_vigente is False
     assert p26.reforma_tributaria.cbs_aliquota_referencia == Decimal("0.088")
     assert p26.assistencia.bolsa_familia_limite_per_capita == Decimal("218.00")
     assert p26.assistencia.bolsa_familia_regra_protecao_limite == Decimal("706.00")
     assert p26.credito_oficial.procred_teto_operacao == Decimal("150000.00")
+    assert p26.lucro_presumido.aliquota_irpj == Decimal("0.15")
+    assert p26.lucro_presumido.adicional_irpj_limite_mensal == Decimal("20000.00")
+    assert p26.nanoempreendedor.vigente is False
+    assert p26.nanoempreendedor.limite_anual_referencia == Decimal("40500.00")
+    assert p26.dividendos_me.irrf_aliquota_excesso == Decimal("0.10")
+    assert p26.dividendos_me.limite_mensal_isento_por_pj == Decimal("50000.00")
+    assert p26.parcelamento.ordinario_max_parcelas == 60
+    assert p26.parcelamento.parcela_minima_me == Decimal("300.00")
+    assert len(p26.difal_icms.aliquotas_internas_uf) == 27
+    assert p26.difal_icms.aliquotas_internas_uf["AL"] == Decimal("0.205")
+    assert p26.difal_icms.aliquotas_internas_uf["MA"] == Decimal("0.230")
+    assert p26.difal_icms.fecp_padrao_uf["RJ"] == Decimal("0.020")
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
@@ -64,6 +80,9 @@ def test_load_params_by_reference_date() -> None:
     assert p27.assistencia.bolsa_familia_regra_protecao_meses == 12
     assert p27.credito_oficial.procred_spread_anual_max_pct == Decimal("5.00")
     assert p27.credito_oficial.pronampe_spread_anual_max_pct == Decimal("6.00")
+    assert p27.nanoempreendedor.vigente is True
+    assert p27.nanoempreendedor.limite_anual_referencia == Decimal("55000.00")
+    assert len(p27.difal_icms.aliquotas_internas_uf) == 27
 
     p28 = load_params(date(2028, 2, 1))
     assert p28.meta.version == "2028-01"
@@ -72,6 +91,9 @@ def test_load_params_by_reference_date() -> None:
     assert p28.inss.complementacao_aliquota_caminhoneiro == Decimal("0.08")
     assert p28.inss.carencia_salario_maternidade_meses == 1
     assert p28.reforma_tributaria.hibrido_vigente is True
+    assert p28.nanoempreendedor.vigente is True
+    assert p28.nanoempreendedor.limite_anual_referencia == Decimal("70000.00")
+    assert len(p28.difal_icms.aliquotas_internas_uf) == 27
 
 
 def test_anexo_xi_catalog_exact_official_counts() -> None:

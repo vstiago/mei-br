@@ -405,6 +405,7 @@ function selectSimplesBracket(rbt12Cents, anexo, params) {
     anexo_1: sn.anexo_1_faixas,
     anexo_2: sn.anexo_2_faixas,
     anexo_3: sn.anexo_3_faixas,
+    anexo_4: sn.anexo_4_faixas,
     anexo_5: sn.anexo_5_faixas,
   };
   const brackets = map[anexo];
@@ -4524,6 +4525,321 @@ export function evaluateGuiaOperacaoMei(input, paramsPayload, referenceDate = nu
     sinais_de_golpe: [...GUIA_SINAIS_DE_GOLPE],
     requisitos_previos: requisitos,
     retencao_documental: retencaoDocumental,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+
+const SEGREGACAO_ANEXO_LABELS = {
+  anexo_1: "Anexo I (Comércio)",
+  anexo_2: "Anexo II (Indústria)",
+  anexo_3: "Anexo III (Serviços)",
+  anexo_4: "Anexo IV (Serviços c/ CPP fora do DAS)",
+  anexo_5: "Anexo V (Serviços Fator R < 28%)",
+};
+
+function parseBp4(rawDecimal) {
+  const { sign, intVal, scale } = parseDecimalParts(rawDecimal);
+  if (scale <= 4) {
+    return sign * intVal * 10n ** BigInt(4 - scale);
+  }
+  return sign * divHalfUpBigInt(intVal, 10n ** BigInt(scale - 4));
+}
+
+function selectSimplesBracketIndexed(rbt12Cents, anexo, params) {
+  const sn = params.simples_nacional;
+  const map = {
+    anexo_1: sn.anexo_1_faixas,
+    anexo_2: sn.anexo_2_faixas,
+    anexo_3: sn.anexo_3_faixas,
+    anexo_4: sn.anexo_4_faixas,
+    anexo_5: sn.anexo_5_faixas,
+  };
+  const brackets = map[anexo] || sn.anexo_1_faixas;
+  for (let i = 0; i < brackets.length; i += 1) {
+    if (rbt12Cents <= toCents(brackets[i].limite)) {
+      return { faixaNum: i + 1, faixa: brackets[i] };
+    }
+  }
+  return { faixaNum: brackets.length, faixa: brackets[brackets.length - 1] };
+}
+
+export function evaluateSegregacaoPgdas(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const sn = params.simples_nacional;
+
+  const anexoRaw = String(rawInput?.anexo ?? "anexo_1");
+  const anexo = Object.hasOwn(SEGREGACAO_ANEXO_LABELS, anexoRaw) ? anexoRaw : "anexo_1";
+
+  const recNormalC = normalizeNonNegCents(rawInput?.receita_tributacao_normal_mensal, "0.00");
+  const recMonoC = normalizeNonNegCents(rawInput?.receita_monofasico_pis_cofins_mensal, "0.00");
+  const recStC = normalizeNonNegCents(rawInput?.receita_icms_st_mensal, "0.00");
+  const recAmbosC = normalizeNonNegCents(rawInput?.receita_monofasico_e_icms_st_mensal, "0.00");
+  const recIssRetC = normalizeNonNegCents(rawInput?.receita_iss_retido_mensal, "0.00");
+
+  const fatTotalC = recNormalC + recMonoC + recStC + recAmbosC + recIssRetC;
+  if (fatTotalC <= 0n) {
+    throw new Error("Informe ao menos uma parcela de receita mensal maior que zero.");
+  }
+
+  const hasCustomRbt12 =
+    rawInput?.rbt12_atual !== null &&
+    rawInput?.rbt12_atual !== undefined &&
+    rawInput?.rbt12_atual !== "";
+  const rbt12C = hasCustomRbt12 ? normalizeNonNegCents(rawInput.rbt12_atual) : fatTotalC * 12n;
+  if (rbt12C <= 0n) {
+    throw new Error("rbt12_atual deve ser maior que zero.");
+  }
+
+  const { faixaNum, faixa } = selectSimplesBracketIndexed(rbt12C, anexo, params);
+  const sublimiteC = toCents(sn.sublimite_iss_icms);
+  const acimaSublimite = rbt12C > sublimiteC;
+
+  const dasAnualRawC = mulScaledHalfUp(rbt12C, faixa.aliquota) - toCents(faixa.deducao);
+  const dasAnualRbt12C = dasAnualRawC > 0n ? dasAnualRawC : 0n;
+  const aliqEfetivaSemC = divHalfUpBigInt(dasAnualRbt12C * 10000n, rbt12C);
+  const dasSemTotalC = divHalfUpBigInt(fatTotalC * dasAnualRbt12C, rbt12C);
+
+  const isComercioInd = anexo === "anexo_1" || anexo === "anexo_2";
+  const isServicos = !isComercioInd;
+
+  const repPisBp4 = parseBp4(faixa.pis_cofins_reparticao);
+  const repIcmsIssBp4 = parseBp4(faixa.icms_iss_reparticao);
+  const repAmbosBp4 = repPisBp4 + repIcmsIssBp4;
+
+  const specs = [
+    ["normal", "Tributação normal integral", recNormalC, true, 0n],
+    [
+      "monofasico_pis_cofins",
+      "Monofásico PIS/COFINS",
+      recMonoC,
+      isComercioInd,
+      isComercioInd ? repPisBp4 : 0n,
+    ],
+    [
+      "icms_st",
+      "Substituição Tributária (ICMS-ST)",
+      recStC,
+      isComercioInd,
+      isComercioInd ? repIcmsIssBp4 : 0n,
+    ],
+    [
+      "monofasico_e_icms_st",
+      "Monofásico PIS/COFINS + ICMS-ST",
+      recAmbosC,
+      isComercioInd,
+      isComercioInd ? repAmbosBp4 : 0n,
+    ],
+    [
+      "iss_retido",
+      "Serviços com ISS retido na fonte",
+      recIssRetC,
+      isServicos,
+      isServicos ? repIcmsIssBp4 : 0n,
+    ],
+  ];
+
+  const parcelas = [];
+  let economiaMensalC = 0n;
+
+  for (const [codigo, desc, recC, aplicavel, redBp4] of specs) {
+    if (recC <= 0n) continue;
+    const dasBrutoPC = divHalfUpBigInt(recC * dasAnualRbt12C, rbt12C);
+    const econPC = divHalfUpBigInt(dasBrutoPC * redBp4, 10000n);
+    const dasSegRawPC = dasBrutoPC - econPC;
+    const dasSegPC = dasSegRawPC > 0n ? dasSegRawPC : 0n;
+    const aliqPPctC = divHalfUpBigInt(dasSegPC * 10000n, recC);
+    economiaMensalC += econPC;
+    parcelas.push({
+      codigo,
+      descricao: desc,
+      receita_mensal: centsToFixed(recC),
+      aplicavel_ao_anexo: aplicavel,
+      reducao_reparticao_pct: centsToFixed(redBp4),
+      das_sem_segregacao_mensal: centsToFixed(dasBrutoPC),
+      das_com_segregacao_mensal: centsToFixed(dasSegPC),
+      economia_mensal: centsToFixed(econPC),
+      aliquota_efetiva_parcela_pct: centsToFixed(aliqPPctC),
+    });
+  }
+
+  const dasComRawC = dasSemTotalC - economiaMensalC;
+  const dasComTotalC = dasComRawC > 0n ? dasComRawC : 0n;
+  const aliqEfetivaComC = divHalfUpBigInt(dasComTotalC * 10000n, fatTotalC);
+  const reducaoCargaC =
+    dasSemTotalC > 0n ? divHalfUpBigInt(economiaMensalC * 10000n, dasSemTotalC) : 0n;
+  const economiaAnualC = economiaMensalC * 12n;
+
+  const mesesRet = clampInt(rawInput?.meses_retroativos_recuperacao, 60, 1, 60);
+  const recupBrutaC = economiaMensalC * BigInt(mesesRet);
+  let taxaHonC = normalizeNonNegCents(rawInput?.taxa_honorarios_recuperacao_pct, "0.00");
+  if (taxaHonC > 5000n) taxaHonC = 5000n;
+  const honorariosC = divHalfUpBigInt(recupBrutaC * taxaHonC, 10000n);
+  const recupLiqRawC = recupBrutaC - honorariosC;
+  const recupLiqC = recupLiqRawC > 0n ? recupLiqRawC : 0n;
+
+  const alertas = [];
+  if (!isComercioInd && (recMonoC > 0n || recStC > 0n || recAmbosC > 0n)) {
+    alertas.push(
+      "PARCELA INCOMPATÍVEL COM O ANEXO DE SERVIÇOS: receitas de PIS/COFINS monofásico e ICMS-ST aplicam-se apenas a revenda/indústria (Anexos I e II). Essas parcelas foram mantidas com tributação integral nesta simulação.",
+    );
+  }
+  if (!isServicos && recIssRetC > 0n) {
+    alertas.push(
+      "ISS RETIDO EM ANEXO DE COMÉRCIO/INDÚSTRIA: segregação de ISS retido na fonte aplica-se apenas a serviços (Anexos III, IV e V). Para mercadorias sujeitas a ST, utilize o campo ICMS-ST.",
+    );
+  }
+  if (anexo === "anexo_4") {
+    alertas.push(
+      "ANEXO IV (CPP FORA DO DAS): além do DAS apurado no PGDAS-D, o Anexo IV exige recolhimento à parte de 20% de INSS patronal + RAT sobre pró-labore e folha (LC nº 123/2006, art. 18 § 5º-C). A segregação de ISS retido reduz apenas a parcela de ISS dentro do DAS.",
+    );
+  }
+  if (acimaSublimite) {
+    alertas.push(
+      `SUBLIMITE ESTADUAL/MUNICIPAL (${formatBrlFromCents(sublimiteC)}): acima da 5ª faixa, ICMS e ISS já são apurados fora do DAS (repartição ICMS/ISS = 0% dentro do PGDAS-D), restando apenas a segregação de PIS/COFINS monofásico.`,
+    );
+  }
+  if (economiaMensalC === 0n) {
+    alertas.push(
+      "NENHUMA REDUÇÃO APLICÁVEL NO CENÁRIO INFORMADO: verifique o Anexo selecionado e os campos de receita segregada (monofásico, ICMS-ST ou ISS retido).",
+    );
+  }
+  if (isComercioInd) {
+    alertas.push(
+      "Auditoria de NCM e CSOSN: garanta que apenas mercadorias classificadas com NCM monofásico (ex.: bebidas frias, autopeças, farmácia/perfumaria, pet/ração) ou ICMS-ST (CSOSN 500 na NF-e/NFC-e) sejam segregadas no PGDAS-D.",
+    );
+  } else {
+    alertas.push(
+      "Comprovação de ISS Retido: a dedução do ISS no PGDAS-D exige que o tomador do serviço tenha retido o ISS na NFS-e/contrato conforme art. 6º da LC nº 116/2003.",
+    );
+  }
+  alertas.push(
+    `Estimativa retroativa (${mesesRet} meses): projeta a economia mensal atual para trás; na prática exige conferência NCM/NFS-e e retificação mensal no PGDAS-D competência a competência (CTN art. 168 — janela de 5 anos).`,
+  );
+
+  const fmtPctBr = (pctC) => `${centsToFixed(pctC).replace(".", ",")}%`;
+  const anexoLabel = SEGREGACAO_ANEXO_LABELS[anexo];
+  const minutaContador = [
+    "ASSUNTO: Auditoria de Segregação PGDAS-D (Monofásicos / ICMS-ST / ISS Retido) e Recuperação de 5 Anos",
+    "",
+    "Ao(À) Contador(a) Responsável — [NOME DO RESPONSÁVEL] / CNPJ [CNPJ DA EMPRESA]",
+    "",
+    `Solicito revisão do enquadramento no PGDAS-D para o ${anexoLabel} (faixa ${faixaNum}, RBT12 de ${formatBrlFromCents(rbt12C)}, alíquota efetiva cheia ${fmtPctBr(aliqEfetivaSemC)}):`,
+    `- Faturamento mensal analisado: ${formatBrlFromCents(fatTotalC)}`,
+    `- Receita normal tributada integralmente: ${formatBrlFromCents(recNormalC)}`,
+    `- Monofásico PIS/COFINS: ${formatBrlFromCents(recMonoC)} | ICMS-ST: ${formatBrlFromCents(recStC)} | Ambos: ${formatBrlFromCents(recAmbosC)} | ISS retido: ${formatBrlFromCents(recIssRetC)}`,
+    `- DAS mensal estimado sem segregação: ${formatBrlFromCents(dasSemTotalC)} -> com segregação: ${formatBrlFromCents(dasComTotalC)} (alíquota média ${fmtPctBr(aliqEfetivaComC)})`,
+    `- Economia mensal estimada: ${formatBrlFromCents(economiaMensalC)} (${formatBrlFromCents(economiaAnualC)}/ano)`,
+    `- Potencial retroativo em ${mesesRet} meses: bruto ${formatBrlFromCents(recupBrutaC)} / líquido estimado ${formatBrlFromCents(recupLiqC)}`,
+    "",
+    "Pedidos objetivos:",
+    "1. Auditar cadastro de NCMs (revenda monofásica PIS/COFINS e ICMS-ST CSOSN 500) ou NFS-e com ISS retido na fonte;",
+    "2. Parametrizar a segregação correta nas próximas apurações mensais do PGDAS-D;",
+    "3. Verificar competências pagas a maior nos últimos 60 meses para retificação do PGDAS-D e Pedido Eletrônico de Restituição/Compensação no Portal do Simples Nacional.",
+  ].join("\n");
+
+  const prazos = [
+    {
+      descricao:
+        "Prazo decadencial de 5 anos (60 meses) para retificar o PGDAS-D e pleitear restituição ou compensação de tributos pagos a maior no Simples Nacional.",
+      prazo_quantidade: 60,
+      unidade: "meses",
+      data_limite: null,
+      base_legal: "Código Tributário Nacional (Lei nº 5.172/1966), art. 168",
+    },
+    {
+      descricao:
+        "Apuração e vencimento mensal do DAS segregado no PGDAS-D até o dia 20 do mês subsequente à competência.",
+      prazo_quantidade: 20,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "Resolução CGSN nº 140/2018, art. 40",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "Cadastro de Produtos / ERP e Notas Fiscais (NF-e / NFC-e / NFS-e)",
+      acao: "Auditar tabela de NCMs monofásicos de PIS/COFINS, itens com CSOSN 500 (ICMS-ST) ou notas de serviço com retenção confirmada de ISS pelo tomador.",
+      documentos_sugeridos: [
+        "XMLs de entradas e saídas (NF-e / NFC-e / NFS-e)",
+        "Relatório de faturamento mensal por NCM / CST / CSOSN",
+      ],
+      url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+    },
+    {
+      ordem: 2,
+      canal: "Portal do Simples Nacional — PGDAS-D",
+      acao: "Informar separadamente no PGDAS-D as parcelas sujeitas à tributação concentrada (monofásica), substituição tributária de ICMS ou retenção de ISS nas apurações mensais correntes.",
+      documentos_sugeridos: ["Memória de cálculo mensal segregada"],
+      url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+    },
+    {
+      ordem: 3,
+      canal: "Portal do Simples Nacional — Retificação PGDAS-D (60 meses)",
+      acao: "Para períodos passados não prescritos (últimos 5 anos), transmitir PGDAS-D retificadores competência a competência antes de protocolar restituição.",
+      documentos_sugeridos: ["Recibos PGDAS-D originais e extratos DAS quitados"],
+      url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+    },
+    {
+      ordem: 4,
+      canal: "Portal do Simples Nacional / e-CAC — Pedido Eletrônico de Restituição",
+      acao: "Solicitar restituição ou compensação dos valores pagos a maior via módulo específico do Simples Nacional (não utilizar PER/DCOMP comum para tributos dentro do DAS).",
+      documentos_sugeridos: ["Demonstrativo de créditos por competência e NCM"],
+      url_oficial: "https://cav.receita.fazenda.gov.br/",
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "Lei Complementar nº 123/2006 (Estatuto do Simples Nacional)",
+      dispositivo: "Art. 18, §§ 4º, 4º-A (inciso I) e 14",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      resumo:
+        "Determina a segregação de receitas com incidência monofásica, substituição tributária de ICMS e ISS retido para exclusão da respectiva fração no DAS.",
+    },
+    {
+      norma: "Resolução CGSN nº 140/2018",
+      dispositivo: "Art. 25, art. 25-A e arts. 129-133 (segregação e restituição)",
+      url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+      resumo:
+        "Regulamenta a segregação no PGDAS-D e o pedido eletrônico de restituição ou compensação de pagamentos indevidos ou a maior no Simples Nacional.",
+    },
+    {
+      norma: "Código Tributário Nacional (Lei nº 5.172/1966)",
+      dispositivo: "Art. 168 (prazo quinquenal de extinção do direito de pleitear restituição)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm",
+      resumo: "Limita o pedido administrativo de restituição aos últimos 5 anos (60 meses).",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: params.meta.provisional,
+    anexo,
+    faixa_simples: faixaNum,
+    acima_sublimite_iss_icms: acimaSublimite,
+    faturamento_mensal_total: centsToFixed(fatTotalC),
+    rbt12_utilizada: centsToFixed(rbt12C),
+    aliquota_efetiva_sem_segregacao_pct: centsToFixed(aliqEfetivaSemC),
+    aliquota_efetiva_com_segregacao_pct: centsToFixed(aliqEfetivaComC),
+    reparticao_pis_cofins_pct: centsToFixed(repPisBp4),
+    reparticao_icms_iss_pct: centsToFixed(repIcmsIssBp4),
+    das_sem_segregacao_mensal: centsToFixed(dasSemTotalC),
+    das_com_segregacao_mensal: centsToFixed(dasComTotalC),
+    economia_mensal: centsToFixed(economiaMensalC),
+    economia_anual: centsToFixed(economiaAnualC),
+    reducao_carga_pct: centsToFixed(reducaoCargaC),
+    meses_retroativos_recuperacao: mesesRet,
+    recuperacao_bruta_retroativa: centsToFixed(recupBrutaC),
+    honorarios_recuperacao_estimados: centsToFixed(honorariosC),
+    recuperacao_liquida_estimada: centsToFixed(recupLiqC),
+    parcelas,
+    minuta_contador: minutaContador,
     alertas,
     prazos,
     passos_praticos: passos,

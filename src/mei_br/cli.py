@@ -27,10 +27,12 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_segregacao_pgdas,
 )
 from mei_br.mcp_server import run_stdio
 from mei_br.models import (
     AnexoSimplesMe,
+    AnexoSimplesTodos,
     BoletoSuspeitoTipo,
     CategoriaMei,
     CnaeLookupInput,
@@ -55,6 +57,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    SegregacaoPgdasInput,
     SexoPrevidencia,
     SistemaAmortizacao,
     SituacaoCnpjMei,
@@ -242,6 +245,15 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    seg_res = run_segregacao_pgdas(
+        SegregacaoPgdasInput(
+            anexo="anexo_1",
+            receita_tributacao_normal_mensal=Decimal("10000.00"),
+            receita_monofasico_e_icms_st_mensal=Decimal("8000.00"),
+            receita_icms_st_mensal=Decimal("7000.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -257,6 +269,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "conflitos_mei": conflitos_res.model_dump(mode="json"),
         "credito_oficial": credito_res.model_dump(mode="json"),
         "guia_operacao_mei": guia_res.model_dump(mode="json"),
+        "segregacao_pgdas": seg_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -329,6 +342,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"14) Guia .gov.br ({guia_res.operacao}): "
         f"custo={format_brl(guia_res.custo_oficial_portal_brl)}, "
         f"golpe={guia_res.alerta_golpe_ativo}"
+    )
+    click.echo(
+        f"15) Segregação PGDAS-D ({seg_res.anexo}): "
+        f"economia={format_brl(seg_res.economia_mensal)}/mês, "
+        f"5 anos liq={format_brl(seg_res.recuperacao_liquida_estimada)}"
     )
 
 
@@ -1186,6 +1204,96 @@ def guia(
     click.echo(f"Anti-golpe: {res.mensagem_antigolpe}")
     for passo in res.passos_praticos:
         click.echo(f"- Passo {passo.ordem} ({passo.canal}): {passo.url_oficial}")
+
+
+@main.command(
+    name="segregacao-pgdas",
+    help="Ferramenta 16: Segregação PGDAS-D (Monofásicos, ICMS-ST & ISS Retido) + 5 anos.",
+)
+@click.option(
+    "--anexo",
+    default="anexo_1",
+    help="anexo_1 | anexo_2 | anexo_3 | anexo_4 | anexo_5",
+)
+@click.option("--rbt12", default=None, help="RBT12 anual opcional (R$).")
+@click.option("--normal", default="0.00", help="Receita mensal com tributação normal (R$).")
+@click.option("--monofasico", default="0.00", help="Receita mensal PIS/COFINS monofásico (R$).")
+@click.option("--icms-st", "icms_st", default="0.00", help="Receita mensal com ICMS-ST (R$).")
+@click.option(
+    "--monofasico-st",
+    "monofasico_st",
+    default="0.00",
+    help="Receita mensal monofásico + ICMS-ST (R$).",
+)
+@click.option(
+    "--iss-retido",
+    "iss_retido",
+    default="0.00",
+    help="Receita mensal de serviços com ISS retido (R$).",
+)
+@click.option(
+    "--meses-retroativos",
+    default=60,
+    type=int,
+    help="Janela retroativa em meses (1 a 60).",
+)
+@click.option(
+    "--honorarios-pct",
+    default="0.00",
+    help="Percentual estimado de honorários sobre recuperação (0 a 50).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def segregacao_pgdas(
+    anexo: str,
+    rbt12: str | None,
+    normal: str,
+    monofasico: str,
+    icms_st: str,
+    monofasico_st: str,
+    iss_retido: str,
+    meses_retroativos: int,
+    honorarios_pct: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if anexo not in {"anexo_1", "anexo_2", "anexo_3", "anexo_4", "anexo_5"}:
+        raise click.BadParameter(f"Anexo inválido: {anexo}")
+    parsed_anexo: AnexoSimplesTodos = anexo  # type: ignore[assignment]
+    res = run_segregacao_pgdas(
+        SegregacaoPgdasInput(
+            anexo=parsed_anexo,
+            rbt12_atual=_parse_decimal(rbt12, "rbt12") if rbt12 is not None else None,
+            receita_tributacao_normal_mensal=_parse_decimal(normal, "normal"),
+            receita_monofasico_pis_cofins_mensal=_parse_decimal(monofasico, "monofasico"),
+            receita_icms_st_mensal=_parse_decimal(icms_st, "icms_st"),
+            receita_monofasico_e_icms_st_mensal=_parse_decimal(monofasico_st, "monofasico_st"),
+            receita_iss_retido_mensal=_parse_decimal(iss_retido, "iss_retido"),
+            meses_retroativos_recuperacao=meses_retroativos,
+            taxa_honorarios_recuperacao_pct=_parse_decimal(honorarios_pct, "honorarios_pct"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Anexo={res.anexo} (Faixa {res.faixa_simples}) | "
+        f"DAS sem segregação={format_brl(res.das_sem_segregacao_mensal)} -> "
+        f"com segregação={format_brl(res.das_com_segregacao_mensal)}"
+    )
+    click.echo(
+        f"Economia={format_brl(res.economia_mensal)}/mês "
+        f"({format_brl(res.economia_anual)}/ano, -{res.reducao_carga_pct}%) | "
+        f"Recuperação {res.meses_retroativos_recuperacao}m liq="
+        f"{format_brl(res.recuperacao_liquida_estimada)}"
+    )
+    for parcela in res.parcelas:
+        click.echo(
+            f"- {parcela.descricao}: {format_brl(parcela.receita_mensal)} | "
+            f"DAS={format_brl(parcela.das_com_segregacao_mensal)} | "
+            f"economia={format_brl(parcela.economia_mensal)}"
+        )
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

@@ -33,6 +33,8 @@ from mei_br.models import (
     PrevidenciaMeiResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
+    SegregacaoPgdasInput,
+    SegregacaoPgdasResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
@@ -49,6 +51,7 @@ from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
 from mei_br.rules.reforma_tributaria import evaluate_reforma_tributaria_me
+from mei_br.rules.segregacao_pgdas import evaluate_segregacao_pgdas
 
 
 def run_cnae_mei(
@@ -179,6 +182,15 @@ def run_guia_operacao_mei(
     return evaluate_guia_operacao_mei(inp, params)
 
 
+def run_segregacao_pgdas(
+    inp: SegregacaoPgdasInput,
+    reference_date: date | None = None,
+) -> SegregacaoPgdasResult:
+    """Simula segregação PGDAS-D (monofásicos, ICMS-ST e ISS retido) e recuperação em 5 anos."""
+    params = load_params(reference_date)
+    return evaluate_segregacao_pgdas(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -194,4 +206,5 @@ __all__ = [
     "run_preco_nfse_mei",
     "run_previdencia_mei",
     "run_reforma_tributaria_me",
+    "run_segregacao_pgdas",
 ]

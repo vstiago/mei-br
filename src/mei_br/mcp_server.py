@@ -28,6 +28,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_segregacao_pgdas,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -44,6 +45,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    SegregacaoPgdasInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -71,6 +73,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "diagnosticar_conflitos_mei",
     "simular_credito_oficial_mei",
     "guia_oficial_mei_antigolpe",
+    "simular_segregacao_pgdas",
 )
 
 _INSTRUCTIONS = (
@@ -323,6 +326,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_guia_operacao_mei(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Segregação PGDAS-D (Monofásicos, ICMS-ST & ISS Retido)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_segregacao_pgdas(
+        entrada: SegregacaoPgdasInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula economia no DAS por segregação PGDAS-D e potencial retroativo de 5 anos."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_segregacao_pgdas(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 
