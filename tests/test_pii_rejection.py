@@ -17,6 +17,7 @@ from mei_br.models import (
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
     NanoempreendedorInput,
+    ParcelamentoDividasInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -66,6 +67,7 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (SimplesVsPresumidoInput, {"faturamento_mensal": "30000", pii_key: pii_value}),
         (NanoempreendedorInput, {"receita_bruta_anual": "42000", pii_key: pii_value}),
         (RetiradaSociosMeInput, {"faturamento_mensal": "35000", pii_key: pii_value}),
+        (ParcelamentoDividasInput, {"valor_principal_das": "18000", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
         with pytest.raises(ValidationError, match="zero-PII"):

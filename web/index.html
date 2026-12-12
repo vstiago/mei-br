@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (19 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (20 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -98,14 +98,15 @@
           <button type="button" class="btn btn-sm" data-preset="simples-presumido-anexo4">Simples Anexo IV × Presumido (Obras/Limpeza)</button>
           <button type="button" class="btn btn-sm" data-preset="nano-app-2027">Nanoempreendedor 2027: App Motorista × MEI</button>
           <button type="button" class="btn btn-sm" data-preset="retirada-trava-50k">Retirada ME: Trava 10% R$ 50k/mês &amp; SLU</button>
+          <button type="button" class="btn btn-sm" data-preset="parcelamento-pgfn-exclusao">Dívida DAS + PGFN &amp; Termo Exclusão</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (19)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (20)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
-        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (5)</button>
+        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (7)</button>
       </div>
 
@@ -204,6 +205,11 @@
           <span class="hub-tab-num">19 • SÓCIOS ME</span>
           <span class="hub-tab-title">Retirada Sócios &amp; SLU</span>
           <span class="hub-tab-sub">Trava 10% R$ 50k &amp; EI/SLU/LTDA</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-parcelamento-dividas" data-tool="parcelamento-dividas" data-group="transicao" aria-selected="false">
+          <span class="hub-tab-num">20 • DÍVIDAS PGFN</span>
+          <span class="hub-tab-title">Parcelamento &amp; Exclusão</span>
+          <span class="hub-tab-sub">PGFN vs. 60x &amp; risco Presumido</span>
         </button>
       </nav>
 
@@ -1334,6 +1340,78 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="retirada-trava-50k">Exemplo: Lucro R$ 40k/mês em Parcela Única (Trava 50k)</button>
               <button type="button" class="btn btn-sm" data-preset="retirada-migracao-mei">Exemplo: Sociedade 70/30 Fator R + LTDA</button>
+            </div>
+          </div>
+
+          <!-- FORM 20: PARCELAMENTO DE DIVIDAS MEI/ME (PGFN x 60x) & EXCLUSAO -->
+          <div id="form-panel-parcelamento-dividas" class="tool-form" hidden>
+            <h2 class="card-title">20. Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) &amp; Risco de Exclusão Simples</h2>
+            <p class="card-desc">Atualize DAS em atraso (multa 0,33%/dia até 20% + Selic), compare Ordinário Simples 60x vs. Transação PGFN (Pequeno Valor até 60 SM e CAPAG até 120x) e simule o salto tributário se o CNPJ for excluído para o Lucro Presumido.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="parc-porte">Porte da empresa (parcela mínima)</label>
+                <select id="parc-porte">
+                  <option value="me" selected>Microempresa / EPP (parcela mín. R$ 300,00)</option>
+                  <option value="mei">MEI (parcela mín. R$ 50,00)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="parc-principal">Valor principal dos DAS em atraso (R$)</label>
+                <input id="parc-principal" type="number" step="0.01" min="1" max="10000000" value="18000" />
+              </div>
+              <div class="field">
+                <label for="parc-dias-atraso">Dias médios em atraso (1 a 1825)</label>
+                <input id="parc-dias-atraso" type="number" step="1" min="1" max="1825" value="180" />
+                <small>Multa de mora de 0,33%/dia até o limite de 20% (após 61 dias).</small>
+              </div>
+              <div class="field">
+                <label for="parc-selic">Selic anual referencial (% — opcional)</label>
+                <input id="parc-selic" type="number" step="0.01" min="0" max="50" placeholder="Padrão: 15,00%" />
+              </div>
+              <div class="field">
+                <label for="parc-capag">Capacidade de Pagamento PGFN (CAPAG)</label>
+                <select id="parc-capag">
+                  <option value="c_baixa" selected>CAPAG C (Baixa — até 70% desc. juros/multa/encargos)</option>
+                  <option value="d_irrecuperavel">CAPAG D (Irrecuperável — até 70% desc. encargos)</option>
+                  <option value="b_media">CAPAG B (Média — sem desconto CAPAG)</option>
+                  <option value="a_alta">CAPAG A (Alta — sem desconto CAPAG)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="parc-faturamento">Faturamento mensal atual (risco exclusão Simples, R$)</label>
+                <input id="parc-faturamento" type="number" step="0.01" min="0" max="400000" value="25000" />
+              </div>
+              <div class="field">
+                <label for="parc-atividade">Atividade econômica da empresa</label>
+                <select id="parc-atividade">
+                  <option value="servicos_anexo_3" selected>Serviços Gerais (Anexo III)</option>
+                  <option value="servicos_anexo_5_fator_r">Serviços Intelectuais / TI (Anexo V / Fator R)</option>
+                  <option value="servicos_anexo_4">Construção, Limpeza, Advocacia (Anexo IV)</option>
+                  <option value="comercio">Comércio (Anexo I)</option>
+                  <option value="industria">Indústria (Anexo II)</option>
+                  <option value="transporte_passageiros">Transporte de Passageiros</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="parc-folha">Pró-labore / folha mensal (R$)</label>
+                <input id="parc-folha" type="number" step="0.01" min="0" value="3000" />
+              </div>
+              <div class="field">
+                <label for="parc-aliquota-local">Alíquota efetiva ISS ou ICMS local (%)</label>
+                <input id="parc-aliquota-local" type="number" step="0.1" min="0" max="25" value="5.0" />
+              </div>
+              <label class="check-row">
+                <input id="parc-pgfn" type="checkbox" />
+                <span>Débito já inscrito em Dívida Ativa da União (PGFN — +20% encargo DL 1.025)</span>
+              </label>
+              <label class="check-row">
+                <input id="parc-exclusao" type="checkbox" />
+                <span>Recebeu Termo de Exclusão do Simples Nacional no DTE (prazo 30 dias)</span>
+              </label>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="parcelamento-pgfn-exclusao">Exemplo: ME Dívida PGFN + Termo de Exclusão</button>
+              <button type="button" class="btn btn-sm" data-preset="parcelamento-mei-ordinario">Exemplo: MEI 30 Dias Atraso (Parcela R$ 50 RFB)</button>
             </div>
           </div>
         </section>

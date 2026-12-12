@@ -1394,6 +1394,107 @@ class RetiradaSociosMeResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 20: Parcelamento de Dividas MEI/ME (PGFN vs. Ordinario 60x) & Exclusao
+# ---------------------------------------------------------------------------
+PorteParcelamento = Literal["mei", "me"]
+CapagPgfn = Literal["a_alta", "b_media", "c_baixa", "d_irrecuperavel"]
+CodigoModalidadeParcelamento = Literal[
+    "a_vista",
+    "ordinario_simples",
+    "pgfn_pequeno_valor",
+    "pgfn_capag",
+]
+
+
+class ParcelamentoDividasInput(StrictZeroPIIModel):
+    """Entrada anonima para simulacao de dividas DAS, PGFN e risco de exclusao do Simples."""
+
+    porte: PorteParcelamento = "me"
+    valor_principal_das: Decimal = Field(
+        default=Decimal("18000.00"),
+        gt=ZERO,
+        le=Decimal("10000000.00"),
+    )
+    dias_atraso: int = Field(default=180, ge=1, le=1825)
+    selic_anual_pct: Decimal | None = Field(
+        default=None,
+        ge=ZERO,
+        le=Decimal("50.00"),
+    )
+    inscrito_divida_ativa_pgfn: bool = False
+    capacidade_pagamento_pgfn: CapagPgfn = "c_baixa"
+    recebeu_termo_exclusao: bool = False
+    faturamento_mensal_atual: Decimal = Field(
+        default=Decimal("25000.00"),
+        ge=ZERO,
+        le=Decimal("400000.00"),
+    )
+    atividade_empresa: AtividadeSimplesVsPresumido = "servicos_anexo_3"
+    folha_mensal_total: Decimal = Field(
+        default=Decimal("3000.00"),
+        ge=ZERO,
+        le=Decimal("200000.00"),
+    )
+    aliquota_iss_ou_icms_pct: Decimal = Field(
+        default=Decimal("5.00"),
+        ge=ZERO,
+        le=Decimal("25.00"),
+    )
+
+
+class ModalidadeParcelamento(BaseModel):
+    """Detalhamento financeiro e de elegibilidade de uma modalidade de regularizacao."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: CodigoModalidadeParcelamento
+    nome: str
+    elegivel: bool
+    disponivel_imediatamente: bool
+    observacao_elegibilidade: str
+    divida_base_calculo: Decimal
+    desconto_estimado: Decimal
+    valor_final_estimado: Decimal
+    entrada_valor: Decimal
+    numero_parcelas: int
+    valor_parcela_inicial: Decimal
+    economia_vs_consolidado: Decimal
+
+
+class ParcelamentoDividasResult(BaseModel):
+    """Comparativo de quitacao DAS/PGFN e impacto da exclusao do Simples para o Presumido."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    porte: PorteParcelamento
+    valor_principal: Decimal
+    dias_atraso: int
+    multa_mora_pct: Decimal
+    multa_mora_valor: Decimal
+    juros_selic_pct: Decimal
+    juros_selic_valor: Decimal
+    encargo_legal_pgfn_valor: Decimal
+    divida_consolidada_total: Decimal
+    limite_pgfn_pequeno_valor: Decimal
+    parcela_minima_legal: Decimal
+    modalidades: list[ModalidadeParcelamento]
+    modalidade_recomendada: CodigoModalidadeParcelamento
+    economia_maxima_estimada: Decimal
+    custo_anual_simples_atual: Decimal
+    custo_anual_lucro_presumido_se_excluido: Decimal
+    salto_tributario_anual_exclusao: Decimal
+    prazo_regularizacao_exclusao_dias: int
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -1401,6 +1502,7 @@ __all__ = [
     "AtividadeSimplesVsPresumido",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
+    "CapagPgfn",
     "CategoriaMei",
     "CenarioFatorR",
     "CenarioNanoMeiMe",
@@ -1410,6 +1512,7 @@ __all__ = [
     "CnaeLookupResult",
     "CnaeMatchItem",
     "CodigoLinhaCredito",
+    "CodigoModalidadeParcelamento",
     "CodigoParcelaSegregacao",
     "ComparativoMeiVsMe",
     "ComparativoNaturezaJuridica",
@@ -1438,6 +1541,7 @@ __all__ = [
     "IrpfMeiResult",
     "LinhaCreditoResumo",
     "ModalidadeLicitacao",
+    "ModalidadeParcelamento",
     "MoedaExportacao",
     "NanoempreendedorInput",
     "NanoempreendedorResult",
@@ -1447,12 +1551,15 @@ __all__ = [
     "OperacaoGuiaMei",
     "ParcelaResumo",
     "ParcelaSegregacaoPgdas",
+    "ParcelamentoDividasInput",
+    "ParcelamentoDividasResult",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
     "PeriodicidadeDistribuicao",
     "PlanoInssAutonomo",
     "PorteCredito",
     "PorteExportacao",
+    "PorteParcelamento",
     "PrecoNfseInput",
     "PrecoNfseResult",
     "PrevidenciaMeiInput",

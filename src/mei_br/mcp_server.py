@@ -25,6 +25,7 @@ from mei_br.engine import (
     run_guia_operacao_mei,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
+    run_parcelamento_dividas,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -45,6 +46,7 @@ from mei_br.models import (
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
     NanoempreendedorInput,
+    ParcelamentoDividasInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -83,6 +85,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "comparar_simples_vs_presumido",
     "comparar_nanoempreendedor_mei_me",
     "planejar_retirada_socios_me",
+    "simular_parcelamento_dividas",
 )
 
 _INSTRUCTIONS = (
@@ -399,6 +402,23 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_retirada_socios_me(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Parcelamento de Dividas MEI/ME (PGFN vs. Ordinario 60x) & Risco de Exclusao",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_parcelamento_dividas(
+        entrada: ParcelamentoDividasInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Simula multa/Selic DAS, PGFN Pequeno Valor/CAPAG vs. 60x e salto da exclusao Simples."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_parcelamento_dividas(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

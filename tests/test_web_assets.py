@@ -323,7 +323,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 19);
+assert.equal(allGroup.tools.length, 20);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -335,8 +335,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 19);
-assert.equal(new Set(seen).size, 19);
+assert.equal(seen.length, 20);
+assert.equal(new Set(seen).size, 20);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -351,7 +351,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 20);
+assert.ok(totalNeeds >= 21);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -380,6 +380,7 @@ import {
   evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
   evaluateNanoempreendedor,
+  evaluateParcelamentoDividas,
   evaluatePerdaoDividasMei,
   evaluatePrevidenciaMei,
   evaluateRetiradaSociosMe,
@@ -528,6 +529,24 @@ const scenarios = [
     ),
     mustContain: ["Pró-labore", "Trava R$ 50k"],
   },
+  {
+    toolId: "parcelamento-dividas",
+    res: evaluateParcelamentoDividas(
+      {
+        porte: "me",
+        valor_principal_das: "18000",
+        dias_atraso: 180,
+        inscrito_divida_ativa_pgfn: true,
+        capacidade_pagamento_pgfn: "c_baixa",
+        recebeu_termo_exclusao: true,
+        faturamento_mensal_atual: "25000",
+        atividade_empresa: "servicos_anexo_3",
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Dívida consolidada", "Salto anual exclusão Simples"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -637,7 +656,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 19);
+assert.equal(allTools.length, 20);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);

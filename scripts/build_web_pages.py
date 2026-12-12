@@ -198,6 +198,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "10% de IRRF acima de R$ 50 mil/mês (Lei 15.270) e decida entre EI, SLU ou LTDA."
         ),
     ),
+    ToolPageSpec(
+        slug="parcelamento-dividas",
+        tool_id="parcelamento-dividas",
+        title="Parcelamento Dívidas MEI e ME (PGFN vs. Ordinário 60x) & Exclusão Simples - mei-br",
+        description=(
+            "Simule DAS atrasado (multa 0,33%/dia + Selic), compare Ordinário 60x vs. Transação "
+            "PGFN (Pequeno Valor 60 SM e CAPAG) e estime o salto tributário se excluído do Simples."
+        ),
+    ),
 )
 
 

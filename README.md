@@ -4,7 +4,7 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 15 Ferramentas Integradas (`v0.5.2`)
+## 20 Ferramentas Integradas (`v0.6.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -21,8 +21,13 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 13. **Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Mercado):** Compara ProCred 360 (Lei 14.995/2024; teto 30% ou 50% liderança feminina) vs. Pronampe (Lei 13.999/2020) vs. capital de giro comum com amortização Price/SAC, carência, IOF, CET e checklist seguro no Portal e-CAC (`/credito-mei/`).
 14. **Livro-Caixa Interativo Zero-PII, Excel (`.xlsx`) & Google Sheets (`/livro-caixa/`):** Grade inteligente de 12 meses adaptada ao Enquadramento MEI (com modo simplificado, atalhos de teclado e repetição `↓`), exportação/importação bidirecional **`.xlsx` (fórmulas + aba Espelho DASN-SIMEI)**, **`.csv`/TSV** e **colagem direta (`Ctrl+V`) do Google Sheets/Excel**, backup `.json` local e integração com Ferramentas 2 e 7.
 15. **Guia Oficial `.gov.br` Anti-Golpe (Abrir, Alterar, Migrar ou Baixar):** Passos gratuitos 100% `.gov.br`, detecção de cobranças abusivas de terceiros, prazos da DASN Especial de Extinção e retenção documental de 5 anos (`/guia-mei/`).
+16. **Auditoria & Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido):** Apura quanto você paga a mais no DAS ao não segregar receitas monofásicas, com ST ou ISS retido, e estima a recuperação retroativa de até 60 meses (CTN art. 168) (`/segregacao-pgdas/`).
+17. **Comparador Simples Nacional (Anexo IV) vs. Lucro Presumido:** Compara Anexos I–V (incluindo Anexo IV com CPP 20% + RAT fora do DAS) contra Lucro Presumido com ponto de equilíbrio da folha e janela de opção de janeiro (`/simples-vs-presumido/`).
+18. **Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027):** Compara enquadramento como Nanoempreendedor no CPF (isenção de IBS/CBS e regra dos 25% para motoristas/entregadores de app), MEI e ME (Simples) considerando INSS, IRPF Lei 15.270/2025 e exigência B2B de CNPJ (`/nanoempreendedor-mei-me/`).
+19. **Planejador de Retirada de Sócios ME (Pró-Labore × Lucros, Trava R$ 50k & EI/SLU/LTDA):** Otimiza pró-labore mínimo e lucro isento com ou sem DRE/Balanço, evita a trava de 10% de IRRF acima de R\$ 50 mil/mês por PJ (Lei 15.270/2025) e compara EI, SLU e LTDA (`/retirada-socios-me/`).
+20. **Parcelamento de Dívidas MEI/ME (PGFN vs. Ordinário 60x) & Risco de Exclusão:** Calcula DAS em atraso (multa diária até 20% + Selic + encargo legal PGFN de 20%), compara Parcelamento Ordinário 60x vs. Transação PGFN (Pequeno Valor 60 SM até 50% desc. e CAPAG até 120x/70% encargos) e estima o salto tributário em caso de exclusão do Simples (`/parcelamento-dividas/`).
 
-## Recursos do Hub & Dossiês (`v0.5.2`)
+## Recursos do Hub & Dossiês (`v0.6.0`)
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
@@ -30,7 +35,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 
 ## Servidor MCP (`uvx`)
 
-O `mei-br` expõe **14 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+O `mei-br` expõe **19 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
 
 ### Claude Desktop (`claude_desktop_config.json`)
 

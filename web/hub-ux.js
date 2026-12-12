@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (19)",
-    description: "Visão completa das 19 ferramentas MEI & ME",
+    label: "Todas (20)",
+    description: "Visão completa das 20 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -33,6 +33,7 @@ export const HUB_GROUPS = [
       "simples-vs-presumido",
       "nanoempreendedor",
       "retirada-socios-me",
+      "parcelamento-dividas",
     ],
   },
   {
@@ -51,10 +52,17 @@ export const HUB_GROUPS = [
   },
   {
     id: "transicao",
-    label: "Transição, Dívidas & Conflitos (5)",
+    label: "Transição, Dívidas & Conflitos (6)",
     description:
-      "Nanoempreendedor × MEI × ME, risco de estouro, perdão LC 238, IRPF do titular e conflitos CLT",
-    tools: ["desenquadramento", "perdao", "irpf-mei", "conflitos-mei", "nanoempreendedor"],
+      "Nanoempreendedor × MEI × ME, risco de estouro, perdão LC 238, parcelamento PGFN/60x, IRPF e conflitos CLT",
+    tools: [
+      "desenquadramento",
+      "perdao",
+      "irpf-mei",
+      "conflitos-mei",
+      "nanoempreendedor",
+      "parcelamento-dividas",
+    ],
   },
   {
     id: "estrategia_me",
@@ -116,6 +124,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "perdao",
         refDate: "2026-10-25",
         hint: "Elegibilidade à remissão federal de 2026 e calendário 2027.",
+      },
+      {
+        id: "abrindo-parcelamento",
+        label: "Recebi Termo de Exclusão / Parcelar PGFN ou 60x",
+        toolId: "parcelamento-dividas",
+        refDate: "2027-01-15",
+        hint: "Compara PGFN (Pequeno Valor/CAPAG) vs. Ordinário 60x e salto tributário do Simples.",
       },
     ],
   },
@@ -515,6 +530,30 @@ export function extractComparableMetrics(toolId, result) {
         ),
       ];
     }
+    case "parcelamento-dividas":
+      return [
+        makeMetric(
+          "divida_consolidada_total",
+          "Dívida consolidada atual",
+          result.divida_consolidada_total,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "economia_maxima_estimada",
+          "Desconto / economia máxima",
+          result.economia_maxima_estimada,
+          "money",
+          "higher",
+        ),
+        makeMetric(
+          "salto_tributario_anual_exclusao",
+          "Salto anual se excluído do Simples",
+          result.salto_tributario_anual_exclusao,
+          "money",
+          "lower",
+        ),
+      ];
     default:
       return [];
   }
@@ -643,6 +682,7 @@ const COMPANION_BY_TOOL = {
   "simples-vs-presumido": ["mei", "irpf-anual", "salario-liquido"],
   nanoempreendedor: ["mei", "irpf-anual", "inss"],
   "retirada-socios-me": ["irpf-anual", "salario-liquido", "inss"],
+  "parcelamento-dividas": ["mei", "acredita", "inss"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

@@ -44,6 +44,7 @@ def test_cli_commands_and_json_output() -> None:
         "simples_vs_presumido",
         "nanoempreendedor",
         "retirada_socios_me",
+        "parcelamento_dividas",
     }
 
     for args in (
@@ -157,6 +158,22 @@ def test_cli_commands_and_json_output() -> None:
             "--periodicidade",
             "anual_unica",
             "--migrando-mei",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "parcelamento",
+            "--porte",
+            "me",
+            "--principal",
+            "18000",
+            "--dias-atraso",
+            "180",
+            "--pgfn",
+            "--capag",
+            "c_baixa",
+            "--termo-exclusao",
             "--date",
             "2027-01-15",
             "--json",
@@ -350,7 +367,24 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res14 is not None
-        assert len(names) == 18
+        res15 = await server.call_tool(
+            "simular_parcelamento_dividas",
+            {
+                "entrada": {
+                    "porte": "me",
+                    "valor_principal_das": "18000.00",
+                    "dias_atraso": 180,
+                    "inscrito_divida_ativa_pgfn": True,
+                    "capacidade_pagamento_pgfn": "c_baixa",
+                    "recebeu_termo_exclusao": True,
+                    "faturamento_mensal_atual": "25000.00",
+                    "atividade_empresa": "servicos_anexo_3",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res15 is not None
+        assert len(names) == 19
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -369,6 +403,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert r_disc.json()["endpoints"]["simples_vs_presumido"] == "/api/v1/simples-vs-presumido"
         assert r_disc.json()["endpoints"]["nanoempreendedor"] == "/api/v1/nanoempreendedor"
         assert r_disc.json()["endpoints"]["retirada_socios_me"] == "/api/v1/retirada-socios-me"
+        assert r_disc.json()["endpoints"]["parcelamento_dividas"] == "/api/v1/parcelamento-dividas"
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -392,6 +427,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/simples-vs-presumido" in r_openapi.json()["paths"]
         assert "/api/v1/nanoempreendedor" in r_openapi.json()["paths"]
         assert "/api/v1/retirada-socios-me" in r_openapi.json()["paths"]
+        assert "/api/v1/parcelamento-dividas" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -475,6 +511,19 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "faturamento_mensal": "40000.00",
                     "despesas_operacionais_mensais": "5000.00",
                     "periodicidade_distribuicao": "anual_unica",
+                },
+            ),
+            (
+                "/api/v1/parcelamento-dividas",
+                {
+                    "porte": "me",
+                    "valor_principal_das": "18000.00",
+                    "dias_atraso": 180,
+                    "inscrito_divida_ativa_pgfn": True,
+                    "capacidade_pagamento_pgfn": "c_baixa",
+                    "recebeu_termo_exclusao": True,
+                    "faturamento_mensal_atual": "25000.00",
+                    "atividade_empresa": "servicos_anexo_3",
                 },
             ),
         ]

@@ -23,6 +23,7 @@ from mei_br.engine import (
     run_guia_operacao_mei,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
+    run_parcelamento_dividas,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -43,6 +44,7 @@ from mei_br.models import (
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
     NanoempreendedorInput,
+    ParcelamentoDividasInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -1021,6 +1023,85 @@ PARITY_CASES: list[dict[str, Any]] = [
             "dependentes_socio_principal": 2,
         },
     },
+    {
+        "tool": "parcelamento-dividas",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "valor_principal_das": "2000.00",
+            "dias_atraso": 30,
+            "inscrito_divida_ativa_pgfn": False,
+            "faturamento_mensal_atual": "4000.00",
+            "atividade_empresa": "servicos_anexo_3",
+        },
+    },
+    {
+        "tool": "parcelamento-dividas",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "me",
+            "valor_principal_das": "18000.00",
+            "dias_atraso": 180,
+            "inscrito_divida_ativa_pgfn": True,
+            "capacidade_pagamento_pgfn": "c_baixa",
+            "recebeu_termo_exclusao": True,
+            "faturamento_mensal_atual": "25000.00",
+            "atividade_empresa": "servicos_anexo_3",
+        },
+    },
+    {
+        "tool": "parcelamento-dividas",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "me",
+            "valor_principal_das": "250000.00",
+            "dias_atraso": 360,
+            "selic_anual_pct": "12.50",
+            "inscrito_divida_ativa_pgfn": True,
+            "capacidade_pagamento_pgfn": "a_alta",
+            "faturamento_mensal_atual": "80000.00",
+            "atividade_empresa": "servicos_anexo_5_fator_r",
+        },
+    },
+    {
+        "tool": "parcelamento-dividas",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "valor_principal_das": "30000.00",
+            "dias_atraso": 90,
+            "inscrito_divida_ativa_pgfn": True,
+            "capacidade_pagamento_pgfn": "d_irrecuperavel",
+            "faturamento_mensal_atual": "40000.00",
+            "atividade_empresa": "comercio",
+            "aliquota_iss_ou_icms_pct": "18.00",
+        },
+    },
+    {
+        "tool": "parcelamento-dividas",
+        "date": "2026-10-25",
+        "input": {
+            "porte": "me",
+            "valor_principal_das": "10000.00",
+            "dias_atraso": 45,
+            "inscrito_divida_ativa_pgfn": False,
+            "faturamento_mensal_atual": "0.00",
+        },
+    },
+    {
+        "tool": "parcelamento-dividas",
+        "date": "2028-01-15",
+        "input": {
+            "porte": "me",
+            "valor_principal_das": "50000.00",
+            "dias_atraso": 210,
+            "inscrito_divida_ativa_pgfn": True,
+            "capacidade_pagamento_pgfn": "b_media",
+            "atividade_empresa": "servicos_anexo_4",
+            "folha_mensal_total": "6000.00",
+            "faturamento_mensal_atual": "35000.00",
+        },
+    },
 ]
 
 
@@ -1100,6 +1181,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_retirada_socios_me(
             RetiradaSociosMeInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "parcelamento-dividas":
+        return run_parcelamento_dividas(
+            ParcelamentoDividasInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1108,7 +1193,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 87
+    assert len(PARITY_CASES) >= 93
 
     node_script = """
 import fs from "node:fs";
@@ -1132,6 +1217,7 @@ import {
   evaluateSimplesVsPresumido,
   evaluateNanoempreendedor,
   evaluateRetiradaSociosMe,
+  evaluateParcelamentoDividas,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1179,6 +1265,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "retirada-socios-me") {
     return evaluateRetiradaSociosMe(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "parcelamento-dividas") {
+    return evaluateParcelamentoDividas(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

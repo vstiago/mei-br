@@ -28,6 +28,8 @@ from mei_br.models import (
     IrpfMeiResult,
     NanoempreendedorInput,
     NanoempreendedorResult,
+    ParcelamentoDividasInput,
+    ParcelamentoDividasResult,
     PerdaoDividasInput,
     PerdaoDividasResult,
     PrecoNfseInput,
@@ -84,6 +86,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         NanoempreendedorResult,
         RetiradaSociosMeInput,
         RetiradaSociosMeResult,
+        ParcelamentoDividasInput,
+        ParcelamentoDividasResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -282,6 +286,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "RetiradaSociosMeResult",
                 )
             },
+            "/api/v1/parcelamento-dividas": {
+                "post": _post_op(
+                    "Parcelamento de Dividas MEI/ME (PGFN vs. 60x) e Risco de Exclusao Simples",
+                    "ParcelamentoDividasInput",
+                    "ParcelamentoDividasResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -343,6 +354,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/retirada-socios-me</code> — Retirada Sócios ME
         (Trava 50k) &amp; EI/SLU/LTDA
+      </li>
+      <li>
+        <code>POST /api/v1/parcelamento-dividas</code> — Parcelamento Dívidas
+        (PGFN vs. 60x) &amp; Exclusão
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

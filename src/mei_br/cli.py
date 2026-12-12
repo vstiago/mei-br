@@ -24,6 +24,7 @@ from mei_br.engine import (
     run_guia_operacao_mei,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
+    run_parcelamento_dividas,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -39,6 +40,7 @@ from mei_br.models import (
     AtividadeNanoMeiMe,
     AtividadeSimplesVsPresumido,
     BoletoSuspeitoTipo,
+    CapagPgfn,
     CategoriaMei,
     CnaeLookupInput,
     ComprasPublicasInput,
@@ -57,11 +59,13 @@ from mei_br.models import (
     NanoempreendedorInput,
     ObjetoLicitacao,
     OperacaoGuiaMei,
+    ParcelamentoDividasInput,
     PerdaoDividasInput,
     PeriodicidadeDistribuicao,
     PlanoInssAutonomo,
     PorteCredito,
     PorteExportacao,
+    PorteParcelamento,
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
@@ -292,6 +296,17 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    parc_res = run_parcelamento_dividas(
+        ParcelamentoDividasInput(
+            porte="me",
+            valor_principal_das=Decimal("18000.00"),
+            dias_atraso=180,
+            inscrito_divida_ativa_pgfn=True,
+            capacidade_pagamento_pgfn="c_baixa",
+            recebeu_termo_exclusao=True,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -311,6 +326,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "simples_vs_presumido": sp_res.model_dump(mode="json"),
         "nanoempreendedor": nano_res.model_dump(mode="json"),
         "retirada_socios_me": ret_res.model_dump(mode="json"),
+        "parcelamento_dividas": parc_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -403,6 +419,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"18) Retirada Sócios ME: tipo={ret_res.natureza_juridica_recomendada.upper()}, "
         f"trava 50k={ret_res.qualquer_socio_aciona_trava_50k}, "
         f"economia calendário={format_brl(ret_res.economia_anual_calendario_total)}/ano"
+    )
+    click.echo(
+        f"19) Parcelamento MEI/ME ({parc_res.porte.upper()}): "
+        f"consolidado={format_brl(parc_res.divida_consolidada_total)}, "
+        f"modalidade={parc_res.modalidade_recomendada}, "
+        f"salto exclusão={format_brl(parc_res.salto_tributario_anual_exclusao)}/ano"
     )
 
 
@@ -1633,6 +1655,97 @@ def retirada_socios(
         f"Lucro isento={format_brl(res.lucro_isento_total_mensal)}/mês | "
         f"Trava 50k={res.qualquer_socio_aciona_trava_50k} | "
         f"Tipo={res.natureza_juridica_recomendada.upper()}"
+    )
+
+
+@main.command(
+    name="parcelamento",
+    help="Ferramenta 20: Parcelamento MEI/ME (PGFN vs. 60x) e Risco de Exclusao Simples.",
+)
+@click.option("--porte", default="me", help="mei | me")
+@click.option("--principal", default="18000.00", help="Principal de DAS em atraso (R$).")
+@click.option("--dias-atraso", default=180, type=int, help="Dias medios de atraso (1-1825).")
+@click.option("--selic", default=None, help="Taxa Selic anual (% - opcional, padrao tabela).")
+@click.option("--pgfn", is_flag=True, help="Marca debito ja inscrito em Divida Ativa (PGFN).")
+@click.option(
+    "--capag",
+    default="c_baixa",
+    help="a_alta | b_media | c_baixa | d_irrecuperavel",
+)
+@click.option(
+    "--termo-exclusao",
+    is_flag=True,
+    help="Indica recebimento de Termo de Exclusao no DTE-SN.",
+)
+@click.option("--faturamento-mensal", default="25000.00", help="Faturamento mensal atual (R$).")
+@click.option(
+    "--atividade",
+    default="servicos_anexo_3",
+    help=(
+        "comercio | industria | servicos_anexo_3 | servicos_anexo_4 | "
+        "servicos_anexo_5_fator_r | transporte_passageiros"
+    ),
+)
+@click.option("--folha-mensal", default="3000.00", help="Pro-labore / folha mensal (R$).")
+@click.option("--aliquota-local", default="5.00", help="Aliquota efetiva de ISS ou ICMS (%).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def parcelamento(
+    porte: str,
+    principal: str,
+    dias_atraso: int,
+    selic: str | None,
+    pgfn: bool,
+    capag: str,
+    termo_exclusao: bool,
+    faturamento_mensal: str,
+    atividade: str,
+    folha_mensal: str,
+    aliquota_local: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if porte not in {"mei", "me"}:
+        raise click.BadParameter(f"Porte inválido: {porte}")
+    if capag not in {"a_alta", "b_media", "c_baixa", "d_irrecuperavel"}:
+        raise click.BadParameter(f"CAPAG inválida: {capag}")
+    valid_atv = {
+        "comercio",
+        "industria",
+        "servicos_anexo_3",
+        "servicos_anexo_4",
+        "servicos_anexo_5_fator_r",
+        "transporte_passageiros",
+    }
+    if atividade not in valid_atv:
+        raise click.BadParameter(f"Atividade inválida: {atividade}")
+    parsed_porte: PorteParcelamento = porte  # type: ignore[assignment]
+    parsed_capag: CapagPgfn = capag  # type: ignore[assignment]
+    parsed_atv: AtividadeSimplesVsPresumido = atividade  # type: ignore[assignment]
+    res = run_parcelamento_dividas(
+        ParcelamentoDividasInput(
+            porte=parsed_porte,
+            valor_principal_das=_parse_decimal(principal, "principal"),
+            dias_atraso=dias_atraso,
+            selic_anual_pct=_parse_decimal(selic, "selic") if selic is not None else None,
+            inscrito_divida_ativa_pgfn=pgfn,
+            capacidade_pagamento_pgfn=parsed_capag,
+            recebeu_termo_exclusao=termo_exclusao,
+            faturamento_mensal_atual=_parse_decimal(faturamento_mensal, "faturamento_mensal"),
+            atividade_empresa=parsed_atv,
+            folha_mensal_total=_parse_decimal(folha_mensal, "folha_mensal"),
+            aliquota_iss_ou_icms_pct=_parse_decimal(aliquota_local, "aliquota_local"),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Consolidado={format_brl(res.divida_consolidada_total)} | "
+        f"Indicada={res.modalidade_recomendada} | "
+        f"Economia max={format_brl(res.economia_maxima_estimada)} | "
+        f"Salto exclusão={format_brl(res.salto_tributario_anual_exclusao)}/ano"
     )
 
 

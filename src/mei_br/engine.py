@@ -27,6 +27,8 @@ from mei_br.models import (
     IrpfMeiResult,
     NanoempreendedorInput,
     NanoempreendedorResult,
+    ParcelamentoDividasInput,
+    ParcelamentoDividasResult,
     PerdaoDividasInput,
     PerdaoDividasResult,
     PrecoNfseInput,
@@ -54,6 +56,7 @@ from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
 from mei_br.rules.guia_mei import evaluate_guia_operacao_mei
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.nanoempreendedor import evaluate_nanoempreendedor_mei_me
+from mei_br.rules.parcelamento import evaluate_parcelamento_dividas
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
@@ -227,6 +230,15 @@ def run_retirada_socios_me(
     return evaluate_retirada_socios_me(inp, params)
 
 
+def run_parcelamento_dividas(
+    inp: ParcelamentoDividasInput,
+    reference_date: date | None = None,
+) -> ParcelamentoDividasResult:
+    """Atualiza DAS em atraso, compara PGFN vs. Ordinario 60x e risco de exclusao."""
+    params = load_params(reference_date)
+    return evaluate_parcelamento_dividas(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -239,6 +251,7 @@ __all__ = [
     "run_guia_operacao_mei",
     "run_irpf_mei",
     "run_nanoempreendedor_mei_me",
+    "run_parcelamento_dividas",
     "run_perdao_dividas_mei",
     "run_preco_nfse_mei",
     "run_previdencia_mei",

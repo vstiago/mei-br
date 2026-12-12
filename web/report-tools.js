@@ -541,6 +541,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
           "Solicito manutenção de DRE/Balanço regular para isenção integral dos lucros, cronograma mensal de distribuição abaixo de R$ 50 mil/mês " +
           "e enquadramento societário em SLU ou LTDA para proteção patrimonial.",
       };
+    case "parcelamento-dividas":
+      return {
+        destino: "Portal Regularize PGFN / e-CAC (Simples Nacional) / Contabilidade",
+        destinatarioPlaceholder: "Ao Atendimento Regularize PGFN / Contador(a) — [CRC / PROTOCOLO]",
+        assuntoPadrao: "Regularização de Dívidas DAS (PGFN Pequeno Valor / CAPAG vs. 60x) & Termo de Exclusão",
+        referenciaLegal:
+          "LC nº 123/2006 arts. 17 V, 21 §§ 15–24 e 29–31; Lei nº 9.430/1996 art. 61; Lei nº 13.988/2020",
+        pedidoObjetivo:
+          "Solicito diagnóstico das pendências no e-CAC/DTE-SN vs. Regularize PGFN, adesão à modalidade mais vantajosa dentro do prazo " +
+          "de 30 dias do Termo de Exclusão e preservação do enquadramento no Simples Nacional.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -606,6 +617,9 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "retirada-socios-me") {
     rows.push(`Simples ${res.anexo_aplicado} | Pró-labore: ${fmtBrl(res.pro_labore_aplicado_total_mensal)}/mês | Lucro isento: ${fmtBrl(res.lucro_isento_total_mensal)}/mês`);
     rows.push(`Trava R$ 50k acionada: ${res.qualquer_socio_aciona_trava_50k ? "SIM" : "Não"} | Tipo indicado: ${String(res.natureza_juridica_recomendada || "").toUpperCase()} | Economia calendário: ${fmtBrl(res.economia_anual_calendario_total)}/ano`);
+  } else if (toolId === "parcelamento-dividas") {
+    rows.push(`Dívida consolidada (${res.porte?.toUpperCase()}): ${fmtBrl(res.divida_consolidada_total)} | Modalidade indicada: ${res.modalidade_recomendada}`);
+    rows.push(`Economia máxima estimada: ${fmtBrl(res.economia_maxima_estimada)} | Salto anual exclusão Simples: +${fmtBrl(res.salto_tributario_anual_exclusao)}/ano`);
   }
   return rows;
 }

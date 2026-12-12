@@ -10,6 +10,7 @@ import {
   evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
   evaluateNanoempreendedor,
+  evaluateParcelamentoDividas,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
@@ -90,6 +91,7 @@ const TOOL_IDS = [
   "simples-vs-presumido",
   "nanoempreendedor",
   "retirada-socios-me",
+  "parcelamento-dividas",
 ];
 
 const TOOL_TITLES = {
@@ -112,6 +114,7 @@ const TOOL_TITLES = {
   "simples-vs-presumido": "17. Simples Nacional (Anexo IV) × Lucro Presumido",
   nanoempreendedor: "18. Nanoempreendedor (LC 214/2025) × MEI × ME (Virada 2027)",
   "retirada-socios-me": "19. Retirada Sócios ME (Pró-Labore × Lucros × Trava R$ 50k) & EI/SLU/LTDA",
+  "parcelamento-dividas": "20. Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) & Exclusão Simples",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -688,23 +691,40 @@ function readToolInput(toolId) {
       dependentes_irpf: Number(document.getElementById("nano-deps").value || 0),
     };
   }
-  const rbt12RetRaw = document.getElementById("ret-rbt12").value.trim();
-  const plRetRaw = document.getElementById("ret-pro-labore").value.trim();
-  const cotaRetRaw = document.getElementById("ret-cota-principal").value.trim();
+  if (toolId === "retirada-socios-me") {
+    const rbt12RetRaw = document.getElementById("ret-rbt12").value.trim();
+    const plRetRaw = document.getElementById("ret-pro-labore").value.trim();
+    const cotaRetRaw = document.getElementById("ret-cota-principal").value.trim();
+    return {
+      atividade: document.getElementById("ret-atividade").value,
+      faturamento_mensal: document.getElementById("ret-fat").value || "35000",
+      rbt12_atual: rbt12RetRaw !== "" ? rbt12RetRaw : null,
+      despesas_operacionais_mensais: document.getElementById("ret-desp").value || "0",
+      folha_mensal_empregados: document.getElementById("ret-folha-emp").value || "0",
+      pro_labore_total_mensal: plRetRaw !== "" ? plRetRaw : null,
+      quantidade_socios: Number(document.getElementById("ret-socios").value || 1),
+      participacao_socio_principal_pct: cotaRetRaw !== "" ? cotaRetRaw : null,
+      possui_escrituracao_contabil: Boolean(document.getElementById("ret-contab").checked),
+      periodicidade_distribuicao: document.getElementById("ret-periodicidade").value,
+      dependentes_socio_principal: Number(document.getElementById("ret-deps").value || 0),
+      outras_rendas_pf_anuais_socio_principal:
+        document.getElementById("ret-outras-rendas").value || "0",
+      migrando_do_mei: Boolean(document.getElementById("ret-migrando-mei").checked),
+    };
+  }
+  const selicParcRaw = document.getElementById("parc-selic").value.trim();
   return {
-    atividade: document.getElementById("ret-atividade").value,
-    faturamento_mensal: document.getElementById("ret-fat").value || "35000",
-    rbt12_atual: rbt12RetRaw !== "" ? rbt12RetRaw : null,
-    despesas_operacionais_mensais: document.getElementById("ret-desp").value || "0",
-    folha_mensal_empregados: document.getElementById("ret-folha-emp").value || "0",
-    pro_labore_total_mensal: plRetRaw !== "" ? plRetRaw : null,
-    quantidade_socios: Number(document.getElementById("ret-socios").value || 1),
-    participacao_socio_principal_pct: cotaRetRaw !== "" ? cotaRetRaw : null,
-    possui_escrituracao_contabil: Boolean(document.getElementById("ret-contab").checked),
-    periodicidade_distribuicao: document.getElementById("ret-periodicidade").value,
-    dependentes_socio_principal: Number(document.getElementById("ret-deps").value || 0),
-    outras_rendas_pf_anuais_socio_principal: document.getElementById("ret-outras-rendas").value || "0",
-    migrando_do_mei: Boolean(document.getElementById("ret-migrando-mei").checked),
+    porte: document.getElementById("parc-porte").value,
+    valor_principal_das: document.getElementById("parc-principal").value || "18000",
+    dias_atraso: Number(document.getElementById("parc-dias-atraso").value || 180),
+    selic_anual_pct: selicParcRaw !== "" ? selicParcRaw : null,
+    inscrito_divida_ativa_pgfn: Boolean(document.getElementById("parc-pgfn").checked),
+    capacidade_pagamento_pgfn: document.getElementById("parc-capag").value,
+    recebeu_termo_exclusao: Boolean(document.getElementById("parc-exclusao").checked),
+    faturamento_mensal_atual: document.getElementById("parc-faturamento").value || "0",
+    atividade_empresa: document.getElementById("parc-atividade").value,
+    folha_mensal_total: document.getElementById("parc-folha").value || "0",
+    aliquota_iss_ou_icms_pct: document.getElementById("parc-aliquota-local").value || "5.00",
   };
 }
 
@@ -1002,6 +1022,18 @@ function applyToolState(toolId, refDate, formState) {
     setVal("ret-deps", formState.dependentes_socio_principal);
     setVal("ret-outras-rendas", formState.outras_rendas_pf_anuais_socio_principal);
     setChk("ret-migrando-mei", formState.migrando_do_mei);
+  } else if (toolId === "parcelamento-dividas") {
+    setVal("parc-porte", formState.porte);
+    setVal("parc-principal", formState.valor_principal_das);
+    setVal("parc-dias-atraso", formState.dias_atraso);
+    setVal("parc-selic", formState.selic_anual_pct ?? "");
+    setChk("parc-pgfn", formState.inscrito_divida_ativa_pgfn);
+    setVal("parc-capag", formState.capacidade_pagamento_pgfn);
+    setChk("parc-exclusao", formState.recebeu_termo_exclusao);
+    setVal("parc-faturamento", formState.faturamento_mensal_atual);
+    setVal("parc-atividade", formState.atividade_empresa);
+    setVal("parc-folha", formState.folha_mensal_total);
+    setVal("parc-aliquota-local", formState.aliquota_iss_ou_icms_pct);
   }
   switchTool(toolId);
 }
@@ -2299,6 +2331,135 @@ function renderRetiradaSociosMeResults(res) {
   `;
 }
 
+function renderParcelamentoDividasResults(res) {
+  const modList = res.modalidades || [];
+  const bestMod = modList.find((m) => m.codigo === res.modalidade_recomendada) || modList[0] || {};
+  const ordMod = modList.find((m) => m.codigo === "ordinario_simples");
+  const isPgfn = ordMod ? !ordMod.elegivel : res.encargo_legal_pgfn_valor !== "0.00";
+  const hasTermoExclusao = (res.alertas || []).some((a) => a.includes("TERMO DE EXCLUSAO"));
+  const saltoVal = Number(res.salto_tributario_anual_exclusao || 0);
+  const hasSalto = saltoVal > 0;
+
+  const bannerCls = hasTermoExclusao ? "red" : isPgfn ? "green" : "amber";
+  const bannerMsg = hasTermoExclusao
+    ? `URGENTE: Termo de Exclusão recebido — prazo de ${esc(res.prazo_regularizacao_exclusao_dias)} dias corridos para regularizar e evitar saída para o Lucro Presumido (+${money(res.salto_tributario_anual_exclusao)}/ano). Indicação atual: ${esc(bestMod.nome || "")}.`
+    : isPgfn
+      ? `Débito já inscrito em Dívida Ativa da União (PGFN): modalidade indicada hoje é ${esc(bestMod.nome || "")}, total estimado de ${money(bestMod.valor_final_estimado || res.divida_consolidada_total)} (economia máxima de até ${money(res.economia_maxima_estimada)}).`
+      : `Débito ainda na Receita Federal (RFB): hoje cabem quitação à vista ou parcelamento ordinário 60x sem desconto (${money(res.divida_consolidada_total)}). Após inscrição em Dívida Ativa PGFN, o desconto simulado pode chegar a ${money(res.economia_maxima_estimada)}.`;
+
+  const modalidadesRows = modList
+    .map((m) => {
+      const isRec = m.codigo === res.modalidade_recomendada;
+      const statusBadge = m.disponivel_imediatamente
+        ? '<span class="badge badge-green">Disponível hoje</span>'
+        : m.elegivel
+          ? '<span class="badge badge-amber">Aguarda PGFN</span>'
+          : '<span class="badge badge-red">Inelegível</span>';
+      const recBadge = isRec
+        ? ' <span class="badge badge-blue">Indicada</span>'
+        : "";
+      return `
+        <tr>
+          <td><strong>${esc(m.nome)}</strong>${recBadge}</td>
+          <td>${statusBadge}<div style="font-size:0.82rem;color:var(--muted,#64748b);margin-top:0.2rem;">${esc(m.observacao_elegibilidade)}</div></td>
+          <td class="mono">${money(m.desconto_estimado)}</td>
+          <td class="mono">${money(m.entrada_valor)}</td>
+          <td class="mono"><strong>${money(m.valor_final_estimado)}</strong></td>
+          <td class="mono">${esc(m.numero_parcelas)}x de ${money(m.valor_parcela_inicial)}</td>
+          <td class="mono">${money(m.economia_vs_consolidado)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const exclusaoCallout = hasSalto
+    ? `<div class="alert-box amber" style="margin-top:0.85rem;">
+        <strong>Risco de Exclusão (Simples/MEI → Lucro Presumido):</strong>
+        custo anual atual estimado de <strong>${money(res.custo_anual_simples_atual)}</strong>/ano contra
+        <strong>${money(res.custo_anual_lucro_presumido_se_excluido)}</strong>/ano se excluído para o Lucro Presumido —
+        salto de <strong>+${money(res.salto_tributario_anual_exclusao)}/ano</strong> em tributos diretos (fora obrigações acessórias).
+      </div>`
+    : `<div class="alert-box blue" style="margin-top:0.85rem;">
+        <strong>Comparativo Exclusão (Simples/MEI → Lucro Presumido):</strong>
+        atual <strong>${money(res.custo_anual_simples_atual)}</strong>/ano vs. Lucro Presumido
+        <strong>${money(res.custo_anual_lucro_presumido_se_excluido)}</strong>/ano. Informe um faturamento mensal maior que R$ 0 para dimensionar o salto anual da exclusão.
+      </div>`;
+
+  return `
+    <h2 class="card-title">Simulador de Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) &amp; Risco de Exclusão</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge ${hasTermoExclusao ? "badge-red" : "badge-green"}">
+        ${hasTermoExclusao ? `Termo de Exclusão ativo (${esc(res.prazo_regularizacao_exclusao_dias)} dias)` : "Sem Termo de Exclusão ativo"}
+      </span>
+      <span class="badge ${isPgfn ? "badge-amber" : "badge-blue"}">
+        ${isPgfn ? "Dívida Ativa PGFN (+20% encargo DL 1.025)" : "Cobrança RFB (sem encargo PGFN)"}
+      </span>
+      <span class="badge badge-blue">Porte: ${esc(String(res.porte || "me").toUpperCase())} • ${esc(res.dias_atraso)} dias em atraso</span>
+    </div>
+    <div class="alert-box ${bannerCls}">
+      <strong>Diagnóstico:</strong> ${esc(bannerMsg)}
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Dívida consolidada</span><span class="metric-val">${money(res.divida_consolidada_total)}</span></div>
+      <div class="metric-box"><span class="metric-label">Modalidade indicada</span><span class="metric-val">${esc(bestMod.nome || res.modalidade_recomendada)}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia máxima estimada</span><span class="metric-val">${money(res.economia_maxima_estimada)}</span></div>
+      <div class="metric-box"><span class="metric-label">Parcela mínima legal</span><span class="metric-val">${money(res.parcela_minima_legal)} (teto PV: ${money(res.limite_pgfn_pequeno_valor)})</span></div>
+      <div class="metric-box"><span class="metric-label">Salto exclusão Simples/ano</span><span class="metric-val">${hasSalto ? `+${money(res.salto_tributario_anual_exclusao)}/ano` : money(res.salto_tributario_anual_exclusao)}</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Composição da Dívida Consolidada (${esc(res.dias_atraso)} dias de atraso)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Principal</th>
+          <th>Multa Mora (${esc(res.multa_mora_pct)}%)</th>
+          <th>Juros Selic (${esc(res.juros_selic_pct)}%)</th>
+          <th>Encargo PGFN (20%)</th>
+          <th>Total Consolidado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono">${money(res.valor_principal)}</td>
+          <td class="mono">${money(res.multa_mora_valor)}</td>
+          <td class="mono">${money(res.juros_selic_valor)}</td>
+          <td class="mono">${money(res.encargo_legal_pgfn_valor)}</td>
+          <td class="mono"><strong>${money(res.divida_consolidada_total)}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo de Modalidades (RFB 60x vs. Transação PGFN)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Modalidade</th>
+          <th>Elegibilidade</th>
+          <th>Desconto</th>
+          <th>Entrada</th>
+          <th>Valor Final</th>
+          <th>Parcelas</th>
+          <th>Economia</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${modalidadesRows}
+      </tbody>
+    </table>
+
+    ${exclusaoCallout}
+
+    <div class="protocol-panel" style="margin-top:0.85rem;">
+      <div class="protocol-header">
+        <strong>Minuta Pronto para o Contador / Portal Regularize (Zero-PII)</strong>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-copy-parc-minuta">Copiar minuta</button>
+      </div>
+      <textarea class="protocol-textarea" readonly rows="8" aria-label="Minuta para o contador sobre parcelamento de dívidas">${esc(res.minuta_contador)}</textarea>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -2665,6 +2826,18 @@ function runActiveTool() {
       try {
         await navigator.clipboard.writeText(LAST_RESULT.minuta_contador);
         const btn = document.getElementById("btn-copy-ret-minuta");
+        if (btn) btn.textContent = "Minuta copiada!";
+      } catch {
+        // Clipboard API bloqueado no ambiente atual.
+      }
+    });
+  } else if (ACTIVE_TOOL === "parcelamento-dividas") {
+    LAST_RESULT = evaluateParcelamentoDividas(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderParcelamentoDividasResults(LAST_RESULT);
+    document.getElementById("btn-copy-parc-minuta")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(LAST_RESULT.minuta_contador);
+        const btn = document.getElementById("btn-copy-parc-minuta");
         if (btn) btn.textContent = "Minuta copiada!";
       } catch {
         // Clipboard API bloqueado no ambiente atual.
@@ -3055,6 +3228,40 @@ function wireEvents() {
         dependentes_socio_principal: 1,
         outras_rendas_pf_anuais_socio_principal: "0",
         migrando_do_mei: false,
+      },
+    ],
+    "parcelamento-pgfn-exclusao": [
+      "parcelamento-dividas",
+      "2027-01-15",
+      {
+        porte: "me",
+        valor_principal_das: "18000",
+        dias_atraso: 180,
+        selic_anual_pct: null,
+        inscrito_divida_ativa_pgfn: true,
+        capacidade_pagamento_pgfn: "c_baixa",
+        recebeu_termo_exclusao: true,
+        faturamento_mensal_atual: "25000",
+        atividade_empresa: "servicos_anexo_3",
+        folha_mensal_total: "0",
+        aliquota_iss_ou_icms_pct: "5.00",
+      },
+    ],
+    "parcelamento-mei-ordinario": [
+      "parcelamento-dividas",
+      "2027-01-15",
+      {
+        porte: "mei",
+        valor_principal_das: "2000",
+        dias_atraso: 30,
+        selic_anual_pct: null,
+        inscrito_divida_ativa_pgfn: false,
+        capacidade_pagamento_pgfn: "c_baixa",
+        recebeu_termo_exclusao: false,
+        faturamento_mensal_atual: "4000",
+        atividade_empresa: "comercio",
+        folha_mensal_total: "0",
+        aliquota_iss_ou_icms_pct: "18.00",
       },
     ],
   };

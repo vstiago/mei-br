@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 18 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 19 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -14,6 +14,7 @@ import {
   evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
   evaluateNanoempreendedor,
+  evaluateParcelamentoDividas,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
@@ -503,6 +504,46 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateRetiradaSociosMe(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_parcelamento_dividas",
+      description:
+        "Simula multa/Selic de DAS, compara PGFN (Pequeno Valor/CAPAG) vs. Ordinário 60x e mede salto da exclusão do Simples (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          porte: { type: "string", enum: ["mei", "me"] },
+          valor_principal_das: { type: "number", exclusiveMinimum: 0, maximum: 10000000 },
+          dias_atraso: { type: "integer", minimum: 1, maximum: 1825 },
+          selic_anual_pct: { type: "number", minimum: 0, maximum: 50 },
+          inscrito_divida_ativa_pgfn: { type: "boolean" },
+          capacidade_pagamento_pgfn: {
+            type: "string",
+            enum: ["a_alta", "b_media", "c_baixa", "d_irrecuperavel"],
+          },
+          recebeu_termo_exclusao: { type: "boolean" },
+          faturamento_mensal_atual: { type: "number", minimum: 0, maximum: 400000 },
+          atividade_empresa: {
+            type: "string",
+            enum: [
+              "comercio",
+              "industria",
+              "servicos_anexo_3",
+              "servicos_anexo_4",
+              "servicos_anexo_5_fator_r",
+              "transporte_passageiros",
+            ],
+          },
+          folha_mensal_total: { type: "number", minimum: 0 },
+          aliquota_iss_ou_icms_pct: { type: "number", minimum: 0, maximum: 25 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateParcelamentoDividas(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

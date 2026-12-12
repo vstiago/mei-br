@@ -6042,3 +6042,389 @@ export function evaluateRetiradaSociosMe(rawInput, paramsPayload, referenceDate 
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 20: Parcelamento de Dividas MEI/ME (PGFN vs. Ordinario 60x) & Exclusao
+// ---------------------------------------------------------------------------
+export function evaluateParcelamentoDividas(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const pcfg = params.parcelamento;
+  const smC = toCents(params.salario_minimo.valor);
+
+  const porteRaw = String(rawInput?.porte ?? "me");
+  const porte = porteRaw === "mei" ? "mei" : "me";
+  const rawPrincipalC = toCents(rawInput?.valor_principal_das ?? "18000.00");
+  const principalC = rawPrincipalC > 0n ? rawPrincipalC : 1n;
+  const diasAtraso = clampInt(rawInput?.dias_atraso, 180, 1, 1825);
+
+  const diariaParts = parseDecimalParts(pcfg.multa_mora_diaria_pct);
+  const maxParts = parseDecimalParts(pcfg.multa_mora_max_pct);
+  const maxScale = diariaParts.scale > maxParts.scale ? diariaParts.scale : maxParts.scale;
+  const diariaScaled =
+    diariaParts.intVal * 10n ** BigInt(maxScale - diariaParts.scale) * BigInt(diasAtraso);
+  const maxScaled = maxParts.intVal * 10n ** BigInt(maxScale - maxParts.scale);
+  const multaRateScaled = diariaScaled < maxScaled ? diariaScaled : maxScaled;
+  const multaDenom = 10n ** BigInt(maxScale);
+  const multaMoraPctC = divHalfUpBigInt(multaRateScaled * 10000n, multaDenom);
+  const multaMoraValorC = divHalfUpBigInt(principalC * multaRateScaled, multaDenom);
+
+  const hasCustomSelic =
+    rawInput?.selic_anual_pct !== undefined &&
+    rawInput?.selic_anual_pct !== null &&
+    String(rawInput.selic_anual_pct).trim() !== "";
+  const selicAnualC = hasCustomSelic
+    ? normalizeNonNegCents(rawInput.selic_anual_pct, pcfg.selic_anual_mora_pct)
+    : toCents(pcfg.selic_anual_mora_pct);
+  const jurosSelicPctC = divHalfUpBigInt(selicAnualC * BigInt(diasAtraso), 360n) + 100n;
+  const jurosSelicValorC = divHalfUpBigInt(principalC * jurosSelicPctC, 10000n);
+
+  const subtotalRfbC = principalC + multaMoraValorC + jurosSelicValorC;
+  const encargoLegalPgfnSimC = divHalfUpBigInt(subtotalRfbC * 20n, 100n);
+  const inscritoPgfn = Boolean(rawInput?.inscrito_divida_ativa_pgfn ?? false);
+  const encargoLegalPgfnC = inscritoPgfn ? encargoLegalPgfnSimC : 0n;
+  const dividaConsolidadaC = subtotalRfbC + encargoLegalPgfnC;
+  const dividaPgfnBaseC = subtotalRfbC + encargoLegalPgfnSimC;
+  const acrescimosPgfnC = dividaPgfnBaseC > principalC ? dividaPgfnBaseC - principalC : 0n;
+
+  const parcelaMinC = toCents(porte === "mei" ? pcfg.parcela_minima_mei : pcfg.parcela_minima_me);
+  const limitePvC = BigInt(pcfg.pgfn_pequeno_valor_limite_sm) * smC;
+
+  // 1. A Vista
+  const modAVista = {
+    codigo: "a_vista",
+    nome: "Quitacao Integral A Vista (DARF/DAS)",
+    elegivel: true,
+    disponivel_imediatamente: true,
+    observacao_elegibilidade: "Disponivel na hora no PGMEI/PGDAS-D ou portal Regularize.",
+    divida_base_calculo: centsToFixed(dividaConsolidadaC),
+    desconto_estimado: "0.00",
+    valor_final_estimado: centsToFixed(dividaConsolidadaC),
+    entrada_valor: centsToFixed(dividaConsolidadaC),
+    numero_parcelas: 1,
+    valor_parcela_inicial: centsToFixed(dividaConsolidadaC),
+    economia_vs_consolidado: "0.00",
+  };
+
+  // 2. Ordinario Simples
+  const ordElegivel = !inscritoPgfn;
+  const ordRawQ = Number(dividaConsolidadaC / parcelaMinC);
+  const ordParcelas = Math.min(pcfg.ordinario_max_parcelas, Math.max(1, ordRawQ));
+  const ordParcelaC = divHalfUpBigInt(dividaConsolidadaC, BigInt(ordParcelas));
+  const modOrdinario = {
+    codigo: "ordinario_simples",
+    nome: `Parcelamento Ordinario Simples (ate ${pcfg.ordinario_max_parcelas}x RFB)`,
+    elegivel: ordElegivel,
+    disponivel_imediatamente: ordElegivel,
+    observacao_elegibilidade: ordElegivel
+      ? "Ativo no e-CAC/PGMEI enquanto o debito ainda estiver na Receita Federal."
+      : "Indisponivel: debito ja inscrito em Divida Ativa (migrou para a PGFN).",
+    divida_base_calculo: centsToFixed(dividaConsolidadaC),
+    desconto_estimado: "0.00",
+    valor_final_estimado: centsToFixed(dividaConsolidadaC),
+    entrada_valor: "0.00",
+    numero_parcelas: ordParcelas,
+    valor_parcela_inicial: centsToFixed(ordParcelaC),
+    economia_vs_consolidado: "0.00",
+  };
+
+  // 3. PGFN Pequeno Valor
+  const pvElegivel = dividaPgfnBaseC <= limitePvC;
+  const pvDisp = inscritoPgfn && pvElegivel;
+  const pvDescontoC = pvElegivel
+    ? mulScaledHalfUp(dividaPgfnBaseC, pcfg.pgfn_pequeno_valor_desconto_max_pct)
+    : 0n;
+  const pvFinalC = dividaPgfnBaseC - pvDescontoC;
+  const pvEntradaC = pvElegivel
+    ? mulScaledHalfUp(dividaPgfnBaseC, pcfg.pgfn_pequeno_valor_entrada_pct)
+    : 0n;
+  const pvSaldoC = pvFinalC > pvEntradaC ? pvFinalC - pvEntradaC : 0n;
+  const pvParcelas =
+    pvSaldoC > 0n
+      ? Math.min(pcfg.pgfn_pequeno_valor_max_parcelas, Math.max(1, Number(pvSaldoC / parcelaMinC)))
+      : 1;
+  const pvParcelaC = divHalfUpBigInt(pvSaldoC, BigInt(pvParcelas));
+  const pvEconC =
+    pvElegivel && dividaConsolidadaC > pvFinalC ? dividaConsolidadaC - pvFinalC : 0n;
+  const modPv = {
+    codigo: "pgfn_pequeno_valor",
+    nome: "Transacao PGFN Pequeno Valor (ate 60 SM / ate 50% desc.)",
+    elegivel: pvElegivel,
+    disponivel_imediatamente: pvDisp,
+    observacao_elegibilidade: pvDisp
+      ? "Elegivel no Regularize PGFN (teto <= 60 SM)."
+      : pvElegivel
+        ? "Requer inscricao do debito em Divida Ativa da Uniao (PGFN) e respeitar teto <= 60 SM."
+        : `Inelegivel: saldo com encargo PGFN excede teto de ${formatBrlFromCents(limitePvC)}.`,
+    divida_base_calculo: centsToFixed(dividaPgfnBaseC),
+    desconto_estimado: centsToFixed(pvDescontoC),
+    valor_final_estimado: centsToFixed(pvFinalC),
+    entrada_valor: centsToFixed(pvEntradaC),
+    numero_parcelas: pvParcelas,
+    valor_parcela_inicial: centsToFixed(pvParcelaC),
+    economia_vs_consolidado: centsToFixed(pvEconC),
+  };
+
+  // 4. PGFN CAPAG
+  const capagRaw = String(rawInput?.capacidade_pagamento_pgfn ?? "c_baixa");
+  const capagLabels = {
+    a_alta: "CAPAG A (Alta - sem desconto)",
+    b_media: "CAPAG B (Media - sem desconto)",
+    c_baixa: "CAPAG C (Baixa - ate 70% sobre juros/multa/encargos)",
+    d_irrecuperavel: "CAPAG D (Irrecuperavel - ate 70% sobre juros/multa/encargos)",
+  };
+  const capag = Object.hasOwn(capagLabels, capagRaw) ? capagRaw : "c_baixa";
+  const hasCapagDisc = capag === "c_baixa" || capag === "d_irrecuperavel";
+  const capagDescC = hasCapagDisc
+    ? mulScaledHalfUp(acrescimosPgfnC, pcfg.pgfn_capag_desconto_max_encargos_pct)
+    : 0n;
+  const capagFinalC = dividaPgfnBaseC - capagDescC;
+  const capagParcelas = Math.min(
+    pcfg.pgfn_capag_max_parcelas_me_epp,
+    Math.max(1, Number(capagFinalC / parcelaMinC)),
+  );
+  const capagParcelaC = divHalfUpBigInt(capagFinalC, BigInt(capagParcelas));
+  const capagEconC = dividaConsolidadaC > capagFinalC ? dividaConsolidadaC - capagFinalC : 0n;
+  const modCapag = {
+    codigo: "pgfn_capag",
+    nome: `Transacao PGFN CAPAG ME/MEI (ate ${pcfg.pgfn_capag_max_parcelas_me_epp}x)`,
+    elegivel: true,
+    disponivel_imediatamente: inscritoPgfn,
+    observacao_elegibilidade: inscritoPgfn
+      ? `Disponivel no portal Regularize PGFN (${capagLabels[capag]}).`
+      : "Aguardando inscricao em Divida Ativa da Uniao (PGFN) para adesao por edital.",
+    divida_base_calculo: centsToFixed(dividaPgfnBaseC),
+    desconto_estimado: centsToFixed(capagDescC),
+    valor_final_estimado: centsToFixed(capagFinalC),
+    entrada_valor: "0.00",
+    numero_parcelas: capagParcelas,
+    valor_parcela_inicial: centsToFixed(capagParcelaC),
+    economia_vs_consolidado: centsToFixed(capagEconC),
+  };
+
+  const modalidades = [modAVista, modOrdinario, modPv, modCapag];
+  const byCode = {
+    a_vista: { dto: modAVista, finalC: dividaConsolidadaC, econC: 0n },
+    ordinario_simples: { dto: modOrdinario, finalC: dividaConsolidadaC, econC: 0n },
+    pgfn_pequeno_valor: { dto: modPv, finalC: pvFinalC, econC: pvEconC },
+    pgfn_capag: { dto: modCapag, finalC: capagFinalC, econC: capagEconC },
+  };
+  const priorityOrder = ["pgfn_pequeno_valor", "pgfn_capag", "ordinario_simples", "a_vista"];
+  let bestMod = modAVista;
+  let bestCostC = null;
+  for (const code of priorityOrder) {
+    const entry = byCode[code];
+    if (!entry.dto.disponivel_imediatamente) continue;
+    if (bestCostC === null || entry.finalC < bestCostC) {
+      bestCostC = entry.finalC;
+      bestMod = entry.dto;
+    }
+  }
+
+  let econMaxC = 0n;
+  for (const code of priorityOrder) {
+    if (byCode[code].econC > econMaxC) econMaxC = byCode[code].econC;
+  }
+
+  // Salto tributario exclusao Simples -> Lucro Presumido
+  const fatMC = normalizeNonNegCents(rawInput?.faturamento_mensal_atual, "25000.00");
+  const atividadeEmpresa = String(rawInput?.atividade_empresa ?? "servicos_anexo_3");
+  const folhaTotalMC = normalizeNonNegCents(rawInput?.folha_mensal_total, "3000.00");
+  const aliqLocalC = normalizeNonNegCents(rawInput?.aliquota_iss_ou_icms_pct, "5.00");
+
+  let custoSnAC = 0n;
+  let custoLpAC = 0n;
+  let saltoAC = 0n;
+  if (fatMC > 0n) {
+    const issClampedC = aliqLocalC < 200n ? 200n : aliqLocalC > 500n ? 500n : aliqLocalC;
+    const sp = evaluateSimplesVsPresumido(
+      {
+        atividade: atividadeEmpresa,
+        faturamento_mensal: centsToFixed(fatMC),
+        rbt12_atual: null,
+        folha_mensal_empregados: "0.00",
+        pro_labore_mensal: centsToFixed(folhaTotalMC),
+        aliquota_iss_municipal_pct: centsToFixed(issClampedC),
+        aliquota_icms_efetiva_pct: centsToFixed(aliqLocalC),
+        aliquota_rat_pct: "2.00",
+        custo_contabilidade_simples_mensal: "0.00",
+        custo_contabilidade_presumido_mensal: "0.00",
+      },
+      paramsPayload,
+      referenceDate,
+    );
+    custoLpAC = toCents(sp.lucro_presumido.carga_tributaria_anual);
+    if (porte === "me") {
+      custoSnAC = toCents(sp.simples_nacional.carga_tributaria_anual);
+    } else {
+      const inssMeiC = mulScaledHalfUp(smC, params.mei.inss_aliquota_geral);
+      const localMeiC = toCents(
+        atividadeEmpresa === "comercio" || atividadeEmpresa === "industria"
+          ? params.mei.icms_fixo
+          : params.mei.iss_fixo,
+      );
+      custoSnAC = (inssMeiC + localMeiC) * 12n;
+    }
+    saltoAC = custoLpAC > custoSnAC ? custoLpAC - custoSnAC : 0n;
+  }
+
+  const prazoRegDias = pcfg.prazo_regularizacao_exclusao_dias;
+  const recebeuTermo = Boolean(rawInput?.recebeu_termo_exclusao ?? false);
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisoria (${params.meta.version}): Selic referencial de mora ` +
+        `(${pcfg.selic_anual_mora_pct}% a.a.) e teto de 60 SM (${formatBrlFromCents(limitePvC)}) ` +
+        "seguem parametros vigentes/PLOA ate edital PGFN vigente na data.",
+    );
+  }
+  if (recebeuTermo) {
+    alertas.push(
+      `URGENTE - TERMO DE EXCLUSAO RECEBIDO: voce tem ${prazoRegDias} dias corridos ` +
+        "apos a ciencia no DTE-SN para pagar ou parcelar todas as dividas impeditivas; " +
+        "caso contrario o CNPJ e excluido em 1o de janeiro.",
+    );
+  }
+  if (porte === "mei") {
+    alertas.push(
+      "DEBITOS INSS MEI ATE 13/10/2026: verifique primeiro na Ferramenta 3 (Perdao LC 238) " +
+        "se suas guias antigas foram alcançadas pela remissao automatica antes de parcelar.",
+    );
+  }
+  if (!inscritoPgfn) {
+    alertas.push(
+      "DEBITO AINDA NA RECEITA FEDERAL (RFB): hoje estao disponiveis apenas Quitacao A Vista " +
+        "ou Parcelamento Ordinario 60x sem descontos; apos inscricao em Divida Ativa incide " +
+        "encargo legal PGFN de 20% (DL 1.025/1969), mas liberam editais PGFN com desconto.",
+    );
+  }
+  if (capag === "a_alta" || capag === "b_media") {
+    alertas.push(
+      "CAPAG A ou B NA PGFN: contribuintes com capacidade alta/media nao recebem descontos " +
+        "de juros/multa na modalidade CAPAG tradicional (use Transacao Pequeno Valor se " +
+        `debito <= ${formatBrlFromCents(limitePvC)}).`,
+    );
+  }
+  if (saltoAC > 0n) {
+    alertas.push(
+      `RISCO FINANCEIRO DA EXCLUSAO DO SIMPLES: sair para o Lucro Presumido eleva sua carga ` +
+        `tributaria estimada em +${formatBrlFromCents(saltoAC)}/ano (de ${formatBrlFromCents(custoSnAC)} para ` +
+        `${formatBrlFromCents(custoLpAC)}/ano), fora obrigacoes acessorias adicionais.`,
+    );
+  }
+
+  const minutaLines = [
+    "MINUTA PARA O CONTADOR / PORTAL REGULARIZE - REGULARIZACAO DE DIVIDAS (ZERO-PII)",
+    `- Porte: ${porte.toUpperCase()} | Principal: ${formatBrlFromCents(principalC)} | ` +
+      `Atraso: ${diasAtraso} dias`,
+    `- Multa de mora (${centsToFixed(multaMoraPctC)}%): ${formatBrlFromCents(multaMoraValorC)} | ` +
+      `Juros Selic (${centsToFixed(jurosSelicPctC)}%): ${formatBrlFromCents(jurosSelicValorC)}`,
+    `- Divida consolidada atual (${inscritoPgfn ? "PGFN +20%" : "RFB"}): ` +
+      `${formatBrlFromCents(dividaConsolidadaC)}`,
+    `- Modalidade indicada hoje: ${bestMod.nome} -> Total estimado ` +
+      `${formatBrlFromCents(toCents(bestMod.valor_final_estimado))} (${bestMod.numero_parcelas}x de ` +
+      `${formatBrlFromCents(toCents(bestMod.valor_parcela_inicial))})`,
+    `- Termo de Exclusao ativo: ${recebeuTermo ? "SIM (prazo 30 dias)" : "Nao"}` +
+      ` | Salto se excluido para Presumido: +${formatBrlFromCents(saltoAC)}/ano`,
+  ];
+  const minuta = minutaLines.join("\n");
+
+  const prazos = [
+    {
+      descricao: "Prazo legal para regularizar debitos apos ciencia do Termo de Exclusao",
+      prazo_quantidade: prazoRegDias,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "LC nº 123/2006 art. 31 par. 2 (evita exclusao no dia 1o de janeiro)",
+    },
+    {
+      descricao: "Janela anual de reopcao pelo Simples Nacional (caso seja excluido em jan)",
+      prazo_quantidade: 1,
+      unidade: "meses",
+      data_limite: null,
+      base_legal: "LC nº 123/2006 art. 16 par. 2 (ate ultimo dia util de janeiro)",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "Portal e-CAC / Simples Nacional (.gov.br)",
+      acao:
+        "Emitir diagnostico completo de pendencias (PGDAS-D, DEFIS/DASN e debitos em " +
+        "cobranca RFB vs. ja inscritos em PGFN) e conferir se ha Termo de Exclusao no DTE.",
+      documentos_sugeridos: [
+        "Relatorio de Situacao Fiscal (e-CAC)",
+        "Caixa Postal DTE-SN (ciencia de eventuais Termos de Exclusao)",
+      ],
+      url_oficial: "https://cav.receita.fazenda.gov.br/",
+    },
+    {
+      ordem: 2,
+      canal: "Portal Regularize PGFN (.gov.br)",
+      acao:
+        "Para debitos ja inscritos em Divida Ativa, consultar CAPAG oficial e editais " +
+        "abertos (Pequeno Valor <= 60 SM ou Transacao por Capacidade de Pagamento).",
+      documentos_sugeridos: [
+        "Inscricoes em Divida Ativa da Uniao e demonstrativo CAPAG no Regularize",
+      ],
+      url_oficial: "https://www.regularize.pgfn.gov.br/",
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "Lei Complementar nº 123/2006",
+      dispositivo: "Arts. 17 V, 21 pars. 15-24 e 29-31 (exclusao por debitos e parcelamento)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      resumo:
+        "Impede permanencia no Simples com debitos exigiveis, concede 30 dias para " +
+        "regularizacao apos Termo de Exclusao e disciplina o parcelamento ordinario 60x.",
+    },
+    {
+      norma: "Lei nº 9.430/1996",
+      dispositivo: "Art. 61 (multa moratoria de 0,33%/dia limitada a 20% + juros Selic)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l9430.htm",
+      resumo:
+        "Define a atualizacao padrao dos tributos federais e DAS em atraso (1% no mes " +
+        "do pagamento + Selic acumulada + multa diaria ate 20%).",
+    },
+    {
+      norma: "Lei nº 13.988/2020 e Decreto-Lei nº 1.025/1969",
+      dispositivo: "Transacao Tributaria PGFN (Pequeno Valor / CAPAG) e encargo legal 20%",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/l13988.htm",
+      resumo:
+        "Autoriza descontos em creditos inscritos em Divida Ativa da Uniao (ate 50% no " +
+        "pequeno valor <= 60 SM ou ate 70% sobre juros/multas/encargos conforme CAPAG).",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: params.meta.provisional,
+    porte,
+    valor_principal: centsToFixed(principalC),
+    dias_atraso: diasAtraso,
+    multa_mora_pct: centsToFixed(multaMoraPctC),
+    multa_mora_valor: centsToFixed(multaMoraValorC),
+    juros_selic_pct: centsToFixed(jurosSelicPctC),
+    juros_selic_valor: centsToFixed(jurosSelicValorC),
+    encargo_legal_pgfn_valor: centsToFixed(encargoLegalPgfnC),
+    divida_consolidada_total: centsToFixed(dividaConsolidadaC),
+    limite_pgfn_pequeno_valor: centsToFixed(limitePvC),
+    parcela_minima_legal: centsToFixed(parcelaMinC),
+    modalidades,
+    modalidade_recomendada: bestMod.codigo,
+    economia_maxima_estimada: centsToFixed(econMaxC),
+    custo_anual_simples_atual: centsToFixed(custoSnAC),
+    custo_anual_lucro_presumido_se_excluido: centsToFixed(custoLpAC),
+    salto_tributario_anual_exclusao: centsToFixed(saltoAC),
+    prazo_regularizacao_exclusao_dias: prazoRegDias,
+    minuta_contador: minuta,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

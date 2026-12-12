@@ -37,6 +37,7 @@ from mei_br.engine import (
     run_guia_operacao_mei,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
+    run_parcelamento_dividas,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -58,6 +59,7 @@ from mei_br.models import (
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
     NanoempreendedorInput,
+    ParcelamentoDividasInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -298,6 +300,7 @@ def create_http_app(
                     "simples_vs_presumido": "/api/v1/simples-vs-presumido",
                     "nanoempreendedor": "/api/v1/nanoempreendedor",
                     "retirada_socios_me": "/api/v1/retirada-socios-me",
+                    "parcelamento_dividas": "/api/v1/parcelamento-dividas",
                 },
             }
         )
@@ -395,6 +398,11 @@ def create_http_app(
         Route(
             "/api/v1/retirada-socios-me",
             endpoint=_make_tool_endpoint(RetiradaSociosMeInput, run_retirada_socios_me),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/parcelamento-dividas",
+            endpoint=_make_tool_endpoint(ParcelamentoDividasInput, run_parcelamento_dividas),
             methods=["POST"],
         ),
     ]
