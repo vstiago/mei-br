@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (18)",
-    description: "Visão completa das 18 ferramentas MEI & ME",
+    label: "Todas (19)",
+    description: "Visão completa das 19 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -32,6 +32,7 @@ export const HUB_GROUPS = [
       "segregacao-pgdas",
       "simples-vs-presumido",
       "nanoempreendedor",
+      "retirada-socios-me",
     ],
   },
   {
@@ -57,9 +58,9 @@ export const HUB_GROUPS = [
   },
   {
     id: "estrategia_me",
-    label: "Estratégia ME & Crédito (6)",
+    label: "Estratégia ME & Crédito (7)",
     description:
-      "Fator R 28%, Segregação PGDAS-D, Simples (Anexo IV) × Presumido, Reforma 2027+, Exportação & Crédito",
+      "Fator R 28%, Retiradas Sócios & SLU, Segregação PGDAS-D, Simples × Presumido, Reforma 2027+, Exportação & Crédito",
     tools: [
       "fator-r",
       "reforma-tributaria",
@@ -67,6 +68,7 @@ export const HUB_GROUPS = [
       "credito-mei",
       "segregacao-pgdas",
       "simples-vs-presumido",
+      "retirada-socios-me",
     ],
   },
 ];
@@ -255,6 +257,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "simples-vs-presumido",
         refDate: "2027-01-15",
         hint: "Compara DAS + 20% CPP/RAT fora do DAS contra IRPJ/CSLL/PIS/COFINS/Terceiros no Presumido.",
+      },
+      {
+        id: "jame-retirada",
+        label: "Planejar Pró-Labore, Lucros (Trava R$ 50k) & SLU/LTDA",
+        toolId: "retirada-socios-me",
+        refDate: "2027-01-15",
+        hint: "Evita IRRF de 10% em distribuições > R$ 50 mil/mês, compara DRE vs. presunção e EI × SLU × LTDA.",
       },
     ],
   },
@@ -471,6 +480,41 @@ export function extractComparableMetrics(toolId, result) {
         ),
       ];
     }
+    case "retirada-socios-me": {
+      const totalLiquidoSocios = Array.isArray(result.socios)
+        ? result.socios.reduce((acc, s) => acc + safeCents(s.liquido_anual_socio), 0n)
+        : 0n;
+      return [
+        makeMetric(
+          "pro_labore_aplicado_total_mensal",
+          "Pró-labore total mensal",
+          result.pro_labore_aplicado_total_mensal,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "lucro_isento_total_mensal",
+          "Lucro isento mensal",
+          result.lucro_isento_total_mensal,
+          "money",
+          "higher",
+        ),
+        makeMetric(
+          "irrf_dividendos_anual_total_escolhida",
+          "IRRF 10% sobre lucros (ano)",
+          result.irrf_dividendos_anual_total_escolhida,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "liquido_anual_socios",
+          "Líquido anual conjunto dos sócios",
+          centsToFixed(totalLiquidoSocios),
+          "money",
+          "higher",
+        ),
+      ];
+    }
     default:
       return [];
   }
@@ -598,6 +642,7 @@ const COMPANION_BY_TOOL = {
   "segregacao-pgdas": ["mei", "irpf-anual"],
   "simples-vs-presumido": ["mei", "irpf-anual", "salario-liquido"],
   nanoempreendedor: ["mei", "irpf-anual", "inss"],
+  "retirada-socios-me": ["irpf-anual", "salario-liquido", "inss"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

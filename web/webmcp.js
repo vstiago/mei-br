@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 17 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 18 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -18,6 +18,7 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
 } from "./engine.js";
@@ -460,6 +461,48 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateNanoempreendedor(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "planejar_retirada_socios_me",
+      description:
+        "Planeja pró-labore, lucros isentos (com/sem DRE), trava de 10% (> R$ 50k/mês) e matriz EI vs. SLU vs. LTDA (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          atividade: {
+            type: "string",
+            enum: [
+              "comercio",
+              "industria",
+              "servicos_anexo_3",
+              "servicos_anexo_4",
+              "servicos_anexo_5_fator_r",
+              "transporte_passageiros",
+            ],
+          },
+          faturamento_mensal: { type: "number", exclusiveMinimum: 0, maximum: 400000 },
+          rbt12_atual: { type: "number", exclusiveMinimum: 0, maximum: 4800000 },
+          despesas_operacionais_mensais: { type: "number", minimum: 0 },
+          folha_mensal_empregados: { type: "number", minimum: 0 },
+          pro_labore_total_mensal: { type: "number", minimum: 0 },
+          quantidade_socios: { type: "integer", minimum: 1, maximum: 10 },
+          participacao_socio_principal_pct: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+          possui_escrituracao_contabil: { type: "boolean" },
+          periodicidade_distribuicao: {
+            type: "string",
+            enum: ["mensal", "trimestral", "semestral", "anual_unica"],
+          },
+          dependentes_socio_principal: { type: "integer", minimum: 0, maximum: 20 },
+          outras_rendas_pf_anuais_socio_principal: { type: "number", minimum: 0 },
+          migrando_do_mei: { type: "boolean" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateRetiradaSociosMe(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

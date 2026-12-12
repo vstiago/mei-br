@@ -27,6 +27,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
 )
@@ -46,6 +47,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
 )
@@ -947,6 +949,78 @@ PARITY_CASES: list[dict[str, Any]] = [
             "dependentes_irpf": 2,
         },
     },
+    # Retirada de Socios ME & EI/SLU/LTDA (Tool 19)
+    {
+        "tool": "retirada-socios-me",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos_anexo_3",
+            "faturamento_mensal": "55000.00",
+            "despesas_operacionais_mensais": "5000.00",
+            "quantidade_socios": 1,
+            "periodicidade_distribuicao": "anual_unica",
+            "outras_rendas_pf_anuais_socio_principal": "100000.00",
+        },
+    },
+    {
+        "tool": "retirada-socios-me",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos_anexo_5_fator_r",
+            "faturamento_mensal": "40000.00",
+            "despesas_operacionais_mensais": "4000.00",
+            "quantidade_socios": 2,
+            "participacao_socio_principal_pct": "70.00",
+        },
+    },
+    {
+        "tool": "retirada-socios-me",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos_anexo_3",
+            "faturamento_mensal": "45000.00",
+            "despesas_operacionais_mensais": "3000.00",
+            "quantidade_socios": 1,
+            "possui_escrituracao_contabil": False,
+            "migrando_do_mei": True,
+        },
+    },
+    {
+        "tool": "retirada-socios-me",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos_anexo_4",
+            "faturamento_mensal": "30000.00",
+            "despesas_operacionais_mensais": "5000.00",
+            "pro_labore_total_mensal": "1000.00",
+            "quantidade_socios": 1,
+        },
+    },
+    {
+        "tool": "retirada-socios-me",
+        "date": "2026-10-25",
+        "input": {
+            "atividade": "comercio",
+            "faturamento_mensal": "60000.00",
+            "despesas_operacionais_mensais": "20000.00",
+            "quantidade_socios": 3,
+            "periodicidade_distribuicao": "trimestral",
+        },
+    },
+    {
+        "tool": "retirada-socios-me",
+        "date": "2028-01-15",
+        "input": {
+            "atividade": "transporte_passageiros",
+            "faturamento_mensal": "90000.00",
+            "rbt12_atual": "1200000.00",
+            "despesas_operacionais_mensais": "15000.00",
+            "folha_mensal_empregados": "8000.00",
+            "quantidade_socios": 2,
+            "periodicidade_distribuicao": "semestral",
+            "dependentes_socio_principal": 2,
+        },
+    },
 ]
 
 
@@ -1022,6 +1096,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_nanoempreendedor_mei_me(
             NanoempreendedorInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "retirada-socios-me":
+        return run_retirada_socios_me(
+            RetiradaSociosMeInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1030,7 +1108,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 81
+    assert len(PARITY_CASES) >= 87
 
     node_script = """
 import fs from "node:fs";
@@ -1053,6 +1131,7 @@ import {
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
   evaluateNanoempreendedor,
+  evaluateRetiradaSociosMe,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1097,6 +1176,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "nanoempreendedor") {
     return evaluateNanoempreendedor(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "retirada-socios-me") {
+    return evaluateRetiradaSociosMe(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

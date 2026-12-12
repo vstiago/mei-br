@@ -323,7 +323,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 18);
+assert.equal(allGroup.tools.length, 19);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -335,8 +335,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 18);
-assert.equal(new Set(seen).size, 18);
+assert.equal(seen.length, 19);
+assert.equal(new Set(seen).size, 19);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -351,7 +351,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 19);
+assert.ok(totalNeeds >= 20);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -382,6 +382,7 @@ import {
   evaluateNanoempreendedor,
   evaluatePerdaoDividasMei,
   evaluatePrevidenciaMei,
+  evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
 } from "./engine.js";
@@ -513,6 +514,20 @@ const scenarios = [
     ),
     mustContain: ["Teto Nanoempreendedor", "DAS-MEI"],
   },
+  {
+    toolId: "retirada-socios-me",
+    res: evaluateRetiradaSociosMe(
+      {
+        atividade: "servicos_anexo_3",
+        faturamento_mensal: "40000",
+        despesas_operacionais_mensais: "5000",
+        periodicidade_distribuicao: "anual_unica",
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Pró-labore", "Trava R$ 50k"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -622,7 +637,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 18);
+assert.equal(allTools.length, 19);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);

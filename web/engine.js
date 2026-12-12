@@ -5589,3 +5589,456 @@ export function evaluateNanoempreendedor(rawInput, paramsPayload, referenceDate 
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 19: Planejador de Retirada de Socios ME & Decisor EI vs. SLU vs. LTDA
+// ---------------------------------------------------------------------------
+function computeQuotasBp(n, principalPctRaw) {
+  if (n === 1) return [10000n];
+  const hasP1 =
+    principalPctRaw !== undefined &&
+    principalPctRaw !== null &&
+    String(principalPctRaw).trim() !== "";
+  if (hasP1) {
+    const rawBp = toCents(principalPctRaw);
+    if (rawBp > 0n && rawBp < 10000n) {
+      const maxP1 = BigInt(10000 - (n - 1));
+      const clampedRaw = rawBp < 1n ? 1n : rawBp;
+      const p1Bp = clampedRaw < maxP1 ? clampedRaw : maxP1;
+      const rest = 10000n - p1Bp;
+      const nRest = BigInt(n - 1);
+      const q = rest / nRest;
+      const rem = rest - q * nRest;
+      const res = [p1Bp, q + rem];
+      for (let i = 0; i < n - 2; i += 1) {
+        res.push(q);
+      }
+      return res;
+    }
+  }
+  const nBig = BigInt(n);
+  const q = 10000n / nBig;
+  const rem = 10000n - q * nBig;
+  const res = [q + rem];
+  for (let i = 0; i < n - 1; i += 1) {
+    res.push(q);
+  }
+  return res;
+}
+
+function selectAnexoRetirada(atividade, fatorRAtingido) {
+  if (atividade === "comercio") return "anexo_1";
+  if (atividade === "industria") return "anexo_2";
+  if (atividade === "servicos_anexo_3" || atividade === "transporte_passageiros") return "anexo_3";
+  if (atividade === "servicos_anexo_4") return "anexo_4";
+  return fatorRAtingido ? "anexo_3" : "anexo_5";
+}
+
+export function evaluateRetiradaSociosMe(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const sn = params.simples_nacional;
+  const irpfCfg = params.irpf;
+  const divCfg = params.dividendos_me;
+  const smC = toCents(params.salario_minimo.valor);
+  const tetoInssC = toCents(params.inss.teto_mensal);
+
+  const atividade = String(rawInput?.atividade ?? "servicos_anexo_3");
+  const rawFatC = toCents(rawInput?.faturamento_mensal ?? "35000.00");
+  const fatMC = rawFatC > 0n ? rawFatC : 1n;
+
+  const hasRbt12 =
+    rawInput?.rbt12_atual !== undefined &&
+    rawInput?.rbt12_atual !== null &&
+    String(rawInput.rbt12_atual).trim() !== "";
+  const rawRbt12C = hasRbt12 ? toCents(rawInput.rbt12_atual) : fatMC * 12n;
+  const rbt12C = rawRbt12C > 0n ? rawRbt12C : fatMC * 12n;
+
+  const despMC = normalizeNonNegCents(rawInput?.despesas_operacionais_mensais, "5000.00");
+  const folhaEmpMC = normalizeNonNegCents(rawInput?.folha_mensal_empregados, "0.00");
+  const nSocios = clampInt(rawInput?.quantidade_socios, 1, 1, 10);
+
+  const minPlSmC = smC * BigInt(nSocios);
+  const fatorRAplicavel = atividade === "servicos_anexo_5_fator_r";
+  let proLaboreRecC;
+  if (fatorRAplicavel) {
+    const folhaAlvo28C = ceilMulRateCents(fatMC, sn.fator_r_minimo);
+    const gapFolhaC = folhaAlvo28C > folhaEmpMC ? folhaAlvo28C - folhaEmpMC : 0n;
+    proLaboreRecC = minPlSmC > gapFolhaC ? minPlSmC : gapFolhaC;
+  } else {
+    proLaboreRecC = minPlSmC;
+  }
+
+  const hasPlManual =
+    rawInput?.pro_labore_total_mensal !== undefined &&
+    rawInput?.pro_labore_total_mensal !== null &&
+    String(rawInput.pro_labore_total_mensal).trim() !== "";
+  const proLaboreTotalC = hasPlManual
+    ? normalizeNonNegCents(rawInput.pro_labore_total_mensal, "0.00")
+    : proLaboreRecC;
+
+  const folhaTotalC = folhaEmpMC + proLaboreTotalC;
+  const frParts = parseDecimalParts(sn.fator_r_minimo);
+  const fatorRAtingido =
+    folhaTotalC * 10n ** BigInt(frParts.scale) >= fatMC * frParts.intVal;
+  const anexoAplicado = selectAnexoRetirada(atividade, fatorRAtingido);
+
+  const { faixaNum, faixa } = selectSimplesBracketIndexed(rbt12C, anexoAplicado, params);
+  const rawDasAnualC = mulScaledHalfUp(rbt12C, faixa.aliquota) - toCents(faixa.deducao);
+  const dasAnualRbt12C = rawDasAnualC > 0n ? rawDasAnualC : 0n;
+  const dasMensalC = divHalfUpBigInt(fatMC * dasAnualRbt12C, rbt12C);
+
+  const cppAnexo4MC =
+    anexoAplicado === "anexo_4"
+      ? mulScaledHalfUp(folhaTotalC, sn.anexo_4_cpp_patronal_fora_das)
+      : 0n;
+
+  const rawLucroContabC =
+    fatMC - despMC - folhaEmpMC - proLaboreTotalC - dasMensalC - cppAnexo4MC;
+  const lucroContabilMC = rawLucroContabC > 0n ? rawLucroContabC : 0n;
+
+  let presRateStr;
+  if (atividade === "comercio" || atividade === "industria") {
+    presRateStr = irpfCfg.presuncao_comercio_industria_carga;
+  } else if (atividade === "transporte_passageiros") {
+    presRateStr = irpfCfg.presuncao_transporte_passageiros;
+  } else {
+    presRateStr = irpfCfg.presuncao_servicos;
+  }
+
+  const tetoSemContabC = mulScaledHalfUp(fatMC, presRateStr);
+  const isentoSemContabTotalC =
+    lucroContabilMC < tetoSemContabC ? lucroContabilMC : tetoSemContabC;
+  const tribSemContabTotalC =
+    lucroContabilMC > isentoSemContabTotalC ? lucroContabilMC - isentoSemContabTotalC : 0n;
+
+  const possuiEscrit =
+    rawInput?.possui_escrituracao_contabil !== undefined
+      ? Boolean(rawInput.possui_escrituracao_contabil)
+      : true;
+  const isentoTotalC = possuiEscrit ? lucroContabilMC : isentoSemContabTotalC;
+  const tribTotalC = possuiEscrit ? 0n : tribSemContabTotalC;
+
+  const periodicidade = String(rawInput?.periodicidade_distribuicao ?? "mensal");
+  const cadenceMap = {
+    mensal: [1n, 12n, "Mensal (12x/ano)"],
+    trimestral: [3n, 4n, "Trimestral (4x/ano)"],
+    semestral: [6n, 2n, "Semestral (2x/ano)"],
+    anual_unica: [12n, 1n, "Parcela unica anual (1x/ano)"],
+  };
+  const [mesesEvento, eventosAno, labelCadence] =
+    cadenceMap[periodicidade] || cadenceMap.mensal;
+
+  const quotasBp = computeQuotasBp(nSocios, rawInput?.participacao_socio_principal_pct);
+  const dependentesPrincipal = clampInt(rawInput?.dependentes_socio_principal, 0, 0, 20);
+  const outrasPfPrincipalC = normalizeNonNegCents(
+    rawInput?.outras_rendas_pf_anuais_socio_principal,
+    "0.00",
+  );
+  const lim50kC = toCents(divCfg.limite_mensal_isento_por_pj);
+  const lim600kC = toCents(divCfg.irpfm_limite_anual_renda_total);
+  const degrauTotal = Boolean(divCfg.incide_sobre_total_efeito_degrau);
+
+  const socios = [];
+  let econEscritAnualC = 0n;
+  let irrfDivTotalEscC = 0n;
+  let irrfDivTotalOtimoC = 0n;
+  let econCalTotalC = 0n;
+  let qualquerTrava50k = false;
+  let qualquerIrpfm600k = false;
+
+  for (let i = 0; i < quotasBp.length; i += 1) {
+    const idx = i + 1;
+    const bp = quotasBp[i];
+    const plMC = divHalfUpBigInt(proLaboreTotalC * bp, 10000n);
+    const baseInssC = plMC < tetoInssC ? plMC : tetoInssC;
+    const inssMC = mulScaledHalfUp(baseInssC, sn.inss_pro_labore_aliquota);
+    const lucroIsentoMC = divHalfUpBigInt(isentoTotalC * bp, 10000n);
+    const lucroTribMC = divHalfUpBigInt(tribTotalC * bp, 10000n);
+
+    const deps = idx === 1 ? dependentesPrincipal : 0;
+    const irrfPlMC = computeMonthlyIrrfCents(
+      plMC + lucroTribMC,
+      inssMC,
+      deps,
+      irpfCfg,
+    ).irrfDevidoCents;
+
+    const irrfComCC = computeMonthlyIrrfCents(plMC, inssMC, deps, irpfCfg).irrfDevidoCents;
+    const tribSemCMC = divHalfUpBigInt(tribSemContabTotalC * bp, 10000n);
+    const irrfSemCC = computeMonthlyIrrfCents(
+      plMC + tribSemCMC,
+      inssMC,
+      deps,
+      irpfCfg,
+    ).irrfDevidoCents;
+    const diffEscritMC = irrfSemCC > irrfComCC ? irrfSemCC - irrfComCC : 0n;
+    econEscritAnualC += diffEscritMC * 12n;
+
+    const parcelaEventoC = lucroIsentoMC * mesesEvento;
+    const aciona50k = parcelaEventoC > lim50kC;
+    let irrfDivEscAnualC = 0n;
+    if (aciona50k) {
+      const baseDegrauC = degrauTotal ? parcelaEventoC : parcelaEventoC - lim50kC;
+      irrfDivEscAnualC =
+        mulScaledHalfUp(baseDegrauC, divCfg.irrf_aliquota_excesso) * eventosAno;
+    }
+
+    const aciona50kMensal = lucroIsentoMC > lim50kC;
+    let irrfDivOtimoAnualC = 0n;
+    if (aciona50kMensal) {
+      const baseMensalDegrauC = degrauTotal ? lucroIsentoMC : lucroIsentoMC - lim50kC;
+      irrfDivOtimoAnualC =
+        mulScaledHalfUp(baseMensalDegrauC, divCfg.irrf_aliquota_excesso) * 12n;
+    }
+
+    const econCalC =
+      irrfDivEscAnualC > irrfDivOtimoAnualC ? irrfDivEscAnualC - irrfDivOtimoAnualC : 0n;
+    const outrasPfC = idx === 1 ? outrasPfPrincipalC : 0n;
+    const rendaTotalAC = (plMC + lucroIsentoMC + lucroTribMC) * 12n + outrasPfC;
+    const acionaIrpfm = rendaTotalAC > lim600kC;
+    const liquidoAC =
+      (plMC + lucroIsentoMC + lucroTribMC - inssMC - irrfPlMC) * 12n - irrfDivEscAnualC;
+
+    irrfDivTotalEscC += irrfDivEscAnualC;
+    irrfDivTotalOtimoC += irrfDivOtimoAnualC;
+    econCalTotalC += econCalC;
+    if (aciona50k) qualquerTrava50k = true;
+    if (acionaIrpfm) qualquerIrpfm600k = true;
+
+    socios.push({
+      indice_socio: idx,
+      participacao_pct: centsToFixed(bp),
+      pro_labore_mensal: centsToFixed(plMC),
+      inss_mensal: centsToFixed(inssMC),
+      irrf_pro_labore_mensal: centsToFixed(irrfPlMC),
+      lucro_isento_mensal: centsToFixed(lucroIsentoMC),
+      lucro_tributavel_sem_contab_mensal: centsToFixed(lucroTribMC),
+      parcela_distribuicao_evento: centsToFixed(parcelaEventoC),
+      irrf_dividendos_anual_escolhida: centsToFixed(irrfDivEscAnualC),
+      irrf_dividendos_anual_otimo_mensal: centsToFixed(irrfDivOtimoAnualC),
+      economia_anual_calendario: centsToFixed(econCalC),
+      renda_total_anual_irpfm: centsToFixed(rendaTotalAC),
+      aciona_trava_50k_mes: aciona50k,
+      aciona_alerta_irpfm_600k: acionaIrpfm,
+      liquido_anual_socio: centsToFixed(liquidoAC),
+    });
+  }
+
+  const natRec = nSocios === 1 ? "slu" : "ltda";
+  const matriz = [
+    {
+      codigo: "ei",
+      nome: "Empresario Individual (EI)",
+      elegivel: nSocios === 1,
+      recomendada: false,
+      protecao_patrimonial:
+        "Nenhuma (responsabilidade ilimitada: patrimonio pessoal responde por dividas)",
+      capital_minimo_legal: "Sem minimo legal",
+      exige_socio: false,
+      observacao_migracao_mei:
+        "Evite permanecer em EI por padrao ao desenquadrar do MEI: ha confusao patrimonial " +
+        "sem protecao ao patrimônio privado.",
+    },
+    {
+      codigo: "slu",
+      nome: "Sociedade Limitada Unipessoal (SLU)",
+      elegivel: nSocios === 1,
+      recomendada: nSocios === 1,
+      protecao_patrimonial:
+        "Limitada ao capital social integralizado (Codigo Civil art. 1.052 paragrafos 1 e 2)",
+      capital_minimo_legal: "Sem minimo legal (dispensa 100 SM da extinta EIRELI)",
+      exige_socio: false,
+      observacao_migracao_mei:
+        "Opcao ideal para titular individual migrando do MEI via Redesim/Junta Comercial " +
+        "sem precisar de socio figurante.",
+    },
+    {
+      codigo: "ltda",
+      nome: "Sociedade Empresaria Limitada (LTDA)",
+      elegivel: nSocios >= 2,
+      recomendada: nSocios >= 2,
+      protecao_patrimonial:
+        "Limitada ao capital social integralizado entre os socios (CC art. 1.052)",
+      capital_minimo_legal: "Sem minimo legal (cotas conforme contrato social)",
+      exige_socio: true,
+      observacao_migracao_mei:
+        "Obrigatoria quando houver 2 ou mais socios dividindo capital e retiradas.",
+    },
+  ];
+
+  const migrandoDoMei = Boolean(rawInput?.migrando_do_mei ?? false);
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisoria (${params.meta.version}): faixas de IRPF, teto INSS e trava de ` +
+        "dividendos (Lei 15.270/2025) seguem os parametros normativos provisorios.",
+    );
+  }
+  if (proLaboreTotalC < minPlSmC) {
+    alertas.push(
+      `PRO-LABORE ABAIXO DE 1 SALARIO MINIMO/SOCIO (${formatBrlFromCents(minPlSmC)}): para socio ` +
+        "administrador com retirada remunerada, a RFB (COSIT 120/2016) exige pro-labore " +
+        "minimo tributado ao INSS (11%) sob risco de descaracterizacao da isencao dos lucros.",
+    );
+  }
+  if (qualquerTrava50k) {
+    alertas.push(
+      `ARMADILHA DA TRAVA R$ 50 MIL/MES (LEI 15.270/2025): com periodicidade ` +
+        `'${labelCadence}', ao menos um socio recebe mais de ` +
+        `${formatBrlFromCents(lim50kC)} em um unico mes pela mesma PJ, ` +
+        `acionando IRRF de 10% sobre O TOTAL da parcela no mes ` +
+        `(${formatBrlFromCents(irrfDivTotalEscC)}/ano). Distribuir mensalmente economiza ` +
+        `${formatBrlFromCents(econCalTotalC)}/ano em IRRF na fonte!`,
+    );
+  }
+  if (qualquerIrpfm600k) {
+    alertas.push(
+      `ALERTA IRPFM (> ${formatBrlFromCents(lim600kC)}/ano): a soma de ` +
+        "pro-labore, lucros e outras rendas de ao menos um socio ultrapassa o piso anual do " +
+        "imposto minimo da Lei 15.270/2025 (apuracao na DIRPF, respeitado o limite global " +
+        "conjugado PJ+PF).",
+    );
+  }
+  if (!possuiEscrit && tribTotalC > 0n) {
+    alertas.push(
+      `SEM CONTABILIDADE FORMAL (LC 123 art. 14): apenas ${formatBrlFromCents(tetoSemContabC)}/mes ` +
+        `sai isento por presuncao; ${formatBrlFromCents(tribTotalC)}/mes torna-se tributavel no IRPF. ` +
+        `Manter DRE/Balanco economizaria ${formatBrlFromCents(econEscritAnualC)}/ano em IRRF.`,
+    );
+  }
+  if (migrandoDoMei || nSocios === 1) {
+    alertas.push(
+      "ARMADILHA NA MIGRACAO MEI -> ME: o portal muitas vezes transforma o CNPJ em EI " +
+        "(Empresario Individual) automaticamente. Para proteger bens pessoais, formalize a " +
+        "transformacao para SLU (Sociedade Limitada Unipessoal) na Junta Comercial/Redesim.",
+    );
+  }
+
+  const anexoLabels = {
+    anexo_1: "Anexo I",
+    anexo_2: "Anexo II",
+    anexo_3: "Anexo III",
+    anexo_4: "Anexo IV",
+    anexo_5: "Anexo V",
+  };
+  const anexoLbl = anexoLabels[anexoAplicado];
+  const minutaLines = [
+    "MINUTA PARA O CONTADOR - PLANEJAMENTO DE RETIRADAS ME & NATUREZA JURIDICA (ZERO-PII)",
+    `- Enquadramento Simples: ${anexoLbl} (Faixa ${faixaNum}) | Fator R aplicavel: ` +
+      `${fatorRAplicavel ? "Sim" : "Nao"} | Fator R >= 28%: ${fatorRAtingido ? "Sim" : "Nao"}`,
+    `- Pro-labore total sugerido/aplicado: ${formatBrlFromCents(proLaboreTotalC)}/mes ` +
+      `(recomendado minimo: ${formatBrlFromCents(proLaboreRecC)}/mes) | Socios: ${nSocios}`,
+    `- DAS estimado: ${formatBrlFromCents(dasMensalC)}/mes | Lucro contabil disponivel: ` +
+      `${formatBrlFromCents(lucroContabilMC)}/mes`,
+    `- Escrituracao contabil (DRE/Balanco): ${possuiEscrit ? "Sim" : "Nao"} ` +
+      `| Isento distribuido: ${formatBrlFromCents(isentoTotalC)}/mes | Excedente tributavel: ` +
+      `${formatBrlFromCents(tribTotalC)}/mes`,
+    `- Calendario simulado: ${labelCadence} | IRRF dividendos (> R$ 50k/mes): ` +
+      `${formatBrlFromCents(irrfDivTotalEscC)}/ano (mensal otimizado: ` +
+      `${formatBrlFromCents(irrfDivTotalOtimoC)}/ano)`,
+    `- Tipo societario recomendado: ${natRec.toUpperCase()} (evitar EI por protecao patrimonial).`,
+  ];
+  const minuta = minutaLines.join("\n");
+
+  const prazos = [
+    {
+      descricao: "Recolhimento DARF IRRF 10% se ultrapassar R$ 50 mil/mes em lucros",
+      prazo_quantidade: 20,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "Lei nº 15.270/2025 (vencimento padrao ate o dia 20 do mes subsequente)",
+    },
+    {
+      descricao: "Fechamento de Balanco Patrimonial / DRE para isencao integral de lucros",
+      prazo_quantidade: 12,
+      unidade: "meses",
+      data_limite: null,
+      base_legal: "LC nº 123/2006 art. 14 par. 2 e Codigo Civil art. 1.078",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "Contabilidade / eSocial / DCTFWeb",
+      acao:
+        "Transmitir pro-labore mensal via eSocial ate o dia 15 do mes seguinte para gerar " +
+        "INSS (11%) e compor a folha dos ultimos 12 meses (Fator R) sem falhas.",
+      documentos_sugeridos: [
+        "Definicao mensal do pro-labore por socio conforme contrato social",
+        "Extratos bancarios conciliados para escrituracao contabil mensal",
+      ],
+      url_oficial: "https://www.gov.br/esocial/pt-br",
+    },
+    {
+      ordem: 2,
+      canal: "Redesim / Junta Comercial Estadual (.gov.br)",
+      acao:
+        "Na migracao de MEI ou abertura de ME, selecionar Natureza Juridica SLU (1 socio) " +
+        "ou LTDA (2+ socios) para garantir separacao entre patrimonio pessoal e da PJ.",
+      documentos_sugeridos: [
+        "Ato constitutivo de SLU ou Contrato Social LTDA via DBE Redesim",
+      ],
+      url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/redesim",
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "Lei Complementar nº 123/2006",
+      dispositivo: "Art. 14 (distribuicao de lucros isenta ate presuncao ou total com contabilidade)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      resumo:
+        "Limita isencao de lucros na ME ao percentual de presuncao menos impostos devidos, " +
+        "liberando 100% do lucro real apurado quando houver escrituracao contabil regular.",
+    },
+    {
+      norma: "Lei nº 15.270/2025",
+      dispositivo: "Reducao IRRF R$ 5 mil/mes e retencao de 10% em dividendos > R$ 50 mil/mes",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15270.htm",
+      resumo:
+        "Tributa na fonte em 10% o total de lucros e dividendos pagos acima de R$ 50.000,00 " +
+        "no mesmo mes pela mesma PJ ao mesmo socio PF, alem do piso anual de IRPFM.",
+    },
+    {
+      norma: "Codigo Civil (Lei nº 10.406/2002) alterada pela Lei nº 13.874/2019",
+      dispositivo: "Art. 1.052 paragrafos 1 e 2 (Sociedade Limitada Unipessoal - SLU)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      resumo:
+        "Permite constituir sociedade limitada com apenas 1 socio sem capital minimo, " +
+        "protegendo o patrimonio particular frente ao Empresario Individual (EI).",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: params.meta.provisional,
+    anexo_aplicado: anexoAplicado,
+    faixa_simples: faixaNum,
+    fator_r_aplicavel: fatorRAplicavel,
+    fator_r_atingido: fatorRAtingido,
+    pro_labore_minimo_recomendado_total_mensal: centsToFixed(proLaboreRecC),
+    pro_labore_aplicado_total_mensal: centsToFixed(proLaboreTotalC),
+    das_mensal: centsToFixed(dasMensalC),
+    cpp_anexo4_fora_das_mensal: centsToFixed(cppAnexo4MC),
+    lucro_contabil_mensal: centsToFixed(lucroContabilMC),
+    teto_lucro_isento_sem_contab_mensal: centsToFixed(tetoSemContabC),
+    lucro_isento_total_mensal: centsToFixed(isentoTotalC),
+    lucro_excedente_tributavel_mensal: centsToFixed(tribTotalC),
+    economia_anual_escrituracao_contabil: centsToFixed(econEscritAnualC),
+    irrf_dividendos_anual_total_escolhida: centsToFixed(irrfDivTotalEscC),
+    irrf_dividendos_anual_total_otimo_mensal: centsToFixed(irrfDivTotalOtimoC),
+    economia_anual_calendario_total: centsToFixed(econCalTotalC),
+    qualquer_socio_aciona_trava_50k: qualquerTrava50k,
+    qualquer_socio_aciona_irpfm_600k: qualquerIrpfm600k,
+    socios,
+    natureza_juridica_recomendada: natRec,
+    matriz_natureza_juridica: matriz,
+    minuta_contador: minuta,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

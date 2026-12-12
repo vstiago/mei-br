@@ -1268,6 +1268,132 @@ class NanoempreendedorResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 19: Planejador de Retirada de Socios ME & Decisor EI vs. SLU vs. LTDA
+# ---------------------------------------------------------------------------
+PeriodicidadeDistribuicao = Literal["mensal", "trimestral", "semestral", "anual_unica"]
+NaturezaJuridicaMe = Literal["ei", "slu", "ltda"]
+
+
+class RetiradaSociosMeInput(StrictZeroPIIModel):
+    """Entrada anonima para planejamento de pro-labore, lucros e tipo societario da ME."""
+
+    atividade: AtividadeSimplesVsPresumido = "servicos_anexo_3"
+    faturamento_mensal: Decimal = Field(
+        default=Decimal("35000.00"),
+        gt=ZERO,
+        le=Decimal("400000.00"),
+    )
+    rbt12_atual: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    despesas_operacionais_mensais: Decimal = Field(
+        default=Decimal("5000.00"),
+        ge=ZERO,
+        le=Decimal("400000.00"),
+    )
+    folha_mensal_empregados: Decimal = Field(
+        default=ZERO,
+        ge=ZERO,
+        le=Decimal("200000.00"),
+    )
+    pro_labore_total_mensal: Decimal | None = Field(
+        default=None,
+        ge=ZERO,
+        le=Decimal("200000.00"),
+    )
+    quantidade_socios: int = Field(default=1, ge=1, le=10)
+    participacao_socio_principal_pct: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=CEM,
+    )
+    possui_escrituracao_contabil: bool = True
+    periodicidade_distribuicao: PeriodicidadeDistribuicao = "mensal"
+    dependentes_socio_principal: int = Field(default=0, ge=0, le=20)
+    outras_rendas_pf_anuais_socio_principal: Decimal = Field(
+        default=ZERO,
+        ge=ZERO,
+        le=Decimal("10000000.00"),
+    )
+    migrando_do_mei: bool = False
+
+
+class ResumoSocioRetirada(BaseModel):
+    """Detalhamento mensal e anual das retiradas por socio (sem PII)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    indice_socio: int
+    participacao_pct: Decimal
+    pro_labore_mensal: Decimal
+    inss_mensal: Decimal
+    irrf_pro_labore_mensal: Decimal
+    lucro_isento_mensal: Decimal
+    lucro_tributavel_sem_contab_mensal: Decimal
+    parcela_distribuicao_evento: Decimal
+    irrf_dividendos_anual_escolhida: Decimal
+    irrf_dividendos_anual_otimo_mensal: Decimal
+    economia_anual_calendario: Decimal
+    renda_total_anual_irpfm: Decimal
+    aciona_trava_50k_mes: bool
+    aciona_alerta_irpfm_600k: bool
+    liquido_anual_socio: Decimal
+
+
+class ComparativoNaturezaJuridica(BaseModel):
+    """Comparativo deterministico EI vs. SLU vs. LTDA."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: NaturezaJuridicaMe
+    nome: str
+    elegivel: bool
+    recomendada: bool
+    protecao_patrimonial: str
+    capital_minimo_legal: str
+    exige_socio: bool
+    observacao_migracao_mei: str
+
+
+class RetiradaSociosMeResult(BaseModel):
+    """Resultado completo de pro-labore, lucros isentos, trava R$ 50k e tipo societario."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    anexo_aplicado: AnexoSimplesTodos
+    faixa_simples: int
+    fator_r_aplicavel: bool
+    fator_r_atingido: bool
+    pro_labore_minimo_recomendado_total_mensal: Decimal
+    pro_labore_aplicado_total_mensal: Decimal
+    das_mensal: Decimal
+    cpp_anexo4_fora_das_mensal: Decimal
+    lucro_contabil_mensal: Decimal
+    teto_lucro_isento_sem_contab_mensal: Decimal
+    lucro_isento_total_mensal: Decimal
+    lucro_excedente_tributavel_mensal: Decimal
+    economia_anual_escrituracao_contabil: Decimal
+    irrf_dividendos_anual_total_escolhida: Decimal
+    irrf_dividendos_anual_total_otimo_mensal: Decimal
+    economia_anual_calendario_total: Decimal
+    qualquer_socio_aciona_trava_50k: bool
+    qualquer_socio_aciona_irpfm_600k: bool
+    socios: list[ResumoSocioRetirada]
+    natureza_juridica_recomendada: NaturezaJuridicaMe
+    matriz_natureza_juridica: list[ComparativoNaturezaJuridica]
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -1286,6 +1412,7 @@ __all__ = [
     "CodigoLinhaCredito",
     "CodigoParcelaSegregacao",
     "ComparativoMeiVsMe",
+    "ComparativoNaturezaJuridica",
     "ComprasPublicasInput",
     "ComprasPublicasResult",
     "ConflitoItem",
@@ -1314,6 +1441,7 @@ __all__ = [
     "MoedaExportacao",
     "NanoempreendedorInput",
     "NanoempreendedorResult",
+    "NaturezaJuridicaMe",
     "ObjetoLicitacao",
     "OcupacaoVedadaMatch",
     "OperacaoGuiaMei",
@@ -1321,6 +1449,7 @@ __all__ = [
     "ParcelaSegregacaoPgdas",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
+    "PeriodicidadeDistribuicao",
     "PlanoInssAutonomo",
     "PorteCredito",
     "PorteExportacao",
@@ -1334,7 +1463,10 @@ __all__ = [
     "RegimeRecomendadoSp",
     "ResumoLucroPresumidoSp",
     "ResumoSimplesNacionalSp",
+    "ResumoSocioRetirada",
     "RetencaoDocumentalItem",
+    "RetiradaSociosMeInput",
+    "RetiradaSociosMeResult",
     "SegregacaoPgdasInput",
     "SegregacaoPgdasResult",
     "SexoPrevidencia",

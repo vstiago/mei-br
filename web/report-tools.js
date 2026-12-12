@@ -530,6 +530,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
           "Solicito conferência da receita bruta acumulada no CPF (inclusive regra de 25% para plataformas digitais), regularidade previdenciária " +
           "via GPS/DAS-MEI e eventual necessidade de CNPJ Técnico ou formalização no SIMEI/Simples.",
       };
+    case "retirada-socios-me":
+      return {
+        destino: "Contabilidade ME / eSocial / Redesim (Junta Comercial)",
+        destinatarioPlaceholder: "Ao(À) Contador(a) Responsável — [NOME DO ESCRITÓRIO / CRC]",
+        assuntoPadrao: "Planejamento de Retiradas ME (Pró-Labore × Lucros × Trava R$ 50k) & SLU/LTDA",
+        referenciaLegal:
+          "LC nº 123/2006 art. 14; Lei nº 15.270/2025 (IRRF 10% dividendos > R$ 50k/mês); Código Civil art. 1.052 §§ 1º–2º",
+        pedidoObjetivo:
+          "Solicito manutenção de DRE/Balanço regular para isenção integral dos lucros, cronograma mensal de distribuição abaixo de R$ 50 mil/mês " +
+          "e enquadramento societário em SLU ou LTDA para proteção patrimonial.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -592,6 +603,9 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "nanoempreendedor") {
     rows.push(`Enquadramento indicado: ${res.enquadramento_recomendado} | Renda líquida anual: ${fmtBrl(res.renda_liquida_recomendada_anual)}`);
     rows.push(`Teto Nanoempreendedor: ${fmtBrl(res.limite_nanoempreendedor_anual)} (bruto efetivo: ${fmtBrl(res.teto_bruto_efetivo_nano_anual)}) | Teto MEI: ${fmtBrl(res.limite_mei_anual)}`);
+  } else if (toolId === "retirada-socios-me") {
+    rows.push(`Simples ${res.anexo_aplicado} | Pró-labore: ${fmtBrl(res.pro_labore_aplicado_total_mensal)}/mês | Lucro isento: ${fmtBrl(res.lucro_isento_total_mensal)}/mês`);
+    rows.push(`Trava R$ 50k acionada: ${res.qualquer_socio_aciona_trava_50k ? "SIM" : "Não"} | Tipo indicado: ${String(res.natureza_juridica_recomendada || "").toUpperCase()} | Economia calendário: ${fmtBrl(res.economia_anual_calendario_total)}/ano`);
   }
   return rows;
 }

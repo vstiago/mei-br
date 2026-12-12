@@ -35,6 +35,8 @@ from mei_br.models import (
     PrevidenciaMeiResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
+    RetiradaSociosMeInput,
+    RetiradaSociosMeResult,
     SegregacaoPgdasInput,
     SegregacaoPgdasResult,
     SimplesVsPresumidoInput,
@@ -56,6 +58,7 @@ from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
 from mei_br.rules.reforma_tributaria import evaluate_reforma_tributaria_me
+from mei_br.rules.retirada_socios import evaluate_retirada_socios_me
 from mei_br.rules.segregacao_pgdas import evaluate_segregacao_pgdas
 from mei_br.rules.simples_vs_presumido import evaluate_simples_vs_presumido
 
@@ -215,6 +218,15 @@ def run_nanoempreendedor_mei_me(
     return evaluate_nanoempreendedor_mei_me(inp, params)
 
 
+def run_retirada_socios_me(
+    inp: RetiradaSociosMeInput,
+    reference_date: date | None = None,
+) -> RetiradaSociosMeResult:
+    """Planeja pro-labore, lucros isentos, trava R$ 50k/mes e tipo societario EI/SLU/LTDA."""
+    params = load_params(reference_date)
+    return evaluate_retirada_socios_me(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -231,6 +243,7 @@ __all__ = [
     "run_preco_nfse_mei",
     "run_previdencia_mei",
     "run_reforma_tributaria_me",
+    "run_retirada_socios_me",
     "run_segregacao_pgdas",
     "run_simples_vs_presumido",
 ]

@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (18 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (19 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -97,15 +97,16 @@
           <button type="button" class="btn btn-sm" data-preset="segregacao-comercio-st">Segregação PGDAS-D: Comércio ST + Monofásico</button>
           <button type="button" class="btn btn-sm" data-preset="simples-presumido-anexo4">Simples Anexo IV × Presumido (Obras/Limpeza)</button>
           <button type="button" class="btn btn-sm" data-preset="nano-app-2027">Nanoempreendedor 2027: App Motorista × MEI</button>
+          <button type="button" class="btn btn-sm" data-preset="retirada-trava-50k">Retirada ME: Trava 10% R$ 50k/mês &amp; SLU</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (18)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (19)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (5)</button>
-        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (6)</button>
+        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (7)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -198,6 +199,11 @@
           <span class="hub-tab-num">18 • VIRADA 2027</span>
           <span class="hub-tab-title">Nano × MEI × ME</span>
           <span class="hub-tab-sub">LC 214/2025, apps 25% &amp; INSS/IRPF</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-retirada-socios-me" data-tool="retirada-socios-me" data-group="estrategia_me" aria-selected="false">
+          <span class="hub-tab-num">19 • SÓCIOS ME</span>
+          <span class="hub-tab-title">Retirada Sócios &amp; SLU</span>
+          <span class="hub-tab-sub">Trava 10% R$ 50k &amp; EI/SLU/LTDA</span>
         </button>
       </nav>
 
@@ -1250,6 +1256,84 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="nano-app-2027">Exemplo: Motorista / Entregador App R$ 120 mil (2027)</button>
               <button type="button" class="btn btn-sm" data-preset="nano-servicos-2027">Exemplo: Prestador Serviços PF R$ 48 mil (2027)</button>
+            </div>
+          </div>
+
+          <!-- FORM 19: RETIRADA DE SOCIOS ME & EI/SLU/LTDA -->
+          <div id="form-panel-retirada-socios-me" class="tool-form" hidden>
+            <h2 class="card-title">19. Planejador de Retirada de Sócios ME (Pró-Labore × Lucros × Trava R$ 50k) &amp; EI/SLU/LTDA</h2>
+            <p class="card-desc">Calcule pró-labore mínimo (1 SM ou Fator R 28%), lucros isentos (com vs. sem contabilidade formal), evite a retenção de 10% sobre dividendos &gt; R$ 50 mil/mês (Lei 15.270/2025) e decida entre EI, SLU e LTDA.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ret-atividade">Atividade / Enquadramento no Simples</label>
+                <select id="ret-atividade">
+                  <option value="servicos_anexo_3" selected>Anexo III — Serviços Gerais</option>
+                  <option value="servicos_anexo_5_fator_r">Anexo V / III (Fator R ≥ 28%) — TI, Saúde, Consultoria</option>
+                  <option value="servicos_anexo_4">Anexo IV — Construção, Limpeza, Vigilância, Advocacia</option>
+                  <option value="comercio">Anexo I — Comércio</option>
+                  <option value="industria">Anexo II — Indústria</option>
+                  <option value="transporte_passageiros">Transporte de Passageiros Municipal</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ret-fat">Faturamento mensal da ME (R$)</label>
+                <input id="ret-fat" type="number" step="0.01" min="1" max="400000" value="35000" />
+              </div>
+              <div class="field">
+                <label for="ret-rbt12">RBT12 atual — últimos 12 meses (R$, opcional)</label>
+                <input id="ret-rbt12" type="number" step="0.01" min="1" max="4800000" placeholder="Vazio = 12× o mês" />
+              </div>
+              <div class="field">
+                <label for="ret-desp">Despesas operacionais mensais (R$)</label>
+                <input id="ret-desp" type="number" step="0.01" min="0" value="5000" />
+              </div>
+              <div class="field">
+                <label for="ret-folha-emp">Folha mensal de empregados CLT (R$)</label>
+                <input id="ret-folha-emp" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <div class="field">
+                <label for="ret-pro-labore">Pró-labore total mensal (R$, opcional)</label>
+                <input id="ret-pro-labore" type="number" step="0.01" min="0" placeholder="Vazio = mínimo ótimo" />
+                <small>Em branco calcula 1 SM/sócio ou Fator R 28% automaticamente.</small>
+              </div>
+              <div class="field">
+                <label for="ret-socios">Quantidade de sócios (1 a 10)</label>
+                <input id="ret-socios" type="number" step="1" min="1" max="10" value="1" />
+              </div>
+              <div class="field">
+                <label for="ret-cota-principal">Participação % do sócio 1 (opcional)</label>
+                <input id="ret-cota-principal" type="number" step="0.01" min="0.01" max="100" placeholder="Vazio = divisão igual" />
+                <small>Usado quando houver 2 ou mais sócios (ex.: 70% / 30%).</small>
+              </div>
+              <div class="field">
+                <label for="ret-periodicidade">Periodicidade de distribuição de lucros</label>
+                <select id="ret-periodicidade">
+                  <option value="mensal" selected>Mensal (12×/ano — evita acúmulo &gt; R$ 50k)</option>
+                  <option value="trimestral">Trimestral (4×/ano)</option>
+                  <option value="semestral">Semestral (2×/ano)</option>
+                  <option value="anual_unica">Parcela única no fim do ano (1×/ano)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ret-deps">Dependentes do sócio 1 no IRRF (0 a 20)</label>
+                <input id="ret-deps" type="number" step="1" min="0" max="20" value="0" />
+              </div>
+              <div class="field">
+                <label for="ret-outras-rendas">Outras rendas anuais do sócio 1 (IRPFM, R$)</label>
+                <input id="ret-outras-rendas" type="number" step="0.01" min="0" value="0" />
+              </div>
+              <label class="check-row">
+                <input id="ret-contab" type="checkbox" checked />
+                <span>Possui escrituração contábil regular (DRE/Balanço assinado — LC 123 art. 14)</span>
+              </label>
+              <label class="check-row">
+                <input id="ret-migrando-mei" type="checkbox" />
+                <span>Migrando do MEI para ME (checar armadilha de virar EI em vez de SLU)</span>
+              </label>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="retirada-trava-50k">Exemplo: Lucro R$ 40k/mês em Parcela Única (Trava 50k)</button>
+              <button type="button" class="btn btn-sm" data-preset="retirada-migracao-mei">Exemplo: Sociedade 70/30 Fator R + LTDA</button>
             </div>
           </div>
         </section>

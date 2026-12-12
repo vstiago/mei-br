@@ -28,6 +28,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
 )
@@ -57,12 +58,14 @@ from mei_br.models import (
     ObjetoLicitacao,
     OperacaoGuiaMei,
     PerdaoDividasInput,
+    PeriodicidadeDistribuicao,
     PlanoInssAutonomo,
     PorteCredito,
     PorteExportacao,
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SexoPrevidencia,
     SimplesVsPresumidoInput,
@@ -278,6 +281,17 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    ret_res = run_retirada_socios_me(
+        RetiradaSociosMeInput(
+            atividade="servicos_anexo_3",
+            faturamento_mensal=Decimal("40000.00"),
+            despesas_operacionais_mensais=Decimal("5000.00"),
+            quantidade_socios=1,
+            periodicidade_distribuicao="anual_unica",
+            migrando_do_mei=True,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -296,6 +310,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "segregacao_pgdas": seg_res.model_dump(mode="json"),
         "simples_vs_presumido": sp_res.model_dump(mode="json"),
         "nanoempreendedor": nano_res.model_dump(mode="json"),
+        "retirada_socios_me": ret_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -383,6 +398,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"17) Nanoempreendedor vs. MEI vs. ME: "
         f"recomendado={nano_res.enquadramento_recomendado}, "
         f"renda líquida={format_brl(nano_res.renda_liquida_recomendada_anual)}/ano"
+    )
+    click.echo(
+        f"18) Retirada Sócios ME: tipo={ret_res.natureza_juridica_recomendada.upper()}, "
+        f"trava 50k={ret_res.qualquer_socio_aciona_trava_50k}, "
+        f"economia calendário={format_brl(ret_res.economia_anual_calendario_total)}/ano"
     )
 
 
@@ -1513,6 +1533,107 @@ def nanoempreendedor(
             f"- {cen.titulo}: elegível={cen.elegivel} | INSS={format_brl(cen.inss_anual)} | "
             f"IRPF={format_brl(cen.irpf_anual)} | líquido={format_brl(cen.renda_liquida_anual)}"
         )
+
+
+@main.command(
+    name="retirada-socios",
+    help="Ferramenta 19: Planeja retirada de sócios ME (pró-labore x lucros) e EI/SLU/LTDA.",
+)
+@click.option(
+    "--atividade",
+    default="servicos_anexo_3",
+    help=(
+        "comercio | industria | servicos_anexo_3 | servicos_anexo_4 | "
+        "servicos_anexo_5_fator_r | transporte_passageiros"
+    ),
+)
+@click.option("--faturamento", default="35000.00", help="Faturamento mensal (R$).")
+@click.option("--rbt12", default=None, help="RBT12 opcional (padrão 12x faturamento).")
+@click.option("--despesas", default="5000.00", help="Despesas operacionais mensais (R$).")
+@click.option("--folha-empregados", default="0.00", help="Folha mensal de empregados CLT (R$).")
+@click.option("--pro-labore", default=None, help="Pró-labore total mensal (padrão calculado).")
+@click.option("--socios", default=1, type=int, help="Quantidade de sócios (1-10).")
+@click.option("--cota-principal", default=None, help="Participação % do sócio 1 (opcional).")
+@click.option(
+    "--contabilidade/--sem-contabilidade",
+    default=True,
+    help="Possui escrituração contábil regular (DRE/Balanço)?",
+)
+@click.option(
+    "--periodicidade",
+    default="mensal",
+    help="mensal | trimestral | semestral | anual_unica",
+)
+@click.option("--dependentes", default=0, type=int, help="Dependentes do sócio principal.")
+@click.option("--outras-rendas", default="0.00", help="Outras rendas PF anuais (IRPFM).")
+@click.option("--migrando-mei", is_flag=True, help="Marca transição recente de MEI para ME.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def retirada_socios(
+    atividade: str,
+    faturamento: str,
+    rbt12: str | None,
+    despesas: str,
+    folha_empregados: str,
+    pro_labore: str | None,
+    socios: int,
+    cota_principal: str | None,
+    contabilidade: bool,
+    periodicidade: str,
+    dependentes: int,
+    outras_rendas: str,
+    migrando_mei: bool,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    valid_atv = {
+        "comercio",
+        "industria",
+        "servicos_anexo_3",
+        "servicos_anexo_4",
+        "servicos_anexo_5_fator_r",
+        "transporte_passageiros",
+    }
+    if atividade not in valid_atv:
+        raise click.BadParameter(f"Atividade inválida: {atividade}")
+    if periodicidade not in {"mensal", "trimestral", "semestral", "anual_unica"}:
+        raise click.BadParameter(f"Periodicidade inválida: {periodicidade}")
+    parsed_atv: AtividadeSimplesVsPresumido = atividade  # type: ignore[assignment]
+    parsed_per: PeriodicidadeDistribuicao = periodicidade  # type: ignore[assignment]
+    res = run_retirada_socios_me(
+        RetiradaSociosMeInput(
+            atividade=parsed_atv,
+            faturamento_mensal=_parse_decimal(faturamento, "faturamento"),
+            rbt12_atual=_parse_decimal(rbt12, "rbt12") if rbt12 is not None else None,
+            despesas_operacionais_mensais=_parse_decimal(despesas, "despesas"),
+            folha_mensal_empregados=_parse_decimal(folha_empregados, "folha_empregados"),
+            pro_labore_total_mensal=(
+                _parse_decimal(pro_labore, "pro_labore") if pro_labore is not None else None
+            ),
+            quantidade_socios=socios,
+            participacao_socio_principal_pct=(
+                _parse_decimal(cota_principal, "cota_principal")
+                if cota_principal is not None
+                else None
+            ),
+            possui_escrituracao_contabil=contabilidade,
+            periodicidade_distribuicao=parsed_per,
+            dependentes_socio_principal=dependentes,
+            outras_rendas_pf_anuais_socio_principal=_parse_decimal(outras_rendas, "outras_rendas"),
+            migrando_do_mei=migrando_mei,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Anexo={res.anexo_aplicado} | "
+        f"Pró-labore={format_brl(res.pro_labore_aplicado_total_mensal)} | "
+        f"Lucro isento={format_brl(res.lucro_isento_total_mensal)}/mês | "
+        f"Trava 50k={res.qualquer_socio_aciona_trava_50k} | "
+        f"Tipo={res.natureza_juridica_recomendada.upper()}"
+    )
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

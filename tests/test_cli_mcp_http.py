@@ -43,6 +43,7 @@ def test_cli_commands_and_json_output() -> None:
         "segregacao_pgdas",
         "simples_vs_presumido",
         "nanoempreendedor",
+        "retirada_socios_me",
     }
 
     for args in (
@@ -139,6 +140,23 @@ def test_cli_commands_and_json_output() -> None:
             "120000",
             "--despesas",
             "36000",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "retirada-socios",
+            "--atividade",
+            "servicos_anexo_3",
+            "--faturamento",
+            "40000",
+            "--despesas",
+            "5000",
+            "--socios",
+            "1",
+            "--periodicidade",
+            "anual_unica",
+            "--migrando-mei",
             "--date",
             "2027-01-15",
             "--json",
@@ -318,7 +336,21 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res13 is not None
-        assert len(names) == 17
+
+        res14 = await server.call_tool(
+            "planejar_retirada_socios_me",
+            {
+                "entrada": {
+                    "atividade": "servicos_anexo_3",
+                    "faturamento_mensal": "40000.00",
+                    "despesas_operacionais_mensais": "5000.00",
+                    "periodicidade_distribuicao": "anual_unica",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res14 is not None
+        assert len(names) == 18
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -336,6 +368,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert r_disc.json()["endpoints"]["segregacao_pgdas"] == "/api/v1/segregacao-pgdas"
         assert r_disc.json()["endpoints"]["simples_vs_presumido"] == "/api/v1/simples-vs-presumido"
         assert r_disc.json()["endpoints"]["nanoempreendedor"] == "/api/v1/nanoempreendedor"
+        assert r_disc.json()["endpoints"]["retirada_socios_me"] == "/api/v1/retirada-socios-me"
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -358,6 +391,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/segregacao-pgdas" in r_openapi.json()["paths"]
         assert "/api/v1/simples-vs-presumido" in r_openapi.json()["paths"]
         assert "/api/v1/nanoempreendedor" in r_openapi.json()["paths"]
+        assert "/api/v1/retirada-socios-me" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -432,6 +466,15 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "atividade": "motorista_entregador_app",
                     "receita_bruta_anual": "120000.00",
                     "despesas_comprovadas_anuais": "36000.00",
+                },
+            ),
+            (
+                "/api/v1/retirada-socios-me",
+                {
+                    "atividade": "servicos_anexo_3",
+                    "faturamento_mensal": "40000.00",
+                    "despesas_operacionais_mensais": "5000.00",
+                    "periodicidade_distribuicao": "anual_unica",
                 },
             ),
         ]

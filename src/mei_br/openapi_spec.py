@@ -36,6 +36,8 @@ from mei_br.models import (
     PrevidenciaMeiResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
+    RetiradaSociosMeInput,
+    RetiradaSociosMeResult,
     SegregacaoPgdasInput,
     SegregacaoPgdasResult,
     SimplesVsPresumidoInput,
@@ -80,6 +82,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         SimplesVsPresumidoResult,
         NanoempreendedorInput,
         NanoempreendedorResult,
+        RetiradaSociosMeInput,
+        RetiradaSociosMeResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -271,6 +275,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "NanoempreendedorResult",
                 )
             },
+            "/api/v1/retirada-socios-me": {
+                "post": _post_op(
+                    "Planejar retirada de socios ME (pro-labore, lucros, trava 50k) e EI/SLU/LTDA",
+                    "RetiradaSociosMeInput",
+                    "RetiradaSociosMeResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -328,6 +339,10 @@ def render_docs_html(version: str) -> str:
       </li>
       <li>
         <code>POST /api/v1/nanoempreendedor</code> — Nanoempreendedor (LC 214/2025) vs. MEI vs. ME
+      </li>
+      <li>
+        <code>POST /api/v1/retirada-socios-me</code> — Retirada Sócios ME
+        (Trava 50k) &amp; EI/SLU/LTDA
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

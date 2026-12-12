@@ -14,6 +14,7 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
   centsToFixed,
@@ -88,6 +89,7 @@ const TOOL_IDS = [
   "segregacao-pgdas",
   "simples-vs-presumido",
   "nanoempreendedor",
+  "retirada-socios-me",
 ];
 
 const TOOL_TITLES = {
@@ -109,6 +111,7 @@ const TOOL_TITLES = {
   "segregacao-pgdas": "16. Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido)",
   "simples-vs-presumido": "17. Simples Nacional (Anexo IV) × Lucro Presumido",
   nanoempreendedor: "18. Nanoempreendedor (LC 214/2025) × MEI × ME (Virada 2027)",
+  "retirada-socios-me": "19. Retirada Sócios ME (Pró-Labore × Lucros × Trava R$ 50k) & EI/SLU/LTDA",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -672,16 +675,36 @@ function readToolInput(toolId) {
       custo_contabilidade_presumido_mensal: document.getElementById("sp-contab-lp").value || "0",
     };
   }
+  if (toolId === "nanoempreendedor") {
+    return {
+      atividade: document.getElementById("nano-atividade").value,
+      receita_bruta_anual: document.getElementById("nano-receita").value || "42000",
+      despesas_comprovadas_anuais: document.getElementById("nano-despesas").value || "0",
+      precisa_emitir_nf_pj_b2b: Boolean(document.getElementById("nano-b2b").checked),
+      profissao_regulamentada_ou_socio_pj: Boolean(document.getElementById("nano-reg").checked),
+      plano_inss_autonomo: document.getElementById("nano-inss-plano").value,
+      anexo_me: document.getElementById("nano-anexo-me").value,
+      custo_contabilidade_me_mensal: document.getElementById("nano-contab-me").value || "0",
+      dependentes_irpf: Number(document.getElementById("nano-deps").value || 0),
+    };
+  }
+  const rbt12RetRaw = document.getElementById("ret-rbt12").value.trim();
+  const plRetRaw = document.getElementById("ret-pro-labore").value.trim();
+  const cotaRetRaw = document.getElementById("ret-cota-principal").value.trim();
   return {
-    atividade: document.getElementById("nano-atividade").value,
-    receita_bruta_anual: document.getElementById("nano-receita").value || "42000",
-    despesas_comprovadas_anuais: document.getElementById("nano-despesas").value || "0",
-    precisa_emitir_nf_pj_b2b: Boolean(document.getElementById("nano-b2b").checked),
-    profissao_regulamentada_ou_socio_pj: Boolean(document.getElementById("nano-reg").checked),
-    plano_inss_autonomo: document.getElementById("nano-inss-plano").value,
-    anexo_me: document.getElementById("nano-anexo-me").value,
-    custo_contabilidade_me_mensal: document.getElementById("nano-contab-me").value || "0",
-    dependentes_irpf: Number(document.getElementById("nano-deps").value || 0),
+    atividade: document.getElementById("ret-atividade").value,
+    faturamento_mensal: document.getElementById("ret-fat").value || "35000",
+    rbt12_atual: rbt12RetRaw !== "" ? rbt12RetRaw : null,
+    despesas_operacionais_mensais: document.getElementById("ret-desp").value || "0",
+    folha_mensal_empregados: document.getElementById("ret-folha-emp").value || "0",
+    pro_labore_total_mensal: plRetRaw !== "" ? plRetRaw : null,
+    quantidade_socios: Number(document.getElementById("ret-socios").value || 1),
+    participacao_socio_principal_pct: cotaRetRaw !== "" ? cotaRetRaw : null,
+    possui_escrituracao_contabil: Boolean(document.getElementById("ret-contab").checked),
+    periodicidade_distribuicao: document.getElementById("ret-periodicidade").value,
+    dependentes_socio_principal: Number(document.getElementById("ret-deps").value || 0),
+    outras_rendas_pf_anuais_socio_principal: document.getElementById("ret-outras-rendas").value || "0",
+    migrando_do_mei: Boolean(document.getElementById("ret-migrando-mei").checked),
   };
 }
 
@@ -965,6 +988,20 @@ function applyToolState(toolId, refDate, formState) {
     setVal("nano-anexo-me", formState.anexo_me);
     setVal("nano-contab-me", formState.custo_contabilidade_me_mensal);
     setVal("nano-deps", formState.dependentes_irpf);
+  } else if (toolId === "retirada-socios-me") {
+    setVal("ret-atividade", formState.atividade);
+    setVal("ret-fat", formState.faturamento_mensal);
+    setVal("ret-rbt12", formState.rbt12_atual ?? "");
+    setVal("ret-desp", formState.despesas_operacionais_mensais);
+    setVal("ret-folha-emp", formState.folha_mensal_empregados);
+    setVal("ret-pro-labore", formState.pro_labore_total_mensal ?? "");
+    setVal("ret-socios", formState.quantidade_socios);
+    setVal("ret-cota-principal", formState.participacao_socio_principal_pct ?? "");
+    setChk("ret-contab", formState.possui_escrituracao_contabil);
+    setVal("ret-periodicidade", formState.periodicidade_distribuicao);
+    setVal("ret-deps", formState.dependentes_socio_principal);
+    setVal("ret-outras-rendas", formState.outras_rendas_pf_anuais_socio_principal);
+    setChk("ret-migrando-mei", formState.migrando_do_mei);
   }
   switchTool(toolId);
 }
@@ -2140,6 +2177,128 @@ function renderNanoempreendedorResults(res) {
   `;
 }
 
+function renderRetiradaSociosMeResults(res) {
+  const natLabel = String(res.natureza_juridica_recomendada || "slu").toUpperCase();
+  const bannerCls = res.qualquer_socio_aciona_trava_50k ? "amber" : "green";
+  const bannerMsg = res.qualquer_socio_aciona_trava_50k
+    ? `Atenção: a periodicidade escolhida aciona a trava de 10% IRRF (> R$ 50 mil/mês por PJ), gerando ${money(res.irrf_dividendos_anual_total_escolhida)}/ano de retenção — distribuir mensalmente economiza ${money(res.economia_anual_calendario_total)}/ano.`
+    : `Planejamento otimizado: distribuição mensal isenta (${money(res.lucro_isento_total_mensal)}/mês) sem acionar IRRF 10% (> R$ 50 mil/mês) — tipo societário indicado: ${natLabel}.`;
+
+  const sociosRows = (res.socios || [])
+    .map((s) => {
+      const travaBadge = s.aciona_trava_50k_mes
+        ? '<span class="badge badge-red">Trava 10% &gt; 50k</span>'
+        : '<span class="badge badge-green">Isento &le; 50k</span>';
+      const irpfmBadge = s.aciona_alerta_irpfm_600k
+        ? '<div style="margin-top:0.2rem;"><span class="badge badge-amber">IRPFM &gt; 600k/ano</span></div>'
+        : "";
+      return `
+        <tr>
+          <td><strong>Sócio #${esc(s.indice_socio)}</strong> (${esc(s.participacao_pct)}%)</td>
+          <td class="mono">${money(s.pro_labore_mensal)}</td>
+          <td class="mono">${money(s.inss_mensal)}</td>
+          <td class="mono">${money(s.irrf_pro_labore_mensal)}</td>
+          <td class="mono">${money(s.lucro_isento_mensal)}</td>
+          <td class="mono">${money(s.parcela_distribuicao_evento)}<div style="margin-top:0.2rem;">${travaBadge}</div></td>
+          <td class="mono">${money(s.irrf_dividendos_anual_escolhida)}/ano</td>
+          <td class="mono">${money(s.renda_total_anual_irpfm)}${irpfmBadge}</td>
+          <td class="mono"><strong>${money(s.liquido_anual_socio)}/ano</strong></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const matrizRows = (res.matriz_natureza_juridica || [])
+    .map((m) => {
+      const statusBadge = m.recomendada
+        ? '<span class="badge badge-green">Recomendada</span>'
+        : m.elegivel
+          ? '<span class="badge badge-amber">Evitar (Sem proteção)</span>'
+          : '<span class="badge badge-red">Inelegível</span>';
+      return `
+        <tr>
+          <td><strong>${esc(m.codigo.toUpperCase())}</strong> — ${esc(m.nome)}</td>
+          <td>${statusBadge}</td>
+          <td>${esc(m.protecao_patrimonial)}</td>
+          <td>${esc(m.capital_minimo_legal)}</td>
+          <td>${esc(m.observacao_migracao_mei)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <h2 class="card-title">Planejador de Retirada de Sócios ME &amp; Decisor EI × SLU × LTDA</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge badge-blue">${esc(res.anexo_aplicado.replace("_", " ").toUpperCase())} • Faixa ${esc(res.faixa_simples)}</span>
+      ${
+        res.fator_r_aplicavel
+          ? `<span class="badge ${res.fator_r_atingido ? "badge-green" : "badge-amber"}">${res.fator_r_atingido ? "Fator R ≥ 28% (Anexo III)" : "Fator R &lt; 28% (Anexo V)"}</span>`
+          : ""
+      }
+      <span class="badge ${res.qualquer_socio_aciona_trava_50k ? "badge-red" : "badge-green"}">
+        ${res.qualquer_socio_aciona_trava_50k ? "Trava 10% (> R$ 50k/mês) acionada" : "Sem IRRF 10% sobre dividendos"}
+      </span>
+      <span class="badge badge-blue">Tipo societário indicado: ${esc(natLabel)}</span>
+    </div>
+    <div class="alert-box ${bannerCls}">
+      <strong>Diagnóstico:</strong> ${esc(bannerMsg)}
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Pró-labore total / mês</span><span class="metric-val">${money(res.pro_labore_aplicado_total_mensal)} (mín.: ${money(res.pro_labore_minimo_recomendado_total_mensal)})</span></div>
+      <div class="metric-box"><span class="metric-label">DAS Simples / mês</span><span class="metric-val">${money(res.das_mensal)}${res.anexo_aplicado === "anexo_4" ? ` + CPP ${money(res.cpp_anexo4_fora_das_mensal)}` : ""}</span></div>
+      <div class="metric-box"><span class="metric-label">Lucro contábil isento / mês</span><span class="metric-val">${money(res.lucro_isento_total_mensal)}${res.lucro_excedente_tributavel_mensal !== "0.00" ? ` (trib.: ${money(res.lucro_excedente_tributavel_mensal)})` : ""}</span></div>
+      <div class="metric-box"><span class="metric-label">IRRF dividendos (&gt; R$ 50k/mês)</span><span class="metric-val">${money(res.irrf_dividendos_anual_total_escolhida)}/ano (econ.: ${money(res.economia_anual_calendario_total)})</span></div>
+      <div class="metric-box"><span class="metric-label">Natureza jurídica / Economia DRE</span><span class="metric-val">${esc(natLabel)} (DRE: ${money(res.economia_anual_escrituracao_contabil)}/ano)</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Distribuição e Retenção por Sócio (Zero-PII)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Sócio / Cota</th>
+          <th>Pró-Labore</th>
+          <th>INSS (11%)</th>
+          <th>IRRF Pró-Lab.</th>
+          <th>Lucro Isento</th>
+          <th>Parcela p/ Evento</th>
+          <th>IRRF 10% Div.</th>
+          <th>Renda Anual IRPFM</th>
+          <th>Líquido Anual</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${sociosRows}
+      </tbody>
+    </table>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Decisor de Natureza Jurídica: EI × SLU × LTDA</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Natureza Jurídica</th>
+          <th>Enquadramento</th>
+          <th>Proteção Patrimonial</th>
+          <th>Capital Mínimo</th>
+          <th>Orientação Redesim / Migração MEI</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${matrizRows}
+      </tbody>
+    </table>
+
+    <div class="protocol-panel" style="margin-top:0.85rem;">
+      <div class="protocol-header">
+        <strong>Minuta Pronto para o Contador (Pró-Labore, DRE &amp; SLU/LTDA)</strong>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-copy-ret-minuta">Copiar minuta</button>
+      </div>
+      <textarea class="protocol-textarea" readonly rows="8" aria-label="Minuta para o contador sobre retirada de sócios">${esc(res.minuta_contador)}</textarea>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -2499,6 +2658,18 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "nanoempreendedor") {
     LAST_RESULT = evaluateNanoempreendedor(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderNanoempreendedorResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "retirada-socios-me") {
+    LAST_RESULT = evaluateRetiradaSociosMe(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderRetiradaSociosMeResults(LAST_RESULT);
+    document.getElementById("btn-copy-ret-minuta")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(LAST_RESULT.minuta_contador);
+        const btn = document.getElementById("btn-copy-ret-minuta");
+        if (btn) btn.textContent = "Minuta copiada!";
+      } catch {
+        // Clipboard API bloqueado no ambiente atual.
+      }
+    });
   }
 
   refreshPrintDossier();
@@ -2846,6 +3017,44 @@ function wireEvents() {
         anexo_me: "anexo_3",
         custo_contabilidade_me_mensal: "250",
         dependentes_irpf: 0,
+      },
+    ],
+    "retirada-trava-50k": [
+      "retirada-socios-me",
+      "2027-01-15",
+      {
+        atividade: "servicos_anexo_3",
+        faturamento_mensal: "55000",
+        rbt12_atual: null,
+        despesas_operacionais_mensais: "5000",
+        folha_mensal_empregados: "0",
+        pro_labore_total_mensal: null,
+        quantidade_socios: 1,
+        participacao_socio_principal_pct: null,
+        possui_escrituracao_contabil: true,
+        periodicidade_distribuicao: "anual_unica",
+        dependentes_socio_principal: 0,
+        outras_rendas_pf_anuais_socio_principal: "0",
+        migrando_do_mei: true,
+      },
+    ],
+    "retirada-migracao-mei": [
+      "retirada-socios-me",
+      "2027-01-15",
+      {
+        atividade: "servicos_anexo_5_fator_r",
+        faturamento_mensal: "40000",
+        rbt12_atual: null,
+        despesas_operacionais_mensais: "4000",
+        folha_mensal_empregados: "0",
+        pro_labore_total_mensal: null,
+        quantidade_socios: 2,
+        participacao_socio_principal_pct: "70.00",
+        possui_escrituracao_contabil: true,
+        periodicidade_distribuicao: "mensal",
+        dependentes_socio_principal: 1,
+        outras_rendas_pf_anuais_socio_principal: "0",
+        migrando_do_mei: false,
       },
     ],
   };

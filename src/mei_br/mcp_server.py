@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
 )
@@ -48,6 +49,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
 )
@@ -80,6 +82,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_segregacao_pgdas",
     "comparar_simples_vs_presumido",
     "comparar_nanoempreendedor_mei_me",
+    "planejar_retirada_socios_me",
 )
 
 _INSTRUCTIONS = (
@@ -381,6 +384,21 @@ def create_mcp_server() -> MCPServer:
             return run_nanoempreendedor_mei_me(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Planejador de Retirada de Socios ME (Pro-Labore x Lucros x Trava 50k) & EI/SLU/LTDA",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def planejar_retirada_socios_me(
+        entrada: RetiradaSociosMeInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Planeja pro-labore, lucros isentos, trava 10% (> R$ 50k/mes) e EI vs. SLU vs. LTDA."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_retirada_socios_me(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

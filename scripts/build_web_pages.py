@@ -189,6 +189,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "com INSS, IRPF Lei 15.270/2025 e exigência B2B de CNPJ."
         ),
     ),
+    ToolPageSpec(
+        slug="retirada-socios-me",
+        tool_id="retirada-socios-me",
+        title="Retirada de Sócios ME: Pró-Labore vs. Lucros, Trava R$ 50k & EI/SLU/LTDA — mei-br",
+        description=(
+            "Planeje pró-labore mínimo, lucro isento com ou sem DRE/Balanço, evite a trava de "
+            "10% de IRRF acima de R$ 50 mil/mês (Lei 15.270) e decida entre EI, SLU ou LTDA."
+        ),
+    ),
 )
 
 
