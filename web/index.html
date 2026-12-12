@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (16 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (17 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -95,15 +95,16 @@
           <button type="button" class="btn btn-sm" data-preset="livro-caixa-exemplo">Livro-Caixa: 12 Meses Preenchidos</button>
           <button type="button" class="btn btn-sm" data-preset="guia-baixar-antigolpe">Guia .gov.br: Baixar MEI + Alerta Golpe</button>
           <button type="button" class="btn btn-sm" data-preset="segregacao-comercio-st">Segregação PGDAS-D: Comércio ST + Monofásico</button>
+          <button type="button" class="btn btn-sm" data-preset="simples-presumido-anexo4">Simples Anexo IV × Presumido (Obras/Limpeza)</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (16)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (17)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (4)</button>
-        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (5)</button>
+        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (6)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -186,6 +187,11 @@
           <span class="hub-tab-num">16 • PGDAS-D</span>
           <span class="hub-tab-title">Segregação PGDAS-D</span>
           <span class="hub-tab-sub">Monofásicos, ICMS-ST &amp; 5 anos</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-simples-vs-presumido" data-tool="simples-vs-presumido" data-group="estrategia_me" aria-selected="false">
+          <span class="hub-tab-num">17 • SIMPLES × LP</span>
+          <span class="hub-tab-title">Simples (Anexo IV) × Presumido</span>
+          <span class="hub-tab-sub">CPP fora DAS, Terceiros &amp; breakeven</span>
         </button>
       </nav>
 
@@ -1112,6 +1118,69 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="segregacao-comercio-st">Exemplo: Comércio Bebidas/Autopeças (Anexo I)</button>
               <button type="button" class="btn btn-sm" data-preset="segregacao-servicos-iss">Exemplo: Serviços c/ ISS Retido (Anexo III)</button>
+            </div>
+          </div>
+
+          <!-- FORM 17: SIMPLES NACIONAL (ANEXO IV) x LUCRO PRESUMIDO -->
+          <div id="form-panel-simples-vs-presumido" class="tool-form" hidden>
+            <h2 class="card-title">17. Simples Nacional (incluindo Anexo IV) × Lucro Presumido</h2>
+            <p class="card-desc">Compare o custo tributário e de folha (inclusive CPP 20% + RAT fora do DAS no Anexo IV e isenção de 5,8% de Terceiros) entre Simples Nacional e Lucro Presumido.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="sp-atividade">Atividade / Enquadramento no Simples</label>
+                <select id="sp-atividade">
+                  <option value="servicos_anexo_4" selected>Anexo IV — Obras, Reforma, Elétrica, Limpeza, Vigilância, Advocacia</option>
+                  <option value="servicos_anexo_5_fator_r">Anexo V / III (Fator R) — TI, Engenharia, Saúde, Consultoria</option>
+                  <option value="servicos_anexo_3">Anexo III — Serviços Gerais (CPP inclusa no DAS)</option>
+                  <option value="comercio">Anexo I — Comércio (ICMS)</option>
+                  <option value="industria">Anexo II — Indústria (ICMS)</option>
+                  <option value="transporte_passageiros">Transporte de Passageiros Municipal (IRPJ 16% / CSLL 12%)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sp-fat">Faturamento mensal (R$)</label>
+                <input id="sp-fat" type="number" step="0.01" min="1" max="6500000" value="30000" />
+              </div>
+              <div class="field">
+                <label for="sp-rbt12">RBT12 atual — últimos 12 meses (R$, opcional)</label>
+                <input id="sp-rbt12" type="number" step="0.01" min="1" max="78000000" placeholder="Vazio = 12× o mês" />
+                <small>Acima de R$ 3,6M sai ISS/ICMS do DAS; acima de R$ 4,8M impede o Simples.</small>
+              </div>
+              <div class="field">
+                <label for="sp-folha-emp">Folha mensal de empregados CLT (R$)</label>
+                <input id="sp-folha-emp" type="number" step="0.01" min="0" value="6000" />
+                <small>Incide RAT e, no Lucro Presumido, +5,8% de Terceiros (Sistema S).</small>
+              </div>
+              <div class="field">
+                <label for="sp-pro-labore">Pró-labore mensal dos sócios (R$)</label>
+                <input id="sp-pro-labore" type="number" step="0.01" min="0" value="3000" />
+                <small>No Anexo IV e no Lucro Presumido, sofre 20% de CPP patronal.</small>
+              </div>
+              <div class="field">
+                <label for="sp-iss">Alíquota ISS municipal (2% a 5%)</label>
+                <input id="sp-iss" type="number" step="0.1" min="2" max="5" value="5.0" />
+              </div>
+              <div class="field">
+                <label for="sp-icms">Alíquota efetiva ICMS (Comércio/Indústria %)</label>
+                <input id="sp-icms" type="number" step="0.1" min="0" max="25" value="4.0" />
+                <small>Carga líquida de ICMS estimada após créditos na entrada.</small>
+              </div>
+              <div class="field">
+                <label for="sp-rat">Alíquota RAT / FAP empregados (%)</label>
+                <input id="sp-rat" type="number" step="0.1" min="0.5" max="6" value="2.0" />
+              </div>
+              <div class="field">
+                <label for="sp-contab-sn">Contabilidade mensal Simples (R$)</label>
+                <input id="sp-contab-sn" type="number" step="0.01" min="0" value="250" />
+              </div>
+              <div class="field">
+                <label for="sp-contab-lp">Contabilidade mensal Presumido (R$)</label>
+                <input id="sp-contab-lp" type="number" step="0.01" min="0" value="600" />
+              </div>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="simples-presumido-anexo4">Exemplo: Obras / Limpeza (Anexo IV)</button>
+              <button type="button" class="btn btn-sm" data-preset="simples-presumido-ti">Exemplo: TI / Consultoria (Fator R × Presumido)</button>
             </div>
           </div>
         </section>

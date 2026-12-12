@@ -4847,3 +4847,403 @@ export function evaluateSegregacaoPgdas(rawInput, paramsPayload, referenceDate =
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool 17: Simples Nacional (incluindo Anexo IV) x Lucro Presumido
+// ---------------------------------------------------------------------------
+const SP_ATIVIDADE_LABELS = {
+  comercio: "Comércio (Anexo I)",
+  industria: "Indústria (Anexo II)",
+  servicos_anexo_3: "Serviços Gerais (Anexo III)",
+  servicos_anexo_4: "Serviços Anexo IV (construção, limpeza, vigilância, advocacia)",
+  servicos_anexo_5_fator_r: "Serviços Intelectuais / TI / Saúde (Anexo V ou III via Fator R)",
+  transporte_passageiros: "Transporte Municipal / Metropolitano de Passageiros",
+};
+
+const SP_ANEXO_NAMES = {
+  anexo_1: "Anexo I",
+  anexo_2: "Anexo II",
+  anexo_3: "Anexo III",
+  anexo_4: "Anexo IV",
+  anexo_5: "Anexo V",
+};
+
+function clampPctCents(val, fallbackStr, minC, maxC) {
+  const c =
+    val === undefined || val === null || val === ""
+      ? toCents(fallbackStr)
+      : toCents(val);
+  if (c < minC) return minC;
+  if (c > maxC) return maxC;
+  return c;
+}
+
+export function evaluateSimplesVsPresumido(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const sn = params.simples_nacional;
+  const lp = params.lucro_presumido;
+
+  const atvRaw = String(rawInput?.atividade ?? "servicos_anexo_4");
+  const atividade = Object.hasOwn(SP_ATIVIDADE_LABELS, atvRaw) ? atvRaw : "servicos_anexo_4";
+
+  const fatMC = toCents(rawInput?.faturamento_mensal ?? "30000.00");
+  if (fatMC <= 0n) {
+    throw new Error("faturamento_mensal deve ser maior que zero.");
+  }
+
+  const hasCustomRbt12 =
+    rawInput?.rbt12_atual !== null &&
+    rawInput?.rbt12_atual !== undefined &&
+    String(rawInput.rbt12_atual).trim() !== "";
+  const rbt12C = hasCustomRbt12 ? toCents(rawInput.rbt12_atual) : fatMC * 12n;
+  if (rbt12C <= 0n) {
+    throw new Error("rbt12_atual deve ser maior que zero.");
+  }
+
+  const folhaEmpC = normalizeNonNegCents(rawInput?.folha_mensal_empregados, "6000.00");
+  const proLaboreC = normalizeNonNegCents(rawInput?.pro_labore_mensal, "3000.00");
+  const folhaTotalC = folhaEmpC + proLaboreC;
+  const razaoFolhaPctC = divHalfUpBigInt(folhaTotalC * 10000n, fatMC);
+
+  const issPctC = clampPctCents(rawInput?.aliquota_iss_municipal_pct, "5.00", 200n, 500n);
+  const icmsPctC = clampPctCents(rawInput?.aliquota_icms_efetiva_pct, "4.00", 0n, 2500n);
+  const ratPctC = clampPctCents(rawInput?.aliquota_rat_pct, "2.00", 50n, 600n);
+  const contabSnC = normalizeNonNegCents(rawInput?.custo_contabilidade_simples_mensal, "250.00");
+  const contabLpC = normalizeNonNegCents(
+    rawInput?.custo_contabilidade_presumido_mensal,
+    "600.00",
+  );
+
+  const tetoSimplesC = toCents(sn.teto_anual_simples);
+  const sublimiteC = toCents(sn.sublimite_iss_icms);
+  const simplesElegivel = rbt12C <= tetoSimplesC;
+  const acimaSublimite = rbt12C > sublimiteC;
+
+  const frParts = parseDecimalParts(sn.fator_r_minimo);
+  const fatorRAtingido = folhaTotalC * 10n ** BigInt(frParts.scale) >= fatMC * frParts.intVal;
+
+  let anexoAplicado;
+  if (atividade === "comercio") {
+    anexoAplicado = "anexo_1";
+  } else if (atividade === "industria") {
+    anexoAplicado = "anexo_2";
+  } else if (atividade === "servicos_anexo_3" || atividade === "transporte_passageiros") {
+    anexoAplicado = "anexo_3";
+  } else if (atividade === "servicos_anexo_4") {
+    anexoAplicado = "anexo_4";
+  } else {
+    anexoAplicado = fatorRAtingido ? "anexo_3" : "anexo_5";
+  }
+
+  const { faixaNum, faixa } = selectSimplesBracketIndexed(rbt12C, anexoAplicado, params);
+  const dasAnualRawC = mulScaledHalfUp(rbt12C, faixa.aliquota) - toCents(faixa.deducao);
+  const dasAnualRbt12C = dasAnualRawC > 0n ? dasAnualRawC : 0n;
+  const aliqNominalPctC = mulScaledHalfUp(10000n, faixa.aliquota);
+  const aliqEfetivaDasPctC = divHalfUpBigInt(dasAnualRbt12C * 10000n, rbt12C);
+  const dasMensalC = divHalfUpBigInt(fatMC * dasAnualRbt12C, rbt12C);
+
+  const isMercadoria = atividade === "comercio" || atividade === "industria";
+  const tributoIndiretoTipo = isMercadoria ? "ICMS" : "ISS";
+  const taxaIndiretaPctC = isMercadoria ? icmsPctC : issPctC;
+  const tributoIndiretoForaDasC = acimaSublimite
+    ? divHalfUpBigInt(fatMC * taxaIndiretaPctC, 10000n)
+    : 0n;
+
+  const cppSnC =
+    anexoAplicado === "anexo_4"
+      ? mulScaledHalfUp(folhaTotalC, sn.anexo_4_cpp_patronal_fora_das)
+      : 0n;
+  const ratSnC = anexoAplicado === "anexo_4" ? divHalfUpBigInt(folhaEmpC * ratPctC, 10000n) : 0n;
+
+  const encargosSnC = cppSnC + ratSnC;
+  const cargaSnMC = dasMensalC + tributoIndiretoForaDasC + encargosSnC;
+  const cargaSnAC = cargaSnMC * 12n;
+  const aliqCargaSnPctC = divHalfUpBigInt(cargaSnMC * 10000n, fatMC);
+  const custoTotalSnMC = cargaSnMC + contabSnC;
+  const custoTotalSnAC = custoTotalSnMC * 12n;
+
+  const resumoSn = {
+    elegivel: simplesElegivel,
+    anexo_aplicado: anexoAplicado,
+    faixa_simples: faixaNum,
+    acima_sublimite_iss_icms: acimaSublimite,
+    aliquota_nominal_pct: centsToFixed(aliqNominalPctC),
+    aliquota_efetiva_das_pct: centsToFixed(aliqEfetivaDasPctC),
+    das_mensal: centsToFixed(dasMensalC),
+    tributo_indireto_fora_das_mensal: centsToFixed(tributoIndiretoForaDasC),
+    cpp_patronal_fora_das_mensal: centsToFixed(cppSnC),
+    rat_fora_das_mensal: centsToFixed(ratSnC),
+    encargos_folha_mensal: centsToFixed(encargosSnC),
+    carga_tributaria_mensal: centsToFixed(cargaSnMC),
+    carga_tributaria_anual: centsToFixed(cargaSnAC),
+    aliquota_carga_tributaria_efetiva_pct: centsToFixed(aliqCargaSnPctC),
+    custo_contabilidade_mensal: centsToFixed(contabSnC),
+    custo_total_mensal: centsToFixed(custoTotalSnMC),
+    custo_total_anual: centsToFixed(custoTotalSnAC),
+  };
+
+  // Lucro Presumido
+  let presIrpjStr;
+  let presCsllStr;
+  if (isMercadoria) {
+    presIrpjStr = lp.presuncao_irpj_comercio;
+    presCsllStr = lp.presuncao_csll_comercio;
+  } else if (atividade === "transporte_passageiros") {
+    presIrpjStr = lp.presuncao_irpj_transporte_passageiros;
+    presCsllStr = lp.presuncao_csll_comercio;
+  } else {
+    presIrpjStr = lp.presuncao_irpj_servicos;
+    presCsllStr = lp.presuncao_csll_servicos;
+  }
+
+  const presIrpjPctC = mulScaledHalfUp(10000n, presIrpjStr);
+  const presCsllPctC = mulScaledHalfUp(10000n, presCsllStr);
+  const baseIrpjC = mulScaledHalfUp(fatMC, presIrpjStr);
+  const irpjBaseC = mulScaledHalfUp(baseIrpjC, lp.aliquota_irpj);
+  const adicLimC = toCents(lp.adicional_irpj_limite_mensal);
+  const excessoAdicC = baseIrpjC > adicLimC ? baseIrpjC - adicLimC : 0n;
+  const irpjAdicC = mulScaledHalfUp(excessoAdicC, lp.adicional_irpj_aliquota);
+  const baseCsllC = mulScaledHalfUp(fatMC, presCsllStr);
+  const csllC = mulScaledHalfUp(baseCsllC, lp.aliquota_csll);
+  const pisC = mulScaledHalfUp(fatMC, lp.aliquota_pis);
+  const cofinsC = mulScaledHalfUp(fatMC, lp.aliquota_cofins);
+  const tributoIndiretoLpC = divHalfUpBigInt(fatMC * taxaIndiretaPctC, 10000n);
+  const tributosReceitaLpC = irpjBaseC + irpjAdicC + csllC + pisC + cofinsC + tributoIndiretoLpC;
+
+  const cppLpC = mulScaledHalfUp(folhaTotalC, lp.cpp_patronal_folha);
+  const ratLpC = divHalfUpBigInt(folhaEmpC * ratPctC, 10000n);
+  const terceirosLpC = mulScaledHalfUp(folhaEmpC, lp.terceiros_sistema_s_padrao);
+  const encargosLpC = cppLpC + ratLpC + terceirosLpC;
+  const cargaLpMC = tributosReceitaLpC + encargosLpC;
+  const cargaLpAC = cargaLpMC * 12n;
+  const aliqCargaLpPctC = divHalfUpBigInt(cargaLpMC * 10000n, fatMC);
+  const custoTotalLpMC = cargaLpMC + contabLpC;
+  const custoTotalLpAC = custoTotalLpMC * 12n;
+
+  const resumoLp = {
+    presuncao_irpj_pct: centsToFixed(presIrpjPctC),
+    presuncao_csll_pct: centsToFixed(presCsllPctC),
+    base_presumida_irpj_mensal: centsToFixed(baseIrpjC),
+    irpj_base_mensal: centsToFixed(irpjBaseC),
+    irpj_adicional_mensal: centsToFixed(irpjAdicC),
+    csll_mensal: centsToFixed(csllC),
+    pis_mensal: centsToFixed(pisC),
+    cofins_mensal: centsToFixed(cofinsC),
+    tributo_indireto_tipo: tributoIndiretoTipo,
+    tributo_indireto_mensal: centsToFixed(tributoIndiretoLpC),
+    tributos_sobre_receita_mensal: centsToFixed(tributosReceitaLpC),
+    cpp_patronal_mensal: centsToFixed(cppLpC),
+    rat_mensal: centsToFixed(ratLpC),
+    terceiros_sistema_s_mensal: centsToFixed(terceirosLpC),
+    encargos_folha_mensal: centsToFixed(encargosLpC),
+    carga_tributaria_mensal: centsToFixed(cargaLpMC),
+    carga_tributaria_anual: centsToFixed(cargaLpAC),
+    aliquota_carga_tributaria_efetiva_pct: centsToFixed(aliqCargaLpPctC),
+    custo_contabilidade_mensal: centsToFixed(contabLpC),
+    custo_total_mensal: centsToFixed(custoTotalLpMC),
+    custo_total_anual: centsToFixed(custoTotalLpAC),
+  };
+
+  let regimeRec;
+  let econMC = 0n;
+  let econAC = 0n;
+  let pontoEq = null;
+
+  if (!simplesElegivel) {
+    regimeRec = "lucro_presumido";
+  } else {
+    if (custoTotalSnMC < custoTotalLpMC) {
+      regimeRec = "simples_nacional";
+      econMC = custoTotalLpMC - custoTotalSnMC;
+    } else if (custoTotalLpMC < custoTotalSnMC) {
+      regimeRec = "lucro_presumido";
+      econMC = custoTotalSnMC - custoTotalLpMC;
+    } else {
+      regimeRec = "empate_tecnico";
+    }
+    econAC = econMC * 12n;
+
+    const baseSnC = dasMensalC + tributoIndiretoForaDasC + contabSnC;
+    const baseLpC = tributosReceitaLpC + contabLpC;
+    const diffBaseC = baseSnC - baseLpC;
+    if (diffBaseC <= 0n) {
+      pontoEq = "0.00";
+    } else {
+      const deltaBp4 =
+        anexoAplicado === "anexo_4"
+          ? parseBp4(lp.terceiros_sistema_s_padrao)
+          : parseBp4(lp.cpp_patronal_folha) + parseBp4(lp.terceiros_sistema_s_padrao) + ratPctC;
+      pontoEq = centsToFixed(divHalfUpBigInt(diffBaseC * 100000000n, fatMC * deltaBp4));
+    }
+  }
+
+  const fmtPctBr = (pctC) => `${centsToFixed(pctC).replace(".", ",")}%`;
+  const tetoLpC = toCents(lp.teto_anual_faturamento);
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisória (${params.meta.version}): alíquotas do Simples Nacional e do Lucro Presumido refletem a legislação vigente até consolidação da transição IBS/CBS.`,
+    );
+  }
+  if (!simplesElegivel) {
+    alertas.push(
+      `FORA DO TETO DO SIMPLES NACIONAL (${formatBrlFromCents(tetoSimplesC)}): a RBT12 de ${formatBrlFromCents(rbt12C)} impede a opção pelo Simples Nacional, restando o Lucro Presumido (teto de ${formatBrlFromCents(tetoLpC)}/ano) ou Lucro Real.`,
+    );
+  } else if (acimaSublimite) {
+    alertas.push(
+      `ACIMA DO SUBLIMITE ESTADUAL/MUNICIPAL (${formatBrlFromCents(sublimiteC)}): no Simples Nacional, o ${tributoIndiretoTipo} deixa de integrar o DAS e passa a ser recolhido por fora conforme a alíquota municipal/estadual.`,
+    );
+  }
+  if (atividade === "servicos_anexo_4") {
+    alertas.push(
+      "ANEXO IV (EX-MEI EM CONSTRUÇÃO, LIMPEZA, VIGILÂNCIA OU ADVOCACIA): diferente dos demais anexos do Simples, a empresa no Anexo IV recolhe 20% de CPP patronal + RAT por fora do DAS (LC 123 art. 18 § 5º-C), mas permanece ISENTA dos 5,8% de Terceiros / Sistema S (LC 123 art. 13 § 3º), vantagem mantida frente ao Lucro Presumido.",
+    );
+  }
+  if (atividade === "servicos_anexo_5_fator_r") {
+    if (fatorRAtingido) {
+      alertas.push(
+        `FATOR R ATINGIDO (${fmtPctBr(razaoFolhaPctC)} >= 28,00%): a atividade foi enquadrada no Anexo III no Simples Nacional. Use a Ferramenta 8 (Fator R) para calibrar o pró-labore mínimo com isenção de IRRF da Lei nº 15.270/2025.`,
+      );
+    } else {
+      alertas.push(
+        `FATOR R ABAIXO DE 28% (${fmtPctBr(razaoFolhaPctC)}): sem atingir 28% de folha + pró-labore sobre o faturamento, o Simples aplica o Anexo V (mais caro). Simule o ajuste de pró-labore na Ferramenta 8 (Fator R) antes de migrar para o Lucro Presumido.`,
+      );
+    }
+  }
+  if (irpjAdicC > 0n) {
+    alertas.push(
+      `ADICIONAL DE 10% DE IRPJ NO PRESUMIDO: a base presumida mensal (${formatBrlFromCents(baseIrpjC)}) ultrapassou ${formatBrlFromCents(adicLimC)}, gerando adicional de ${formatBrlFromCents(irpjAdicC)}/mês (Lei nº 9.430/1996).`,
+    );
+  }
+  if (atividade === "industria") {
+    alertas.push(
+      "INDÚSTRIA NO LUCRO PRESUMIDO: considere separadamente eventual IPI sobre produtos industrializados e o efeito de créditos não cumulativos se o porte exigir Lucro Real.",
+    );
+  }
+  alertas.push(
+    "JANELA ANUAL DE OPÇÃO EM JANEIRO: a mudança de regime entre Simples Nacional e Lucro Presumido deve ser formalizada até o último dia útil de janeiro e vale de forma irretratável para todo o ano-calendário (LC nº 123/2006, art. 16 § 2º).",
+  );
+  alertas.push(
+    "REFORMA TRIBUTÁRIA 2027+ (LC 214/2025): se seus clientes forem majoritariamente PJ (B2B), avalie na Ferramenta 10 (/reforma-tributaria-me/) o impacto do crédito de IBS/CBS no Simples Híbrido vs. Lucro Presumido.",
+  );
+
+  const ativLabel = SP_ATIVIDADE_LABELS[atividade];
+  const anexoStr = SP_ANEXO_NAMES[anexoAplicado];
+  const recLabel =
+    regimeRec === "simples_nacional"
+      ? "Simples Nacional"
+      : regimeRec === "lucro_presumido"
+        ? "Lucro Presumido"
+        : "Empate Técnico";
+  const eqStr =
+    pontoEq !== null
+      ? `${fmtPctBr(toCents(pontoEq))} da folha sobre o faturamento`
+      : "N/A (RBT12 acima do teto de R$ 4,8 milhões)";
+
+  const minutaContador = [
+    "ASSUNTO: Planejamento Tributário Anual - Simples Nacional vs. Lucro Presumido",
+    "",
+    "Ao(À) Contador(a) Responsável - [NOME DO RESPONSÁVEL] / CNPJ [CNPJ DA EMPRESA]",
+    "",
+    `Solicito validação do regime tributário para ${ativLabel}:`,
+    `- Faturamento mensal analisado: ${formatBrlFromCents(fatMC)} (RBT12: ${formatBrlFromCents(rbt12C)})`,
+    `- Folha empregados: ${formatBrlFromCents(folhaEmpC)} | Pró-labore: ${formatBrlFromCents(proLaboreC)} (Razão folha/receita: ${fmtPctBr(razaoFolhaPctC)})`,
+    `- Simples Nacional (${anexoStr}, faixa ${faixaNum}): DAS ${formatBrlFromCents(dasMensalC)} + CPP/RAT fora DAS ${formatBrlFromCents(encargosSnC)} + contabilidade ${formatBrlFromCents(contabSnC)} = ${formatBrlFromCents(custoTotalSnMC)}/mês (${formatBrlFromCents(custoTotalSnAC)}/ano, carga ${fmtPctBr(aliqCargaSnPctC)})`,
+    `- Lucro Presumido (${tributoIndiretoTipo} ${fmtPctBr(taxaIndiretaPctC)}): tributos s/ receita ${formatBrlFromCents(tributosReceitaLpC)} + folha c/ Terceiros ${formatBrlFromCents(encargosLpC)} + contabilidade ${formatBrlFromCents(contabLpC)} = ${formatBrlFromCents(custoTotalLpMC)}/mês (${formatBrlFromCents(custoTotalLpAC)}/ano, carga ${fmtPctBr(aliqCargaLpPctC)})`,
+    `- Regime indicado na simulação: ${recLabel} (economia de ${formatBrlFromCents(econMC)}/mês | ${formatBrlFromCents(econAC)}/ano)`,
+    `- Ponto de equilíbrio estimado: ${eqStr}`,
+    "",
+    "Pedidos objetivos:",
+    "1. Conferir eventual variação na alíquota de ISS municipal ou crédito real de ICMS;",
+    "2. Confirmar se haverá transferência de crédito B2B ou retenções na fonte relevantes;",
+    "3. Formalizar a opção definitiva até o último dia útil de janeiro, se vantajosa.",
+  ].join("\n");
+
+  const prazos = [
+    {
+      descricao:
+        "Prazo anual para opção ou exclusão voluntária do Simples Nacional (efeitos irretratáveis no ano-calendário)",
+      prazo_quantidade: 1,
+      unidade: "meses",
+      data_limite: null,
+      base_legal: "LC nº 123/2006, art. 16 § 2º e Res. CGSN nº 140/2018 (até 31 de janeiro)",
+    },
+    {
+      descricao: "Vencimento mensal do DAS (PGDAS-D) e das contribuições de folha (DCTFWeb)",
+      prazo_quantidade: 20,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "Resolução CGSN nº 140/2018, art. 40 e Lei nº 8.212/1991",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "Portal do Simples Nacional / e-CAC",
+      acao: "Levantar RBT12 efetiva, folhas dos últimos 12 meses e margem real antes do fim de janeiro para decidir entre Simples Nacional e Lucro Presumido.",
+      documentos_sugeridos: [
+        "Extrato PGDAS-D / RBT12",
+        "Folha eSocial + guias DCTFWeb",
+        "Alíquota exata de ISS ou regime estadual de ICMS",
+      ],
+      url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
+    },
+    {
+      ordem: 2,
+      canal: "Simulador de Fator R & Reforma Tributária (Ferramentas 8 e 10)",
+      acao: "Caso esteja no Anexo V ou atenda clientes PJ (B2B), simular pró-labore ótimo de 28% e transferência de crédito IBS/CBS em 2027+ antes de alterar o regime.",
+      documentos_sugeridos: [
+        "Projeção de faturamento B2B vs. B2C",
+        "Contrato social e CNAEs cadastrados no CNPJ",
+      ],
+      url_oficial: "https://vstiago.github.io/mei-br/reforma-tributaria-me/",
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "Lei Complementar nº 123/2006 (Simples Nacional)",
+      dispositivo: "Art. 13 § 3º (isenção Sistema S), art. 16 § 2º e art. 18 §§ 5º-C e 5º-J",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      resumo:
+        "Fixa CPP patronal fora do DAS no Anexo IV com isenção de 5,8% de Terceiros, regra do Fator R (28%) e prazo de opção anual em janeiro.",
+    },
+    {
+      norma: "Leis nº 9.249/1995 (arts. 15 e 20), 9.430/1996 e 9.718/1998",
+      dispositivo: "Presunção 8%/12%/16%/32%, IRPJ 15% + adicional 10%, CSLL 9% e PIS/COFINS",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l9249.htm",
+      resumo:
+        "Define bases presumidas e alíquotas do Lucro Presumido, além do adicional de 10% de IRPJ sobre parcela mensal acima de R$ 20.000,00.",
+    },
+    {
+      norma: "Lei nº 8.212/1991 (art. 22) e LC nº 116/2003",
+      dispositivo: "CPP 20%, RAT, Terceiros (5,8%) e ISS municipal (2% a 5%)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm",
+      resumo:
+        "Estabelece encargos previdenciários patronais sobre folha no Lucro Presumido e faixa legal do ISS municipal.",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: params.meta.provisional,
+    atividade,
+    faturamento_mensal: centsToFixed(fatMC),
+    rbt12_utilizada: centsToFixed(rbt12C),
+    folha_total_mensal: centsToFixed(folhaTotalC),
+    razao_folha_receita_pct: centsToFixed(razaoFolhaPctC),
+    simples_nacional: resumoSn,
+    lucro_presumido: resumoLp,
+    regime_recomendado: regimeRec,
+    economia_mensal_melhor_regime: centsToFixed(econMC),
+    economia_anual_melhor_regime: centsToFixed(econAC),
+    ponto_equilibrio_folha_receita_pct: pontoEq,
+    minuta_contador: minutaContador,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

@@ -35,6 +35,8 @@ from mei_br.models import (
     ReformaTributariaMeResult,
     SegregacaoPgdasInput,
     SegregacaoPgdasResult,
+    SimplesVsPresumidoInput,
+    SimplesVsPresumidoResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
@@ -52,6 +54,7 @@ from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
 from mei_br.rules.reforma_tributaria import evaluate_reforma_tributaria_me
 from mei_br.rules.segregacao_pgdas import evaluate_segregacao_pgdas
+from mei_br.rules.simples_vs_presumido import evaluate_simples_vs_presumido
 
 
 def run_cnae_mei(
@@ -191,6 +194,15 @@ def run_segregacao_pgdas(
     return evaluate_segregacao_pgdas(inp, params)
 
 
+def run_simples_vs_presumido(
+    inp: SimplesVsPresumidoInput,
+    reference_date: date | None = None,
+) -> SimplesVsPresumidoResult:
+    """Compara Simples Nacional (Anexos I-V / Anexo IV c/ CPP fora) vs. Lucro Presumido."""
+    params = load_params(reference_date)
+    return evaluate_simples_vs_presumido(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -207,4 +219,5 @@ __all__ = [
     "run_previdencia_mei",
     "run_reforma_tributaria_me",
     "run_segregacao_pgdas",
+    "run_simples_vs_presumido",
 ]

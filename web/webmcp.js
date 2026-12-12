@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 15 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 16 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -18,6 +18,7 @@ import {
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
   evaluateSegregacaoPgdas,
+  evaluateSimplesVsPresumido,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
 
@@ -388,6 +389,42 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateSegregacaoPgdas(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "comparar_simples_vs_presumido",
+      description:
+        "Compara Simples Nacional (Anexos I-V e Anexo IV com CPP/RAT fora do DAS) vs. Lucro Presumido (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          atividade: {
+            type: "string",
+            enum: [
+              "comercio",
+              "industria",
+              "servicos_anexo_3",
+              "servicos_anexo_4",
+              "servicos_anexo_5_fator_r",
+              "transporte_passageiros",
+            ],
+          },
+          faturamento_mensal: { type: "number", exclusiveMinimum: 0, maximum: 6500000 },
+          rbt12_atual: { type: "number", exclusiveMinimum: 0, maximum: 78000000 },
+          folha_mensal_empregados: { type: "number", minimum: 0 },
+          pro_labore_mensal: { type: "number", minimum: 0 },
+          aliquota_iss_municipal_pct: { type: "number", minimum: 2, maximum: 5 },
+          aliquota_icms_efetiva_pct: { type: "number", minimum: 0, maximum: 25 },
+          aliquota_rat_pct: { type: "number", minimum: 0.5, maximum: 6 },
+          custo_contabilidade_simples_mensal: { type: "number", minimum: 0 },
+          custo_contabilidade_presumido_mensal: { type: "number", minimum: 0 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateSimplesVsPresumido(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

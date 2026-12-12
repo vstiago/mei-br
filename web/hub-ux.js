@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (16)",
-    description: "Visão completa das 16 ferramentas MEI & ME",
+    label: "Todas (17)",
+    description: "Visão completa das 17 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -30,6 +30,7 @@ export const HUB_GROUPS = [
       "livro-caixa",
       "guia-mei",
       "segregacao-pgdas",
+      "simples-vs-presumido",
     ],
   },
   {
@@ -54,9 +55,17 @@ export const HUB_GROUPS = [
   },
   {
     id: "estrategia_me",
-    label: "Estratégia ME & Crédito (5)",
-    description: "Fator R 28%, Segregação PGDAS-D, IBS/CBS Reforma Tributária, Exportação USD/EUR & Crédito",
-    tools: ["fator-r", "reforma-tributaria", "exportacao-servicos", "credito-mei", "segregacao-pgdas"],
+    label: "Estratégia ME & Crédito (6)",
+    description:
+      "Fator R 28%, Segregação PGDAS-D, Simples (Anexo IV) × Presumido, Reforma 2027+, Exportação & Crédito",
+    tools: [
+      "fator-r",
+      "reforma-tributaria",
+      "exportacao-servicos",
+      "credito-mei",
+      "segregacao-pgdas",
+      "simples-vs-presumido",
+    ],
   },
 ];
 
@@ -231,6 +240,13 @@ export const TRIAGE_MOMENTS = [
         refDate: "2027-01-15",
         hint: "Segregação exata no PGDAS-D e potencial de recuperação retroativa dos últimos 5 anos.",
       },
+      {
+        id: "jame-simples-presumido",
+        label: "Comparar Simples (Anexo IV) × Lucro Presumido",
+        toolId: "simples-vs-presumido",
+        refDate: "2027-01-15",
+        hint: "Compara DAS + 20% CPP/RAT fora do DAS contra IRPJ/CSLL/PIS/COFINS/Terceiros no Presumido.",
+      },
     ],
   },
 ];
@@ -388,6 +404,30 @@ export function extractComparableMetrics(toolId, result) {
         makeMetric("economia_mensal", "Economia mensal PGDAS-D", result.economia_mensal, "money", "higher"),
         makeMetric("recuperacao_liquida_estimada", "Recuperação líquida (5 anos)", result.recuperacao_liquida_estimada, "money", "higher"),
       ];
+    case "simples-vs-presumido":
+      return [
+        makeMetric(
+          "custo_simples_mensal",
+          "Custo mensal Simples Nacional",
+          result.simples_nacional?.custo_total_mensal,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "custo_presumido_mensal",
+          "Custo mensal Lucro Presumido",
+          result.lucro_presumido?.custo_total_mensal,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "economia_anual_melhor_regime",
+          "Economia anual melhor regime",
+          result.economia_anual_melhor_regime,
+          "money",
+          "higher",
+        ),
+      ];
     default:
       return [];
   }
@@ -513,6 +553,7 @@ const COMPANION_BY_TOOL = {
   "livro-caixa": ["mei", "irpf-anual", "acredita"],
   "guia-mei": ["mei", "inss", "acredita"],
   "segregacao-pgdas": ["mei", "irpf-anual"],
+  "simples-vs-presumido": ["mei", "irpf-anual", "salario-liquido"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

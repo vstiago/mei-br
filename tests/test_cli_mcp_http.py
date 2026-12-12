@@ -41,6 +41,7 @@ def test_cli_commands_and_json_output() -> None:
         "credito_oficial",
         "guia_operacao_mei",
         "segregacao_pgdas",
+        "simples_vs_presumido",
     }
 
     for args in (
@@ -111,6 +112,20 @@ def test_cli_commands_and_json_output() -> None:
             "8000",
             "--icms-st",
             "7000",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "simples-presumido",
+            "--atividade",
+            "servicos_anexo_4",
+            "--faturamento",
+            "30000",
+            "--folha-empregados",
+            "6000",
+            "--pro-labore",
+            "3000",
             "--date",
             "2027-01-15",
             "--json",
@@ -263,7 +278,21 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res11 is not None
-        assert len(names) == 15
+
+        res12 = await server.call_tool(
+            "comparar_simples_vs_presumido",
+            {
+                "entrada": {
+                    "atividade": "servicos_anexo_4",
+                    "faturamento_mensal": "30000.00",
+                    "folha_mensal_empregados": "6000.00",
+                    "pro_labore_mensal": "3000.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res12 is not None
+        assert len(names) == 16
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -279,6 +308,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert r_disc.status_code == 200
         assert r_disc.json()["endpoints"]["guia_mei"] == "/api/v1/guia-mei"
         assert r_disc.json()["endpoints"]["segregacao_pgdas"] == "/api/v1/segregacao-pgdas"
+        assert r_disc.json()["endpoints"]["simples_vs_presumido"] == "/api/v1/simples-vs-presumido"
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -299,6 +329,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/credito-mei" in r_openapi.json()["paths"]
         assert "/api/v1/guia-mei" in r_openapi.json()["paths"]
         assert "/api/v1/segregacao-pgdas" in r_openapi.json()["paths"]
+        assert "/api/v1/simples-vs-presumido" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -356,6 +387,15 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "receita_tributacao_normal_mensal": "10000.00",
                     "receita_monofasico_e_icms_st_mensal": "8000.00",
                     "receita_icms_st_mensal": "7000.00",
+                },
+            ),
+            (
+                "/api/v1/simples-vs-presumido",
+                {
+                    "atividade": "servicos_anexo_4",
+                    "faturamento_mensal": "30000.00",
+                    "folha_mensal_empregados": "6000.00",
+                    "pro_labore_mensal": "3000.00",
                 },
             ),
         ]

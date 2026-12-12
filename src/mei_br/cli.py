@@ -28,11 +28,13 @@ from mei_br.engine import (
     run_previdencia_mei,
     run_reforma_tributaria_me,
     run_segregacao_pgdas,
+    run_simples_vs_presumido,
 )
 from mei_br.mcp_server import run_stdio
 from mei_br.models import (
     AnexoSimplesMe,
     AnexoSimplesTodos,
+    AtividadeSimplesVsPresumido,
     BoletoSuspeitoTipo,
     CategoriaMei,
     CnaeLookupInput,
@@ -59,6 +61,7 @@ from mei_br.models import (
     ReformaTributariaMeInput,
     SegregacaoPgdasInput,
     SexoPrevidencia,
+    SimplesVsPresumidoInput,
     SistemaAmortizacao,
     SituacaoCnpjMei,
     TipoClienteNf,
@@ -254,6 +257,15 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    sp_res = run_simples_vs_presumido(
+        SimplesVsPresumidoInput(
+            atividade="servicos_anexo_4",
+            faturamento_mensal=Decimal("30000.00"),
+            folha_mensal_empregados=Decimal("6000.00"),
+            pro_labore_mensal=Decimal("3000.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -270,6 +282,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "credito_oficial": credito_res.model_dump(mode="json"),
         "guia_operacao_mei": guia_res.model_dump(mode="json"),
         "segregacao_pgdas": seg_res.model_dump(mode="json"),
+        "simples_vs_presumido": sp_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -347,6 +360,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"15) Segregação PGDAS-D ({seg_res.anexo}): "
         f"economia={format_brl(seg_res.economia_mensal)}/mês, "
         f"5 anos liq={format_brl(seg_res.recuperacao_liquida_estimada)}"
+    )
+    click.echo(
+        f"16) Simples ({sp_res.simples_nacional.anexo_aplicado}) vs. Presumido: "
+        f"recomendado={sp_res.regime_recomendado}, "
+        f"economia={format_brl(sp_res.economia_mensal_melhor_regime)}/mês"
     )
 
 
@@ -1294,6 +1312,99 @@ def segregacao_pgdas(
             f"DAS={format_brl(parcela.das_com_segregacao_mensal)} | "
             f"economia={format_brl(parcela.economia_mensal)}"
         )
+
+
+@main.command(
+    name="simples-presumido",
+    help="Ferramenta 17: Compara Simples Nacional (incluindo Anexo IV) vs. Lucro Presumido.",
+)
+@click.option(
+    "--atividade",
+    default="servicos_anexo_4",
+    help=(
+        "comercio | industria | servicos_anexo_3 | servicos_anexo_4 | "
+        "servicos_anexo_5_fator_r | transporte_passageiros"
+    ),
+)
+@click.option("--faturamento", default="30000.00", help="Faturamento mensal (R$).")
+@click.option("--rbt12", default=None, help="RBT12 anual opcional (R$).")
+@click.option(
+    "--folha-empregados",
+    default="6000.00",
+    help="Folha mensal de empregados CLT (R$).",
+)
+@click.option("--pro-labore", default="3000.00", help="Pró-labore mensal dos sócios (R$).")
+@click.option("--iss-pct", default="5.00", help="Alíquota de ISS municipal (2.00 a 5.00%).")
+@click.option("--icms-pct", default="4.00", help="Alíquota efetiva de ICMS para comércio (%).")
+@click.option("--rat-pct", default="2.00", help="Alíquota RAT/FAP (0.50 a 6.00%).")
+@click.option(
+    "--contab-simples",
+    default="250.00",
+    help="Custo mensal de contabilidade no Simples (R$).",
+)
+@click.option(
+    "--contab-presumido",
+    default="600.00",
+    help="Custo mensal de contabilidade no Lucro Presumido (R$).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def simples_presumido(
+    atividade: str,
+    faturamento: str,
+    rbt12: str | None,
+    folha_empregados: str,
+    pro_labore: str,
+    iss_pct: str,
+    icms_pct: str,
+    rat_pct: str,
+    contab_simples: str,
+    contab_presumido: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    valid_atividades = {
+        "comercio",
+        "industria",
+        "servicos_anexo_3",
+        "servicos_anexo_4",
+        "servicos_anexo_5_fator_r",
+        "transporte_passageiros",
+    }
+    if atividade not in valid_atividades:
+        raise click.BadParameter(f"Atividade inválida: {atividade}")
+    parsed_atv: AtividadeSimplesVsPresumido = atividade  # type: ignore[assignment]
+    res = run_simples_vs_presumido(
+        SimplesVsPresumidoInput(
+            atividade=parsed_atv,
+            faturamento_mensal=_parse_decimal(faturamento, "faturamento"),
+            rbt12_atual=_parse_decimal(rbt12, "rbt12") if rbt12 is not None else None,
+            folha_mensal_empregados=_parse_decimal(folha_empregados, "folha_empregados"),
+            pro_labore_mensal=_parse_decimal(pro_labore, "pro_labore"),
+            aliquota_iss_municipal_pct=_parse_decimal(iss_pct, "iss_pct"),
+            aliquota_icms_efetiva_pct=_parse_decimal(icms_pct, "icms_pct"),
+            aliquota_rat_pct=_parse_decimal(rat_pct, "rat_pct"),
+            custo_contabilidade_simples_mensal=_parse_decimal(contab_simples, "contab_simples"),
+            custo_contabilidade_presumido_mensal=_parse_decimal(
+                contab_presumido, "contab_presumido"
+            ),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Atividade={res.atividade} | Simples ({res.simples_nacional.anexo_aplicado}): "
+        f"{format_brl(res.simples_nacional.custo_total_mensal)}/mês | Presumido: "
+        f"{format_brl(res.lucro_presumido.custo_total_mensal)}/mês"
+    )
+    click.echo(
+        f"Recomendado={res.regime_recomendado} | "
+        f"Economia={format_brl(res.economia_mensal_melhor_regime)}/mês "
+        f"({format_brl(res.economia_anual_melhor_regime)}/ano) | "
+        f"Ponto equilíbrio folha={res.ponto_equilibrio_folha_receita_pct}%"
+    )
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

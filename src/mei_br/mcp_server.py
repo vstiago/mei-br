@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_previdencia_mei,
     run_reforma_tributaria_me,
     run_segregacao_pgdas,
+    run_simples_vs_presumido,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -46,6 +47,7 @@ from mei_br.models import (
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
     SegregacaoPgdasInput,
+    SimplesVsPresumidoInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -74,6 +76,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_credito_oficial_mei",
     "guia_oficial_mei_antigolpe",
     "simular_segregacao_pgdas",
+    "comparar_simples_vs_presumido",
 )
 
 _INSTRUCTIONS = (
@@ -341,6 +344,23 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_segregacao_pgdas(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Comparar Simples Nacional (incluindo Anexo IV) vs. Lucro Presumido",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def comparar_simples_vs_presumido(
+        entrada: SimplesVsPresumidoInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula DAS + CPP/RAT fora do DAS (Anexo IV), Lucro Presumido e breakeven da folha."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_simples_vs_presumido(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

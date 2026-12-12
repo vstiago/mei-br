@@ -36,6 +36,8 @@ from mei_br.models import (
     ReformaTributariaMeResult,
     SegregacaoPgdasInput,
     SegregacaoPgdasResult,
+    SimplesVsPresumidoInput,
+    SimplesVsPresumidoResult,
 )
 
 
@@ -72,6 +74,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         GuiaOperacaoMeiResult,
         SegregacaoPgdasInput,
         SegregacaoPgdasResult,
+        SimplesVsPresumidoInput,
+        SimplesVsPresumidoResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -249,6 +253,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "SegregacaoPgdasResult",
                 )
             },
+            "/api/v1/simples-vs-presumido": {
+                "post": _post_op(
+                    "Comparar Simples Nacional (incluindo Anexo IV) vs. Lucro Presumido",
+                    "SimplesVsPresumidoInput",
+                    "SimplesVsPresumidoResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -300,6 +311,9 @@ def render_docs_html(version: str) -> str:
       </li>
       <li>
         <code>POST /api/v1/segregacao-pgdas</code> — Segregação PGDAS-D (Monofásicos, ST &amp; ISS)
+      </li>
+      <li>
+        <code>POST /api/v1/simples-vs-presumido</code> — Simples Nacional (Anexo IV) vs. Presumido
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

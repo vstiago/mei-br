@@ -27,6 +27,7 @@ from mei_br.engine import (
     run_previdencia_mei,
     run_reforma_tributaria_me,
     run_segregacao_pgdas,
+    run_simples_vs_presumido,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -44,6 +45,7 @@ from mei_br.models import (
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
     SegregacaoPgdasInput,
+    SimplesVsPresumidoInput,
 )
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -813,6 +815,74 @@ PARITY_CASES: list[dict[str, Any]] = [
             "receita_iss_retido_mensal": "10000.00",
         },
     },
+    # Tool 17: Simples Nacional (Anexo IV) vs Lucro Presumido (6 cases)
+    {
+        "tool": "simples-vs-presumido",
+        "date": "2026-10-25",
+        "input": {
+            "atividade": "servicos_anexo_4",
+            "faturamento_mensal": "30000.00",
+            "folha_mensal_empregados": "6000.00",
+            "pro_labore_mensal": "3000.00",
+            "aliquota_iss_municipal_pct": "5.00",
+            "aliquota_rat_pct": "2.00",
+        },
+    },
+    {
+        "tool": "simples-vs-presumido",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos_anexo_5_fator_r",
+            "faturamento_mensal": "80000.00",
+            "folha_mensal_empregados": "0.00",
+            "pro_labore_mensal": "3000.00",
+            "aliquota_iss_municipal_pct": "2.50",
+        },
+    },
+    {
+        "tool": "simples-vs-presumido",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos_anexo_5_fator_r",
+            "faturamento_mensal": "80000.00",
+            "folha_mensal_empregados": "10000.00",
+            "pro_labore_mensal": "13000.00",
+            "aliquota_iss_municipal_pct": "5.00",
+        },
+    },
+    {
+        "tool": "simples-vs-presumido",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "comercio",
+            "faturamento_mensal": "150000.00",
+            "rbt12_atual": "4000000.00",
+            "folha_mensal_empregados": "18000.00",
+            "pro_labore_mensal": "4000.00",
+            "aliquota_icms_efetiva_pct": "4.00",
+        },
+    },
+    {
+        "tool": "simples-vs-presumido",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "transporte_passageiros",
+            "faturamento_mensal": "25000.00",
+            "folha_mensal_empregados": "2000.00",
+            "pro_labore_mensal": "2000.00",
+        },
+    },
+    {
+        "tool": "simples-vs-presumido",
+        "date": "2028-01-15",
+        "input": {
+            "atividade": "servicos_anexo_3",
+            "faturamento_mensal": "450000.00",
+            "rbt12_atual": "5400000.00",
+            "folha_mensal_empregados": "30000.00",
+            "pro_labore_mensal": "10000.00",
+        },
+    },
 ]
 
 
@@ -880,6 +950,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_segregacao_pgdas(
             SegregacaoPgdasInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "simples-vs-presumido":
+        return run_simples_vs_presumido(
+            SimplesVsPresumidoInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -888,7 +962,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 69
+    assert len(PARITY_CASES) >= 75
 
     node_script = """
 import fs from "node:fs";
@@ -909,6 +983,7 @@ import {
   evaluateCreditoOficialMei,
   evaluateGuiaOperacaoMei,
   evaluateSegregacaoPgdas,
+  evaluateSimplesVsPresumido,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -947,6 +1022,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "segregacao-pgdas") {
     return evaluateSegregacaoPgdas(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "simples-vs-presumido") {
+    return evaluateSimplesVsPresumido(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

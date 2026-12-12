@@ -1046,9 +1046,153 @@ class SegregacaoPgdasResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 17: Simples Nacional (incluindo Anexo IV) x Lucro Presumido
+# ---------------------------------------------------------------------------
+AtividadeSimplesVsPresumido = Literal[
+    "comercio",
+    "industria",
+    "servicos_anexo_3",
+    "servicos_anexo_4",
+    "servicos_anexo_5_fator_r",
+    "transporte_passageiros",
+]
+RegimeRecomendadoSp = Literal["simples_nacional", "lucro_presumido", "empate_tecnico"]
+
+
+class SimplesVsPresumidoInput(StrictZeroPIIModel):
+    """Entrada anônima para comparar Simples Nacional (Anexos I-V / IV) vs. Lucro Presumido."""
+
+    atividade: AtividadeSimplesVsPresumido = "servicos_anexo_4"
+    faturamento_mensal: Decimal = Field(
+        default=Decimal("30000.00"),
+        gt=ZERO,
+        le=Decimal("6500000.00"),
+    )
+    rbt12_atual: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=Decimal("78000000.00"),
+    )
+    folha_mensal_empregados: Decimal = Field(
+        default=Decimal("6000.00"),
+        ge=ZERO,
+        le=Decimal("3000000.00"),
+    )
+    pro_labore_mensal: Decimal = Field(
+        default=Decimal("3000.00"),
+        ge=ZERO,
+        le=Decimal("500000.00"),
+    )
+    aliquota_iss_municipal_pct: Decimal = Field(
+        default=Decimal("5.00"),
+        ge=Decimal("2.00"),
+        le=Decimal("5.00"),
+    )
+    aliquota_icms_efetiva_pct: Decimal = Field(
+        default=Decimal("4.00"),
+        ge=ZERO,
+        le=Decimal("25.00"),
+    )
+    aliquota_rat_pct: Decimal = Field(
+        default=Decimal("2.00"),
+        ge=Decimal("0.50"),
+        le=Decimal("6.00"),
+    )
+    custo_contabilidade_simples_mensal: Decimal = Field(
+        default=Decimal("250.00"),
+        ge=ZERO,
+        le=Decimal("50000.00"),
+    )
+    custo_contabilidade_presumido_mensal: Decimal = Field(
+        default=Decimal("600.00"),
+        ge=ZERO,
+        le=Decimal("50000.00"),
+    )
+
+
+class ResumoSimplesNacionalSp(BaseModel):
+    """Apuração mensal e anual no Simples Nacional (incluindo CPP/RAT fora do DAS no Anexo IV)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    elegivel: bool
+    anexo_aplicado: AnexoSimplesTodos
+    faixa_simples: int = Field(ge=1, le=6)
+    acima_sublimite_iss_icms: bool
+    aliquota_nominal_pct: Decimal
+    aliquota_efetiva_das_pct: Decimal
+    das_mensal: Decimal
+    tributo_indireto_fora_das_mensal: Decimal
+    cpp_patronal_fora_das_mensal: Decimal
+    rat_fora_das_mensal: Decimal
+    encargos_folha_mensal: Decimal
+    carga_tributaria_mensal: Decimal
+    carga_tributaria_anual: Decimal
+    aliquota_carga_tributaria_efetiva_pct: Decimal
+    custo_contabilidade_mensal: Decimal
+    custo_total_mensal: Decimal
+    custo_total_anual: Decimal
+
+
+class ResumoLucroPresumidoSp(BaseModel):
+    """Apuração mensal e anual no Lucro Presumido (tributos federais, ISS/ICMS e folha)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    presuncao_irpj_pct: Decimal
+    presuncao_csll_pct: Decimal
+    base_presumida_irpj_mensal: Decimal
+    irpj_base_mensal: Decimal
+    irpj_adicional_mensal: Decimal
+    csll_mensal: Decimal
+    pis_mensal: Decimal
+    cofins_mensal: Decimal
+    tributo_indireto_tipo: Literal["ISS", "ICMS"]
+    tributo_indireto_mensal: Decimal
+    tributos_sobre_receita_mensal: Decimal
+    cpp_patronal_mensal: Decimal
+    rat_mensal: Decimal
+    terceiros_sistema_s_mensal: Decimal
+    encargos_folha_mensal: Decimal
+    carga_tributaria_mensal: Decimal
+    carga_tributaria_anual: Decimal
+    aliquota_carga_tributaria_efetiva_pct: Decimal
+    custo_contabilidade_mensal: Decimal
+    custo_total_mensal: Decimal
+    custo_total_anual: Decimal
+
+
+class SimplesVsPresumidoResult(BaseModel):
+    """Comparativo determinístico Simples Nacional (Anexo IV) x Lucro Presumido."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    atividade: AtividadeSimplesVsPresumido
+    faturamento_mensal: Decimal
+    rbt12_utilizada: Decimal
+    folha_total_mensal: Decimal
+    razao_folha_receita_pct: Decimal
+    simples_nacional: ResumoSimplesNacionalSp
+    lucro_presumido: ResumoLucroPresumidoSp
+    regime_recomendado: RegimeRecomendadoSp
+    economia_mensal_melhor_regime: Decimal
+    economia_anual_melhor_regime: Decimal
+    ponto_equilibrio_folha_receita_pct: Decimal | None
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
+    "AtividadeSimplesVsPresumido",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
     "CategoriaMei",
@@ -1102,10 +1246,15 @@ __all__ = [
     "RecomendacaoReformaMe",
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
+    "RegimeRecomendadoSp",
+    "ResumoLucroPresumidoSp",
+    "ResumoSimplesNacionalSp",
     "RetencaoDocumentalItem",
     "SegregacaoPgdasInput",
     "SegregacaoPgdasResult",
     "SexoPrevidencia",
+    "SimplesVsPresumidoInput",
+    "SimplesVsPresumidoResult",
     "SistemaAmortizacao",
     "SituacaoCnpjMei",
     "StatusBeneficioInss",

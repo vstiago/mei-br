@@ -508,6 +508,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
           "Solicito auditoria de NCMs monofásicos/ICMS-ST (CSOSN 500) ou NFS-e com ISS retido, parametrização da segregação mensal no PGDAS-D " +
           "e análise de retificação e pedido eletrônico de restituição/compensação dos últimos 60 meses.",
       };
+    case "simples-vs-presumido":
+      return {
+        destino: "Escritório de Contabilidade / Planejamento Anual de Regime",
+        destinatarioPlaceholder: "Ao(À) Contador(a) Responsável — [NOME DO ESCRITÓRIO / CRC]",
+        assuntoPadrao: "Comparativo Simples Nacional (incluindo Anexo IV) × Lucro Presumido — Opção Anual de Janeiro",
+        referenciaLegal:
+          "LC nº 123/2006 arts. 13 § 3º, 16 § 2º e 18 § 5º-C; Leis nº 9.249/1995 e 9.430/1996; Lei nº 8.212/1991",
+        pedidoObjetivo:
+          "Solicito conferência das alíquotas efetivas de ISS/ICMS e encargos de folha (inclusive CPP 20% + RAT fora do DAS no Anexo IV e " +
+          "Terceiros 5,8% no Lucro Presumido) para formalização do melhor regime antes do encerramento da janela de janeiro.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -564,6 +575,9 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "segregacao-pgdas") {
     rows.push(`PGDAS-D (${res.anexo}, faixa ${res.faixa_simples}): DAS cheio ${fmtBrl(res.das_sem_segregacao_mensal)} -> segregado ${fmtBrl(res.das_com_segregacao_mensal)}/mês`);
     rows.push(`Economia mensal: ${fmtBrl(res.economia_mensal)} (${fmtBrl(res.economia_anual)}/ano) | Recuperação líquida ${res.meses_retroativos_recuperacao}m: ${fmtBrl(res.recuperacao_liquida_estimada)}`);
+  } else if (toolId === "simples-vs-presumido") {
+    rows.push(`Simples (${res.simples_nacional?.anexo_aplicado}, faixa ${res.simples_nacional?.faixa_simples}): ${fmtBrl(res.simples_nacional?.custo_total_mensal)}/mês | Presumido: ${fmtBrl(res.lucro_presumido?.custo_total_mensal)}/mês`);
+    rows.push(`Regime indicado: ${res.regime_recomendado} | Economia anual: ${fmtBrl(res.economia_anual_melhor_regime)}`);
   }
   return rows;
 }

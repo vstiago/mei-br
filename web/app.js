@@ -14,6 +14,7 @@ import {
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
   evaluateSegregacaoPgdas,
+  evaluateSimplesVsPresumido,
   centsToFixed,
   formatBrlFromCents,
   selectParams,
@@ -84,6 +85,7 @@ const TOOL_IDS = [
   "livro-caixa",
   "guia-mei",
   "segregacao-pgdas",
+  "simples-vs-presumido",
 ];
 
 const TOOL_TITLES = {
@@ -103,6 +105,7 @@ const TOOL_TITLES = {
   "livro-caixa": "14. Livro-Caixa Zero-PII & Relatório Mensal (Anexo X)",
   "guia-mei": "15. Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar & Baixar)",
   "segregacao-pgdas": "16. Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido)",
+  "simples-vs-presumido": "17. Simples Nacional (Anexo IV) × Lucro Presumido",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -637,17 +640,32 @@ function readToolInput(toolId) {
       valor_taxa_cobrada_brl: document.getElementById("guia-valor-taxa").value || "0",
     };
   }
-  const rbt12SegRaw = document.getElementById("seg-rbt12").value.trim();
+  if (toolId === "segregacao-pgdas") {
+    const rbt12SegRaw = document.getElementById("seg-rbt12").value.trim();
+    return {
+      anexo: document.getElementById("seg-anexo").value,
+      rbt12_atual: rbt12SegRaw !== "" ? rbt12SegRaw : null,
+      receita_tributacao_normal_mensal: document.getElementById("seg-normal").value || "0",
+      receita_monofasico_pis_cofins_mensal: document.getElementById("seg-monofasico").value || "0",
+      receita_icms_st_mensal: document.getElementById("seg-icms-st").value || "0",
+      receita_monofasico_e_icms_st_mensal: document.getElementById("seg-monofasico-st").value || "0",
+      receita_iss_retido_mensal: document.getElementById("seg-iss-retido").value || "0",
+      meses_retroativos_recuperacao: Number(document.getElementById("seg-meses-ret").value || 60),
+      taxa_honorarios_recuperacao_pct: document.getElementById("seg-honorarios").value || "0",
+    };
+  }
+  const rbt12SpRaw = document.getElementById("sp-rbt12").value.trim();
   return {
-    anexo: document.getElementById("seg-anexo").value,
-    rbt12_atual: rbt12SegRaw !== "" ? rbt12SegRaw : null,
-    receita_tributacao_normal_mensal: document.getElementById("seg-normal").value || "0",
-    receita_monofasico_pis_cofins_mensal: document.getElementById("seg-monofasico").value || "0",
-    receita_icms_st_mensal: document.getElementById("seg-icms-st").value || "0",
-    receita_monofasico_e_icms_st_mensal: document.getElementById("seg-monofasico-st").value || "0",
-    receita_iss_retido_mensal: document.getElementById("seg-iss-retido").value || "0",
-    meses_retroativos_recuperacao: Number(document.getElementById("seg-meses-ret").value || 60),
-    taxa_honorarios_recuperacao_pct: document.getElementById("seg-honorarios").value || "0",
+    atividade: document.getElementById("sp-atividade").value,
+    faturamento_mensal: document.getElementById("sp-fat").value || "30000",
+    rbt12_atual: rbt12SpRaw !== "" ? rbt12SpRaw : null,
+    folha_mensal_empregados: document.getElementById("sp-folha-emp").value || "0",
+    pro_labore_mensal: document.getElementById("sp-pro-labore").value || "0",
+    aliquota_iss_municipal_pct: document.getElementById("sp-iss").value || "5.00",
+    aliquota_icms_efetiva_pct: document.getElementById("sp-icms").value || "4.00",
+    aliquota_rat_pct: document.getElementById("sp-rat").value || "2.00",
+    custo_contabilidade_simples_mensal: document.getElementById("sp-contab-sn").value || "0",
+    custo_contabilidade_presumido_mensal: document.getElementById("sp-contab-lp").value || "0",
   };
 }
 
@@ -910,6 +928,17 @@ function applyToolState(toolId, refDate, formState) {
     setVal("seg-iss-retido", formState.receita_iss_retido_mensal);
     setVal("seg-meses-ret", formState.meses_retroativos_recuperacao);
     setVal("seg-honorarios", formState.taxa_honorarios_recuperacao_pct);
+  } else if (toolId === "simples-vs-presumido") {
+    setVal("sp-atividade", formState.atividade);
+    setVal("sp-fat", formState.faturamento_mensal);
+    setVal("sp-rbt12", formState.rbt12_atual ?? "");
+    setVal("sp-folha-emp", formState.folha_mensal_empregados);
+    setVal("sp-pro-labore", formState.pro_labore_mensal);
+    setVal("sp-iss", formState.aliquota_iss_municipal_pct);
+    setVal("sp-icms", formState.aliquota_icms_efetiva_pct);
+    setVal("sp-rat", formState.aliquota_rat_pct);
+    setVal("sp-contab-sn", formState.custo_contabilidade_simples_mensal);
+    setVal("sp-contab-lp", formState.custo_contabilidade_presumido_mensal);
   }
   switchTool(toolId);
 }
@@ -1898,6 +1927,95 @@ function renderSegregacaoPgdasResults(res) {
   `;
 }
 
+function renderSimplesVsPresumidoResults(res) {
+  const sn = res.simples_nacional;
+  const lp = res.lucro_presumido;
+  const recLabel =
+    res.regime_recomendado === "simples_nacional"
+      ? `Simples Nacional (${sn.anexo_aplicado.replace("_", " ").toUpperCase()})`
+      : res.regime_recomendado === "lucro_presumido"
+        ? "Lucro Presumido"
+        : "Empate Técnico";
+  const bannerCls =
+    !sn.elegivel
+      ? "amber"
+      : res.regime_recomendado === "simples_nacional"
+        ? "green"
+        : "blue";
+  const bannerMsg = !sn.elegivel
+    ? `RBT12 acima do teto do Simples (R$ 4,8M): enquadramento indicado no Lucro Presumido (${money(lp.custo_total_mensal)}/mês).`
+    : res.regime_recomendado === "empate_tecnico"
+      ? `Empate técnico no custo total mensal (${money(sn.custo_total_mensal)}/mês).`
+      : `${recLabel} economiza ${money(res.economia_mensal_melhor_regime)}/mês (${money(res.economia_anual_melhor_regime)}/ano).`;
+
+  const eqText =
+    res.ponto_equilibrio_folha_receita_pct !== null
+      ? `${esc(res.ponto_equilibrio_folha_receita_pct)}%`
+      : "N/A";
+  const anexoBadge =
+    sn.anexo_aplicado === "anexo_4"
+      ? '<span class="badge badge-amber">Anexo IV: CPP 20% + RAT fora do DAS (Isento de 5,8% Terceiros)</span>'
+      : `<span class="badge badge-blue">${esc(sn.anexo_aplicado.replace("_", " ").toUpperCase())} • Faixa ${esc(sn.faixa_simples)}</span>`;
+
+  return `
+    <h2 class="card-title">Simples Nacional (${esc(sn.anexo_aplicado.replace("_", " ").toUpperCase())}) × Lucro Presumido</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      ${anexoBadge}
+      <span class="badge badge-blue">Folha + Pró-labore: ${esc(res.razao_folha_receita_pct)}% da receita</span>
+      ${
+        sn.acima_sublimite_iss_icms
+          ? `<span class="badge badge-amber">Acima do Sublimite (R$ 3,6M): ${esc(lp.tributo_indireto_tipo)} por fora do DAS</span>`
+          : ""
+      }
+    </div>
+    <div class="alert-box ${bannerCls}"><strong>Resultado Comparativo:</strong> ${esc(bannerMsg)}</div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Regime indicado</span><span class="metric-val">${esc(recLabel)}</span></div>
+      <div class="metric-box"><span class="metric-label">Simples Nacional (total/mês)</span><span class="metric-val">${sn.elegivel ? `${money(sn.custo_total_mensal)} (${esc(sn.aliquota_carga_tributaria_efetiva_pct)}%)` : "Inelegível (> R$ 4,8M)"}</span></div>
+      <div class="metric-box"><span class="metric-label">Lucro Presumido (total/mês)</span><span class="metric-val">${money(lp.custo_total_mensal)} (${esc(lp.aliquota_carga_tributaria_efetiva_pct)}%)</span></div>
+      <div class="metric-box"><span class="metric-label">Economia estimada/ano</span><span class="metric-val">${money(res.economia_anual_melhor_regime)}</span></div>
+      <div class="metric-box"><span class="metric-label">Ponto de equilíbrio folha/receita</span><span class="metric-val">${eqText}</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Composição Mensal Lado a Lado (Centavos Exatos)</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Rubrica Mensal</th>
+          <th>Simples Nacional</th>
+          <th>Lucro Presumido</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>DAS (PGDAS-D — nominal ${esc(sn.aliquota_nominal_pct)}% / efetiva ${esc(sn.aliquota_efetiva_das_pct)}%)</td><td class="mono">${money(sn.das_mensal)}</td><td class="mono">N/A</td></tr>
+        <tr><td>IRPJ (${esc(lp.presuncao_irpj_pct)}% presunção) + adicional 10%</td><td class="mono">Incluso no DAS</td><td class="mono">${money(lp.irpj_base_mensal)} + ${money(lp.irpj_adicional_mensal)}</td></tr>
+        <tr><td>CSLL (${esc(lp.presuncao_csll_pct)}% presunção) + PIS/COFINS (3,65%)</td><td class="mono">Incluso no DAS</td><td class="mono">${money(lp.csll_mensal)} + ${money(lp.pis_mensal)} + ${money(lp.cofins_mensal)}</td></tr>
+        <tr><td>${esc(lp.tributo_indireto_tipo)} por fora (${sn.acima_sublimite_iss_icms ? "Simples acima R$ 3,6M" : "Simples dentro DAS"})</td><td class="mono">${money(sn.tributo_indireto_fora_das_mensal)}</td><td class="mono">${money(lp.tributo_indireto_mensal)}</td></tr>
+        <tr><td>CPP Patronal 20% sobre folha + pró-labore</td><td class="mono">${money(sn.cpp_patronal_fora_das_mensal)}</td><td class="mono">${money(lp.cpp_patronal_mensal)}</td></tr>
+        <tr><td>RAT/FAP sobre empregados</td><td class="mono">${money(sn.rat_fora_das_mensal)}</td><td class="mono">${money(lp.rat_mensal)}</td></tr>
+        <tr><td>Terceiros / Sistema S (5,8% s/ empregados)</td><td class="mono">Isento (R$ 0,00)</td><td class="mono">${money(lp.terceiros_sistema_s_mensal)}</td></tr>
+        <tr><td><strong>Carga Tributária Total (Mensal / Anual)</strong></td><td class="mono"><strong>${money(sn.carga_tributaria_mensal)}</strong> (${money(sn.carga_tributaria_anual)}/ano)</td><td class="mono"><strong>${money(lp.carga_tributaria_mensal)}</strong> (${money(lp.carga_tributaria_anual)}/ano)</td></tr>
+        <tr><td>Honorários contábeis mensais</td><td class="mono">${money(sn.custo_contabilidade_mensal)}</td><td class="mono">${money(lp.custo_contabilidade_mensal)}</td></tr>
+        <tr><td><strong>Custo Total Empresa (Tributos + Contabilidade)</strong></td><td class="mono"><strong>${money(sn.custo_total_mensal)}</strong> (${money(sn.custo_total_anual)}/ano)</td><td class="mono"><strong>${money(lp.custo_total_mensal)}</strong> (${money(lp.custo_total_anual)}/ano)</td></tr>
+      </tbody>
+    </table>
+
+    <div class="ledger-toolbar no-print" style="margin-top:0.65rem;">
+      <button type="button" class="btn btn-sm" id="btn-sp-goto-reforma">Avaliar Reforma 2027+ (IBS/CBS B2B — Ferramenta 10) →</button>
+      <button type="button" class="btn btn-sm" id="btn-sp-goto-fator-r">Ajustar Pró-Labore Fator R (Ferramenta 8) →</button>
+    </div>
+
+    <div class="protocol-panel" style="margin-top:0.85rem;">
+      <div class="protocol-header">
+        <strong>Texto Pronto para o Contador (Janela de Janeiro — Simples × Presumido)</strong>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-copy-sp-minuta">Copiar minuta</button>
+      </div>
+      <textarea class="protocol-textarea" readonly rows="10" aria-label="Texto pronto para o contador sobre Simples vs. Presumido">${esc(res.minuta_contador)}</textarea>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -2236,6 +2354,24 @@ function runActiveTool() {
         // Clipboard API bloqueado no ambiente atual.
       }
     });
+  } else if (ACTIVE_TOOL === "simples-vs-presumido") {
+    LAST_RESULT = evaluateSimplesVsPresumido(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderSimplesVsPresumidoResults(LAST_RESULT);
+    document.getElementById("btn-sp-goto-reforma")?.addEventListener("click", () => {
+      switchTool("reforma-tributaria");
+    });
+    document.getElementById("btn-sp-goto-fator-r")?.addEventListener("click", () => {
+      switchTool("fator-r");
+    });
+    document.getElementById("btn-copy-sp-minuta")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(LAST_RESULT.minuta_contador);
+        const btn = document.getElementById("btn-copy-sp-minuta");
+        if (btn) btn.textContent = "Minuta copiada!";
+      } catch {
+        // Clipboard API bloqueado no ambiente atual.
+      }
+    });
   }
 
   refreshPrintDossier();
@@ -2521,6 +2657,38 @@ function wireEvents() {
         receita_iss_retido_mensal: "12000",
         meses_retroativos_recuperacao: 60,
         taxa_honorarios_recuperacao_pct: "0",
+      },
+    ],
+    "simples-presumido-anexo4": [
+      "simples-vs-presumido",
+      "2027-01-15",
+      {
+        atividade: "servicos_anexo_4",
+        faturamento_mensal: "30000",
+        rbt12_atual: null,
+        folha_mensal_empregados: "6000",
+        pro_labore_mensal: "3000",
+        aliquota_iss_municipal_pct: "5.0",
+        aliquota_icms_efetiva_pct: "4.0",
+        aliquota_rat_pct: "2.0",
+        custo_contabilidade_simples_mensal: "250",
+        custo_contabilidade_presumido_mensal: "600",
+      },
+    ],
+    "simples-presumido-ti": [
+      "simples-vs-presumido",
+      "2027-01-15",
+      {
+        atividade: "servicos_anexo_5_fator_r",
+        faturamento_mensal: "50000",
+        rbt12_atual: null,
+        folha_mensal_empregados: "0",
+        pro_labore_mensal: "3000",
+        aliquota_iss_municipal_pct: "2.5",
+        aliquota_icms_efetiva_pct: "4.0",
+        aliquota_rat_pct: "2.0",
+        custo_contabilidade_simples_mensal: "250",
+        custo_contabilidade_presumido_mensal: "600",
       },
     ],
   };

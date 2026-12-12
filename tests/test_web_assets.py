@@ -323,7 +323,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 16);
+assert.equal(allGroup.tools.length, 17);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -335,8 +335,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 16);
-assert.equal(new Set(seen).size, 16);
+assert.equal(seen.length, 17);
+assert.equal(new Set(seen).size, 17);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -351,7 +351,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 17);
+assert.ok(totalNeeds >= 18);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -382,6 +382,7 @@ import {
   evaluatePerdaoDividasMei,
   evaluatePrevidenciaMei,
   evaluateSegregacaoPgdas,
+  evaluateSimplesVsPresumido,
 } from "./engine.js";
 import { computeLivroCaixaSummary, createExampleLivroCaixaState } from "./livro-caixa.js";
 import { buildProtocolText, detectMeiProtocolChannel } from "./report-tools.js";
@@ -483,6 +484,20 @@ const scenarios = [
       "2027-01-15",
     ),
     mustContain: ["Auditoria PGDAS-D", "CTN art. 168"],
+  },
+  {
+    toolId: "simples-vs-presumido",
+    res: evaluateSimplesVsPresumido(
+      {
+        atividade: "servicos_anexo_4",
+        faturamento_mensal: "30000",
+        folha_mensal_empregados: "6000",
+        pro_labore_mensal: "3000",
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Anexo IV", "Lucro Presumido"],
   },
 ];
 
@@ -593,7 +608,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 16);
+assert.equal(allTools.length, 17);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);

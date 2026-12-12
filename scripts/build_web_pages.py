@@ -171,6 +171,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "ICMS-ST e ISS retido no PGDAS-D e estime a recuperação retroativa de 60 meses."
         ),
     ),
+    ToolPageSpec(
+        slug="simples-vs-presumido",
+        tool_id="simples-vs-presumido",
+        title="Simples Nacional (Anexo IV) vs. Lucro Presumido — Comparador ME — mei-br",
+        description=(
+            "Compare Simples Nacional (Anexos I-V e Anexo IV com CPP 20% + RAT fora do DAS) "
+            "contra Lucro Presumido com ponto de equilíbrio da folha e janela de janeiro."
+        ),
+    ),
 )
 
 
