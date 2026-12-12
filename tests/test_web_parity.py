@@ -22,6 +22,7 @@ from mei_br.engine import (
     run_funcionario_mei,
     run_guia_operacao_mei,
     run_irpf_mei,
+    run_nanoempreendedor_mei_me,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -40,6 +41,7 @@ from mei_br.models import (
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
+    NanoempreendedorInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -883,6 +885,68 @@ PARITY_CASES: list[dict[str, Any]] = [
             "pro_labore_mensal": "10000.00",
         },
     },
+    # Nanoempreendedor LC 214/2025 x MEI x ME (Tool 18)
+    {
+        "tool": "nanoempreendedor",
+        "date": "2026-10-25",
+        "input": {
+            "atividade": "servicos",
+            "receita_bruta_anual": "40500.00",
+            "despesas_comprovadas_anuais": "0.00",
+        },
+    },
+    {
+        "tool": "nanoempreendedor",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos",
+            "receita_bruta_anual": "54999.99",
+            "despesas_comprovadas_anuais": "5000.00",
+        },
+    },
+    {
+        "tool": "nanoempreendedor",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "motorista_entregador_app",
+            "receita_bruta_anual": "120000.00",
+            "despesas_comprovadas_anuais": "36000.00",
+        },
+    },
+    {
+        "tool": "nanoempreendedor",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos",
+            "receita_bruta_anual": "42000.00",
+            "despesas_comprovadas_anuais": "0.00",
+            "precisa_emitir_nf_pj_b2b": True,
+            "plano_inss_autonomo": "nenhum",
+        },
+    },
+    {
+        "tool": "nanoempreendedor",
+        "date": "2027-01-15",
+        "input": {
+            "atividade": "servicos",
+            "receita_bruta_anual": "90000.00",
+            "despesas_comprovadas_anuais": "10000.00",
+            "profissao_regulamentada_ou_socio_pj": True,
+            "anexo_me": "anexo_4",
+        },
+    },
+    {
+        "tool": "nanoempreendedor",
+        "date": "2028-01-15",
+        "input": {
+            "atividade": "comercio",
+            "receita_bruta_anual": "65000.00",
+            "despesas_comprovadas_anuais": "15000.00",
+            "plano_inss_autonomo": "normal_20",
+            "anexo_me": "anexo_1",
+            "dependentes_irpf": 2,
+        },
+    },
 ]
 
 
@@ -954,6 +1018,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_simples_vs_presumido(
             SimplesVsPresumidoInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "nanoempreendedor":
+        return run_nanoempreendedor_mei_me(
+            NanoempreendedorInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -962,7 +1030,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 75
+    assert len(PARITY_CASES) >= 81
 
     node_script = """
 import fs from "node:fs";
@@ -984,6 +1052,7 @@ import {
   evaluateGuiaOperacaoMei,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
+  evaluateNanoempreendedor,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1025,6 +1094,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "simples-vs-presumido") {
     return evaluateSimplesVsPresumido(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "nanoempreendedor") {
+    return evaluateNanoempreendedor(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

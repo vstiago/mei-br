@@ -461,7 +461,7 @@
         "fator_receita_app": "0.25",
         "inss_autonomo_aliquota_normal": "0.20",
         "inss_autonomo_aliquota_simplificada": "0.11",
-        "legal_basis": "LC nº 214/2025 art. 9º § 1º (Nanoempreendedor: 50% do teto MEI = R$ 40.500/ano na base R$ 81 mil e fator de 25% para plataformas digitais; transição IBS/CBS inicia em 2027); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
+        "legal_basis": "LC nº 214/2025 art. 26, IV, §§ 1º e 10 (Nanoempreendedor: 50% do teto MEI = R$ 40.500/ano na base R$ 81 mil e fator de 25% para plataformas digitais; transição IBS/CBS inicia em 2027); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
       },
       "dividendos_me": {
         "irrf_aliquota_excesso": "0.10",
@@ -991,7 +991,7 @@
         "fator_receita_app": "0.25",
         "inss_autonomo_aliquota_normal": "0.20",
         "inss_autonomo_aliquota_simplificada": "0.11",
-        "legal_basis": "LC nº 214/2025 art. 9º § 1º (Nanoempreendedor: 50% do teto MEI — R$ 55.000/ano na projeção de R$ 110 mil da LC 238/2026 ou R$ 40.500/ano na base R$ 81 mil — e base de 25% para plataformas digitais; scaffold provisório 2027); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
+        "legal_basis": "LC nº 214/2025 art. 26, IV, §§ 1º e 10 (Nanoempreendedor: 50% do teto MEI — R$ 55.000/ano na projeção de R$ 110 mil da LC 238/2026 ou R$ 40.500/ano na base R$ 81 mil — e base de 25% para plataformas digitais; scaffold provisório 2027); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
       },
       "dividendos_me": {
         "irrf_aliquota_excesso": "0.10",
@@ -1518,7 +1518,7 @@
         "fator_receita_app": "0.25",
         "inss_autonomo_aliquota_normal": "0.20",
         "inss_autonomo_aliquota_simplificada": "0.11",
-        "legal_basis": "LC nº 214/2025 art. 9º § 1º (Nanoempreendedor: 50% do teto MEI — R$ 70.000/ano na projeção de R$ 140 mil da LC 238/2026 — e base de 25% para plataformas digitais; scaffold provisório 2028); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
+        "legal_basis": "LC nº 214/2025 art. 26, IV, §§ 1º e 10 (Nanoempreendedor: 50% do teto MEI — R$ 70.000/ano na projeção de R$ 140 mil da LC 238/2026 — e base de 25% para plataformas digitais; scaffold provisório 2028); Ato Conjunto RFB/CGIBS nº 6/2026; Lei nº 8.212/1991 art. 21"
       },
       "dividendos_me": {
         "irrf_aliquota_excesso": "0.10",

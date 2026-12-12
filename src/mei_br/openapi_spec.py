@@ -26,6 +26,8 @@ from mei_br.models import (
     GuiaOperacaoMeiResult,
     IrpfMeiInput,
     IrpfMeiResult,
+    NanoempreendedorInput,
+    NanoempreendedorResult,
     PerdaoDividasInput,
     PerdaoDividasResult,
     PrecoNfseInput,
@@ -76,6 +78,8 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         SegregacaoPgdasResult,
         SimplesVsPresumidoInput,
         SimplesVsPresumidoResult,
+        NanoempreendedorInput,
+        NanoempreendedorResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -260,6 +264,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "SimplesVsPresumidoResult",
                 )
             },
+            "/api/v1/nanoempreendedor": {
+                "post": _post_op(
+                    "Comparar Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027)",
+                    "NanoempreendedorInput",
+                    "NanoempreendedorResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -314,6 +325,9 @@ def render_docs_html(version: str) -> str:
       </li>
       <li>
         <code>POST /api/v1/simples-vs-presumido</code> — Simples Nacional (Anexo IV) vs. Presumido
+      </li>
+      <li>
+        <code>POST /api/v1/nanoempreendedor</code> — Nanoempreendedor (LC 214/2025) vs. MEI vs. ME
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

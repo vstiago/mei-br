@@ -1189,14 +1189,95 @@ class SimplesVsPresumidoResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 18: Nanoempreendedor (LC 214/2025) x MEI x ME (Virada 2027)
+# ---------------------------------------------------------------------------
+AtividadeNanoMeiMe = Literal["servicos", "comercio", "motorista_entregador_app"]
+PlanoInssAutonomo = Literal["simplificado_11", "normal_20", "nenhum"]
+EnquadramentoNanoMeiMe = Literal["nanoempreendedor_cpf", "mei", "me_simples"]
+
+
+class NanoempreendedorInput(StrictZeroPIIModel):
+    """Entrada anônima para comparar Nanoempreendedor (LC 214/2025) vs. MEI vs. ME."""
+
+    atividade: AtividadeNanoMeiMe = "servicos"
+    receita_bruta_anual: Decimal = Field(
+        default=Decimal("42000.00"),
+        gt=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    despesas_comprovadas_anuais: Decimal = Field(
+        default=Decimal("6000.00"),
+        ge=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    precisa_emitir_nf_pj_b2b: bool = False
+    profissao_regulamentada_ou_socio_pj: bool = False
+    plano_inss_autonomo: PlanoInssAutonomo = "simplificado_11"
+    anexo_me: AnexoSimplesTodos = "anexo_3"
+    custo_contabilidade_me_mensal: Decimal = Field(
+        default=Decimal("250.00"),
+        ge=ZERO,
+        le=Decimal("20000.00"),
+    )
+    dependentes_irpf: int = Field(default=0, ge=0, le=20)
+
+
+class CenarioNanoMeiMe(BaseModel):
+    """Resultado financeiro e tributário anual para um dos 3 enquadramentos."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enquadramento: EnquadramentoNanoMeiMe
+    titulo: str
+    elegivel: bool
+    motivos_inelegibilidade: list[str]
+    receita_bruta_anual: Decimal
+    despesas_anuais: Decimal
+    tributos_pj_anual: Decimal
+    inss_anual: Decimal
+    irpf_anual: Decimal
+    custo_contabilidade_anual: Decimal
+    custo_total_anual: Decimal
+    renda_liquida_anual: Decimal
+    carga_total_pct: Decimal
+    cobertura_inss_inclusa: bool
+
+
+class NanoempreendedorResult(BaseModel):
+    """Comparativo determinístico 2027: Nanoempreendedor (LC 214) vs. MEI vs. ME."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    atividade: AtividadeNanoMeiMe
+    nanoempreendedor_vigente_na_data: bool
+    limite_nanoempreendedor_anual: Decimal
+    teto_bruto_efetivo_nano_anual: Decimal
+    receita_considerada_nano_anual: Decimal
+    limite_mei_anual: Decimal
+    cenarios: list[CenarioNanoMeiMe]
+    enquadramento_recomendado: EnquadramentoNanoMeiMe
+    renda_liquida_recomendada_anual: Decimal
+    economia_anual_vs_melhor_alternativa_elegivel: Decimal
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
+    "AtividadeNanoMeiMe",
     "AtividadeSimplesVsPresumido",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
     "CategoriaMei",
     "CenarioFatorR",
+    "CenarioNanoMeiMe",
     "CenarioReformaMe",
     "ChecklistHabilitacaoItem",
     "CnaeLookupInput",
@@ -1215,6 +1296,7 @@ __all__ = [
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
+    "EnquadramentoNanoMeiMe",
     "ExportacaoServicosInput",
     "ExportacaoServicosResult",
     "FaseReformaTributaria",
@@ -1230,6 +1312,8 @@ __all__ = [
     "LinhaCreditoResumo",
     "ModalidadeLicitacao",
     "MoedaExportacao",
+    "NanoempreendedorInput",
+    "NanoempreendedorResult",
     "ObjetoLicitacao",
     "OcupacaoVedadaMatch",
     "OperacaoGuiaMei",
@@ -1237,6 +1321,7 @@ __all__ = [
     "ParcelaSegregacaoPgdas",
     "PerdaoDividasInput",
     "PerdaoDividasResult",
+    "PlanoInssAutonomo",
     "PorteCredito",
     "PorteExportacao",
     "PrecoNfseInput",

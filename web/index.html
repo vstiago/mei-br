@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (17 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (18 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -96,14 +96,15 @@
           <button type="button" class="btn btn-sm" data-preset="guia-baixar-antigolpe">Guia .gov.br: Baixar MEI + Alerta Golpe</button>
           <button type="button" class="btn btn-sm" data-preset="segregacao-comercio-st">Segregação PGDAS-D: Comércio ST + Monofásico</button>
           <button type="button" class="btn btn-sm" data-preset="simples-presumido-anexo4">Simples Anexo IV × Presumido (Obras/Limpeza)</button>
+          <button type="button" class="btn btn-sm" data-preset="nano-app-2027">Nanoempreendedor 2027: App Motorista × MEI</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (17)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (18)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
-        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (4)</button>
+        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (5)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (6)</button>
       </div>
 
@@ -192,6 +193,11 @@
           <span class="hub-tab-num">17 • SIMPLES × LP</span>
           <span class="hub-tab-title">Simples (Anexo IV) × Presumido</span>
           <span class="hub-tab-sub">CPP fora DAS, Terceiros &amp; breakeven</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-nanoempreendedor" data-tool="nanoempreendedor" data-group="transicao" aria-selected="false">
+          <span class="hub-tab-num">18 • VIRADA 2027</span>
+          <span class="hub-tab-title">Nano × MEI × ME</span>
+          <span class="hub-tab-sub">LC 214/2025, apps 25% &amp; INSS/IRPF</span>
         </button>
       </nav>
 
@@ -1181,6 +1187,69 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="simples-presumido-anexo4">Exemplo: Obras / Limpeza (Anexo IV)</button>
               <button type="button" class="btn btn-sm" data-preset="simples-presumido-ti">Exemplo: TI / Consultoria (Fator R × Presumido)</button>
+            </div>
+          </div>
+
+          <!-- FORM 18: NANOEMPREENDEDOR x MEI x ME -->
+          <div id="form-panel-nanoempreendedor" class="tool-form" hidden>
+            <h2 class="card-title">18. Nanoempreendedor (LC 214/2025) × MEI × ME (Virada 2027)</h2>
+            <p class="card-desc">Compare atuar no CPF como Nanoempreendedor (isento de IBS/CBS até 50% do teto MEI, regra de 25% para motoristas/entregadores de aplicativo), abrir MEI ou migrar para ME.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="nano-atividade">Atividade econômica principal</label>
+                <select id="nano-atividade">
+                  <option value="servicos" selected>Serviços Gerais no CPF/CNPJ (presunção IRPF 32%)</option>
+                  <option value="comercio">Comércio / Venda de Mercadorias (presunção IRPF 8%)</option>
+                  <option value="motorista_entregador_app">Motorista / Entregador de App (base 25% Nanoempreendedor / 16% IRPF)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="nano-receita">Receita bruta anual (R$)</label>
+                <input id="nano-receita" type="number" step="0.01" min="1" max="4800000" value="42000" />
+              </div>
+              <div class="field">
+                <label for="nano-despesas">Despesas comprovadas no ano (R$)</label>
+                <input id="nano-despesas" type="number" step="0.01" min="0" value="6000" />
+                <small>Dedutíveis no livro-caixa PF (Carnê-Leão) e apuração real do MEI.</small>
+              </div>
+              <div class="field">
+                <label for="nano-inss-plano">Previdência (INSS) no CPF (Nanoempreendedor)</label>
+                <select id="nano-inss-plano">
+                  <option value="simplificado_11" selected>GPS 1163 Simplificado (11% sobre 1 SM — sem tempo de contribuição)</option>
+                  <option value="normal_20">GPS 1007 Normal (20% sobre salário-base / lucro até teto INSS)</option>
+                  <option value="nenhum">Sem contribuição própria (Sem cobertura INSS)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="nano-anexo-me">Anexo do Simples se optar por ME</label>
+                <select id="nano-anexo-me">
+                  <option value="anexo_1">Anexo I (Comércio)</option>
+                  <option value="anexo_2">Anexo II (Indústria)</option>
+                  <option value="anexo_3" selected>Anexo III (Serviços Gerais)</option>
+                  <option value="anexo_4">Anexo IV (Serviços c/ 20% CPP fora do DAS)</option>
+                  <option value="anexo_5">Anexo V (Serviços intelectuais Fator R &lt; 28%)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="nano-contab-me">Contabilidade mensal como ME (R$)</label>
+                <input id="nano-contab-me" type="number" step="0.01" min="0" value="250" />
+              </div>
+              <div class="field">
+                <label for="nano-deps">Dependentes legais no IRPF (0 a 20)</label>
+                <input id="nano-deps" type="number" step="1" min="0" max="20" value="0" />
+              </div>
+              <label class="check-row">
+                <input id="nano-b2b" type="checkbox" />
+                <span>Precisa emitir NFS-e / NF-e PJ com CNPJ para clientes B2B</span>
+              </label>
+              <label class="check-row">
+                <input id="nano-reg" type="checkbox" />
+                <span>Profissão regulamentada (médico, psicólogo, eng., dev) ou sócio em outra PJ</span>
+              </label>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="nano-app-2027">Exemplo: Motorista / Entregador App R$ 120 mil (2027)</button>
+              <button type="button" class="btn btn-sm" data-preset="nano-servicos-2027">Exemplo: Prestador Serviços PF R$ 48 mil (2027)</button>
             </div>
           </div>
         </section>

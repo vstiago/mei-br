@@ -25,6 +25,8 @@ from mei_br.models import (
     GuiaOperacaoMeiResult,
     IrpfMeiInput,
     IrpfMeiResult,
+    NanoempreendedorInput,
+    NanoempreendedorResult,
     PerdaoDividasInput,
     PerdaoDividasResult,
     PrecoNfseInput,
@@ -49,6 +51,7 @@ from mei_br.rules.fator_r import evaluate_fator_r_me
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
 from mei_br.rules.guia_mei import evaluate_guia_operacao_mei
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
+from mei_br.rules.nanoempreendedor import evaluate_nanoempreendedor_mei_me
 from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
@@ -203,6 +206,15 @@ def run_simples_vs_presumido(
     return evaluate_simples_vs_presumido(inp, params)
 
 
+def run_nanoempreendedor_mei_me(
+    inp: NanoempreendedorInput,
+    reference_date: date | None = None,
+) -> NanoempreendedorResult:
+    """Compara Nanoempreendedor (LC 214/2025), MEI e ME considerando INSS e IRPF 2027."""
+    params = load_params(reference_date)
+    return evaluate_nanoempreendedor_mei_me(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -214,6 +226,7 @@ __all__ = [
     "run_funcionario_mei",
     "run_guia_operacao_mei",
     "run_irpf_mei",
+    "run_nanoempreendedor_mei_me",
     "run_perdao_dividas_mei",
     "run_preco_nfse_mei",
     "run_previdencia_mei",

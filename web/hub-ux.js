@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (17)",
-    description: "Visão completa das 17 ferramentas MEI & ME",
+    label: "Todas (18)",
+    description: "Visão completa das 18 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -31,6 +31,7 @@ export const HUB_GROUPS = [
       "guia-mei",
       "segregacao-pgdas",
       "simples-vs-presumido",
+      "nanoempreendedor",
     ],
   },
   {
@@ -49,9 +50,10 @@ export const HUB_GROUPS = [
   },
   {
     id: "transicao",
-    label: "Transição, Dívidas & Conflitos (4)",
-    description: "Risco de estouro, perdão LC 238/2026, IRPF do titular e conflitos CLT/benefícios",
-    tools: ["desenquadramento", "perdao", "irpf-mei", "conflitos-mei"],
+    label: "Transição, Dívidas & Conflitos (5)",
+    description:
+      "Nanoempreendedor × MEI × ME, risco de estouro, perdão LC 238, IRPF do titular e conflitos CLT",
+    tools: ["desenquadramento", "perdao", "irpf-mei", "conflitos-mei", "nanoempreendedor"],
   },
   {
     id: "estrategia_me",
@@ -197,6 +199,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "exportacao-servicos",
         refDate: "2027-01-15",
         hint: "Isenção ISS/PIS/COFINS/IBS/CBS e teto extra de R$ 4,8M na exportação.",
+      },
+      {
+        id: "crescendo-nano",
+        label: "Comparar Nanoempreendedor (LC 214) × MEI × ME",
+        toolId: "nanoempreendedor",
+        refDate: "2027-01-15",
+        hint: "Elegibilidade ao Nanoempreendedor (50% teto MEI / 25% em apps) vs. MEI e ME com INSS e IRPF.",
       },
     ],
   },
@@ -428,6 +437,40 @@ export function extractComparableMetrics(toolId, result) {
           "higher",
         ),
       ];
+    case "nanoempreendedor": {
+      const cenarios = Array.isArray(result.cenarios) ? result.cenarios : [];
+      const findCen = (key) => cenarios.find((c) => c.enquadramento === key);
+      return [
+        makeMetric(
+          "renda_nano",
+          "Renda líquida Nanoempreendedor",
+          findCen("nanoempreendedor_cpf")?.renda_liquida_anual,
+          "money",
+          "higher",
+        ),
+        makeMetric(
+          "renda_mei",
+          "Renda líquida MEI",
+          findCen("mei")?.renda_liquida_anual,
+          "money",
+          "higher",
+        ),
+        makeMetric(
+          "renda_me",
+          "Renda líquida ME (Simples)",
+          findCen("me_simples")?.renda_liquida_anual,
+          "money",
+          "higher",
+        ),
+        makeMetric(
+          "renda_liquida_recomendada_anual",
+          "Renda líquida recomendada (anual)",
+          result.renda_liquida_recomendada_anual,
+          "money",
+          "higher",
+        ),
+      ];
+    }
     default:
       return [];
   }
@@ -554,6 +597,7 @@ const COMPANION_BY_TOOL = {
   "guia-mei": ["mei", "inss", "acredita"],
   "segregacao-pgdas": ["mei", "irpf-anual"],
   "simples-vs-presumido": ["mei", "irpf-anual", "salario-liquido"],
+  nanoempreendedor: ["mei", "irpf-anual", "inss"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

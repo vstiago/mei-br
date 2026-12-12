@@ -9,6 +9,7 @@ import {
   evaluateFuncionarioMei,
   evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
+  evaluateNanoempreendedor,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
@@ -86,6 +87,7 @@ const TOOL_IDS = [
   "guia-mei",
   "segregacao-pgdas",
   "simples-vs-presumido",
+  "nanoempreendedor",
 ];
 
 const TOOL_TITLES = {
@@ -106,6 +108,7 @@ const TOOL_TITLES = {
   "guia-mei": "15. Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar & Baixar)",
   "segregacao-pgdas": "16. Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido)",
   "simples-vs-presumido": "17. Simples Nacional (Anexo IV) × Lucro Presumido",
+  nanoempreendedor: "18. Nanoempreendedor (LC 214/2025) × MEI × ME (Virada 2027)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -654,18 +657,31 @@ function readToolInput(toolId) {
       taxa_honorarios_recuperacao_pct: document.getElementById("seg-honorarios").value || "0",
     };
   }
-  const rbt12SpRaw = document.getElementById("sp-rbt12").value.trim();
+  if (toolId === "simples-vs-presumido") {
+    const rbt12SpRaw = document.getElementById("sp-rbt12").value.trim();
+    return {
+      atividade: document.getElementById("sp-atividade").value,
+      faturamento_mensal: document.getElementById("sp-fat").value || "30000",
+      rbt12_atual: rbt12SpRaw !== "" ? rbt12SpRaw : null,
+      folha_mensal_empregados: document.getElementById("sp-folha-emp").value || "0",
+      pro_labore_mensal: document.getElementById("sp-pro-labore").value || "0",
+      aliquota_iss_municipal_pct: document.getElementById("sp-iss").value || "5.00",
+      aliquota_icms_efetiva_pct: document.getElementById("sp-icms").value || "4.00",
+      aliquota_rat_pct: document.getElementById("sp-rat").value || "2.00",
+      custo_contabilidade_simples_mensal: document.getElementById("sp-contab-sn").value || "0",
+      custo_contabilidade_presumido_mensal: document.getElementById("sp-contab-lp").value || "0",
+    };
+  }
   return {
-    atividade: document.getElementById("sp-atividade").value,
-    faturamento_mensal: document.getElementById("sp-fat").value || "30000",
-    rbt12_atual: rbt12SpRaw !== "" ? rbt12SpRaw : null,
-    folha_mensal_empregados: document.getElementById("sp-folha-emp").value || "0",
-    pro_labore_mensal: document.getElementById("sp-pro-labore").value || "0",
-    aliquota_iss_municipal_pct: document.getElementById("sp-iss").value || "5.00",
-    aliquota_icms_efetiva_pct: document.getElementById("sp-icms").value || "4.00",
-    aliquota_rat_pct: document.getElementById("sp-rat").value || "2.00",
-    custo_contabilidade_simples_mensal: document.getElementById("sp-contab-sn").value || "0",
-    custo_contabilidade_presumido_mensal: document.getElementById("sp-contab-lp").value || "0",
+    atividade: document.getElementById("nano-atividade").value,
+    receita_bruta_anual: document.getElementById("nano-receita").value || "42000",
+    despesas_comprovadas_anuais: document.getElementById("nano-despesas").value || "0",
+    precisa_emitir_nf_pj_b2b: Boolean(document.getElementById("nano-b2b").checked),
+    profissao_regulamentada_ou_socio_pj: Boolean(document.getElementById("nano-reg").checked),
+    plano_inss_autonomo: document.getElementById("nano-inss-plano").value,
+    anexo_me: document.getElementById("nano-anexo-me").value,
+    custo_contabilidade_me_mensal: document.getElementById("nano-contab-me").value || "0",
+    dependentes_irpf: Number(document.getElementById("nano-deps").value || 0),
   };
 }
 
@@ -939,6 +955,16 @@ function applyToolState(toolId, refDate, formState) {
     setVal("sp-rat", formState.aliquota_rat_pct);
     setVal("sp-contab-sn", formState.custo_contabilidade_simples_mensal);
     setVal("sp-contab-lp", formState.custo_contabilidade_presumido_mensal);
+  } else if (toolId === "nanoempreendedor") {
+    setVal("nano-atividade", formState.atividade);
+    setVal("nano-receita", formState.receita_bruta_anual);
+    setVal("nano-despesas", formState.despesas_comprovadas_anuais);
+    setChk("nano-b2b", formState.precisa_emitir_nf_pj_b2b);
+    setChk("nano-reg", formState.profissao_regulamentada_ou_socio_pj);
+    setVal("nano-inss-plano", formState.plano_inss_autonomo);
+    setVal("nano-anexo-me", formState.anexo_me);
+    setVal("nano-contab-me", formState.custo_contabilidade_me_mensal);
+    setVal("nano-deps", formState.dependentes_irpf);
   }
   switchTool(toolId);
 }
@@ -2016,6 +2042,104 @@ function renderSimplesVsPresumidoResults(res) {
   `;
 }
 
+function renderNanoempreendedorResults(res) {
+  const labels = {
+    nanoempreendedor_cpf: "Nanoempreendedor (CPF — LC 214/2025)",
+    mei: "MEI (SIMEI)",
+    me_simples: "Microempresa — ME (Simples Nacional)",
+  };
+  const recLabel = labels[res.enquadramento_recomendado] || res.enquadramento_recomendado;
+  const cenarios = Array.isArray(res.cenarios) ? res.cenarios : [];
+  const recCen = cenarios.find((c) => c.enquadramento === res.enquadramento_recomendado);
+  const bannerCls = res.nanoempreendedor_vigente_na_data
+    ? recCen && !recCen.cobertura_inss_inclusa
+      ? "amber"
+      : "green"
+    : "blue";
+  const tetoNanoCard =
+    res.atividade === "motorista_entregador_app"
+      ? `${money(res.limite_nanoempreendedor_anual)} (bruto efetivo 4×: ${money(res.teto_bruto_efetivo_nano_anual)})`
+      : money(res.limite_nanoempreendedor_anual);
+
+  const rowsHtml = cenarios
+    .map((c) => {
+      const isWinner = c.enquadramento === res.enquadramento_recomendado;
+      const eligBadge = c.elegivel
+        ? '<span class="badge badge-green">Elegível</span>'
+        : '<span class="badge badge-red">Inelegível</span>';
+      const inssBadge = c.cobertura_inss_inclusa
+        ? '<span class="badge badge-green">Com INSS</span>'
+        : '<span class="badge badge-amber">Sem INSS</span>';
+      const motivosHtml =
+        c.motivos_inelegibilidade && c.motivos_inelegibilidade.length
+          ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:0.2rem;">${c.motivos_inelegibilidade.map((m) => esc(m)).join(" • ")}</div>`
+          : "";
+      return `
+        <tr>
+          <td>
+            <strong>${esc(c.titulo)}</strong>
+            ${isWinner ? '<div style="margin-top:0.2rem;"><span class="badge badge-blue">Indicado</span></div>' : ""}
+          </td>
+          <td>${eligBadge}${motivosHtml}</td>
+          <td class="mono">${money(c.tributos_pj_anual)}</td>
+          <td class="mono">${money(c.inss_anual)}<div style="margin-top:0.2rem;">${inssBadge}</div></td>
+          <td class="mono">${money(c.irpf_anual)}</td>
+          <td class="mono">${money(c.custo_contabilidade_anual)}</td>
+          <td class="mono">${money(c.custo_total_anual)}</td>
+          <td class="mono"><strong>${money(c.renda_liquida_anual)}</strong></td>
+          <td class="mono">${esc(c.carga_total_pct)}%</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <h2 class="card-title">Nanoempreendedor (LC nº 214/2025) × MEI × ME (Simples)</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge ${res.nanoempreendedor_vigente_na_data ? "badge-green" : "badge-amber"}">
+        ${res.nanoempreendedor_vigente_na_data ? "Nanoempreendedor vigente (2027+)" : "Pré-vigência 2026 (LC 214 vale em 01/01/2027)"}
+      </span>
+      <span class="badge badge-blue">Enquadramento estrito: receita considerada &lt; ${money(res.limite_nanoempreendedor_anual)}</span>
+      ${
+        res.atividade === "motorista_entregador_app"
+          ? `<span class="badge badge-blue">Regra app 25% IBS/CBS: considerada ${money(res.receita_considerada_nano_anual)}/ano</span>`
+          : ""
+      }
+    </div>
+    <div class="alert-box ${bannerCls}">
+      <strong>Melhor enquadramento elegível na data:</strong> ${esc(recLabel)} — renda líquida final de ${money(res.renda_liquida_recomendada_anual)}/ano (economia anual de ${money(res.economia_anual_vs_melhor_alternativa_elegivel)} vs. melhor alternativa elegível).
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Enquadramento indicado</span><span class="metric-val">${esc(recLabel)}</span></div>
+      <div class="metric-box"><span class="metric-label">Renda líquida recomendada</span><span class="metric-val">${money(res.renda_liquida_recomendada_anual)}/ano</span></div>
+      <div class="metric-box"><span class="metric-label">Teto Nanoempreendedor</span><span class="metric-val">${tetoNanoCard}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia vs. alternativa</span><span class="metric-val">${money(res.economia_anual_vs_melhor_alternativa_elegivel)}/ano</span></div>
+      <div class="metric-box"><span class="metric-label">Teto MEI na data</span><span class="metric-val">${money(res.limite_mei_anual)}/ano</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo Anual: Nanoempreendedor × MEI × ME</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Enquadramento</th>
+          <th>Elegibilidade &amp; Motivos</th>
+          <th>Tributos PJ</th>
+          <th>INSS</th>
+          <th>IRPF (Lei 15.270)</th>
+          <th>Contabilidade</th>
+          <th>Custo Total</th>
+          <th>Renda Líquida Final</th>
+          <th>Carga</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -2372,6 +2496,9 @@ function runActiveTool() {
         // Clipboard API bloqueado no ambiente atual.
       }
     });
+  } else if (ACTIVE_TOOL === "nanoempreendedor") {
+    LAST_RESULT = evaluateNanoempreendedor(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderNanoempreendedorResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -2689,6 +2816,36 @@ function wireEvents() {
         aliquota_rat_pct: "2.0",
         custo_contabilidade_simples_mensal: "250",
         custo_contabilidade_presumido_mensal: "600",
+      },
+    ],
+    "nano-app-2027": [
+      "nanoempreendedor",
+      "2027-01-15",
+      {
+        atividade: "motorista_entregador_app",
+        receita_bruta_anual: "120000",
+        despesas_comprovadas_anuais: "36000",
+        precisa_emitir_nf_pj_b2b: false,
+        profissao_regulamentada_ou_socio_pj: false,
+        plano_inss_autonomo: "simplificado_11",
+        anexo_me: "anexo_3",
+        custo_contabilidade_me_mensal: "250",
+        dependentes_irpf: 0,
+      },
+    ],
+    "nano-servicos-2027": [
+      "nanoempreendedor",
+      "2027-01-15",
+      {
+        atividade: "servicos",
+        receita_bruta_anual: "48000",
+        despesas_comprovadas_anuais: "4000",
+        precisa_emitir_nf_pj_b2b: false,
+        profissao_regulamentada_ou_socio_pj: false,
+        plano_inss_autonomo: "simplificado_11",
+        anexo_me: "anexo_3",
+        custo_contabilidade_me_mensal: "250",
+        dependentes_irpf: 0,
       },
     ],
   };

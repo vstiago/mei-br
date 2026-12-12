@@ -323,7 +323,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 17);
+assert.equal(allGroup.tools.length, 18);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -335,8 +335,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 17);
-assert.equal(new Set(seen).size, 17);
+assert.equal(seen.length, 18);
+assert.equal(new Set(seen).size, 18);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -351,7 +351,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 18);
+assert.ok(totalNeeds >= 19);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -379,6 +379,7 @@ import {
   evaluateFatorRMe,
   evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
+  evaluateNanoempreendedor,
   evaluatePerdaoDividasMei,
   evaluatePrevidenciaMei,
   evaluateSegregacaoPgdas,
@@ -499,6 +500,19 @@ const scenarios = [
     ),
     mustContain: ["Anexo IV", "Lucro Presumido"],
   },
+  {
+    toolId: "nanoempreendedor",
+    res: evaluateNanoempreendedor(
+      {
+        atividade: "motorista_entregador_app",
+        receita_bruta_anual: "120000",
+        despesas_comprovadas_anuais: "36000",
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Teto Nanoempreendedor", "DAS-MEI"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -608,7 +622,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 17);
+assert.equal(allTools.length, 18);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);

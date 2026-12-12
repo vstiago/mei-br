@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 16 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 17 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -13,6 +13,7 @@ import {
   evaluateFuncionarioMei,
   evaluateGuiaOperacaoMei,
   evaluateIrpfMei,
+  evaluateNanoempreendedor,
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
@@ -425,6 +426,40 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateSimplesVsPresumido(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "comparar_nanoempreendedor_mei_me",
+      description:
+        "Compara elegibilidade e renda líquida anual entre Nanoempreendedor (LC 214/2025), MEI e ME considerando INSS e IRPF 2027 (zero-PII).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          atividade: {
+            type: "string",
+            enum: ["servicos", "comercio", "motorista_entregador_app"],
+          },
+          receita_bruta_anual: { type: "number", exclusiveMinimum: 0, maximum: 4800000 },
+          despesas_comprovadas_anuais: { type: "number", minimum: 0 },
+          precisa_emitir_nf_pj_b2b: { type: "boolean" },
+          profissao_regulamentada_ou_socio_pj: { type: "boolean" },
+          plano_inss_autonomo: {
+            type: "string",
+            enum: ["simplificado_11", "normal_20", "nenhum"],
+          },
+          anexo_me: {
+            type: "string",
+            enum: ["anexo_1", "anexo_2", "anexo_3", "anexo_4", "anexo_5"],
+          },
+          custo_contabilidade_me_mensal: { type: "number", minimum: 0 },
+          dependentes_irpf: { type: "integer", minimum: 0, maximum: 20 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateNanoempreendedor(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

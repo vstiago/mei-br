@@ -24,6 +24,7 @@ from mei_br.engine import (
     run_funcionario_mei,
     run_guia_operacao_mei,
     run_irpf_mei,
+    run_nanoempreendedor_mei_me,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -42,6 +43,7 @@ from mei_br.models import (
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
+    NanoempreendedorInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -77,6 +79,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "guia_oficial_mei_antigolpe",
     "simular_segregacao_pgdas",
     "comparar_simples_vs_presumido",
+    "comparar_nanoempreendedor_mei_me",
 )
 
 _INSTRUCTIONS = (
@@ -359,6 +362,23 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_simples_vs_presumido(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Comparar Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def comparar_nanoempreendedor_mei_me(
+        entrada: NanoempreendedorInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Compara elegibilidade e renda líquida anual (Nano 50%/app 25% vs. MEI vs. ME)."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_nanoempreendedor_mei_me(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:

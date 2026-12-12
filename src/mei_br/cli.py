@@ -23,6 +23,7 @@ from mei_br.engine import (
     run_funcionario_mei,
     run_guia_operacao_mei,
     run_irpf_mei,
+    run_nanoempreendedor_mei_me,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -34,6 +35,7 @@ from mei_br.mcp_server import run_stdio
 from mei_br.models import (
     AnexoSimplesMe,
     AnexoSimplesTodos,
+    AtividadeNanoMeiMe,
     AtividadeSimplesVsPresumido,
     BoletoSuspeitoTipo,
     CategoriaMei,
@@ -51,9 +53,11 @@ from mei_br.models import (
     IrpfMeiInput,
     ModalidadeLicitacao,
     MoedaExportacao,
+    NanoempreendedorInput,
     ObjetoLicitacao,
     OperacaoGuiaMei,
     PerdaoDividasInput,
+    PlanoInssAutonomo,
     PorteCredito,
     PorteExportacao,
     PrecoNfseInput,
@@ -266,6 +270,14 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    nano_res = run_nanoempreendedor_mei_me(
+        NanoempreendedorInput(
+            atividade="motorista_entregador_app",
+            receita_bruta_anual=Decimal("120000.00"),
+            despesas_comprovadas_anuais=Decimal("36000.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -283,6 +295,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "guia_operacao_mei": guia_res.model_dump(mode="json"),
         "segregacao_pgdas": seg_res.model_dump(mode="json"),
         "simples_vs_presumido": sp_res.model_dump(mode="json"),
+        "nanoempreendedor": nano_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -365,6 +378,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"16) Simples ({sp_res.simples_nacional.anexo_aplicado}) vs. Presumido: "
         f"recomendado={sp_res.regime_recomendado}, "
         f"economia={format_brl(sp_res.economia_mensal_melhor_regime)}/mês"
+    )
+    click.echo(
+        f"17) Nanoempreendedor vs. MEI vs. ME: "
+        f"recomendado={nano_res.enquadramento_recomendado}, "
+        f"renda líquida={format_brl(nano_res.renda_liquida_recomendada_anual)}/ano"
     )
 
 
@@ -1405,6 +1423,96 @@ def simples_presumido(
         f"({format_brl(res.economia_anual_melhor_regime)}/ano) | "
         f"Ponto equilíbrio folha={res.ponto_equilibrio_folha_receita_pct}%"
     )
+
+
+@main.command(
+    name="nanoempreendedor",
+    help="Ferramenta 18: Compara Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027).",
+)
+@click.option(
+    "--atividade",
+    default="servicos",
+    help="servicos | comercio | motorista_entregador_app",
+)
+@click.option("--receita", default="42000.00", help="Receita bruta anual (R$).")
+@click.option("--despesas", default="6000.00", help="Despesas comprovadas anuais (R$).")
+@click.option(
+    "--nf-b2b",
+    is_flag=True,
+    help="Indica necessidade de emitir NF PJ/CNPJ para clientes B2B.",
+)
+@click.option(
+    "--regulamentada-ou-socio",
+    is_flag=True,
+    help="Marca profissão intelectual regulamentada ou participação societária.",
+)
+@click.option(
+    "--inss-autonomo",
+    default="simplificado_11",
+    help="simplificado_11 | normal_20 | nenhum",
+)
+@click.option(
+    "--anexo-me",
+    default="anexo_3",
+    help="anexo_1 | anexo_2 | anexo_3 | anexo_4 | anexo_5",
+)
+@click.option(
+    "--contab-me",
+    default="250.00",
+    help="Custo mensal estimado de contabilidade para ME (R$).",
+)
+@click.option("--dependentes", default=0, type=int, help="Dependentes legais no IRPF.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def nanoempreendedor(
+    atividade: str,
+    receita: str,
+    despesas: str,
+    nf_b2b: bool,
+    regulamentada_ou_socio: bool,
+    inss_autonomo: str,
+    anexo_me: str,
+    contab_me: str,
+    dependentes: int,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if atividade not in {"servicos", "comercio", "motorista_entregador_app"}:
+        raise click.BadParameter(f"Atividade inválida: {atividade}")
+    if inss_autonomo not in {"simplificado_11", "normal_20", "nenhum"}:
+        raise click.BadParameter(f"Plano INSS inválido: {inss_autonomo}")
+    if anexo_me not in {"anexo_1", "anexo_2", "anexo_3", "anexo_4", "anexo_5"}:
+        raise click.BadParameter(f"Anexo ME inválido: {anexo_me}")
+    parsed_atv: AtividadeNanoMeiMe = atividade  # type: ignore[assignment]
+    parsed_inss: PlanoInssAutonomo = inss_autonomo  # type: ignore[assignment]
+    parsed_anexo: AnexoSimplesTodos = anexo_me  # type: ignore[assignment]
+    res = run_nanoempreendedor_mei_me(
+        NanoempreendedorInput(
+            atividade=parsed_atv,
+            receita_bruta_anual=_parse_decimal(receita, "receita"),
+            despesas_comprovadas_anuais=_parse_decimal(despesas, "despesas"),
+            precisa_emitir_nf_pj_b2b=nf_b2b,
+            profissao_regulamentada_ou_socio_pj=regulamentada_ou_socio,
+            plano_inss_autonomo=parsed_inss,
+            anexo_me=parsed_anexo,
+            custo_contabilidade_me_mensal=_parse_decimal(contab_me, "contab_me"),
+            dependentes_irpf=dependentes,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Atividade={res.atividade} | Recomendado={res.enquadramento_recomendado} | "
+        f"Renda líquida={format_brl(res.renda_liquida_recomendada_anual)}/ano | "
+        f"Economia vs. alt={format_brl(res.economia_anual_vs_melhor_alternativa_elegivel)}"
+    )
+    for cen in res.cenarios:
+        click.echo(
+            f"- {cen.titulo}: elegível={cen.elegivel} | INSS={format_brl(cen.inss_anual)} | "
+            f"IRPF={format_brl(cen.irpf_anual)} | líquido={format_brl(cen.renda_liquida_anual)}"
+        )
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

@@ -519,6 +519,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
           "Solicito conferência das alíquotas efetivas de ISS/ICMS e encargos de folha (inclusive CPP 20% + RAT fora do DAS no Anexo IV e " +
           "Terceiros 5,8% no Lucro Presumido) para formalização do melhor regime antes do encerramento da janela de janeiro.",
       };
+    case "nanoempreendedor":
+      return {
+        destino: "Portal do Empreendedor (.gov.br) / Meu INSS / Carnê-Leão RFB",
+        destinatarioPlaceholder: "Ao Atendimento Oficial (.gov.br / Sebrae / Contador)",
+        assuntoPadrao: "Enquadramento Virada 2027: Nanoempreendedor (LC 214/2025) × MEI × ME",
+        referenciaLegal:
+          "LC nº 214/2025 art. 26 IV §§ 1º e 10; Ato Conjunto RFB/CGIBS nº 6/2026; LC nº 123/2006 art. 18-A; Lei nº 15.270/2025",
+        pedidoObjetivo:
+          "Solicito conferência da receita bruta acumulada no CPF (inclusive regra de 25% para plataformas digitais), regularidade previdenciária " +
+          "via GPS/DAS-MEI e eventual necessidade de CNPJ Técnico ou formalização no SIMEI/Simples.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -578,6 +589,9 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "simples-vs-presumido") {
     rows.push(`Simples (${res.simples_nacional?.anexo_aplicado}, faixa ${res.simples_nacional?.faixa_simples}): ${fmtBrl(res.simples_nacional?.custo_total_mensal)}/mês | Presumido: ${fmtBrl(res.lucro_presumido?.custo_total_mensal)}/mês`);
     rows.push(`Regime indicado: ${res.regime_recomendado} | Economia anual: ${fmtBrl(res.economia_anual_melhor_regime)}`);
+  } else if (toolId === "nanoempreendedor") {
+    rows.push(`Enquadramento indicado: ${res.enquadramento_recomendado} | Renda líquida anual: ${fmtBrl(res.renda_liquida_recomendada_anual)}`);
+    rows.push(`Teto Nanoempreendedor: ${fmtBrl(res.limite_nanoempreendedor_anual)} (bruto efetivo: ${fmtBrl(res.teto_bruto_efetivo_nano_anual)}) | Teto MEI: ${fmtBrl(res.limite_mei_anual)}`);
   }
   return rows;
 }

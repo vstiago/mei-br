@@ -180,6 +180,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "contra Lucro Presumido com ponto de equilíbrio da folha e janela de janeiro."
         ),
     ),
+    ToolPageSpec(
+        slug="nanoempreendedor-mei-me",
+        tool_id="nanoempreendedor",
+        title="Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027) — mei-br",
+        description=(
+            "Compare Nanoempreendedor no CPF (isento IBS/CBS, regra 25% apps), MEI e ME (Simples) "
+            "com INSS, IRPF Lei 15.270/2025 e exigência B2B de CNPJ."
+        ),
+    ),
 )
 
 

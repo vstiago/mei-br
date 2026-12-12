@@ -36,6 +36,7 @@ from mei_br.engine import (
     run_funcionario_mei,
     run_guia_operacao_mei,
     run_irpf_mei,
+    run_nanoempreendedor_mei_me,
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
@@ -55,6 +56,7 @@ from mei_br.models import (
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
+    NanoempreendedorInput,
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
@@ -292,6 +294,7 @@ def create_http_app(
                     "guia_mei": "/api/v1/guia-mei",
                     "segregacao_pgdas": "/api/v1/segregacao-pgdas",
                     "simples_vs_presumido": "/api/v1/simples-vs-presumido",
+                    "nanoempreendedor": "/api/v1/nanoempreendedor",
                 },
             }
         )
@@ -379,6 +382,11 @@ def create_http_app(
         Route(
             "/api/v1/simples-vs-presumido",
             endpoint=_make_tool_endpoint(SimplesVsPresumidoInput, run_simples_vs_presumido),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/nanoempreendedor",
+            endpoint=_make_tool_endpoint(NanoempreendedorInput, run_nanoempreendedor_mei_me),
             methods=["POST"],
         ),
     ]
