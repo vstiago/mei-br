@@ -43,6 +43,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_raio_x,
     run_reforma_tributaria_me,
     run_rescisao_equipe,
     run_retirada_socios_me,
@@ -70,6 +71,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    RaioXInput,
     ReformaTributariaMeInput,
     RescisaoEquipeInput,
     RetiradaSociosMeInput,
@@ -316,6 +318,7 @@ def create_http_app(
                     "calendario_obrigacoes": "/api/v1/calendario-obrigacoes",
                     "capital_de_giro_split": "/api/v1/capital-de-giro-split",
                     "validador_xml": "/api/v1/validador-xml",
+                    "raio_x": "/api/v1/raio-x",
                 },
             }
         )
@@ -443,6 +446,11 @@ def create_http_app(
         Route(
             "/api/v1/validador-xml",
             endpoint=_make_tool_endpoint(ValidadorXmlInput, run_validador_xml),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/raio-x",
+            endpoint=_make_tool_endpoint(RaioXInput, run_raio_x),
             methods=["POST"],
         ),
     ]

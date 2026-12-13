@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (25)",
-    description: "Visão completa das 25 ferramentas MEI & ME",
+    label: "Todas (26)",
+    description: "Visão completa das 26 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -39,6 +39,7 @@ export const HUB_GROUPS = [
       "calendario-obrigacoes",
       "capital-de-giro-split",
       "validador-xml",
+      "raio-x",
     ],
   },
   {
@@ -62,10 +63,11 @@ export const HUB_GROUPS = [
   },
   {
     id: "transicao",
-    label: "Transição, Dívidas & Conflitos (6)",
+    label: "Transição, Dívidas & Conflitos (7)",
     description:
-      "Nanoempreendedor × MEI × ME, risco de estouro, perdão LC 238, parcelamento PGFN/60x, IRPF e conflitos CLT",
+      "Raio-X 60s, Nanoempreendedor × MEI × ME, risco de estouro, perdão LC 238, parcelamento PGFN/60x, IRPF e conflitos CLT",
     tools: [
+      "raio-x",
       "desenquadramento",
       "perdao",
       "irpf-mei",
@@ -213,6 +215,13 @@ export const TRIAGE_MOMENTS = [
     label: "Estou crescendo / virando ME",
     subtitle: "Estouro de teto, desenquadramento e linhas de crédito oficiais",
     needs: [
+      {
+        id: "crescendo-raio-x",
+        label: "Raio-X Completo MEI/ME em 1 tela (60s)",
+        toolId: "raio-x",
+        refDate: "2027-01-15",
+        hint: "Roda até 14 módulos juntos e ranqueia Top 3 Riscos Urgentes + Top 3 Economias em R$.",
+      },
       {
         id: "crescendo-estouro",
         label: "Estourei ou vou estourar o limite anual",
@@ -704,6 +713,13 @@ export function extractComparableMetrics(toolId, result) {
         makeMetric("receita_monofasica_identificada", "Parcela Monofásica PIS/COFINS", result.receita_monofasica_identificada, "money", "higher"),
         makeMetric("receita_icms_st_identificada", "Parcela ICMS-ST", result.receita_icms_st_identificada, "money", "higher"),
       ];
+    case "raio-x":
+      return [
+        makeMetric("score_saude_fiscal", "Score de Saúde Fiscal (0-100)", result.score_saude_fiscal, "int", "higher"),
+        makeMetric("total_riscos_identificados", "Riscos identificados", result.total_riscos_identificados, "int", "lower"),
+        makeMetric("risco_financeiro_anual_top3", "Exposição Top 3 Riscos", result.risco_financeiro_anual_top3, "money", "lower"),
+        makeMetric("economia_potencial_anual_top3", "Economia potencial Top 3/ano", result.economia_potencial_anual_top3, "money", "higher"),
+      ];
     default:
       return [];
   }
@@ -838,6 +854,7 @@ const COMPANION_BY_TOOL = {
   "calendario-obrigacoes": ["mei", "inss", "irpf-anual"],
   "capital-de-giro-split": ["acredita", "mei", "irpf-anual"],
   "validador-xml": ["mei", "irpf-anual"],
+  "raio-x": ["mei", "irpf-anual", "inss", "acredita"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

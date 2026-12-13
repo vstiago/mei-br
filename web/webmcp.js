@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 24 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 25 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -20,6 +20,7 @@ import {
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
+  evaluateRaioX,
   evaluateReformaTributariaMe,
   evaluateRescisaoEquipe,
   evaluateRetiradaSociosMe,
@@ -756,6 +757,64 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateValidadorXml(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "diagnostico_completo_mei_me",
+      description:
+        "Orquestrador Raio-X Completo MEI/ME Zero-PII: executa até 14 motores e entrega Score 0-100, Top 3 Riscos Urgentes, Top 3 Economias em R$ e deep-links #s=.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          enquadramento: {
+            type: "string",
+            enum: ["mei_geral", "mei_caminhoneiro", "me_simples"],
+          },
+          atividade_principal: {
+            type: "string",
+            enum: [
+              "comercio",
+              "industria",
+              "servicos_anexo_3",
+              "servicos_anexo_4",
+              "servicos_anexo_5_fator_r",
+              "transporte_passageiros",
+              "transporte_cargas",
+            ],
+          },
+          consulta_cnae_ou_ocupacao: { type: "string", maxLength: 120 },
+          faturamento_12m: { type: "string" },
+          meses_atividade_no_ano: { type: "integer", minimum: 1, maximum: 12 },
+          meses_decorridos: { type: "integer", minimum: 1, maximum: 12 },
+          ano_abertura: { type: "boolean" },
+          compras_mercadorias_ano: { type: "string" },
+          despesas_operacionais_anuais: { type: "string" },
+          quantidade_empregados: { type: "integer", minimum: 0, maximum: 50 },
+          folha_empregados_mensal: { type: "string" },
+          pro_labore_mensal: { type: "string" },
+          possui_escrituracao_contabil: { type: "boolean" },
+          pct_vendas_b2b: { type: "string" },
+          pct_receita_st_monofasico_ou_iss_retido: { type: "string" },
+          possui_emprego_clt: { type: "boolean" },
+          salario_bruto_clt_mensal: { type: "string" },
+          demitido_sem_justa_causa_ou_pedindo_seguro: { type: "boolean" },
+          recebe_bolsa_familia: { type: "boolean" },
+          socio_outra_empresa_ou_servidor_federal: { type: "boolean" },
+          meses_das_atrasados_ou_perdoados_lc238: { type: "integer", minimum: 0, maximum: 120 },
+          valor_divida_das_atraso: { type: "string" },
+          recebeu_termo_exclusao: { type: "boolean" },
+          exporta_servicos: { type: "boolean" },
+          vende_para_governo: { type: "boolean" },
+          contribuicoes_inss_em_dia_total: { type: "integer", minimum: 0, maximum: 600 },
+          meses_sem_contribuir_recentes: { type: "integer", minimum: 0, maximum: 120 },
+          dependentes_irpf: { type: "integer", minimum: 0, maximum: 20 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateRaioX(args, paramsPayload, catalog, args?.data_referencia ?? null);
       },
     },
   ];

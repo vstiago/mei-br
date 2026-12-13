@@ -604,6 +604,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito parametrização dos códigos fiscais apontados no diagnóstico (CRT/CSOSN/CFOP/cTribNac/IBSCBS) e segregação de receitas monofásicas, ICMS-ST ou ISS retido no PGDAS-D.",
       };
+    case "raio-x":
+      return {
+        destino: "Contabilidade / Revisão Geral & Planejamento Tributário MEI/ME",
+        destinatarioPlaceholder: "Ao(À) Contador(a) Responsável — [NOME DO ESCRITÓRIO]",
+        assuntoPadrao:
+          "Dossiê Unificado Raio-X MEI/ME (Top 3 Riscos Urgentes + Top 3 Economias em R$)",
+        referenciaLegal:
+          "LC nº 123/2006 (arts. 18, 18-A, 18-B, 18-C, 29-31 e 48); LC nº 238/2026; Lei nº 15.270/2025; Res. CGSN nº 140/2018 e nº 190/195/196/198/2026",
+        pedidoObjetivo:
+          "Solicito validação documental dos Top 3 Riscos Urgentes listados no Raio-X e plano de execução para capturar as economias tributárias e previdenciárias aplicáveis.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -692,6 +703,10 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`XML (${String(res.tipo_documento || "").toUpperCase()}, ${res.regime_emitente}, ${res.ano_competencia}): Valor ${fmtBrl(res.valor_total_documento)}`);
     rows.push(`Diagnóstico: ${res.total_erros} erro(s) | ${res.total_alertas} alerta(s) | ${res.total_ok} OK (Bloco IBS/CBS: ${res.possui_bloco_ibs_cbs ? "Sim" : "Não"})`);
     rows.push(`Parcelas PGDAS-D: Monofásico ${fmtBrl(res.receita_monofasica_identificada)} | ICMS-ST ${fmtBrl(res.receita_icms_st_identificada)} | ISS Retido ${fmtBrl(res.receita_iss_retido_identificada)}`);
+  } else if (toolId === "raio-x") {
+    rows.push(`Score Saúde Fiscal: ${res.score_saude_fiscal}/100 (${res.saude_geral}) | Módulos executados: ${res.total_modulos_executados}`);
+    rows.push(`Riscos identificados: ${res.total_riscos_identificados} (Top 3 exposição: ${fmtBrl(res.risco_financeiro_anual_top3)})`);
+    rows.push(`Economias identificadas: ${res.total_economias_identificadas} (Top 3 ganho anual: ${fmtBrl(res.economia_potencial_anual_top3)})`);
   }
   return rows;
 }

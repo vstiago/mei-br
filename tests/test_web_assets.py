@@ -327,7 +327,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 25);
+assert.equal(allGroup.tools.length, 26);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -339,8 +339,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 25);
-assert.equal(new Set(seen).size, 25);
+assert.equal(seen.length, 26);
+assert.equal(new Set(seen).size, 26);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -389,6 +389,7 @@ import {
   evaluateParcelamentoDividas,
   evaluatePerdaoDividasMei,
   evaluatePrevidenciaMei,
+  evaluateRaioX,
   evaluateRescisaoEquipe,
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
@@ -401,6 +402,7 @@ import { buildProtocolText, detectMeiProtocolChannel } from "./report-tools.js";
 import { containsPiiInInput } from "./share-state.js";
 
 const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
+const anexoCatalog = JSON.parse(fs.readFileSync("./data/anexo_xi.json", "utf-8"));
 const scenarios = [
   {
     toolId: "desenquadramento",
@@ -637,6 +639,20 @@ const scenarios = [
     ),
     mustContain: ["Diagnóstico:", "PGDAS-D", "Monofásico"],
   },
+  {
+    toolId: "raio-x",
+    res: evaluateRaioX(
+      {
+        enquadramento: "mei_geral",
+        atividade_principal: "servicos_anexo_3",
+        faturamento_12m: "95000.00",
+      },
+      paramsPayload,
+      anexoCatalog,
+      "2027-01-15",
+    ),
+    mustContain: ["Score Saúde Fiscal:", "Riscos identificados:", "Economias identificadas:"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -746,7 +762,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 25);
+assert.equal(allTools.length, 26);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);
@@ -1378,17 +1394,24 @@ def test_validador_xml_web_assets_and_sw_precache() -> None:
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert "btn-secondary" not in index_html
     for token in (
-        "Todas (25)",
+        "Todas (26)",
         "Dia a Dia MEI (11)",
-        "25 exemplos rápidos pré-preenchidos",
+        "Transição, Dívidas &amp; Conflitos (7)",
+        "26 exemplos rápidos pré-preenchidos",
         'id="tab-validador-xml"',
         'id="form-panel-validador-xml"',
         'id="xml-file-input"',
         'id="btn-xml-load-file"',
         'id="btn-xml-sample-mei"',
         'id="xml-sanitize-badge"',
+        'id="tab-raio-x"',
+        'id="form-panel-raio-x"',
+        'data-preset="raio-x-estouro-me"',
+        'id="btn-rx-toggle-all"',
+        'data-raiox-step="2"',
     ):
         assert token in index_html, f"Missing '{token}' in web/index.html"
 
     webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
     assert "auditar_resumo_xml_fiscal" in webmcp_js
+    assert "diagnostico_completo_mei_me" in webmcp_js

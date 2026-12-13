@@ -17,6 +17,7 @@ import {
   evaluatePerdaoDividasMei,
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
+  evaluateRaioX,
   evaluateReformaTributariaMe,
   evaluateRescisaoEquipe,
   evaluateRetiradaSociosMe,
@@ -120,6 +121,7 @@ const TOOL_IDS = [
   "calendario-obrigacoes",
   "capital-de-giro-split",
   "validador-xml",
+  "raio-x",
 ];
 
 const TOOL_TITLES = {
@@ -148,6 +150,7 @@ const TOOL_TITLES = {
   "calendario-obrigacoes": "23. Calendário Fiscal & Trabalhista Personalizado (.ics) — DET & NFS-e",
   "capital-de-giro-split": "24. Simulador de Capital de Giro (NCG) & Split Payment (LC 214/2025)",
   "validador-xml": "25. Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027)",
+  "raio-x": "26. Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -896,6 +899,46 @@ function readToolInput(toolId) {
       aliquota_iva_personalizada_pct: cgIvaRaw !== "" ? cgIvaRaw : null,
     };
   }
+  if (toolId === "raio-x") {
+    const intOr = (id, fb) => {
+      const raw = document.getElementById(id)?.value ?? "";
+      return raw === "" ? fb : Number(raw);
+    };
+    return {
+      enquadramento: document.getElementById("rx-enquadramento").value || "mei_geral",
+      atividade_principal: document.getElementById("rx-atividade").value || "servicos_anexo_3",
+      consulta_cnae_ou_ocupacao: document.getElementById("rx-cnae").value.trim(),
+      faturamento_12m: document.getElementById("rx-fat-12m").value || "0",
+      meses_atividade_no_ano: intOr("rx-meses-ativo", 12),
+      meses_decorridos: intOr("rx-meses-dec", 12),
+      ano_abertura: Boolean(document.getElementById("rx-ano-abertura").checked),
+      compras_mercadorias_ano: document.getElementById("rx-compras").value || "0",
+      despesas_operacionais_anuais: document.getElementById("rx-despesas").value || "0",
+      quantidade_empregados: intOr("rx-empregados", 0),
+      folha_empregados_mensal: document.getElementById("rx-folha-emp").value || "0",
+      pro_labore_mensal: document.getElementById("rx-pro-labore").value || "0",
+      possui_escrituracao_contabil: Boolean(document.getElementById("rx-escrituracao").checked),
+      pct_vendas_b2b: document.getElementById("rx-b2b-pct").value || "0",
+      pct_receita_st_monofasico_ou_iss_retido: document.getElementById("rx-st-mono-pct").value || "0",
+      possui_emprego_clt: Boolean(document.getElementById("rx-clt").checked),
+      salario_bruto_clt_mensal: document.getElementById("rx-salario-clt").value || "0",
+      demitido_sem_justa_causa_ou_pedindo_seguro: Boolean(
+        document.getElementById("rx-seguro-desemp").checked,
+      ),
+      recebe_bolsa_familia: Boolean(document.getElementById("rx-bolsa-familia").checked),
+      socio_outra_empresa_ou_servidor_federal: Boolean(
+        document.getElementById("rx-impedimento").checked,
+      ),
+      meses_das_atrasados_ou_perdoados_lc238: intOr("rx-meses-perdoados", 0),
+      valor_divida_das_atraso: document.getElementById("rx-divida-das").value || "0",
+      recebeu_termo_exclusao: Boolean(document.getElementById("rx-termo-exclusao").checked),
+      exporta_servicos: Boolean(document.getElementById("rx-exporta").checked),
+      vende_para_governo: Boolean(document.getElementById("rx-governo").checked),
+      contribuicoes_inss_em_dia_total: intOr("rx-contrib-inss", 24),
+      meses_sem_contribuir_recentes: intOr("rx-meses-sem-inss", 0),
+      dependentes_irpf: intOr("rx-dependentes", 0),
+    };
+  }
   const xmlTipo = document.getElementById("xml-tipo").value;
   const xmlCrtRaw = document.getElementById("xml-crt").value.trim();
   const xmlOpRaw = document.getElementById("xml-op-simp-nac").value.trim();
@@ -1401,6 +1444,35 @@ function applyToolState(toolId, refDate, formState) {
       XML_LOADED_ITEMS = null;
       if (noteEl) noteEl.hidden = true;
     }
+  } else if (toolId === "raio-x") {
+    setVal("rx-enquadramento", formState.enquadramento ?? "mei_geral");
+    setVal("rx-atividade", formState.atividade_principal ?? "servicos_anexo_3");
+    setVal("rx-cnae", formState.consulta_cnae_ou_ocupacao ?? "");
+    setVal("rx-fat-12m", formState.faturamento_12m ?? "90000");
+    setVal("rx-meses-ativo", formState.meses_atividade_no_ano ?? 12);
+    setVal("rx-meses-dec", formState.meses_decorridos ?? 12);
+    setChk("rx-ano-abertura", formState.ano_abertura ?? false);
+    setVal("rx-compras", formState.compras_mercadorias_ano ?? "0");
+    setVal("rx-despesas", formState.despesas_operacionais_anuais ?? "12000");
+    setVal("rx-empregados", formState.quantidade_empregados ?? 0);
+    setVal("rx-folha-emp", formState.folha_empregados_mensal ?? "0");
+    setVal("rx-pro-labore", formState.pro_labore_mensal ?? "0");
+    setChk("rx-escrituracao", formState.possui_escrituracao_contabil ?? false);
+    setVal("rx-b2b-pct", formState.pct_vendas_b2b ?? "50");
+    setVal("rx-st-mono-pct", formState.pct_receita_st_monofasico_ou_iss_retido ?? "0");
+    setChk("rx-clt", formState.possui_emprego_clt ?? false);
+    setVal("rx-salario-clt", formState.salario_bruto_clt_mensal ?? "0");
+    setChk("rx-seguro-desemp", formState.demitido_sem_justa_causa_ou_pedindo_seguro ?? false);
+    setChk("rx-bolsa-familia", formState.recebe_bolsa_familia ?? false);
+    setChk("rx-impedimento", formState.socio_outra_empresa_ou_servidor_federal ?? false);
+    setVal("rx-meses-perdoados", formState.meses_das_atrasados_ou_perdoados_lc238 ?? 0);
+    setVal("rx-divida-das", formState.valor_divida_das_atraso ?? "0");
+    setChk("rx-termo-exclusao", formState.recebeu_termo_exclusao ?? false);
+    setChk("rx-exporta", formState.exporta_servicos ?? false);
+    setChk("rx-governo", formState.vende_para_governo ?? false);
+    setVal("rx-contrib-inss", formState.contribuicoes_inss_em_dia_total ?? 24);
+    setVal("rx-meses-sem-inss", formState.meses_sem_contribuir_recentes ?? 0);
+    setVal("rx-dependentes", formState.dependentes_irpf ?? 0);
   }
   switchTool(toolId);
 }
@@ -3438,6 +3510,163 @@ function renderValidadorXmlResults(res) {
   `;
 }
 
+function renderRaioXResults(res) {
+  const saudeMap = {
+    critico: { cls: "badge-red", label: "Saúde Crítica — Ação Imediata" },
+    atencao: { cls: "badge-amber", label: "Atenção Necessária" },
+    saudavel: { cls: "badge-green", label: "Situação Regular / Saudável" },
+  };
+  const sg = saudeMap[res.saude_geral] || { cls: "badge-blue", label: res.saude_geral };
+  const scoreColor =
+    res.saude_geral === "critico"
+      ? "var(--civic-red, #c53030)"
+      : res.saude_geral === "atencao"
+        ? "var(--civic-amber, #b7791f)"
+        : "var(--civic-green)";
+
+  const sevLabels = {
+    critico: { cls: "badge-red", label: "CRÍTICO" },
+    alto: { cls: "badge-amber", label: "ALTO" },
+    moderado: { cls: "badge-blue", label: "MODERADO" },
+    baixo: { cls: "badge-green", label: "BAIXO" },
+  };
+  const renderCard = (item, isEconomy) => {
+    const sv = sevLabels[item.severidade] || { cls: "badge-blue", label: item.severidade };
+    const cardCls = isEconomy
+      ? "raiox-action-card is-economia"
+      : item.severidade === "critico"
+        ? "raiox-action-card is-critico"
+        : "raiox-action-card";
+    const impactC = toCents(item.impacto_financeiro_anual_brl || "0.00");
+    const impactTxt =
+      impactC > 0n
+        ? `${isEconomy ? "Economia" : "Impacto"}: ${money(item.impacto_financeiro_anual_brl)}/ano`
+        : "Sem custo direto apurado";
+    return `
+      <article class="${cardCls}">
+        <div class="raiox-card-head">
+          <span class="badge ${sv.cls}">${esc(sv.label)}</span>
+          <span class="mono" style="font-size:0.78rem;color:var(--ink-secondary);">${esc(impactTxt)}</span>
+        </div>
+        <h4 class="raiox-card-title">${esc(item.titulo)}</h4>
+        <p class="raiox-card-desc">${esc(item.resumo)}</p>
+        <small style="color:var(--muted);font-size:0.74rem;">${esc(item.base_legal)}</small>
+        <div class="raiox-action-row no-print">
+          <span style="font-size:0.74rem;color:var(--muted);">Módulo: ${esc(item.modulo_origem)}</span>
+          <button type="button" class="btn btn-sm btn-primary" data-raiox-frag="${esc(item.deep_link_fragment)}">
+            Aprofundar no módulo →
+          </button>
+        </div>
+      </article>
+    `;
+  };
+
+  const riscosHtml = (res.top_3_riscos ?? []).length
+    ? `<div class="raiox-action-grid">${res.top_3_riscos.map((it) => renderCard(it, false)).join("")}</div>`
+    : `<div class="alert-box green">Nenhum risco fiscal ou trabalhista relevante detectado para os parâmetros informados.</div>`;
+
+  const economiasHtml = (res.top_3_economias ?? []).length
+    ? `<div class="raiox-action-grid">${res.top_3_economias.map((it) => renderCard(it, true)).join("")}</div>`
+    : `<div class="alert-box blue">Nenhuma economia incremental adicional identificada com os dados atuais.</div>`;
+
+  const modStatusMap = {
+    critico: { cls: "badge-red", label: "CRÍTICO" },
+    atencao: { cls: "badge-amber", label: "ATENÇÃO" },
+    ok: { cls: "badge-green", label: "OK" },
+    nao_aplicavel: { cls: "badge-blue", label: "N/A" },
+  };
+  const modRows = (res.modulos ?? [])
+    .map((m) => {
+      const st = modStatusMap[m.status] || { cls: "badge-blue", label: m.status };
+      const btn = m.deep_link_fragment
+        ? `<button type="button" class="btn btn-sm" data-raiox-frag="${esc(m.deep_link_fragment)}">Abrir →</button>`
+        : "—";
+      return `
+        <tr>
+          <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
+          <td><strong>${esc(m.titulo)}</strong><br /><small>${esc(m.resumo)}</small></td>
+          <td class="mono">${esc(m.indicador_chave)}</td>
+          <td class="no-print">${btn}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const prazosHtml = (res.proximos_prazos_criticos ?? []).length
+    ? `<h3 style="margin:0.9rem 0 0.35rem;font-size:0.95rem;">Próximos Prazos Críticos</h3>
+       <ul class="cite-list">${res.proximos_prazos_criticos
+         .map(
+           (p) =>
+             `<li><strong>${esc(p.descricao)}</strong> (${esc(p.prazo_quantidade)} ${esc(p.unidade)}${
+               p.data_limite ? ` · até ${esc(p.data_limite)}` : ""
+             }) — <em>${esc(p.base_legal)}</em></li>`,
+         )
+         .join("")}</ul>`
+    : "";
+
+  return `
+    <h2 class="card-title">Raio-X Completo MEI/ME — Plano de Ação Priorizado</h2>
+    <div class="raiox-score-banner">
+      <div>
+        <div class="raiox-score-circle" style="color:${scoreColor};">
+          <span>${esc(res.score_saude_fiscal)}</span><small style="font-size:0.92rem;color:var(--muted);">/100</small>
+        </div>
+        <div style="margin-top:0.25rem;">
+          <span class="badge ${sg.cls}">${esc(sg.label)}</span>
+          <span class="badge badge-blue">Vigência: ${esc(res.versao_tabela)}</span>
+          ${res.provisorio ? `<span class="badge badge-amber">Regra Provisória</span>` : ""}
+        </div>
+      </div>
+      <div class="no-print" style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-primary" id="btn-rx-print">Imprimir Dossiê A4</button>
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Faturamento 12m</span><span class="metric-val">${money(res.faturamento_12m)}</span></div>
+      <div class="metric-box"><span class="metric-label">Média Mensal</span><span class="metric-val">${money(res.faturamento_mensal_medio)}</span></div>
+      <div class="metric-box"><span class="metric-label">Módulos Executados</span><span class="metric-val">${esc(res.total_modulos_executados)} / ${(res.modulos ?? []).length}</span></div>
+      <div class="metric-box"><span class="metric-label">Risco Top 3 / Ano</span><span class="metric-val">${money(res.risco_financeiro_anual_top3)}</span></div>
+      <div class="metric-box"><span class="metric-label">Economia Top 3 / Ano</span><span class="metric-val">${money(res.economia_potencial_anual_top3)}</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.98rem;">Top 3 Riscos Urgentes (${esc(res.total_riscos_identificados)} identificados)</h3>
+    ${riscosHtml}
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.98rem;">Top 3 Economias Imediatas em R$ (${esc(res.total_economias_identificadas)} identificadas)</h3>
+    ${economiasHtml}
+
+    <h3 style="margin:0.9rem 0 0.3rem;font-size:0.96rem;">Módulos Orquestrados (14 Regras Determinísticas)</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Módulo &amp; Síntese</th>
+            <th>Indicador-Chave</th>
+            <th class="no-print">Simular</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${modRows}
+        </tbody>
+      </table>
+    </div>
+
+    ${prazosHtml}
+
+    <div style="margin:0.95rem 0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;flex-wrap:wrap;">
+        <h3 style="margin:0;font-size:0.95rem;">Minuta Zero-PII p/ Contador ou Protocolo</h3>
+        <button type="button" class="btn btn-sm no-print" id="btn-rx-copy-minuta">Copiar Minuta</button>
+      </div>
+      <textarea id="rx-minuta-text" class="protocol-textarea" readonly rows="10" aria-label="Minuta consolidada zero-PII para contador">${esc(res.minuta_dossie_contador)}</textarea>
+    </div>
+
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -3910,6 +4139,43 @@ function runActiveTool() {
         meses_retroativos_recuperacao: 24,
         honorarios_recuperacao_pct: "0",
       });
+    });
+  } else if (ACTIVE_TOOL === "raio-x") {
+    LAST_RESULT = evaluateRaioX(input, PARAMS_PAYLOAD, ANEXO_CATALOG, refDate);
+    root.innerHTML = renderRaioXResults(LAST_RESULT);
+    for (const btn of root.querySelectorAll("[data-raiox-frag]")) {
+      btn.addEventListener("click", () => {
+        const frag = btn.getAttribute("data-raiox-frag") || "";
+        const parsed = parseShareFragment(frag);
+        if (parsed && parsed.toolId) {
+          applyToolState(parsed.toolId, parsed.refDate || refDate, parsed.formState || {});
+          window.history.replaceState(null, "", frag);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
+    document.getElementById("btn-rx-print")?.addEventListener("click", () => {
+      refreshPrintDossier();
+      window.print();
+    });
+    document.getElementById("btn-rx-copy-minuta")?.addEventListener("click", async (evt) => {
+      const btn = evt.currentTarget;
+      const text = LAST_RESULT?.minuta_dossie_contador || "";
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const oldText = btn.textContent;
+        btn.textContent = "Copiado!";
+        setTimeout(() => {
+          btn.textContent = oldText;
+        }, 1600);
+      } catch {
+        const pre = document.getElementById("rx-minuta-text");
+        if (pre) {
+          pre.focus();
+          pre.select?.();
+        }
+      }
     });
   }
 
@@ -4580,6 +4846,40 @@ function wireEvents() {
         itens: [],
       },
     ],
+    "raio-x-estouro-me": [
+      "raio-x",
+      "2027-01-15",
+      {
+        enquadramento: "mei_geral",
+        atividade_principal: "servicos_anexo_5_fator_r",
+        consulta_cnae_ou_ocupacao: "programador",
+        faturamento_12m: "135000",
+        meses_atividade_no_ano: 12,
+        meses_decorridos: 12,
+        ano_abertura: false,
+        compras_mercadorias_ano: "0",
+        despesas_operacionais_anuais: "18000",
+        quantidade_empregados: 1,
+        folha_empregados_mensal: "1621",
+        pro_labore_mensal: "1621",
+        possui_escrituracao_contabil: false,
+        pct_vendas_b2b: "85",
+        pct_receita_st_monofasico_ou_iss_retido: "0",
+        possui_emprego_clt: true,
+        salario_bruto_clt_mensal: "4500",
+        demitido_sem_justa_causa_ou_pedindo_seguro: false,
+        recebe_bolsa_familia: false,
+        socio_outra_empresa_ou_servidor_federal: false,
+        meses_das_atrasados_ou_perdoados_lc238: 0,
+        valor_divida_das_atraso: "0",
+        recebeu_termo_exclusao: false,
+        exporta_servicos: true,
+        vende_para_governo: true,
+        contribuicoes_inss_em_dia_total: 24,
+        meses_sem_contribuir_recentes: 0,
+        dependentes_irpf: 0,
+      },
+    ],
   };
 
   for (const btn of document.querySelectorAll("[data-preset]")) {
@@ -5182,6 +5482,43 @@ function wireEvents() {
   });
   document.getElementById("btn-xml-sample-nfse")?.addEventListener("click", () => {
     applyLoadedXmlText(SAMPLE_XML_NFSE_NACIONAL_2027, "NFS-e Nacional Fictícia 2027");
+  });
+
+  let raioxShowAll = false;
+  const setRaioXStep = (stepStr) => {
+    raioxShowAll = false;
+    const toggleBtn = document.getElementById("btn-rx-toggle-all");
+    if (toggleBtn) toggleBtn.textContent = "Ver todos os passos";
+    for (const panel of document.querySelectorAll(".raiox-step-panel")) {
+      panel.hidden = panel.getAttribute("data-raiox-panel") !== String(stepStr);
+    }
+    for (const pill of document.querySelectorAll(".raiox-step-pill")) {
+      if (pill.getAttribute("data-raiox-step") === String(stepStr)) {
+        pill.setAttribute("aria-current", "step");
+      } else {
+        pill.removeAttribute("aria-current");
+      }
+    }
+  };
+  for (const btn of document.querySelectorAll("[data-raiox-step]")) {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-raiox-step");
+      if (target) setRaioXStep(target);
+    });
+  }
+  document.getElementById("btn-rx-toggle-all")?.addEventListener("click", (evt) => {
+    raioxShowAll = !raioxShowAll;
+    if (raioxShowAll) {
+      for (const panel of document.querySelectorAll(".raiox-step-panel")) {
+        panel.hidden = false;
+      }
+      for (const pill of document.querySelectorAll(".raiox-step-pill")) {
+        pill.removeAttribute("aria-current");
+      }
+      evt.currentTarget.textContent = "Modo passo a passo";
+    } else {
+      setRaioXStep("1");
+    }
   });
 }
 

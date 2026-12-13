@@ -259,6 +259,18 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "audita CRT=4 MEI, CSOSN x CFOP, cTribNac/NBS, monofásicos/ST e bloco IBS/CBS 2027."
         ),
     ),
+    ToolPageSpec(
+        slug="raio-x",
+        tool_id="raio-x",
+        title=(
+            "Raio-X Completo MEI/ME em 1 Tela — Top 3 Riscos, Top 3 Economias & Dossiê A4 - mei-br"
+        ),
+        description=(
+            "Diagnóstico unificado zero-PII em 60 segundos: executa até 14 motores MEI/ME "
+            "(Teto, IRPF, Fator R, PGDAS-D, Presumido, Reforma 2027, INSS, Conflitos) "
+            "com score 0-100 e links diretos."
+        ),
+    ),
 )
 
 

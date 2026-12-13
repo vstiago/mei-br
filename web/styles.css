@@ -1404,7 +1404,125 @@ button:focus-visible {
   .pncp-radar {
     display: none !important;
   }
+  .raiox-action-row {
+    display: none !important;
+  }
 }
+
+/* Tool 26: Raio-X Completo MEI/ME */
+.raiox-wizard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-subtle, var(--border-strong));
+}
+
+.raiox-step-pill[aria-current="step"] {
+  background: var(--civic-green);
+  color: #ffffff;
+  border-color: var(--civic-green);
+}
+
+.raiox-step-panel {
+  margin-bottom: 0.75rem;
+}
+
+.raiox-step-heading {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--civic-green-ink);
+  margin: 0 0 0.55rem;
+}
+
+.raiox-step-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.raiox-score-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  margin-bottom: 0.9rem;
+}
+
+.raiox-score-circle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 1.55rem;
+}
+
+.raiox-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 0.7rem;
+  margin: 0.55rem 0 0.9rem;
+}
+
+.raiox-action-card {
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--civic-amber, #b7791f);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.raiox-action-card.is-critico {
+  border-left-color: var(--civic-red, #c53030);
+}
+
+.raiox-action-card.is-economia {
+  border-left-color: var(--civic-green);
+}
+
+.raiox-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+
+.raiox-card-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.raiox-card-desc {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.42;
+  color: var(--ink-secondary);
+}
+
+.raiox-action-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
 
 
 

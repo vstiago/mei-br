@@ -32,6 +32,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_raio_x,
     run_reforma_tributaria_me,
     run_rescisao_equipe,
     run_retirada_socios_me,
@@ -45,6 +46,7 @@ from mei_br.models import (
     AnexoSimplesMe,
     AnexoSimplesTodos,
     AtividadeNanoMeiMe,
+    AtividadeRaioX,
     AtividadeSimplesVsPresumido,
     BaseDifalTipo,
     BoletoSuspeitoTipo,
@@ -57,6 +59,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    EnquadramentoRaioX,
     ExportacaoServicosInput,
     FaseReformaTributaria,
     FatorRInput,
@@ -81,6 +84,7 @@ from mei_br.models import (
     PorteUnitEconomics,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    RaioXInput,
     ReformaTributariaMeInput,
     RegimeEmitenteXml,
     RegimeEmpregadorEquipe,
@@ -388,6 +392,16 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    raiox_res = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="servicos_anexo_5_fator_r",
+            consulta_cnae_ou_ocupacao="eletricista",
+            faturamento_12m=Decimal("105000.00"),
+            vende_para_governo=True,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -413,6 +427,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "calendario_obrigacoes": cal_res.model_dump(mode="json"),
         "capital_de_giro_split": capital_res.model_dump(mode="json"),
         "validador_xml": xml_res.model_dump(mode="json"),
+        "raio_x": raiox_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -538,6 +553,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"24) Validador XML Offline ({xml_res.tipo_documento}): "
         f"status={xml_res.status_geral}, "
         f"erros={xml_res.total_erros}, alertas={xml_res.total_alertas}"
+    )
+    click.echo(
+        f"25) Raio-X Completo MEI/ME: score={raiox_res.score_saude_fiscal}/100 "
+        f"({raiox_res.saude_geral}), modulos={raiox_res.total_modulos_executados}, "
+        f"riscos={raiox_res.total_riscos_identificados}, "
+        f"economias={raiox_res.total_economias_identificadas}"
     )
 
 
@@ -2422,6 +2443,146 @@ def validar_xml(
         f"Erros={res.total_erros} | Alertas={res.total_alertas} | OK={res.total_ok}"
         f"{san_msg}"
     )
+
+
+@main.command(
+    name="raio-x",
+    help="Ferramenta 26: Diagnostico Unificado Raio-X MEI/ME (Top 3 Riscos & Economias).",
+)
+@click.option(
+    "--enquadramento",
+    type=click.Choice(["mei_geral", "mei_caminhoneiro", "me_simples"]),
+    default="mei_geral",
+    show_default=True,
+)
+@click.option(
+    "--atividade",
+    "atividade_principal",
+    type=click.Choice(
+        [
+            "comercio",
+            "industria",
+            "servicos_anexo_3",
+            "servicos_anexo_4",
+            "servicos_anexo_5_fator_r",
+            "transporte_passageiros",
+            "transporte_cargas",
+        ]
+    ),
+    default="servicos_anexo_3",
+    show_default=True,
+)
+@click.option("--cnae", "consulta_cnae", default="", help="CNAE ou ocupacao (sem PII).")
+@click.option("--faturamento-12m", default="90000.00", show_default=True)
+@click.option("--meses-atividade", default=12, type=int, show_default=True)
+@click.option("--meses-decorridos", default=12, type=int, show_default=True)
+@click.option("--ano-abertura", is_flag=True, help="CNPJ aberto no ano corrente.")
+@click.option("--compras", default="0.00", show_default=True)
+@click.option("--despesas", default="12000.00", show_default=True)
+@click.option("--empregados", default=0, type=int, show_default=True)
+@click.option("--folha", default="0.00", show_default=True)
+@click.option("--pro-labore", default="0.00", show_default=True)
+@click.option("--escrituracao-contabil", is_flag=True, help="Possui escrituracao contabil (DRE).")
+@click.option("--b2b-pct", default="50.00", show_default=True)
+@click.option("--st-mono-pct", default="0.00", show_default=True)
+@click.option("--clt", "possui_clt", is_flag=True, help="Tambem possui emprego CLT.")
+@click.option("--salario-clt", default="0.00", show_default=True)
+@click.option("--seguro-desemprego", is_flag=True, help="Sol./recebendo Seguro-Desemprego.")
+@click.option("--bolsa-familia", is_flag=True, help="Recebe Bolsa Familia.")
+@click.option("--impedimento-societario", is_flag=True, help="Socio de outra PJ/impeditivo.")
+@click.option("--meses-perdoados", default=0, type=int, show_default=True)
+@click.option("--divida-das", default="0.00", show_default=True)
+@click.option("--termo-exclusao", is_flag=True, help="Recebeu Termo de Exclusao.")
+@click.option("--exporta", is_flag=True, help="Exporta servicos para o exterior.")
+@click.option("--governo", is_flag=True, help="Vende ou planeja vender para o governo.")
+@click.option("--contribuicoes-inss", default=24, type=int, show_default=True)
+@click.option("--meses-sem-inss", default=0, type=int, show_default=True)
+@click.option("--dependentes", default=0, type=int, show_default=True)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def raio_x(
+    enquadramento: str,
+    atividade_principal: str,
+    consulta_cnae: str,
+    faturamento_12m: str,
+    meses_atividade: int,
+    meses_decorridos: int,
+    ano_abertura: bool,
+    compras: str,
+    despesas: str,
+    empregados: int,
+    folha: str,
+    pro_labore: str,
+    escrituracao_contabil: bool,
+    b2b_pct: str,
+    st_mono_pct: str,
+    possui_clt: bool,
+    salario_clt: str,
+    seguro_desemprego: bool,
+    bolsa_familia: bool,
+    impedimento_societario: bool,
+    meses_perdoados: int,
+    divida_das: str,
+    termo_exclusao: bool,
+    exporta: bool,
+    governo: bool,
+    contribuicoes_inss: int,
+    meses_sem_inss: int,
+    dependentes: int,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    parsed_enq: EnquadramentoRaioX = enquadramento  # type: ignore[assignment]
+    parsed_atv: AtividadeRaioX = atividade_principal  # type: ignore[assignment]
+    inp = RaioXInput(
+        enquadramento=parsed_enq,
+        atividade_principal=parsed_atv,
+        consulta_cnae_ou_ocupacao=consulta_cnae,
+        faturamento_12m=_parse_decimal(faturamento_12m, "faturamento_12m"),
+        meses_atividade_no_ano=meses_atividade,
+        meses_decorridos=meses_decorridos,
+        ano_abertura=ano_abertura,
+        compras_mercadorias_ano=_parse_decimal(compras, "compras"),
+        despesas_operacionais_anuais=_parse_decimal(despesas, "despesas"),
+        quantidade_empregados=empregados,
+        folha_empregados_mensal=_parse_decimal(folha, "folha"),
+        pro_labore_mensal=_parse_decimal(pro_labore, "pro_labore"),
+        possui_escrituracao_contabil=escrituracao_contabil,
+        pct_vendas_b2b=_parse_decimal(b2b_pct, "b2b_pct"),
+        pct_receita_st_monofasico_ou_iss_retido=_parse_decimal(st_mono_pct, "st_mono_pct"),
+        possui_emprego_clt=possui_clt,
+        salario_bruto_clt_mensal=_parse_decimal(salario_clt, "salario_clt"),
+        demitido_sem_justa_causa_ou_pedindo_seguro=seguro_desemprego,
+        recebe_bolsa_familia=bolsa_familia,
+        socio_outra_empresa_ou_servidor_federal=impedimento_societario,
+        meses_das_atrasados_ou_perdoados_lc238=meses_perdoados,
+        valor_divida_das_atraso=_parse_decimal(divida_das, "divida_das"),
+        recebeu_termo_exclusao=termo_exclusao,
+        exporta_servicos=exporta,
+        vende_para_governo=governo,
+        contribuicoes_inss_em_dia_total=contribuicoes_inss,
+        meses_sem_contribuir_recentes=meses_sem_inss,
+        dependentes_irpf=dependentes,
+    )
+    res = run_raio_x(inp, reference_date=_parse_date(ref_date_str))
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Raio-X ({res.enquadramento} / {res.atividade_principal} · {res.versao_tabela}): "
+        f"Score={res.score_saude_fiscal}/100 ({res.saude_geral}) | "
+        f"Modulos={res.total_modulos_executados} | Riscos={res.total_riscos_identificados} | "
+        f"Economias={res.total_economias_identificadas}"
+    )
+    for idx, r in enumerate(res.top_3_riscos, start=1):
+        click.echo(
+            f"  Risco {idx} [{r.severidade}]: {r.titulo} "
+            f"({format_brl(r.impacto_financeiro_anual_brl)})"
+        )
+    for idx, e in enumerate(res.top_3_economias, start=1):
+        click.echo(
+            f"  Economia {idx}: {e.titulo} ({format_brl(e.impacto_financeiro_anual_brl)}/ano)"
+        )
 
 
 @main.command(help="Inicia o servidor MCP sobre stdio.")

@@ -49,6 +49,10 @@ from mei_br.models import (
     PrevidenciaMeiInput,
     PrevidenciaMeiResult,
     ProjecaoMesSplit,
+    RaioXInput,
+    RaioXItemAcao,
+    RaioXModuloResumo,
+    RaioXResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
     RescisaoEquipeInput,
@@ -128,6 +132,10 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ItemXmlNfeResumo,
         ValidadorXmlInput,
         ValidadorXmlResult,
+        RaioXItemAcao,
+        RaioXModuloResumo,
+        RaioXInput,
+        RaioXResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -368,6 +376,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "ValidadorXmlResult",
                 )
             },
+            "/api/v1/raio-x": {
+                "post": _post_op(
+                    "Raio-X Completo MEI/ME Zero-PII (Top 3 Riscos e Top 3 Economias)",
+                    "RaioXInput",
+                    "RaioXResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -453,6 +468,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/validador-xml</code> — Validador Offline XML (NFS-e Padrão Nacional
         &amp; NF-e 2027) Zero-PII
+      </li>
+      <li>
+        <code>POST /api/v1/raio-x</code> — Raio-X Completo MEI/ME Zero-PII (Top 3 Riscos
+        e Top 3 Economias)
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

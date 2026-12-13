@@ -35,6 +35,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_raio_x,
     run_reforma_tributaria_me,
     run_rescisao_equipe,
     run_retirada_socios_me,
@@ -61,6 +62,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    RaioXInput,
     ReformaTributariaMeInput,
     RescisaoEquipeInput,
     RetiradaSociosMeInput,
@@ -1635,6 +1637,100 @@ PARITY_CASES: list[dict[str, Any]] = [
             ],
         },
     },
+    # Tool 26: Raio-X Completo MEI/ME (6 cases covering 2026/2027/2028, MEI & ME)
+    {
+        "tool": "raio-x",
+        "date": "2026-10-25",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "servicos_anexo_3",
+            "consulta_cnae_ou_ocupacao": "eletricista",
+            "faturamento_12m": "60000.00",
+            "despesas_operacionais_anuais": "8000.00",
+            "contribuicoes_inss_em_dia_total": 36,
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2026-10-25",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "comercio",
+            "consulta_cnae_ou_ocupacao": "eletricista",
+            "faturamento_12m": "138000.00",
+            "compras_mercadorias_ano": "116000.00",
+            "despesas_operacionais_anuais": "10000.00",
+            "possui_escrituracao_contabil": False,
+            "possui_emprego_clt": True,
+            "salario_bruto_clt_mensal": "4000.00",
+            "demitido_sem_justa_causa_ou_pedindo_seguro": True,
+            "contribuicoes_inss_em_dia_total": 6,
+            "meses_sem_contribuir_recentes": 14,
+            "valor_divida_das_atraso": "4500.00",
+            "meses_das_atrasados_ou_perdoados_lc238": 10,
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_caminhoneiro",
+            "atividade_principal": "transporte_cargas",
+            "consulta_cnae_ou_ocupacao": "4930-2/02",
+            "faturamento_12m": "210000.00",
+            "compras_mercadorias_ano": "30000.00",
+            "despesas_operacionais_anuais": "65000.00",
+            "vende_para_governo": True,
+            "contribuicoes_inss_em_dia_total": 24,
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "me_simples",
+            "atividade_principal": "servicos_anexo_5_fator_r",
+            "faturamento_12m": "360000.00",
+            "despesas_operacionais_anuais": "90000.00",
+            "pro_labore_mensal": "1621.00",
+            "folha_empregados_mensal": "3000.00",
+            "quantidade_empregados": 1,
+            "pct_vendas_b2b": "85.00",
+            "pct_receita_st_monofasico_ou_iss_retido": "35.00",
+            "exporta_servicos": True,
+            "vende_para_governo": True,
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2028-01-15",
+        "input": {
+            "enquadramento": "me_simples",
+            "atividade_principal": "servicos_anexo_4",
+            "faturamento_12m": "480000.00",
+            "despesas_operacionais_anuais": "80000.00",
+            "quantidade_empregados": 3,
+            "folha_empregados_mensal": "7500.00",
+            "pro_labore_mensal": "5000.00",
+            "pct_vendas_b2b": "90.00",
+            "recebeu_termo_exclusao": True,
+            "valor_divida_das_atraso": "24000.00",
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "servicos_anexo_3",
+            "consulta_cnae_ou_ocupacao": "programador",
+            "faturamento_12m": "95000.00",
+            "quantidade_empregados": 2,
+            "folha_empregados_mensal": "3400.00",
+            "recebe_bolsa_familia": True,
+            "socio_outra_empresa_ou_servidor_federal": False,
+        },
+    },
 ]
 
 
@@ -1738,6 +1834,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_validador_xml(
             ValidadorXmlInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "raio-x":
+        return run_raio_x(RaioXInput.model_validate(inp), reference_date=ref).model_dump(
+            mode="json"
+        )
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1746,7 +1846,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 123
+    assert len(PARITY_CASES) >= 129
 
     node_script = """
 import fs from "node:fs";
@@ -1776,6 +1876,7 @@ import {
   evaluateCalendarioObrigacoes,
   evaluateCapitalGiroSplit,
   evaluateValidadorXml,
+  evaluateRaioX,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1841,6 +1942,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "validador-xml") {
     return evaluateValidadorXml(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "raio-x") {
+    return evaluateRaioX(c.input, paramsPayload, catalog, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

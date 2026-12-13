@@ -76,9 +76,10 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (25 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (26 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
+          <button type="button" class="btn btn-sm" data-preset="raio-x-estouro-me">Raio-X 60s: MEI estourando teto + IRPF + Fator R</button>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
           <button type="button" class="btn btn-sm" data-preset="estouro-90k-2026">Estourou R$ 90 mil (2026)</button>
           <button type="button" class="btn btn-sm" data-preset="perdao-nao-apurado">Perdão c/ Apurado=Não</button>
@@ -109,9 +110,9 @@
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (25)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (26)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (11)</button>
-        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
+        <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (7)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (8)</button>
       </div>
 
@@ -240,6 +241,11 @@
           <span class="hub-tab-num">25 • XML 2027</span>
           <span class="hub-tab-title">Validador Offline XML</span>
           <span class="hub-tab-sub">NFS-e, NF-e, CSOSN &amp; IBS/CBS</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-raio-x" data-tool="raio-x" data-group="transicao" aria-selected="false">
+          <span class="hub-tab-num">26 • RAIO-X 60S</span>
+          <span class="hub-tab-title">Raio-X Completo MEI/ME</span>
+          <span class="hub-tab-sub">Top 3 Riscos, Economias &amp; Score</span>
         </button>
       </nav>
 
@@ -2007,6 +2013,153 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="validador-xml-nfe-st-erro">Exemplo: ME Simples c/ Monofásico CST 01 + ST</button>
               <button type="button" class="btn btn-sm" data-preset="validador-xml-nfse-mei-iss">Exemplo: NFS-e Nacional 2027 (MEI c/ ISS Retido)</button>
+            </div>
+          </div>
+
+          <!-- FORM 26: RAIO-X COMPLETO MEI/ME -->
+          <div id="form-panel-raio-x" class="tool-form" hidden>
+            <h2 class="card-title">26. Raio-X Completo MEI/ME em 1 Tela (60s)</h2>
+            <p class="card-desc">
+              Preencha o perfil anônimo em 3 passos curtos (Zero-PII): o motor orquestra até 14 calculadoras (Teto, 80%, IRPF, Fator R, PGDAS-D, Presumido, Reforma 2027, INSS, Conflitos, Dívidas &amp; Calendário) e ranqueia Top 3 Riscos Urgentes + Top 3 Economias em R$.
+            </p>
+            <div class="raiox-wizard-nav no-print" role="navigation" aria-label="Etapas do Raio-X">
+              <button type="button" class="btn btn-sm raiox-step-pill" data-raiox-step="1" aria-current="step">Passo 1 · Perfil &amp; Receita</button>
+              <button type="button" class="btn btn-sm raiox-step-pill" data-raiox-step="2">Passo 2 · Custos, Folha &amp; Tributação</button>
+              <button type="button" class="btn btn-sm raiox-step-pill" data-raiox-step="3">Passo 3 · Conflitos, Dívidas &amp; Oportunidades</button>
+              <button type="button" class="btn btn-sm" id="btn-rx-toggle-all">Ver todos os passos</button>
+            </div>
+
+            <div class="raiox-step-panel" data-raiox-panel="1">
+              <h3 class="raiox-step-heading">Passo 1 — Perfil Jurídico, Atividade &amp; Faturamento (12 meses)</h3>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="rx-enquadramento">Enquadramento Atual</label>
+                  <select id="rx-enquadramento">
+                    <option value="mei_geral" selected>MEI Geral (Teto R$ 81k / R$ 110k / R$ 140k)</option>
+                    <option value="mei_caminhoneiro">MEI Caminhoneiro (Teto R$ 251,6 mil)</option>
+                    <option value="me_simples">Microempresa (Simples Nacional)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="rx-atividade">Atividade Principal</label>
+                  <select id="rx-atividade">
+                    <option value="servicos_anexo_3" selected>Serviços Gerais (Anexo III)</option>
+                    <option value="servicos_anexo_5_fator_r">Serviços Intelectuais (Anexo V / Fator R)</option>
+                    <option value="servicos_anexo_4">Obras / Limpeza / Vigilância (Anexo IV CPP fora DAS)</option>
+                    <option value="comercio">Comércio / Varejo (Anexo I)</option>
+                    <option value="industria">Indústria / Fabricação (Anexo II)</option>
+                    <option value="transporte_passageiros">Transporte de Passageiros (16% IRPF)</option>
+                    <option value="transporte_cargas">Transporte de Cargas</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="rx-cnae">Ocupação ou CNAE p/ checar Anexo XI (opcional)</label>
+                  <input id="rx-cnae" type="text" maxlength="120" placeholder="Ex.: eletricista, programador..." value="eletricista" />
+                </div>
+                <div class="field">
+                  <label for="rx-fat-12m">Faturamento Bruto 12 meses (R$)</label>
+                  <input id="rx-fat-12m" type="number" min="0" max="4800000" step="100" value="95000" />
+                </div>
+                <div class="field">
+                  <label for="rx-meses-ativo">Meses ativos no ano</label>
+                  <input id="rx-meses-ativo" type="number" min="1" max="12" value="12" />
+                </div>
+                <div class="field">
+                  <label for="rx-meses-dec">Meses decorridos até hoje</label>
+                  <input id="rx-meses-dec" type="number" min="1" max="12" value="12" />
+                </div>
+              </div>
+              <div class="checkbox-row" style="margin-top:0.5rem;">
+                <label><input id="rx-ano-abertura" type="checkbox" /> CNPJ aberto no ano corrente (limite proporcional)</label>
+              </div>
+              <div class="raiox-step-controls no-print">
+                <span></span>
+                <button type="button" class="btn btn-sm btn-primary" data-raiox-step="2">Avançar para Passo 2 →</button>
+              </div>
+            </div>
+
+            <div class="raiox-step-panel" data-raiox-panel="2" hidden>
+              <h3 class="raiox-step-heading">Passo 2 — Compras, Despesas, Equipe, Pró-Labore &amp; B2B</h3>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="rx-compras">Compras de Mercadorias/Ano (R$)</label>
+                  <input id="rx-compras" type="number" min="0" max="4800000" step="100" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-despesas">Despesas Operacionais/Ano c/ NF (R$)</label>
+                  <input id="rx-despesas" type="number" min="0" max="4800000" step="100" value="12000" />
+                </div>
+                <div class="field">
+                  <label for="rx-empregados">Quantidade de Empregados CLT</label>
+                  <input id="rx-empregados" type="number" min="0" max="50" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-folha-emp">Folha Mensal Empregados (R$)</label>
+                  <input id="rx-folha-emp" type="number" min="0" max="250000" step="50" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-pro-labore">Pró-Labore Mensal Sócios (R$)</label>
+                  <input id="rx-pro-labore" type="number" min="0" max="100000" step="50" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-b2b-pct">% de Vendas para Empresas (B2B)</label>
+                  <input id="rx-b2b-pct" type="number" min="0" max="100" step="1" value="50" />
+                </div>
+                <div class="field">
+                  <label for="rx-st-mono-pct">% Receita ST / Monofásica / ISS Retido</label>
+                  <input id="rx-st-mono-pct" type="number" min="0" max="100" step="1" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-dependentes">Dependentes no IRPF</label>
+                  <input id="rx-dependentes" type="number" min="0" max="20" value="0" />
+                </div>
+              </div>
+              <div class="checkbox-row" style="margin-top:0.5rem;">
+                <label><input id="rx-escrituracao" type="checkbox" /> Possui escrituração contábil regular (DRE / balanço p/ IRPF isento)</label>
+              </div>
+              <div class="raiox-step-controls no-print">
+                <button type="button" class="btn btn-sm" data-raiox-step="1">← Voltar ao Passo 1</button>
+                <button type="button" class="btn btn-sm btn-primary" data-raiox-step="3">Avançar para Passo 3 →</button>
+              </div>
+            </div>
+
+            <div class="raiox-step-panel" data-raiox-panel="3" hidden>
+              <h3 class="raiox-step-heading">Passo 3 — Conflitos CLT/INSS, Dívidas DAS &amp; Oportunidades</h3>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="rx-salario-clt">Salário Bruto CLT Paralelo (R$/mês)</label>
+                  <input id="rx-salario-clt" type="number" min="0" max="100000" step="50" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-divida-das">Dívida Principal DAS em Atraso (R$)</label>
+                  <input id="rx-divida-das" type="number" min="0" max="1000000" step="100" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-meses-perdoados">Meses DAS Atrasados / Perdoados LC 238</label>
+                  <input id="rx-meses-perdoados" type="number" min="0" max="120" value="0" />
+                </div>
+                <div class="field">
+                  <label for="rx-contrib-inss">Contribuições INSS em Dia (Total meses)</label>
+                  <input id="rx-contrib-inss" type="number" min="0" max="600" value="24" />
+                </div>
+                <div class="field">
+                  <label for="rx-meses-sem-inss">Meses Recentes sem Contribuir ao INSS</label>
+                  <input id="rx-meses-sem-inss" type="number" min="0" max="120" value="0" />
+                </div>
+              </div>
+              <div class="checkbox-row" style="margin-top:0.5rem;">
+                <label><input id="rx-clt" type="checkbox" /> Também possui emprego CLT</label>
+                <label><input id="rx-seguro-desemp" type="checkbox" /> Solicitando ou recebendo Seguro-Desemprego</label>
+                <label><input id="rx-bolsa-familia" type="checkbox" /> Família recebe Bolsa Família</label>
+                <label><input id="rx-impedimento" type="checkbox" /> É sócio/titular de outra PJ</label>
+                <label><input id="rx-termo-exclusao" type="checkbox" /> Recebeu Termo de Exclusão do Simples</label>
+                <label><input id="rx-exporta" type="checkbox" /> Presta/exporta serviços p/ exterior (USD/EUR)</label>
+                <label><input id="rx-governo" type="checkbox" /> Vende ou quer vender p/ Governo (PNCP)</label>
+              </div>
+              <div class="raiox-step-controls no-print">
+                <button type="button" class="btn btn-sm" data-raiox-step="2">← Voltar ao Passo 2</button>
+                <button type="button" class="btn btn-sm btn-primary" data-preset="raio-x-estouro-me">Carregar Exemplo Completo →</button>
+              </div>
             </div>
           </div>
         </section>

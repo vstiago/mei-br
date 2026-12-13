@@ -31,6 +31,7 @@ from mei_br.engine import (
     run_perdao_dividas_mei,
     run_preco_nfse_mei,
     run_previdencia_mei,
+    run_raio_x,
     run_reforma_tributaria_me,
     run_rescisao_equipe,
     run_retirada_socios_me,
@@ -57,6 +58,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
+    RaioXInput,
     ReformaTributariaMeInput,
     RescisaoEquipeInput,
     RetiradaSociosMeInput,
@@ -101,6 +103,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "gerar_calendario_obrigacoes_ics",
     "simular_capital_de_giro_split",
     "auditar_resumo_xml_fiscal",
+    "diagnostico_completo_mei_me",
 )
 
 _INSTRUCTIONS = (
@@ -513,6 +516,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_validador_xml(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Raio-X Completo MEI/ME: Diagnóstico Unificado (Top 3 Riscos + Economias)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def diagnostico_completo_mei_me(
+        entrada: RaioXInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Orquestra ate 14 motores MEI/ME e entrega Top 3 Riscos, Top 3 Economias e links #s=."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_raio_x(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

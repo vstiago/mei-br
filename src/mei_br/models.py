@@ -2082,10 +2082,133 @@ class ValidadorXmlResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 26: Raio-X Completo MEI/ME (Orquestrador Unificado)
+# ---------------------------------------------------------------------------
+EnquadramentoRaioX = Literal["mei_geral", "mei_caminhoneiro", "me_simples"]
+AtividadeRaioX = Literal[
+    "comercio",
+    "industria",
+    "servicos_anexo_3",
+    "servicos_anexo_4",
+    "servicos_anexo_5_fator_r",
+    "transporte_passageiros",
+    "transporte_cargas",
+]
+SeveridadeRaioX = Literal["critico", "alto", "moderado", "baixo"]
+SaudeGeralRaioX = Literal["critico", "atencao", "saudavel"]
+StatusModuloRaioX = Literal["ok", "atencao", "critico", "nao_aplicavel"]
+
+
+class RaioXInput(StrictZeroPIIModel):
+    """Entrada compacta e estritamente zero-PII para o Raio-X Completo MEI/ME."""
+
+    enquadramento: EnquadramentoRaioX = "mei_geral"
+    atividade_principal: AtividadeRaioX = "servicos_anexo_3"
+    consulta_cnae_ou_ocupacao: str = Field(default="", max_length=120)
+    faturamento_12m: Decimal = Field(
+        default=Decimal("90000.00"),
+        ge=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    meses_atividade_no_ano: int = Field(default=12, ge=1, le=12)
+    meses_decorridos: int = Field(default=12, ge=1, le=12)
+    ano_abertura: bool = False
+    compras_mercadorias_ano: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("4800000.00"))
+    despesas_operacionais_anuais: Decimal = Field(
+        default=Decimal("12000.00"),
+        ge=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    quantidade_empregados: int = Field(default=0, ge=0, le=50)
+    folha_empregados_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("250000.00"))
+    pro_labore_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("100000.00"))
+    possui_escrituracao_contabil: bool = False
+    pct_vendas_b2b: Decimal = Field(default=Decimal("50.00"), ge=ZERO, le=CEM)
+    pct_receita_st_monofasico_ou_iss_retido: Decimal = Field(default=ZERO, ge=ZERO, le=CEM)
+    possui_emprego_clt: bool = False
+    salario_bruto_clt_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("100000.00"))
+    demitido_sem_justa_causa_ou_pedindo_seguro: bool = False
+    recebe_bolsa_familia: bool = False
+    socio_outra_empresa_ou_servidor_federal: bool = False
+    meses_das_atrasados_ou_perdoados_lc238: int = Field(default=0, ge=0, le=120)
+    valor_divida_das_atraso: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("1000000.00"))
+    recebeu_termo_exclusao: bool = False
+    exporta_servicos: bool = False
+    vende_para_governo: bool = False
+    contribuicoes_inss_em_dia_total: int = Field(default=24, ge=0, le=600)
+    meses_sem_contribuir_recentes: int = Field(default=0, ge=0, le=120)
+    dependentes_irpf: int = Field(default=0, ge=0, le=20)
+
+
+class RaioXItemAcao(BaseModel):
+    """Item ranqueado de risco urgente ou economia imediata identificado no Raio-X."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    tipo: Literal["risco", "economia"]
+    severidade: SeveridadeRaioX
+    titulo: str
+    resumo: str
+    impacto_financeiro_anual_brl: Decimal
+    modulo_origem: str
+    deep_link_fragment: str
+    base_legal: str
+
+
+class RaioXModuloResumo(BaseModel):
+    """Resumo de execução de cada calculadora orquestrada no Raio-X."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tool_id: str
+    titulo: str
+    aplicavel: bool
+    status: StatusModuloRaioX
+    indicador_chave: str
+    resumo: str
+    deep_link_fragment: str
+
+
+class RaioXResult(BaseModel):
+    """Diagnóstico unificado em 1 tela do Raio-X Completo MEI/ME (Ferramenta 26)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    data_referencia_utilizada: str
+    enquadramento: EnquadramentoRaioX
+    atividade_principal: AtividadeRaioX
+    faturamento_12m: Decimal
+    faturamento_mensal_medio: Decimal
+    score_saude_fiscal: int = Field(ge=0, le=100)
+    saude_geral: SaudeGeralRaioX
+    total_modulos_executados: int
+    total_riscos_identificados: int
+    total_economias_identificadas: int
+    risco_financeiro_anual_top3: Decimal
+    economia_potencial_anual_top3: Decimal
+    top_3_riscos: list[RaioXItemAcao]
+    top_3_economias: list[RaioXItemAcao]
+    todos_riscos: list[RaioXItemAcao]
+    todas_economias: list[RaioXItemAcao]
+    modulos: list[RaioXModuloResumo]
+    proximos_prazos_criticos: list[StatutoryDeadline]
+    minuta_dossie_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
     "AtividadeNanoMeiMe",
+    "AtividadeRaioX",
     "AtividadeSimplesVsPresumido",
     "BaseDifalTipo",
     "BeneficioCarenciaItem",
@@ -2129,6 +2252,7 @@ __all__ = [
     "DesenquadramentoResult",
     "DiagnosticoXmlItem",
     "EnquadramentoNanoMeiMe",
+    "EnquadramentoRaioX",
     "ExportacaoServicosInput",
     "ExportacaoServicosResult",
     "FaseReformaTributaria",
@@ -2171,6 +2295,10 @@ __all__ = [
     "PrevidenciaMeiInput",
     "PrevidenciaMeiResult",
     "ProjecaoMesSplit",
+    "RaioXInput",
+    "RaioXItemAcao",
+    "RaioXModuloResumo",
+    "RaioXResult",
     "RecomendacaoReformaMe",
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
@@ -2187,9 +2315,11 @@ __all__ = [
     "RetencaoDocumentalItem",
     "RetiradaSociosMeInput",
     "RetiradaSociosMeResult",
+    "SaudeGeralRaioX",
     "SegregacaoPgdasInput",
     "SegregacaoPgdasResult",
     "SeveridadeDiagnosticoXml",
+    "SeveridadeRaioX",
     "SexoPrevidencia",
     "SimplesVsPresumidoInput",
     "SimplesVsPresumidoResult",
@@ -2200,6 +2330,7 @@ __all__ = [
     "StatusConflitoItem",
     "StatusGeralConflitos",
     "StatusGeralXml",
+    "StatusModuloRaioX",
     "StatusQualidadeSegurado",
     "StatusSeguroDesempregoMei",
     "TipoClienteNf",
