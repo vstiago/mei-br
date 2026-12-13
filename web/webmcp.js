@@ -1,9 +1,10 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 22 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 23 ferramentas zero-PII no navegador.
  */
 
 import {
   evaluateCalendarioObrigacoes,
+  evaluateCapitalGiroSplit,
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
@@ -653,6 +654,44 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateCalendarioObrigacoes(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_capital_de_giro_split",
+      description:
+        "Simula ciclo financeiro (PME/PMR/PMP), NCG antes e após Split Payment (IBS/CBS LC 214/2025), projeção 3 meses e alerta ProCred 360.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          regime_tributario: {
+            type: "string",
+            enum: ["mei_das_fixo", "me_simples_unificado", "me_simples_hibrido"],
+          },
+          fase_reforma: {
+            type: "string",
+            enum: ["vigente_2027_2028", "pleno_2033"],
+          },
+          faturamento_mensal: { type: "string" },
+          margem_bruta_pct: { type: "string" },
+          despesas_fixas_mensais: { type: "string" },
+          aliquota_das_atual_pct: { type: "string" },
+          pct_vendas_pix_avista: { type: "string" },
+          pct_vendas_cartao_parcelado: { type: "string" },
+          pct_vendas_boleto_prazo: { type: "string" },
+          pme_dias: { type: "integer", minimum: 0, maximum: 360 },
+          pmr_dias: { type: "integer", minimum: 0, maximum: 360 },
+          pmp_dias: { type: "integer", minimum: 0, maximum: 360 },
+          pct_insumos_com_credito: { type: "string" },
+          prazo_compensacao_credito_dias: { type: "integer", minimum: 0, maximum: 60 },
+          caixa_atual_disponivel: { type: "string" },
+          aliquota_iva_personalizada_pct: { type: "string" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateCapitalGiroSplit(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

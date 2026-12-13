@@ -7,6 +7,8 @@ from datetime import date
 from mei_br.models import (
     CalendarioObrigacoesInput,
     CalendarioObrigacoesResult,
+    CapitalGiroSplitInput,
+    CapitalGiroSplitResult,
     CnaeLookupInput,
     CnaeLookupResult,
     ComprasPublicasInput,
@@ -52,6 +54,7 @@ from mei_br.models import (
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.calendario_obrigacoes import evaluate_calendario_obrigacoes
+from mei_br.rules.capital_giro_split import evaluate_capital_giro_split
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.conflitos_mei import evaluate_conflitos_mei
@@ -275,8 +278,18 @@ def run_calendario_obrigacoes(
     return evaluate_calendario_obrigacoes(inp, params)
 
 
+def run_capital_giro_split(
+    inp: CapitalGiroSplitInput,
+    reference_date: date | None = None,
+) -> CapitalGiroSplitResult:
+    """Calcula ciclo financeiro (NCG), impacto do Split Payment e necessidade de giro."""
+    params = load_params(reference_date)
+    return evaluate_capital_giro_split(inp, params)
+
+
 __all__ = [
     "run_calendario_obrigacoes",
+    "run_capital_giro_split",
     "run_cnae_mei",
     "run_compras_publicas_mei",
     "run_conflitos_mei",

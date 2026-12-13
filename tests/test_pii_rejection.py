@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from mei_br.models import (
     CalendarioObrigacoesInput,
+    CapitalGiroSplitInput,
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
@@ -74,6 +75,7 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (UnitEconomicsDifalInput, {"preco_venda_unitario": "100", pii_key: pii_value}),
         (RescisaoEquipeInput, {"salario_mensal_empregado": "2200", pii_key: pii_value}),
         (CalendarioObrigacoesInput, {"ano_calendario": 2027, pii_key: pii_value}),
+        (CapitalGiroSplitInput, {"faturamento_mensal": "40000", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
         with pytest.raises(ValidationError, match="zero-PII"):

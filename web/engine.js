@@ -8056,3 +8056,412 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+const CG_FLOAT_MEDIO_TRADICIONAL_DIAS = 35;
+const CG_URL_PORTAL_SIMPLES = "https://www8.receita.fazenda.gov.br/SimplesNacional/";
+const CG_URL_REFORMA_RFB =
+  "https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/" +
+  "acoes-e-programas/reforma-tributaria";
+const CG_URL_LC214 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm";
+
+function computeSplitComponentsCents({
+  fatMC,
+  cmvMC,
+  pctPixC,
+  pctEletronicoC,
+  pmrDias,
+  pctInsumosCredC,
+  prazoCompDias,
+  aliqIvaPctC,
+}) {
+  if (aliqIvaPctC <= 0n || pctEletronicoC <= 0n) {
+    return {
+      ibsBrutoC: 0n,
+      ibsCredC: 0n,
+      ibsLiqC: 0n,
+      perdaFloatC: 0n,
+      travaCredC: 0n,
+      impactoNcgC: 0n,
+    };
+  }
+  const fatEletronicoC = divHalfUpBigInt(fatMC * pctEletronicoC, 10000n);
+  const ibsBrutoC = divHalfUpBigInt(fatEletronicoC * aliqIvaPctC, 10000n);
+  const baseInsumosC = divHalfUpBigInt(cmvMC * pctInsumosCredC, 10000n);
+  const ibsCredRawC = divHalfUpBigInt(baseInsumosC * aliqIvaPctC, 10000n);
+  const ibsCredC = ibsCredRawC < ibsBrutoC ? ibsCredRawC : ibsBrutoC;
+  const ibsLiqC = ibsBrutoC > ibsCredC ? ibsBrutoC - ibsCredC : 0n;
+
+  const ibsLiqPixC = divHalfUpBigInt(ibsLiqC * pctPixC, pctEletronicoC);
+  const ibsLiqPrazoC = ibsLiqC - ibsLiqPixC;
+  const diasFloatPrazo = Math.max(0, CG_FLOAT_MEDIO_TRADICIONAL_DIAS - pmrDias);
+  const perdaNum = ibsLiqPixC * 35n + ibsLiqPrazoC * BigInt(diasFloatPrazo);
+  const perdaFloatC = divHalfUpBigInt(perdaNum, 30n);
+  const travaCredC = divHalfUpBigInt(ibsCredC * BigInt(prazoCompDias), 30n);
+  const impactoNcgC = perdaFloatC + travaCredC;
+  return {
+    ibsBrutoC,
+    ibsCredC,
+    ibsLiqC,
+    perdaFloatC,
+    travaCredC,
+    impactoNcgC,
+  };
+}
+
+export function evaluateCapitalGiroSplit(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const rt = params.reforma_tributaria;
+
+  const validRegimes = ["mei_das_fixo", "me_simples_unificado", "me_simples_hibrido"];
+  const regime = validRegimes.includes(rawInput?.regime_tributario)
+    ? rawInput.regime_tributario
+    : "me_simples_hibrido";
+  const validFases = ["vigente_2027_2028", "pleno_2033"];
+  const fase = validFases.includes(rawInput?.fase_reforma)
+    ? rawInput.fase_reforma
+    : "vigente_2027_2028";
+
+  const fatRaw =
+    rawInput?.faturamento_mensal !== undefined &&
+    rawInput?.faturamento_mensal !== null &&
+    String(rawInput.faturamento_mensal).trim() !== ""
+      ? rawInput.faturamento_mensal
+      : "40000.00";
+  const fatMC = toCents(fatRaw);
+  if (fatMC <= 0n) {
+    throw new Error("Faturamento mensal deve ser maior que zero.");
+  }
+
+  const margemPctC = toCents(
+    rawInput?.margem_bruta_pct !== undefined &&
+      rawInput?.margem_bruta_pct !== null &&
+      String(rawInput.margem_bruta_pct).trim() !== ""
+      ? rawInput.margem_bruta_pct
+      : "45.00",
+  );
+  const despFixasC = normalizeNonNegCents(rawInput?.despesas_fixas_mensais, "8000.00");
+  const dasPctC = normalizeNonNegCents(rawInput?.aliquota_das_atual_pct, "6.00");
+
+  const pctPixC = normalizeNonNegCents(rawInput?.pct_vendas_pix_avista, "40.00");
+  const pctCartaoC = normalizeNonNegCents(rawInput?.pct_vendas_cartao_parcelado, "35.00");
+  const pctBoletoC = normalizeNonNegCents(rawInput?.pct_vendas_boleto_prazo, "25.00");
+  const pctEletronicoC = pctPixC + pctCartaoC + pctBoletoC;
+  if (pctEletronicoC > 10000n) {
+    throw new Error("A soma de Pix + Cartao + Boleto nao pode ultrapassar 100%.");
+  }
+  const pctDinheiroC = 10000n - pctEletronicoC;
+
+  const pmeDias = clampInt(rawInput?.pme_dias, 30, 0, 360);
+  const pmrDias = clampInt(rawInput?.pmr_dias, 35, 0, 360);
+  const pmpDias = clampInt(rawInput?.pmp_dias, 25, 0, 360);
+  const pctInsumosCredC = normalizeNonNegCents(rawInput?.pct_insumos_com_credito, "70.00");
+  const prazoCompDias = clampInt(rawInput?.prazo_compensacao_credito_dias, 15, 0, 60);
+  const caixaInitC = normalizeNonNegCents(rawInput?.caixa_atual_disponivel, "15000.00");
+
+  const cmvMC = divHalfUpBigInt(fatMC * (10000n - margemPctC), 10000n);
+  const cicloOperacional = pmeDias + pmrDias;
+  const cicloFinanceiro = pmeDias + pmrDias - pmpDias;
+
+  const contasReceberC = divHalfUpBigInt(fatMC * BigInt(pmrDias), 30n);
+  const estoquesC = divHalfUpBigInt(cmvMC * BigInt(pmeDias), 30n);
+  const fornecedoresC = divHalfUpBigInt(cmvMC * BigInt(pmpDias), 30n);
+  const ncgAntesC = contasReceberC + estoquesC - fornecedoresC;
+
+  let aliqIvaFasePctC;
+  const ivaCustomRaw = rawInput?.aliquota_iva_personalizada_pct;
+  if (ivaCustomRaw !== undefined && ivaCustomRaw !== null && String(ivaCustomRaw).trim() !== "") {
+    aliqIvaFasePctC = toCents(ivaCustomRaw);
+  } else if (fase === "vigente_2027_2028") {
+    const somaScaled =
+      mulScaledHalfUp(100000000n, rt.cbs_aliquota_referencia) +
+      mulScaledHalfUp(100000000n, rt.ibs_aliquota_referencia);
+    aliqIvaFasePctC = divHalfUpBigInt(somaScaled, 10000n);
+  } else {
+    const somaScaled =
+      mulScaledHalfUp(100000000n, rt.cbs_aliquota_plena_2033) +
+      mulScaledHalfUp(100000000n, rt.ibs_aliquota_plena_2033);
+    aliqIvaFasePctC = divHalfUpBigInt(somaScaled, 10000n);
+  }
+
+  const refHibrido = computeSplitComponentsCents({
+    fatMC,
+    cmvMC,
+    pctPixC,
+    pctEletronicoC,
+    pmrDias,
+    pctInsumosCredC,
+    prazoCompDias,
+    aliqIvaPctC: aliqIvaFasePctC,
+  });
+  const impactoHibridoRefC = refHibrido.impactoNcgC;
+
+  let aliqAplicadaC = 0n;
+  let ibsBrutoC = 0n;
+  let ibsCredC = 0n;
+  let ibsLiqC = 0n;
+  let perdaFloatC = 0n;
+  let travaCredC = 0n;
+  let impactoNcgC = 0n;
+  let tributoTotalC = 0n;
+
+  if (regime === "me_simples_hibrido") {
+    aliqAplicadaC = aliqIvaFasePctC;
+    const comp = computeSplitComponentsCents({
+      fatMC,
+      cmvMC,
+      pctPixC,
+      pctEletronicoC,
+      pmrDias,
+      pctInsumosCredC,
+      prazoCompDias,
+      aliqIvaPctC: aliqAplicadaC,
+    });
+    ibsBrutoC = comp.ibsBrutoC;
+    ibsCredC = comp.ibsCredC;
+    ibsLiqC = comp.ibsLiqC;
+    perdaFloatC = comp.perdaFloatC;
+    travaCredC = comp.travaCredC;
+    impactoNcgC = comp.impactoNcgC;
+    const dasCheioC = divHalfUpBigInt(fatMC * dasPctC, 10000n);
+    const dasResidualC = mulScaledHalfUp(
+      dasCheioC,
+      fase === "vigente_2027_2028" ? "0.84" : "0.50",
+    );
+    tributoTotalC = dasResidualC + ibsLiqC;
+  } else if (regime === "me_simples_unificado") {
+    tributoTotalC = divHalfUpBigInt(fatMC * dasPctC, 10000n);
+  } else {
+    const smC = toCents(params.salario_minimo.valor);
+    const dasInssMeiC = mulScaledHalfUp(smC, params.mei.inss_aliquota_geral);
+    const tributoAdicMeiC =
+      pmeDias > 0 ? toCents(params.mei.icms_fixo) : toCents(params.mei.iss_fixo);
+    tributoTotalC = dasInssMeiC + tributoAdicMeiC;
+  }
+
+  const ncgAposC = ncgAntesC + impactoNcgC;
+  const geracaoLiqMesC = fatMC - cmvMC - despFixasC - tributoTotalC;
+
+  const credM1C = ibsCredC > travaCredC ? ibsCredC - travaCredC : 0n;
+  const pressaoM1C = impactoNcgC;
+  const saldo1C = caixaInitC + geracaoLiqMesC - pressaoM1C;
+  const saldo2C = saldo1C + geracaoLiqMesC;
+  const saldo3C = saldo2C + geracaoLiqMesC;
+
+  const projecao = [
+    {
+      mes_numero: 1,
+      rotulo: "Mes 1 (Virada Split)",
+      retencao_split_mes: centsToFixed(ibsBrutoC),
+      credito_fornecedor_compensado_mes: centsToFixed(credM1C),
+      pressao_caixa_transicao_mes: centsToFixed(pressaoM1C),
+      geracao_operacional_liquida_mes: centsToFixed(geracaoLiqMesC),
+      saldo_caixa_final_mes: centsToFixed(saldo1C),
+    },
+    {
+      mes_numero: 2,
+      rotulo: "Mes 2 (Estabilizacao)",
+      retencao_split_mes: centsToFixed(ibsBrutoC),
+      credito_fornecedor_compensado_mes: centsToFixed(ibsCredC),
+      pressao_caixa_transicao_mes: "0.00",
+      geracao_operacional_liquida_mes: centsToFixed(geracaoLiqMesC),
+      saldo_caixa_final_mes: centsToFixed(saldo2C),
+    },
+    {
+      mes_numero: 3,
+      rotulo: "Mes 3 (Regime Continuo)",
+      retencao_split_mes: centsToFixed(ibsBrutoC),
+      credito_fornecedor_compensado_mes: centsToFixed(ibsCredC),
+      pressao_caixa_transicao_mes: "0.00",
+      geracao_operacional_liquida_mes: centsToFixed(geracaoLiqMesC),
+      saldo_caixa_final_mes: centsToFixed(saldo3C),
+    },
+  ];
+
+  let menorSaldoC = saldo1C;
+  if (saldo2C < menorSaldoC) menorSaldoC = saldo2C;
+  if (saldo3C < menorSaldoC) menorSaldoC = saldo3C;
+
+  const reservaMinC = (ncgAposC > 0n ? ncgAposC : 0n) + despFixasC;
+  const deficitGiroC = reservaMinC > caixaInitC ? reservaMinC - caixaInitC : 0n;
+  const possuiDeficit = deficitGiroC > 0n || menorSaldoC < 0n;
+  const sugerirCredito = possuiDeficit;
+  const negMenorC = menorSaldoC < 0n ? -menorSaldoC : 0n;
+  const valorCreditoSugC = possuiDeficit
+    ? deficitGiroC > negMenorC
+      ? deficitGiroC
+      : negMenorC
+    : 0n;
+
+  const alertas = [];
+  if (cicloFinanceiro > 0) {
+    alertas.push(
+      `CICLO FINANCEIRO DE ${cicloFinanceiro} DIAS: sua empresa financia clientes e ` +
+        `estoques por ${cicloFinanceiro} dias antes de receber, exigindo NCG classica de ` +
+        `${formatBrlFromCents(ncgAntesC)}.`,
+    );
+  } else {
+    alertas.push(
+      `CICLO FINANCEIRO NEGATIVO (${cicloFinanceiro} dias): fornecedores financiam a ` +
+        `operacao antes do vencimento, gerando folga classica de ${formatBrlFromCents(ncgAntesC)}.`,
+    );
+  }
+
+  if (regime === "me_simples_hibrido") {
+    alertas.push(
+      `IMPACTO SPLIT PAYMENT (LC 214/2025 arts. 31-35): a retencao automatica de ` +
+        `IBS/CBS na liquidacao eletronica (${centsToFixed(pctEletronicoC)}%) reduz o float tributario ` +
+        `(${formatBrlFromCents(perdaFloatC)}) e trava creditos por ${prazoCompDias}d ` +
+        `(${formatBrlFromCents(travaCredC)}), elevando a NCG em ${formatBrlFromCents(impactoNcgC)}.`,
+    );
+  } else {
+    alertas.push(
+      `SEM RETENCAO DIRETA DE SPLIT NO REGIME ATUAL: no MEI e no Simples Unificado, a ` +
+        `guia continua no DAS mensal; caso migre para o regime hibrido nesta fase, o aperto ` +
+        `adicional de capital de giro estimado seria de ${formatBrlFromCents(impactoHibridoRefC)}.`,
+    );
+  }
+
+  if (geracaoLiqMesC < 0n) {
+    alertas.push(
+      `QUEIMA OPERACIONAL MENSAL: receita menos CMV, despesas fixas e tributos resulta ` +
+        `em ${formatBrlFromCents(geracaoLiqMesC)}/mes. Revise precos e margem bruta na Ferramenta 5 ` +
+        "ou Ferramenta 21.",
+    );
+  }
+
+  if (possuiDeficit) {
+    alertas.push(
+      `DEFICIT / APERTO DE CAPITAL DE GIRO: falta ${formatBrlFromCents(valorCreditoSugC)} entre ` +
+        "caixa disponivel, transicao do Split e reserva recomendada. Avalie linhas oficiais " +
+        "(ProCred 360 / Pronampe) na Ferramenta 13.",
+    );
+  }
+
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela ${params.meta.version} [PROVISORIO]: aliquota de referencia IBS/CBS e ` +
+        "cronograma de transicao seguem LC 214/2025 e aguardam regulamentacao operacional.",
+    );
+  }
+
+  const prazos = [
+    {
+      descricao: "Prazo medio de recebimento das vendas (PMR)",
+      prazo_quantidade: Math.max(1, pmrDias),
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "Fluxo comercial (Pix, cartao parcelado e boleto)",
+    },
+    {
+      descricao: "Janela de compensacao / ressarcimento de creditos no Split Payment",
+      prazo_quantidade: Math.max(1, prazoCompDias),
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "LC no 214/2025 arts. 31-35 e 39 (Split Payment e ressarcimento)",
+    },
+    {
+      descricao: "Transicao integral do Split Payment e extincao gradual de ICMS/ISS",
+      prazo_quantidade: 6,
+      unidade: "anos",
+      data_limite: null,
+      base_legal: "EC no 132/2023 e LC no 214/2025 (cronograma 2027-2033)",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "Gestao Financeira & Conciliacao Bancaria",
+      acao:
+        `Manter reserva minima de ${formatBrlFromCents(reservaMinC)} em liquidez diaria e ` +
+        "renegociar PMP com fornecedores ou antecipacao apenas abaixo do custo da " +
+        "Ferramenta 13.",
+      documentos_sugeridos: [
+        "Demonstrativo de ciclo financeiro (PME, PMR e PMP)",
+        "Relatorio de taxas de maquininha, Pix e boletos",
+      ],
+      url_oficial: CG_URL_REFORMA_RFB,
+    },
+    {
+      ordem: 2,
+      canal: "PGDAS-D / Emissor Fiscal & Credito Oficial",
+      acao:
+        "Exigir NFS-e/NF-e com destaque correto dos creditos de insumos de " +
+        "fornecedores e comparar ProCred 360 vs. Pronampe se houver deficit.",
+      documentos_sugeridos: [
+        "XMLs de compras de fornecedores com direito a credito IBS/CBS",
+        "Extrato de faturamento PGDAS-D (12 meses) para e-CAC / ProCred 360",
+      ],
+      url_oficial: CG_URL_PORTAL_SIMPLES,
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "LC no 214/2025 arts. 31 a 35 e art. 47",
+      dispositivo: "Split Payment na liquidacao financeira de IBS e CBS",
+      url_oficial: CG_URL_LC214,
+      resumo:
+        "Determina a segregacao e retencao automatica da parcela de IBS/CBS " +
+        "pelas instituicoes de pagamento (Pix, cartoes e boletos) no ato da liquidacao.",
+    },
+    {
+      norma: "EC no 132/2023 e Resolucao CGSN no 190/2026",
+      dispositivo: "Opcao hibrida semestral fora do DAS vs. Simples Unificado",
+      url_oficial: CG_URL_REFORMA_RFB,
+      resumo:
+        "Regula a convivencia entre recolhimento unificado no DAS e apuracao " +
+        "regular de IBS/CBS sujeita a Split Payment e aproveitamento de creditos.",
+    },
+    {
+      norma: "Lei no 14.995/2024 e Lei no 13.999/2020",
+      dispositivo: "ProCred 360 (MEI/ME ate R$ 360 mil) e Pronampe",
+      url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor",
+      resumo:
+        "Linhas oficiais de credito com garantia publica e juros limitados para " +
+        "recomposicao de capital de giro quando o ciclo ou Split gera deficit.",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    regime_tributario: regime,
+    fase_reforma: fase,
+    faturamento_mensal: centsToFixed(fatMC),
+    cmv_mensal: centsToFixed(cmvMC),
+    despesas_fixas_mensais: centsToFixed(despFixasC),
+    pct_meios_eletronicos_split: centsToFixed(pctEletronicoC),
+    pct_vendas_dinheiro_fora_split: centsToFixed(pctDinheiroC),
+    ciclo_operacional_dias: cicloOperacional,
+    ciclo_financeiro_dias: cicloFinanceiro,
+    contas_a_receber_estimadas: centsToFixed(contasReceberC),
+    estoques_estimados: centsToFixed(estoquesC),
+    fornecedores_a_pagar_estimados: centsToFixed(fornecedoresC),
+    ncg_antes_split: centsToFixed(ncgAntesC),
+    aliquota_ibs_cbs_aplicada_pct: centsToFixed(aliqAplicadaC),
+    ibs_cbs_bruto_retido_mensal: centsToFixed(ibsBrutoC),
+    ibs_cbs_credito_fornecedores_mensal: centsToFixed(ibsCredC),
+    ibs_cbs_liquido_mensal: centsToFixed(ibsLiqC),
+    tributo_mensal_total_estimado: centsToFixed(tributoTotalC),
+    perda_float_tributario_ncg: centsToFixed(perdaFloatC),
+    trava_credito_fornecedores_ncg: centsToFixed(travaCredC),
+    impacto_split_na_ncg: centsToFixed(impactoNcgC),
+    ncg_apos_split: centsToFixed(ncgAposC),
+    impacto_split_se_hibrido_referencia: centsToFixed(impactoHibridoRefC),
+    reserva_minima_recomendada: centsToFixed(reservaMinC),
+    caixa_atual_disponivel: centsToFixed(caixaInitC),
+    deficit_capital_giro: centsToFixed(deficitGiroC),
+    menor_saldo_caixa_transicao: centsToFixed(menorSaldoC),
+    possui_deficit_caixa: possuiDeficit,
+    sugerir_credito_oficial_tool13: sugerirCredito,
+    valor_credito_sugerido_tool13: centsToFixed(valorCreditoSugC),
+    projecao_transicao_3m: projecao,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}
+

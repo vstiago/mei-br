@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (23 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (24 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -102,15 +102,16 @@
           <button type="button" class="btn btn-sm" data-preset="unit-econ-ecommerce-difal">Canais (iFood/ML/Shopee) + DIFAL SP→BA</button>
           <button type="button" class="btn btn-sm" data-preset="rescisao-trct-acordo">Rescisão TRCT (Acordo 484-A) &amp; Equipe</button>
           <button type="button" class="btn btn-sm" data-preset="calendario-mei-2027-perdao">Calendário .ics 2027 (Perdão LC 238 + DET)</button>
+          <button type="button" class="btn btn-sm" data-preset="capital-giro-split-2033">Giro &amp; Split Payment 2033 (Déficit + ProCred)</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (23)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (24)</button>
         <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (10)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
-        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (7)</button>
+        <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (8)</button>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
@@ -228,6 +229,11 @@
           <span class="hub-tab-num">23 • CALENDÁRIO .ICS</span>
           <span class="hub-tab-title">Calendário &amp; DET (.ics)</span>
           <span class="hub-tab-sub">DAS, DEFIS, DET, NFS-e &amp; Janelas 2027</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-capital-de-giro-split" data-tool="capital-de-giro-split" data-group="estrategia_me" aria-selected="false">
+          <span class="hub-tab-num">24 • GIRO &amp; SPLIT</span>
+          <span class="hub-tab-title">Capital de Giro &amp; Split</span>
+          <span class="hub-tab-sub">PME/PMR/PMP, NCG &amp; LC 214/2025</span>
         </button>
       </nav>
 
@@ -1711,6 +1717,89 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="calendario-mei-2027-perdao">Exemplo: MEI Serviços 2027 + Perdão LC 238</button>
               <button type="button" class="btn btn-sm" data-preset="calendario-me-2027-completo">Exemplo: ME Completo (Empr. + Comércio + IBS/CBS + Governo)</button>
+            </div>
+          </div>
+
+          <!-- FORM 24: CAPITAL DE GIRO (NCG) & SPLIT PAYMENT LC 214/2025 -->
+          <div id="form-panel-capital-de-giro-split" class="tool-form" hidden>
+            <h2 class="card-title">24. Capital de Giro (Ciclo Financeiro) &amp; Split Payment (LC 214/2025)</h2>
+            <p class="card-desc">Meça PME, PMR e PMP, a Necessidade de Capital de Giro (NCG) antes e após a retenção automática de IBS/CBS em Pix, cartões e boletos, e veja se o déficit recomenda ProCred 360 ou Pronampe.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cg-regime">Regime tributário</label>
+                <select id="cg-regime">
+                  <option value="me_simples_hibrido" selected>ME Simples Híbrido (IBS/CBS c/ Split)</option>
+                  <option value="me_simples_unificado">ME Simples Unificado (DAS mensal s/ Split)</option>
+                  <option value="mei_das_fixo">MEI (DAS fixo mensal s/ Split)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cg-fase">Fase da Reforma Tributária</label>
+                <select id="cg-fase">
+                  <option value="vigente_2027_2028" selected>Transição 2027–2028 (CBS 8,8% + IBS 0,1%)</option>
+                  <option value="pleno_2033">Regime Pleno 2033+ (26,5% ref.)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cg-faturamento">Faturamento bruto mensal (R$)</label>
+                <input id="cg-faturamento" type="number" min="1" max="400000" step="100" value="40000" />
+              </div>
+              <div class="field">
+                <label for="cg-margem">Margem bruta operacional (%)</label>
+                <input id="cg-margem" type="number" min="5" max="95" step="0.5" value="45" />
+              </div>
+              <div class="field">
+                <label for="cg-despesas">Despesas fixas mensais (R$)</label>
+                <input id="cg-despesas" type="number" min="0" max="300000" step="100" value="8000" />
+              </div>
+              <div class="field">
+                <label for="cg-das-pct">Alíquota efetiva atual do DAS (%)</label>
+                <input id="cg-das-pct" type="number" min="0" max="33" step="0.1" value="6.00" />
+              </div>
+              <div class="field">
+                <label for="cg-pix">Vendas em Pix / Débito à vista (%)</label>
+                <input id="cg-pix" type="number" min="0" max="100" step="1" value="40" />
+              </div>
+              <div class="field">
+                <label for="cg-cartao">Vendas em Cartão Parcelado (%)</label>
+                <input id="cg-cartao" type="number" min="0" max="100" step="1" value="35" />
+              </div>
+              <div class="field">
+                <label for="cg-boleto">Vendas em Boleto / A Prazo (%)</label>
+                <input id="cg-boleto" type="number" min="0" max="100" step="1" value="25" />
+              </div>
+              <div class="field">
+                <label for="cg-pme">PME — Prazo Médio de Estoque (dias)</label>
+                <input id="cg-pme" type="number" min="0" max="360" value="30" />
+              </div>
+              <div class="field">
+                <label for="cg-pmr">PMR — Prazo Médio Recebimento (dias)</label>
+                <input id="cg-pmr" type="number" min="0" max="360" value="35" />
+              </div>
+              <div class="field">
+                <label for="cg-pmp">PMP — Prazo Médio Fornecedores (dias)</label>
+                <input id="cg-pmp" type="number" min="0" max="360" value="25" />
+              </div>
+              <div class="field">
+                <label for="cg-insumos">% do CMV com crédito IBS/CBS</label>
+                <input id="cg-insumos" type="number" min="0" max="100" step="1" value="70" />
+              </div>
+              <div class="field">
+                <label for="cg-prazo-cred">Janela compensação crédito (dias)</label>
+                <input id="cg-prazo-cred" type="number" min="0" max="60" value="15" />
+              </div>
+              <div class="field">
+                <label for="cg-caixa">Caixa disponível atual (R$)</label>
+                <input id="cg-caixa" type="number" min="0" max="2000000" step="100" value="15000" />
+              </div>
+              <div class="field">
+                <label for="cg-iva-custom">Alíquota IBS/CBS custom (%) — opcional</label>
+                <input id="cg-iva-custom" type="number" min="0" max="40" step="0.1" value="" placeholder="Auto (8,9% 2027 / 26,5% 2033)" />
+              </div>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="capital-giro-split-2033">Exemplo: ME Híbrida 2033 (Aperto Split + ProCred 360)</button>
+              <button type="button" class="btn btn-sm" data-preset="capital-giro-unificado-folgado">Exemplo: Simples Unificado c/ Ciclo Negativo (-15d)</button>
             </div>
           </div>
         </section>

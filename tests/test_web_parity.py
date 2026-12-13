@@ -13,6 +13,7 @@ import pytest
 
 from mei_br.engine import (
     run_calendario_obrigacoes,
+    run_capital_giro_split,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -37,6 +38,7 @@ from mei_br.engine import (
 )
 from mei_br.models import (
     CalendarioObrigacoesInput,
+    CapitalGiroSplitInput,
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
@@ -1367,6 +1369,125 @@ PARITY_CASES: list[dict[str, Any]] = [
             "incluir_alerta_vespera": False,
         },
     },
+    # Tool 24: Capital de Giro & Split Payment LC 214/2025 (6 cases across 2026/2027/2028)
+    {
+        "tool": "capital-de-giro-split",
+        "date": "2027-01-15",
+        "input": {
+            "regime_tributario": "me_simples_hibrido",
+            "fase_reforma": "vigente_2027_2028",
+            "faturamento_mensal": "40000.00",
+            "margem_bruta_pct": "45.00",
+            "despesas_fixas_mensais": "8000.00",
+            "aliquota_das_atual_pct": "6.00",
+            "pct_vendas_pix_avista": "40.00",
+            "pct_vendas_cartao_parcelado": "35.00",
+            "pct_vendas_boleto_prazo": "25.00",
+            "pme_dias": 30,
+            "pmr_dias": 35,
+            "pmp_dias": 25,
+            "pct_insumos_com_credito": "70.00",
+            "prazo_compensacao_credito_dias": 15,
+            "caixa_atual_disponivel": "15000.00",
+        },
+    },
+    {
+        "tool": "capital-de-giro-split",
+        "date": "2027-01-15",
+        "input": {
+            "regime_tributario": "me_simples_hibrido",
+            "fase_reforma": "pleno_2033",
+            "faturamento_mensal": "55333.33",
+            "margem_bruta_pct": "38.50",
+            "despesas_fixas_mensais": "11000.00",
+            "aliquota_das_atual_pct": "8.25",
+            "pct_vendas_pix_avista": "50.00",
+            "pct_vendas_cartao_parcelado": "20.00",
+            "pct_vendas_boleto_prazo": "10.00",
+            "pme_dias": 25,
+            "pmr_dias": 5,
+            "pmp_dias": 10,
+            "pct_insumos_com_credito": "65.00",
+            "prazo_compensacao_credito_dias": 20,
+            "caixa_atual_disponivel": "4000.00",
+        },
+    },
+    {
+        "tool": "capital-de-giro-split",
+        "date": "2028-01-15",
+        "input": {
+            "regime_tributario": "me_simples_hibrido",
+            "fase_reforma": "vigente_2027_2028",
+            "faturamento_mensal": "62000.00",
+            "margem_bruta_pct": "52.00",
+            "despesas_fixas_mensais": "9000.00",
+            "aliquota_das_atual_pct": "7.50",
+            "pct_vendas_pix_avista": "30.00",
+            "pct_vendas_cartao_parcelado": "40.00",
+            "pct_vendas_boleto_prazo": "30.00",
+            "pme_dias": 5,
+            "pmr_dias": 45,
+            "pmp_dias": 30,
+            "pct_insumos_com_credito": "80.00",
+            "prazo_compensacao_credito_dias": 10,
+            "caixa_atual_disponivel": "60000.00",
+            "aliquota_iva_personalizada_pct": "12.50",
+        },
+    },
+    {
+        "tool": "capital-de-giro-split",
+        "date": "2027-01-15",
+        "input": {
+            "regime_tributario": "me_simples_unificado",
+            "fase_reforma": "vigente_2027_2028",
+            "faturamento_mensal": "25000.00",
+            "margem_bruta_pct": "15.00",
+            "despesas_fixas_mensais": "12000.00",
+            "aliquota_das_atual_pct": "6.00",
+            "pct_vendas_pix_avista": "40.00",
+            "pct_vendas_cartao_parcelado": "35.00",
+            "pct_vendas_boleto_prazo": "25.00",
+            "pme_dias": 15,
+            "pmr_dias": 20,
+            "pmp_dias": 20,
+            "pct_insumos_com_credito": "50.00",
+            "prazo_compensacao_credito_dias": 15,
+            "caixa_atual_disponivel": "2000.00",
+        },
+    },
+    {
+        "tool": "capital-de-giro-split",
+        "date": "2026-10-25",
+        "input": {
+            "regime_tributario": "mei_das_fixo",
+            "fase_reforma": "vigente_2027_2028",
+            "faturamento_mensal": "6500.00",
+            "margem_bruta_pct": "35.00",
+            "despesas_fixas_mensais": "1200.00",
+            "pme_dias": 20,
+            "pmr_dias": 15,
+            "pmp_dias": 10,
+            "caixa_atual_disponivel": "8000.00",
+        },
+    },
+    {
+        "tool": "capital-de-giro-split",
+        "date": "2028-01-15",
+        "input": {
+            "regime_tributario": "mei_das_fixo",
+            "fase_reforma": "pleno_2033",
+            "faturamento_mensal": "9500.00",
+            "margem_bruta_pct": "65.00",
+            "despesas_fixas_mensais": "1500.00",
+            "pct_vendas_pix_avista": "0.00",
+            "pct_vendas_cartao_parcelado": "0.00",
+            "pct_vendas_boleto_prazo": "0.00",
+            "pme_dias": 0,
+            "pmr_dias": 10,
+            "pmp_dias": 25,
+            "caixa_atual_disponivel": "5000.00",
+        },
+    },
 ]
 
 
@@ -1462,6 +1583,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_calendario_obrigacoes(
             CalendarioObrigacoesInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "capital-de-giro-split":
+        return run_capital_giro_split(
+            CapitalGiroSplitInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1470,7 +1595,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 111
+    assert len(PARITY_CASES) >= 117
 
     node_script = """
 import fs from "node:fs";
@@ -1498,6 +1623,7 @@ import {
   evaluateUnitEconomicsDifal,
   evaluateRescisaoEquipe,
   evaluateCalendarioObrigacoes,
+  evaluateCapitalGiroSplit,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1557,6 +1683,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "calendario-obrigacoes") {
     return evaluateCalendarioObrigacoes(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "capital-de-giro-split") {
+    return evaluateCapitalGiroSplit(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

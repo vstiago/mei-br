@@ -1841,6 +1841,104 @@ class CalendarioObrigacoesResult(BaseModel):
     aviso_legal: str
 
 
+RegimeSplitPayment = Literal["mei_das_fixo", "me_simples_unificado", "me_simples_hibrido"]
+
+
+class CapitalGiroSplitInput(StrictZeroPIIModel):
+    """Entrada anonima para simulador de ciclo financeiro (NCG) e Split Payment LC 214/2025."""
+
+    regime_tributario: RegimeSplitPayment = "me_simples_hibrido"
+    fase_reforma: FaseReformaTributaria = "vigente_2027_2028"
+    faturamento_mensal: Decimal = Field(default=Decimal("40000.00"), gt=0, le=Decimal("400000.00"))
+    margem_bruta_pct: Decimal = Field(
+        default=Decimal("45.00"), ge=Decimal("5.00"), le=Decimal("95.00")
+    )
+    despesas_fixas_mensais: Decimal = Field(
+        default=Decimal("8000.00"), ge=0, le=Decimal("300000.00")
+    )
+    aliquota_das_atual_pct: Decimal = Field(default=Decimal("6.00"), ge=0, le=Decimal("33.00"))
+    pct_vendas_pix_avista: Decimal = Field(default=Decimal("40.00"), ge=0, le=Decimal("100.00"))
+    pct_vendas_cartao_parcelado: Decimal = Field(
+        default=Decimal("35.00"), ge=0, le=Decimal("100.00")
+    )
+    pct_vendas_boleto_prazo: Decimal = Field(default=Decimal("25.00"), ge=0, le=Decimal("100.00"))
+    pme_dias: int = Field(default=30, ge=0, le=360)
+    pmr_dias: int = Field(default=35, ge=0, le=360)
+    pmp_dias: int = Field(default=25, ge=0, le=360)
+    pct_insumos_com_credito: Decimal = Field(default=Decimal("70.00"), ge=0, le=Decimal("100.00"))
+    prazo_compensacao_credito_dias: int = Field(default=15, ge=0, le=60)
+    caixa_atual_disponivel: Decimal = Field(
+        default=Decimal("15000.00"), ge=0, le=Decimal("2000000.00")
+    )
+    aliquota_iva_personalizada_pct: Decimal | None = Field(default=None, ge=0, le=Decimal("40.00"))
+
+    @model_validator(mode="after")
+    def _validate_payment_mix(self) -> CapitalGiroSplitInput:
+        total = (
+            self.pct_vendas_pix_avista
+            + self.pct_vendas_cartao_parcelado
+            + self.pct_vendas_boleto_prazo
+        )
+        if total > Decimal("100.00"):
+            raise ValueError("A soma de Pix + Cartao + Boleto nao pode ultrapassar 100%.")
+        return self
+
+
+class ProjecaoMesSplit(BaseModel):
+    """Fluxo mensal de transicao durante a virada do Split Payment (3 primeiros meses)."""
+
+    mes_numero: int
+    rotulo: str
+    retencao_split_mes: Decimal
+    credito_fornecedor_compensado_mes: Decimal
+    pressao_caixa_transicao_mes: Decimal
+    geracao_operacional_liquida_mes: Decimal
+    saldo_caixa_final_mes: Decimal
+
+
+class CapitalGiroSplitResult(BaseModel):
+    """Resultado completo de ciclo financeiro, NCG classica, Split Payment e alerta ProCred."""
+
+    versao_tabela: str
+    provisorio: bool
+    regime_tributario: RegimeSplitPayment
+    fase_reforma: FaseReformaTributaria
+    faturamento_mensal: Decimal
+    cmv_mensal: Decimal
+    despesas_fixas_mensais: Decimal
+    pct_meios_eletronicos_split: Decimal
+    pct_vendas_dinheiro_fora_split: Decimal
+    ciclo_operacional_dias: int
+    ciclo_financeiro_dias: int
+    contas_a_receber_estimadas: Decimal
+    estoques_estimados: Decimal
+    fornecedores_a_pagar_estimados: Decimal
+    ncg_antes_split: Decimal
+    aliquota_ibs_cbs_aplicada_pct: Decimal
+    ibs_cbs_bruto_retido_mensal: Decimal
+    ibs_cbs_credito_fornecedores_mensal: Decimal
+    ibs_cbs_liquido_mensal: Decimal
+    tributo_mensal_total_estimado: Decimal
+    perda_float_tributario_ncg: Decimal
+    trava_credito_fornecedores_ncg: Decimal
+    impacto_split_na_ncg: Decimal
+    ncg_apos_split: Decimal
+    impacto_split_se_hibrido_referencia: Decimal
+    reserva_minima_recomendada: Decimal
+    caixa_atual_disponivel: Decimal
+    deficit_capital_giro: Decimal
+    menor_saldo_caixa_transicao: Decimal
+    possui_deficit_caixa: bool
+    sugerir_credito_oficial_tool13: bool
+    valor_credito_sugerido_tool13: Decimal
+    projecao_transicao_3m: list[ProjecaoMesSplit]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -1855,6 +1953,8 @@ __all__ = [
     "CanalVendaInput",
     "CanalVendaResultado",
     "CapagPgfn",
+    "CapitalGiroSplitInput",
+    "CapitalGiroSplitResult",
     "CategoriaMei",
     "CategoriaObrigacao",
     "CenarioFatorR",
@@ -1924,11 +2024,13 @@ __all__ = [
     "PrecoNfseResult",
     "PrevidenciaMeiInput",
     "PrevidenciaMeiResult",
+    "ProjecaoMesSplit",
     "RecomendacaoReformaMe",
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
     "RegimeEmpregadorEquipe",
     "RegimeRecomendadoSp",
+    "RegimeSplitPayment",
     "RescisaoEquipeInput",
     "RescisaoEquipeResult",
     "ResumoLucroPresumidoSp",

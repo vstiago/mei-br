@@ -1,6 +1,7 @@
 import {
   DEFAULT_CANAIS_VENDA,
   evaluateCalendarioObrigacoes,
+  evaluateCapitalGiroSplit,
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
@@ -99,6 +100,7 @@ const TOOL_IDS = [
   "unit-economics-difal",
   "rescisao-equipe",
   "calendario-obrigacoes",
+  "capital-de-giro-split",
 ];
 
 const TOOL_TITLES = {
@@ -125,6 +127,7 @@ const TOOL_TITLES = {
   "unit-economics-difal": "21. Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS",
   "rescisao-equipe": "22. Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME",
   "calendario-obrigacoes": "23. Calendário Fiscal & Trabalhista Personalizado (.ics) — DET & NFS-e",
+  "capital-de-giro-split": "24. Simulador de Capital de Giro (NCG) & Split Payment (LC 214/2025)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -781,18 +784,39 @@ function readToolInput(toolId) {
       fracionamento_ferias_periodos: Number(document.getElementById("re-fracionamento").value || 1),
     };
   }
+  if (toolId === "calendario-obrigacoes") {
+    return {
+      porte_perfil: document.getElementById("cal-porte").value,
+      ano_calendario: Number(document.getElementById("cal-ano").value || 2027),
+      possui_empregado: Boolean(document.getElementById("cal-empregado").checked),
+      atividade_comercio_icms: Boolean(document.getElementById("cal-comercio").checked),
+      atividade_servicos_iss: Boolean(document.getElementById("cal-servicos").checked),
+      optante_hibrido_ibs_cbs: Boolean(document.getElementById("cal-ibs-cbs").checked),
+      vende_para_governo: Boolean(document.getElementById("cal-governo").checked),
+      sujeito_fator_r: Boolean(document.getElementById("cal-fator-r").checked),
+      possui_perdao_lc238: Boolean(document.getElementById("cal-perdao-lc238").checked),
+      dias_antecedencia_alerta: Number(document.getElementById("cal-antecedencia").value || 0),
+      incluir_alerta_vespera: Boolean(document.getElementById("cal-vespera").checked),
+    };
+  }
+  const cgIvaRaw = document.getElementById("cg-iva-custom").value.trim();
   return {
-    porte_perfil: document.getElementById("cal-porte").value,
-    ano_calendario: Number(document.getElementById("cal-ano").value || 2027),
-    possui_empregado: Boolean(document.getElementById("cal-empregado").checked),
-    atividade_comercio_icms: Boolean(document.getElementById("cal-comercio").checked),
-    atividade_servicos_iss: Boolean(document.getElementById("cal-servicos").checked),
-    optante_hibrido_ibs_cbs: Boolean(document.getElementById("cal-ibs-cbs").checked),
-    vende_para_governo: Boolean(document.getElementById("cal-governo").checked),
-    sujeito_fator_r: Boolean(document.getElementById("cal-fator-r").checked),
-    possui_perdao_lc238: Boolean(document.getElementById("cal-perdao-lc238").checked),
-    dias_antecedencia_alerta: Number(document.getElementById("cal-antecedencia").value || 0),
-    incluir_alerta_vespera: Boolean(document.getElementById("cal-vespera").checked),
+    regime_tributario: document.getElementById("cg-regime").value,
+    fase_reforma: document.getElementById("cg-fase").value,
+    faturamento_mensal: document.getElementById("cg-faturamento").value || "40000",
+    margem_bruta_pct: document.getElementById("cg-margem").value || "45",
+    despesas_fixas_mensais: document.getElementById("cg-despesas").value || "8000",
+    aliquota_das_atual_pct: document.getElementById("cg-das-pct").value || "6.00",
+    pct_vendas_pix_avista: document.getElementById("cg-pix").value || "0",
+    pct_vendas_cartao_parcelado: document.getElementById("cg-cartao").value || "0",
+    pct_vendas_boleto_prazo: document.getElementById("cg-boleto").value || "0",
+    pme_dias: Number(document.getElementById("cg-pme").value || 0),
+    pmr_dias: Number(document.getElementById("cg-pmr").value || 0),
+    pmp_dias: Number(document.getElementById("cg-pmp").value || 0),
+    pct_insumos_com_credito: document.getElementById("cg-insumos").value || "0",
+    prazo_compensacao_credito_dias: Number(document.getElementById("cg-prazo-cred").value || 0),
+    caixa_atual_disponivel: document.getElementById("cg-caixa").value || "0",
+    aliquota_iva_personalizada_pct: cgIvaRaw !== "" ? cgIvaRaw : null,
   };
 }
 
@@ -1204,6 +1228,23 @@ function applyToolState(toolId, refDate, formState) {
     setChk("cal-governo", formState.vende_para_governo ?? false);
     setChk("cal-fator-r", formState.sujeito_fator_r ?? false);
     setChk("cal-perdao-lc238", formState.possui_perdao_lc238 ?? false);
+  } else if (toolId === "capital-de-giro-split") {
+    setVal("cg-regime", formState.regime_tributario ?? "me_simples_hibrido");
+    setVal("cg-fase", formState.fase_reforma ?? "vigente_2027_2028");
+    setVal("cg-faturamento", formState.faturamento_mensal ?? "40000");
+    setVal("cg-margem", formState.margem_bruta_pct ?? "45");
+    setVal("cg-despesas", formState.despesas_fixas_mensais ?? "8000");
+    setVal("cg-das-pct", formState.aliquota_das_atual_pct ?? "6.00");
+    setVal("cg-pix", formState.pct_vendas_pix_avista ?? "40");
+    setVal("cg-cartao", formState.pct_vendas_cartao_parcelado ?? "35");
+    setVal("cg-boleto", formState.pct_vendas_boleto_prazo ?? "25");
+    setVal("cg-pme", formState.pme_dias ?? 30);
+    setVal("cg-pmr", formState.pmr_dias ?? 35);
+    setVal("cg-pmp", formState.pmp_dias ?? 25);
+    setVal("cg-insumos", formState.pct_insumos_com_credito ?? "70");
+    setVal("cg-prazo-cred", formState.prazo_compensacao_credito_dias ?? 15);
+    setVal("cg-caixa", formState.caixa_atual_disponivel ?? "15000");
+    setVal("cg-iva-custom", formState.aliquota_iva_personalizada_pct ?? "");
   }
   switchTool(toolId);
 }
@@ -3025,6 +3066,114 @@ function renderCalendarioObrigacoesResults(res) {
   `;
 }
 
+function renderCapitalGiroSplitResults(res) {
+  const regimeMap = {
+    me_simples_hibrido: "ME Simples Híbrido (IBS/CBS c/ Split)",
+    me_simples_unificado: "ME Simples Unificado (DAS mensal)",
+    mei_das_fixo: "MEI (DAS fixo mensal)",
+  };
+  const faseLabel =
+    res.fase_reforma === "vigente_2027_2028" ? "Transição 2027–2028" : "Regime Pleno 2033+";
+  const pctFmt = (v) => `${String(v ?? "0.00").replace(".", ",")}%`;
+  const cicloBadgeCls = res.ciclo_financeiro_dias > 0 ? "badge-amber" : "badge-green";
+  const deficitBadgeCls = res.possui_deficit_caixa ? "badge-red" : "badge-green";
+
+  const ctaBox = res.sugerir_credito_oficial_tool13
+    ? `
+      <div class="alert alert-amber" style="margin:0.75rem 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.65rem;">
+        <div>
+          <strong>Aperto de Capital de Giro (${money(res.valor_credito_sugerido_tool13)}):</strong>
+          o caixa disponível (${money(res.caixa_atual_disponivel)}) não cobre integralmente a virada do Split + reserva mínima (${money(res.reserva_minima_recomendada)}).
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-ir-credito-oficial">
+          Simular ProCred 360 / Pronampe (Ferramenta 13) →
+        </button>
+      </div>
+    `
+    : "";
+
+  const projRows = (res.projecao_transicao_3m ?? [])
+    .map(
+      (p) => `
+        <tr>
+          <td><strong>${esc(p.rotulo)}</strong></td>
+          <td class="mono">${money(p.retencao_split_mes)}</td>
+          <td class="mono">${money(p.credito_fornecedor_compensado_mes)}</td>
+          <td class="mono">${money(p.pressao_caixa_transicao_mes)}</td>
+          <td class="mono">${money(p.geracao_operacional_liquida_mes)}</td>
+          <td class="mono"><strong>${money(p.saldo_caixa_final_mes)}</strong></td>
+        </tr>
+      `,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Capital de Giro (NCG) &amp; Split Payment — LC nº 214/2025</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge badge-blue">${esc(regimeMap[res.regime_tributario] || res.regime_tributario)}</span>
+      <span class="badge badge-amber">${esc(faseLabel)} (IBS/CBS: ${esc(pctFmt(res.aliquota_ibs_cbs_aplicada_pct))})</span>
+      <span class="badge ${cicloBadgeCls}">Ciclo financeiro: ${esc(res.ciclo_financeiro_dias)} dias</span>
+      <span class="badge ${deficitBadgeCls}">${res.possui_deficit_caixa ? `Déficit: ${money(res.valor_credito_sugerido_tool13)}` : "Caixa Cobre Transição"}</span>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Ciclo Financeiro (PME+PMR-PMP)</span><span class="metric-val">${esc(res.ciclo_financeiro_dias)} dias (Op. ${esc(res.ciclo_operacional_dias)}d)</span></div>
+      <div class="metric-box"><span class="metric-label">NCG Clássica (Antes Split)</span><span class="metric-val">${money(res.ncg_antes_split)}</span></div>
+      <div class="metric-box"><span class="metric-label">Impacto Split Payment</span><span class="metric-val">+${money(res.impacto_split_na_ncg)}</span></div>
+      <div class="metric-box"><span class="metric-label">NCG Total Após Split</span><span class="metric-val">${money(res.ncg_apos_split)}</span></div>
+      <div class="metric-box"><span class="metric-label">Reserva Mín. / Déficit</span><span class="metric-val">${money(res.reserva_minima_recomendada)} / ${money(res.deficit_capital_giro)}</span></div>
+    </div>
+
+    ${ctaBox}
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Composição da NCG, Float Tributário &amp; Liquidez</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Indicador Financeiro / Tributário</th>
+            <th>Base / Regra</th>
+            <th>Valor / Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Contas a Receber Estimadas</td><td>Faturamento (${money(res.faturamento_mensal)}) × PMR</td><td class="mono">${money(res.contas_a_receber_estimadas)}</td></tr>
+          <tr><td>Estoques Estimados</td><td>CMV (${money(res.cmv_mensal)}) × PME</td><td class="mono">${money(res.estoques_estimados)}</td></tr>
+          <tr><td>(-) Fornecedores a Pagar</td><td>CMV × PMP</td><td class="mono">-${money(res.fornecedores_a_pagar_estimados)}</td></tr>
+          <tr><td><strong>(=) NCG Clássica (Antes do Split)</strong></td><td>Receber + Estoques − Fornecedores</td><td class="mono"><strong>${money(res.ncg_antes_split)}</strong></td></tr>
+          <tr><td>(+) Perda de Float Tributário no Split</td><td>Mix eletrônico ${esc(pctFmt(res.pct_meios_eletronicos_split))} (fora Split: ${esc(pctFmt(res.pct_vendas_dinheiro_fora_split))})</td><td class="mono">${money(res.perda_float_tributario_ncg)}</td></tr>
+          <tr><td>(+) Trava de Crédito de Fornecedores</td><td>Crédito IBS/CBS mensal (${money(res.ibs_cbs_credito_fornecedores_mensal)})</td><td class="mono">${money(res.trava_credito_fornecedores_ncg)}</td></tr>
+          <tr><td><strong>(=) Impacto Total do Split na NCG</strong></td><td>Se regime híbrido nesta fase (ref.): ${money(res.impacto_split_se_hibrido_referencia)}</td><td class="mono"><strong>+${money(res.impacto_split_na_ncg)}</strong></td></tr>
+          <tr><td><strong>(=) NCG Total Após Split Payment</strong></td><td>Necessidade estrutural de giro</td><td class="mono"><strong>${money(res.ncg_apos_split)}</strong></td></tr>
+          <tr><td>IBS/CBS Retido Bruto → Líquido</td><td>Bruto ${money(res.ibs_cbs_bruto_retido_mensal)} − Crédito ${money(res.ibs_cbs_credito_fornecedores_mensal)}</td><td class="mono">${money(res.ibs_cbs_liquido_mensal)}</td></tr>
+          <tr><td>Tributo Mensal Total Estimado</td><td>DAS / DAS Residual + IBS/CBS Líquido</td><td class="mono">${money(res.tributo_mensal_total_estimado)}</td></tr>
+          <tr><td>Reserva Mínima Recomendada vs. Caixa</td><td>NCG positiva + Desp. Fixas (${money(res.despesas_fixas_mensais)}) vs. Caixa ${money(res.caixa_atual_disponivel)}</td><td class="mono">${money(res.reserva_minima_recomendada)} (Menor saldo 3m: ${money(res.menor_saldo_caixa_transicao)})</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Projeção de Caixa na Virada do Split Payment (3 Primeiros Meses)</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Período</th>
+            <th>Retenção Split</th>
+            <th>Crédito Compensado</th>
+            <th>Pressão Transição</th>
+            <th>Geração Líq. Mensal</th>
+            <th>Saldo Caixa Final</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${projRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -3428,6 +3577,28 @@ function runActiveTool() {
       } catch {
         // Clipboard API bloqueado no ambiente atual.
       }
+    });
+  } else if (ACTIVE_TOOL === "capital-de-giro-split") {
+    LAST_RESULT = evaluateCapitalGiroSplit(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderCapitalGiroSplitResults(LAST_RESULT);
+    document.getElementById("btn-ir-credito-oficial")?.addEventListener("click", () => {
+      const sug = LAST_RESULT?.valor_credito_sugerido_tool13 || "20000.00";
+      const sugC = toCents(sug);
+      const valC = sugC < 100000n ? 100000n : sugC;
+      const fatAnualC = toCents(LAST_RESULT?.faturamento_mensal || "40000.00") * 12n;
+      applyToolState("credito-mei", getRefDate(), {
+        porte: LAST_RESULT?.regime_tributario === "mei_das_fixo" ? "mei" : "me",
+        faturamento_anual_declarado: centsToFixed(fatAnualC),
+        valor_desejado: centsToFixed(valC),
+        prazo_meses: 36,
+        carencia_meses: 3,
+        sistema: "price",
+        lideranca_feminina_ou_selo_mulher: false,
+        saldo_devedor_pronampe_ativo: "0",
+        taxa_selic_anual_pct: null,
+        taxa_mercado_mensal_pct: null,
+        pedido_taxa_antecipada_intermediario: false,
+      });
     });
   }
 
@@ -3972,6 +4143,50 @@ function wireEvents() {
         possui_perdao_lc238: false,
         dias_antecedencia_alerta: 5,
         incluir_alerta_vespera: true,
+      },
+    ],
+    "capital-giro-split-2033": [
+      "capital-de-giro-split",
+      "2027-01-15",
+      {
+        regime_tributario: "me_simples_hibrido",
+        fase_reforma: "pleno_2033",
+        faturamento_mensal: "40000",
+        margem_bruta_pct: "45",
+        despesas_fixas_mensais: "8000",
+        aliquota_das_atual_pct: "6.00",
+        pct_vendas_pix_avista: "40",
+        pct_vendas_cartao_parcelado: "35",
+        pct_vendas_boleto_prazo: "25",
+        pme_dias: 30,
+        pmr_dias: 35,
+        pmp_dias: 25,
+        pct_insumos_com_credito: "70",
+        prazo_compensacao_credito_dias: 15,
+        caixa_atual_disponivel: "15000",
+        aliquota_iva_personalizada_pct: null,
+      },
+    ],
+    "capital-giro-unificado-folgado": [
+      "capital-de-giro-split",
+      "2027-01-15",
+      {
+        regime_tributario: "me_simples_unificado",
+        fase_reforma: "vigente_2027_2028",
+        faturamento_mensal: "30000",
+        margem_bruta_pct: "40",
+        despesas_fixas_mensais: "5000",
+        aliquota_das_atual_pct: "6.00",
+        pct_vendas_pix_avista: "60",
+        pct_vendas_cartao_parcelado: "20",
+        pct_vendas_boleto_prazo: "0",
+        pme_dias: 10,
+        pmr_dias: 5,
+        pmp_dias: 30,
+        pct_insumos_com_credito: "50",
+        prazo_compensacao_credito_dias: 15,
+        caixa_atual_disponivel: "35000",
+        aliquota_iva_personalizada_pct: null,
       },
     ],
   };

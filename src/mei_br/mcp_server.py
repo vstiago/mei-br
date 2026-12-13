@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from mei_br import __version__
 from mei_br.engine import (
     run_calendario_obrigacoes,
+    run_capital_giro_split,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -39,6 +40,7 @@ from mei_br.engine import (
 )
 from mei_br.models import (
     CalendarioObrigacoesInput,
+    CapitalGiroSplitInput,
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
@@ -95,6 +97,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_unit_economics_difal",
     "simular_rescisao_equipe_mei_me",
     "gerar_calendario_obrigacoes_ics",
+    "simular_capital_de_giro_split",
 )
 
 _INSTRUCTIONS = (
@@ -477,6 +480,21 @@ def create_mcp_server() -> MCPServer:
             return run_calendario_obrigacoes(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Capital de Giro (Ciclo Financeiro) & Split Payment (LC 214/2025)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_capital_de_giro_split(
+        entrada: CapitalGiroSplitInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula ciclo financeiro, NCG classica, retencao Split Payment e alerta ProCred."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_capital_giro_split(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

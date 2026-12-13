@@ -236,6 +236,17 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "NFS-e Padrão Nacional, janelas IBS/CBS e FGTS Digital."
         ),
     ),
+    ToolPageSpec(
+        slug="capital-de-giro-split",
+        tool_id="capital-de-giro-split",
+        title=(
+            "Simulador de Capital de Giro, Ciclo Financeiro & Split Payment (LC 214/2025) - mei-br"
+        ),
+        description=(
+            "Calcule PME/PMR/PMP, NCG antes e depois do Split Payment (IBS/CBS), "
+            "projeção de 3 meses na virada, reserva mínima e necessidade de ProCred 360/Pronampe."
+        ),
+    ),
 )
 
 

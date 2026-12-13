@@ -14,6 +14,7 @@ from mei_br import __version__
 from mei_br.core.money import format_brl
 from mei_br.engine import (
     run_calendario_obrigacoes,
+    run_capital_giro_split,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -46,6 +47,7 @@ from mei_br.models import (
     BoletoSuspeitoTipo,
     CalendarioObrigacoesInput,
     CapagPgfn,
+    CapitalGiroSplitInput,
     CategoriaMei,
     CnaeLookupInput,
     ComprasPublicasInput,
@@ -77,6 +79,7 @@ from mei_br.models import (
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
     RegimeEmpregadorEquipe,
+    RegimeSplitPayment,
     RescisaoEquipeInput,
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
@@ -351,6 +354,14 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    capital_res = run_capital_giro_split(
+        CapitalGiroSplitInput(
+            regime_tributario="me_simples_hibrido",
+            fase_reforma="pleno_2033",
+            faturamento_mensal=Decimal("40000.00"),
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -374,6 +385,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "unit_economics_difal": ue_res.model_dump(mode="json"),
         "rescisao_equipe": rescisao_res.model_dump(mode="json"),
         "calendario_obrigacoes": cal_res.model_dump(mode="json"),
+        "capital_de_giro_split": capital_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -488,6 +500,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"22) Calendario .ics ({cal_res.porte_perfil} {cal_res.ano_calendario}): "
         f"eventos={cal_res.total_eventos} ({cal_res.eventos_criticos} criticos), "
         f"arquivo={cal_res.ics_nome_arquivo}"
+    )
+    click.echo(
+        f"23) Capital de Giro & Split ({capital_res.fase_reforma}): "
+        f"ciclo={capital_res.ciclo_financeiro_dias}d, "
+        f"NCG={format_brl(capital_res.ncg_apos_split)} "
+        f"(+{format_brl(capital_res.impacto_split_na_ncg)} Split)"
     )
 
 
@@ -2122,6 +2140,105 @@ def calendario(
         f"Calendario {res.porte_perfil} ({res.ano_calendario}): "
         f"{res.total_eventos} eventos ({res.eventos_criticos} criticos) | "
         f"Arquivo={res.ics_nome_arquivo}"
+    )
+
+
+@main.command(
+    name="capital-giro",
+    help=(
+        "Ferramenta 24: Simula ciclo financeiro (NCG) e impacto de caixa "
+        "do Split Payment LC 214/2025."
+    ),
+)
+@click.option(
+    "--regime",
+    default="me_simples_hibrido",
+    help="mei_das_fixo | me_simples_unificado | me_simples_hibrido",
+)
+@click.option("--fase", default="vigente_2027_2028", help="vigente_2027_2028 | pleno_2033")
+@click.option("--faturamento", default="40000.00", help="Faturamento bruto mensal (R$).")
+@click.option("--margem-bruta", default="45.00", help="Margem bruta operacional (%).")
+@click.option("--despesas-fixas", default="8000.00", help="Despesas fixas mensais (R$).")
+@click.option("--das-pct", default="6.00", help="Aliquota efetiva atual do DAS (%).")
+@click.option("--pix-pct", default="40.00", help="Participacao de vendas Pix/debito (%).")
+@click.option("--cartao-pct", default="35.00", help="Participacao de cartao parcelado (%).")
+@click.option("--boleto-pct", default="25.00", help="Participacao de boleto/prazo (%).")
+@click.option("--pme", default=30, type=int, help="Prazo Medio de Estoque (dias).")
+@click.option("--pmr", default=35, type=int, help="Prazo Medio de Recebimento (dias).")
+@click.option("--pmp", default=25, type=int, help="Prazo Medio de Pagamento (dias).")
+@click.option("--insumos-cred", default="70.00", help="% do CMV com credito de IBS/CBS.")
+@click.option(
+    "--prazo-cred",
+    default=15,
+    type=int,
+    help="Janela de compensacao/ressarcimento de creditos (dias).",
+)
+@click.option("--caixa", default="15000.00", help="Caixa disponivel atual (R$).")
+@click.option(
+    "--iva-pct",
+    default=None,
+    help="Aliquota IBS/CBS personalizada (%) em vez da referencia.",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saida estruturada em JSON.")
+def capital_giro(
+    regime: str,
+    fase: str,
+    faturamento: str,
+    margem_bruta: str,
+    despesas_fixas: str,
+    das_pct: str,
+    pix_pct: str,
+    cartao_pct: str,
+    boleto_pct: str,
+    pme: int,
+    pmr: int,
+    pmp: int,
+    insumos_cred: str,
+    prazo_cred: int,
+    caixa: str,
+    iva_pct: str | None,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if regime not in {"mei_das_fixo", "me_simples_unificado", "me_simples_hibrido"}:
+        raise click.BadParameter(f"Regime invalido: {regime}")
+    if fase not in {"vigente_2027_2028", "pleno_2033"}:
+        raise click.BadParameter(f"Fase invalida: {fase}")
+    parsed_regime: RegimeSplitPayment = regime  # type: ignore[assignment]
+    parsed_fase: FaseReformaTributaria = fase  # type: ignore[assignment]
+    res = run_capital_giro_split(
+        CapitalGiroSplitInput(
+            regime_tributario=parsed_regime,
+            fase_reforma=parsed_fase,
+            faturamento_mensal=_parse_decimal(faturamento, "faturamento"),
+            margem_bruta_pct=_parse_decimal(margem_bruta, "margem_bruta"),
+            despesas_fixas_mensais=_parse_decimal(despesas_fixas, "despesas_fixas"),
+            aliquota_das_atual_pct=_parse_decimal(das_pct, "das_pct"),
+            pct_vendas_pix_avista=_parse_decimal(pix_pct, "pix_pct"),
+            pct_vendas_cartao_parcelado=_parse_decimal(cartao_pct, "cartao_pct"),
+            pct_vendas_boleto_prazo=_parse_decimal(boleto_pct, "boleto_pct"),
+            pme_dias=pme,
+            pmr_dias=pmr,
+            pmp_dias=pmp,
+            pct_insumos_com_credito=_parse_decimal(insumos_cred, "insumos_cred"),
+            prazo_compensacao_credito_dias=prazo_cred,
+            caixa_atual_disponivel=_parse_decimal(caixa, "caixa"),
+            aliquota_iva_personalizada_pct=(
+                _parse_decimal(iva_pct, "iva_pct") if iva_pct is not None else None
+            ),
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Ciclo={res.ciclo_financeiro_dias}d | "
+        f"NCG Antes={format_brl(res.ncg_antes_split)} | "
+        f"Split (+NCG)={format_brl(res.impacto_split_na_ncg)} | "
+        f"NCG Apos={format_brl(res.ncg_apos_split)} | "
+        f"Deficit={format_brl(res.deficit_capital_giro)}"
     )
 
 

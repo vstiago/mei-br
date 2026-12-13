@@ -582,6 +582,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito conferência da caixa postal no DET (Gov.br), validação do Emissor Nacional NFS-e e acompanhamento dos vencimentos mensais/anuais do calendário.",
       };
+    case "capital-de-giro-split":
+      return {
+        destino: "Contabilidade / Planejamento Financeiro & Crédito Bancário (ProCred 360 / Pronampe)",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Gerente PJ — [BANCO OU ESCRITÓRIO]",
+        assuntoPadrao:
+          "Estudo de Capital de Giro (NCG), Ciclo Financeiro & Impacto do Split Payment (LC 214/2025)",
+        referenciaLegal:
+          "LC nº 214/2025 arts. 31-35 e 47 (Split Payment); EC nº 132/2023; Res. CGSN nº 190/2026; Leis nº 14.995/2024 e 13.999/2020",
+        pedidoObjetivo:
+          "Solicito avaliação da opção híbrida IBS/CBS, conciliação dos créditos de fornecedores e análise de linha de capital de giro se houver déficit na transição.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -662,6 +673,10 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Calendário ${res.ano_calendario} (${res.porte_perfil}): ${res.total_eventos} obrigações (${res.eventos_criticos} críticas)`);
     rows.push(`Arquivo .ics: ${res.ics_nome_arquivo} | Alarme: ${res.dias_antecedencia_alerta}d${res.incluir_alerta_vespera ? " + véspera" : ""}`);
     rows.push(`Checklists incluídos: DET (${(res.checklist_det || []).length} itens) + NFS-e Padrão Nacional (${(res.checklist_nfse_nacional || []).length} itens)`);
+  } else if (toolId === "capital-de-giro-split") {
+    rows.push(`Ciclo financeiro: ${res.ciclo_financeiro_dias} dias (operacional ${res.ciclo_operacional_dias}d) | Regime: ${res.regime_tributario} (${res.fase_reforma})`);
+    rows.push(`NCG clássica: ${fmtBrl(res.ncg_antes_split)} | Impacto Split Payment: +${fmtBrl(res.impacto_split_na_ncg)} | NCG após Split: ${fmtBrl(res.ncg_apos_split)}`);
+    rows.push(`Reserva mínima: ${fmtBrl(res.reserva_minima_recomendada)} | Caixa atual: ${fmtBrl(res.caixa_atual_disponivel)} | Déficit giro: ${fmtBrl(res.deficit_capital_giro)}`);
   }
   return rows;
 }

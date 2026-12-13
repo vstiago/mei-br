@@ -48,6 +48,7 @@ def test_cli_commands_and_json_output() -> None:
         "unit_economics_difal",
         "rescisao_equipe",
         "calendario_obrigacoes",
+        "capital_de_giro_split",
     }
 
     for args in (
@@ -229,6 +230,20 @@ def test_cli_commands_and_json_output() -> None:
             "--ano",
             "2027",
             "--perdao-lc238",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "capital-giro",
+            "--regime",
+            "me_simples_hibrido",
+            "--fase",
+            "pleno_2033",
+            "--faturamento",
+            "40000",
+            "--caixa",
+            "10000",
             "--date",
             "2027-01-15",
             "--json",
@@ -487,7 +502,20 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res18 is not None
-        assert len(names) == 22
+        res19 = await server.call_tool(
+            "simular_capital_de_giro_split",
+            {
+                "entrada": {
+                    "regime_tributario": "me_simples_hibrido",
+                    "fase_reforma": "pleno_2033",
+                    "faturamento_mensal": "40000.00",
+                    "caixa_atual_disponivel": "10000.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res19 is not None
+        assert len(names) == 23
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -511,6 +539,9 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert r_disc.json()["endpoints"]["rescisao_equipe"] == "/api/v1/rescisao-equipe"
         assert (
             r_disc.json()["endpoints"]["calendario_obrigacoes"] == "/api/v1/calendario-obrigacoes"
+        )
+        assert (
+            r_disc.json()["endpoints"]["capital_de_giro_split"] == "/api/v1/capital-de-giro-split"
         )
 
     app = create_http_app(serve_web=True)
@@ -539,6 +570,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/unit-economics-difal" in r_openapi.json()["paths"]
         assert "/api/v1/rescisao-equipe" in r_openapi.json()["paths"]
         assert "/api/v1/calendario-obrigacoes" in r_openapi.json()["paths"]
+        assert "/api/v1/capital-de-giro-split" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -667,6 +699,15 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "ano_calendario": 2027,
                     "possui_perdao_lc238": True,
                     "atividade_servicos_iss": True,
+                },
+            ),
+            (
+                "/api/v1/capital-de-giro-split",
+                {
+                    "regime_tributario": "me_simples_hibrido",
+                    "fase_reforma": "pleno_2033",
+                    "faturamento_mensal": "40000.00",
+                    "caixa_atual_disponivel": "10000.00",
                 },
             ),
         ]

@@ -27,6 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from mei_br import __version__
 from mei_br.engine import (
     run_calendario_obrigacoes,
+    run_capital_giro_split,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -52,6 +53,7 @@ from mei_br.engine import (
 from mei_br.mcp_server import create_mcp_server
 from mei_br.models import (
     CalendarioObrigacoesInput,
+    CapitalGiroSplitInput,
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
@@ -310,6 +312,7 @@ def create_http_app(
                     "unit_economics_difal": "/api/v1/unit-economics-difal",
                     "rescisao_equipe": "/api/v1/rescisao-equipe",
                     "calendario_obrigacoes": "/api/v1/calendario-obrigacoes",
+                    "capital_de_giro_split": "/api/v1/capital-de-giro-split",
                 },
             }
         )
@@ -427,6 +430,11 @@ def create_http_app(
         Route(
             "/api/v1/calendario-obrigacoes",
             endpoint=_make_tool_endpoint(CalendarioObrigacoesInput, run_calendario_obrigacoes),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/capital-de-giro-split",
+            endpoint=_make_tool_endpoint(CapitalGiroSplitInput, run_capital_giro_split),
             methods=["POST"],
         ),
     ]

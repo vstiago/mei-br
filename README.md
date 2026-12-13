@@ -4,7 +4,7 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 20 Ferramentas Integradas (`v0.6.0`)
+## 24 Ferramentas Integradas (`v0.7.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -26,8 +26,12 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 18. **Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027):** Compara enquadramento como Nanoempreendedor no CPF (isenção de IBS/CBS e regra dos 25% para motoristas/entregadores de app), MEI e ME (Simples) considerando INSS, IRPF Lei 15.270/2025 e exigência B2B de CNPJ (`/nanoempreendedor-mei-me/`).
 19. **Planejador de Retirada de Sócios ME (Pró-Labore × Lucros, Trava R$ 50k & EI/SLU/LTDA):** Otimiza pró-labore mínimo e lucro isento com ou sem DRE/Balanço, evita a trava de 10% de IRRF acima de R\$ 50 mil/mês por PJ (Lei 15.270/2025) e compara EI, SLU e LTDA (`/retirada-socios-me/`).
 20. **Parcelamento de Dívidas MEI/ME (PGFN vs. Ordinário 60x) & Risco de Exclusão:** Calcula DAS em atraso (multa diária até 20% + Selic + encargo legal PGFN de 20%), compara Parcelamento Ordinário 60x vs. Transação PGFN (Pequeno Valor 60 SM até 50% desc. e CAPAG até 120x/70% encargos) e estima o salto tributário em caso de exclusão do Simples (`/parcelamento-dividas/`).
+21. **Unit Economics por Canal (Pix, Maquininha, iFood, Shopee, ML & Amazon) + DIFAL ICMS:** Apura comissão, taxa fixa, frete subsidiado, cupom, antecipação, DIFAL interestadual (EC 87/2015 + FECP) e alerta da trava de 80% de compras do MEI (`/margem-canais-difal/`).
+22. **Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME:** Simula TRCT completo (sem justa causa, pedido, acordo art. 484-A e experiência), picos mensais de caixa (férias + 13º nov/dez), reserva anti-sufoco e destrave do Fator R ou CPP Anexo IV (`/rescisao-equipe-mei-me/`).
+23. **Calendário Fiscal & Trabalhista Personalizado (.ics):** Gera agenda anual zero-PII RFC 5545 com DAS, DASN-SIMEI, DEFIS, checklists DET e NFS-e Padrão Nacional 2027, janelas IBS/CBS, FGTS Digital e perdão LC 238/2026 (`/calendario-obrigacoes/`).
+24. **Simulador de Capital de Giro (Ciclo Financeiro) & Split Payment (LC 214/2025):** Calcula PME/PMR/PMP, NCG clássica vs. impacto de liquidez da retenção automática de IBS/CBS em Pix/cartões/boletos, projeção de 3 meses e alerta ProCred 360/Pronampe (`/capital-de-giro-split/`).
 
-## Recursos do Hub & Dossiês (`v0.6.0`)
+## Recursos do Hub & Dossiês (`v0.7.0`)
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
@@ -35,7 +39,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 
 ## Servidor MCP (`uvx`)
 
-O `mei-br` expõe **19 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+O `mei-br` expõe **23 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
 
 ### Claude Desktop (`claude_desktop_config.json`)
 
@@ -92,6 +96,10 @@ uv run mei-br demo --date 2027-01-15
 uv run mei-br conflitos --clt --salario-clt 7500 --seguro-desemprego --date 2027-01-15
 uv run mei-br credito --porte mei --faturamento 80000 --valor 40000 --lideranca-feminina --date 2027-01-15
 uv run mei-br guia --operacao baixar_mei --dividas --cobranca-taxa --valor-taxa 380 --date 2027-01-15
+uv run mei-br canais --porte mei --preco 100 --custo-nf 50 --uf-origem SP --uf-destino BA --json
+uv run mei-br rescisao --regime me_anexo_1_2_3_5 --salario 2200 --tipo acordo_484a --date 2027-01-15
+uv run mei-br calendario --porte mei_geral --ano 2027 --perdao-lc238 --date 2027-01-15
+uv run mei-br capital-giro --regime me_simples_hibrido --fase pleno_2033 --faturamento 40000 --json
 uv run mei-br-mcp
 ```
 

@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (23)",
-    description: "Visão completa das 23 ferramentas MEI & ME",
+    label: "Todas (24)",
+    description: "Visão completa das 24 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -37,6 +37,7 @@ export const HUB_GROUPS = [
       "unit-economics-difal",
       "rescisao-equipe",
       "calendario-obrigacoes",
+      "capital-de-giro-split",
     ],
   },
   {
@@ -73,9 +74,9 @@ export const HUB_GROUPS = [
   },
   {
     id: "estrategia_me",
-    label: "Estratégia ME & Crédito (7)",
+    label: "Estratégia ME & Crédito (8)",
     description:
-      "Fator R 28%, Retiradas Sócios & SLU, Segregação PGDAS-D, Simples × Presumido, Reforma 2027+, Exportação & Crédito",
+      "Fator R 28%, Retiradas Sócios & SLU, Segregação PGDAS-D, Simples × Presumido, Reforma 2027+, Capital de Giro & Split, Exportação & Crédito",
     tools: [
       "fator-r",
       "reforma-tributaria",
@@ -84,6 +85,7 @@ export const HUB_GROUPS = [
       "segregacao-pgdas",
       "simples-vs-presumido",
       "retirada-socios-me",
+      "capital-de-giro-split",
     ],
   },
 ];
@@ -307,6 +309,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "rescisao-equipe",
         refDate: "2027-01-15",
         hint: "Calcula TRCT (demissão ou acordo 484-A), reserva mensal anti-sufoco, INSS 20% Anexo IV e destrave do Fator R.",
+      },
+      {
+        id: "jame-capital-giro-split",
+        label: "Simular Capital de Giro (NCG) & Split Payment (LC 214)",
+        toolId: "capital-de-giro-split",
+        refDate: "2027-01-15",
+        hint: "Calcula PME/PMR/PMP, NCG antes e após retenção de IBS/CBS na maquininha/Pix e alerta se precisar de ProCred 360.",
       },
     ],
   },
@@ -670,6 +679,14 @@ export function extractComparableMetrics(toolId, result) {
           "lower",
         ),
       ];
+    case "capital-de-giro-split":
+      return [
+        makeMetric("ciclo_financeiro_dias", "Ciclo financeiro (dias)", result.ciclo_financeiro_dias, "int", "lower"),
+        makeMetric("ncg_antes_split", "NCG clássica antes Split", result.ncg_antes_split, "money", "lower"),
+        makeMetric("impacto_split_na_ncg", "Impacto Split na NCG", result.impacto_split_na_ncg, "money", "lower"),
+        makeMetric("ncg_apos_split", "NCG após Split Payment", result.ncg_apos_split, "money", "lower"),
+        makeMetric("deficit_capital_giro", "Déficit de capital de giro", result.deficit_capital_giro, "money", "lower"),
+      ];
     default:
       return [];
   }
@@ -802,6 +819,7 @@ const COMPANION_BY_TOOL = {
   "unit-economics-difal": ["mei", "irpf-anual"],
   "rescisao-equipe": ["rescisao", "salario-liquido", "inss", "mei"],
   "calendario-obrigacoes": ["mei", "inss", "irpf-anual"],
+  "capital-de-giro-split": ["acredita", "mei", "irpf-anual"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

@@ -11,6 +11,8 @@ from mei_br.models import (
     CalendarioObrigacoesResult,
     CanalVendaInput,
     CanalVendaResultado,
+    CapitalGiroSplitInput,
+    CapitalGiroSplitResult,
     ChecklistObrigacaoItem,
     CnaeLookupInput,
     CnaeLookupResult,
@@ -44,6 +46,7 @@ from mei_br.models import (
     PrecoNfseResult,
     PrevidenciaMeiInput,
     PrevidenciaMeiResult,
+    ProjecaoMesSplit,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
     RescisaoEquipeInput,
@@ -114,6 +117,9 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ChecklistObrigacaoItem,
         CalendarioObrigacoesInput,
         CalendarioObrigacoesResult,
+        ProjecaoMesSplit,
+        CapitalGiroSplitInput,
+        CapitalGiroSplitResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -340,6 +346,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "CalendarioObrigacoesResult",
                 )
             },
+            "/api/v1/capital-de-giro-split": {
+                "post": _post_op(
+                    "Capital de Giro (Ciclo Financeiro) e Split Payment LC 214/2025",
+                    "CapitalGiroSplitInput",
+                    "CapitalGiroSplitResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -417,6 +430,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/calendario-obrigacoes</code> — Calendário Fiscal &amp; Trabalhista
         (.ics), DET e NFS-e 2027
+      </li>
+      <li>
+        <code>POST /api/v1/capital-de-giro-split</code> — Capital de Giro (Ciclo Financeiro)
+        &amp; Split Payment LC 214/2025
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>
