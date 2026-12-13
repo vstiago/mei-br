@@ -323,7 +323,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 20);
+assert.equal(allGroup.tools.length, 21);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -335,8 +335,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 20);
-assert.equal(new Set(seen).size, 20);
+assert.equal(seen.length, 21);
+assert.equal(new Set(seen).size, 21);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -351,7 +351,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 21);
+assert.ok(totalNeeds >= 22);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -386,6 +386,7 @@ import {
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
+  evaluateUnitEconomicsDifal,
 } from "./engine.js";
 import { computeLivroCaixaSummary, createExampleLivroCaixaState } from "./livro-caixa.js";
 import { buildProtocolText, detectMeiProtocolChannel } from "./report-tools.js";
@@ -547,6 +548,22 @@ const scenarios = [
     ),
     mustContain: ["Dívida consolidada", "Salto anual exclusão Simples"],
   },
+  {
+    toolId: "unit-economics-difal",
+    res: evaluateUnitEconomicsDifal(
+      {
+        porte: "mei",
+        preco_venda_unitario: "100.00",
+        custo_mercadoria_nf_unitario: "50.00",
+        frete_compra_unitario: "4.00",
+        uf_origem: "SP",
+        uf_destino: "BA",
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["DIFAL", "CMV efetivo", "Melhor canal", "Trava 80% MEI"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -656,7 +673,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 20);
+assert.equal(allTools.length, 21);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);

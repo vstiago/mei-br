@@ -6428,3 +6428,380 @@ export function evaluateParcelamentoDividas(rawInput, paramsPayload, referenceDa
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+const CANAL_DEFAULT_NAMES = {
+  pix_balcao: "Pix / Dinheiro (Balcao)",
+  maquininha_debito: "Maquininha (Debito)",
+  maquininha_credito_antecipado: "Maquininha (Credito c/ Antecip.)",
+  ifood: "iFood (Entrega + Pagto Online)",
+  shopee: "Shopee (Frete Gratis Extra)",
+  mercado_livre: "Mercado Livre (Classico + Tarifa)",
+  amazon: "Amazon Brasil (Profissional + Env.)",
+  personalizado: "Canal Personalizado",
+};
+
+export const DEFAULT_CANAIS_VENDA = [
+  {
+    codigo: "pix_balcao",
+    rotulo: null,
+    comissao_pct: "0.00",
+    taxa_fixa_por_item: "0.00",
+    frete_subsidiado_unitario: "0.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "0.00",
+  },
+  {
+    codigo: "maquininha_debito",
+    rotulo: null,
+    comissao_pct: "1.49",
+    taxa_fixa_por_item: "0.00",
+    frete_subsidiado_unitario: "0.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "0.00",
+  },
+  {
+    codigo: "maquininha_credito_antecipado",
+    rotulo: null,
+    comissao_pct: "3.49",
+    taxa_fixa_por_item: "0.00",
+    frete_subsidiado_unitario: "0.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "4.50",
+  },
+  {
+    codigo: "ifood",
+    rotulo: null,
+    comissao_pct: "26.20",
+    taxa_fixa_por_item: "0.00",
+    frete_subsidiado_unitario: "0.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "1.59",
+  },
+  {
+    codigo: "shopee",
+    rotulo: null,
+    comissao_pct: "20.00",
+    taxa_fixa_por_item: "4.00",
+    frete_subsidiado_unitario: "0.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "0.00",
+  },
+  {
+    codigo: "mercado_livre",
+    rotulo: null,
+    comissao_pct: "14.00",
+    taxa_fixa_por_item: "6.00",
+    frete_subsidiado_unitario: "0.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "0.00",
+  },
+  {
+    codigo: "amazon",
+    rotulo: null,
+    comissao_pct: "15.00",
+    taxa_fixa_por_item: "0.00",
+    frete_subsidiado_unitario: "12.00",
+    cupom_desconto_pct: "0.00",
+    taxa_antecipacao_pct: "0.00",
+  },
+];
+
+function toScaledRate6(raw) {
+  const { sign, intVal, scale } = parseDecimalParts(raw);
+  if (scale <= 6) {
+    return sign * intVal * 10n ** BigInt(6 - scale);
+  }
+  return sign * divHalfUpBigInt(intVal, 10n ** BigInt(scale - 6));
+}
+
+export function evaluateUnitEconomicsDifal(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const dcfg = params.difal_icms;
+
+  const porte = rawInput?.porte === "me" ? "me" : "mei";
+  let precoC = normalizeNonNegCents(rawInput?.preco_venda_unitario, "100.00");
+  if (precoC <= 0n) precoC = 10000n;
+  const custoNfC = normalizeNonNegCents(rawInput?.custo_mercadoria_nf_unitario, "50.00");
+  const freteCompraC = normalizeNonNegCents(rawInput?.frete_compra_unitario, "0.00");
+  const embalagemC = normalizeNonNegCents(rawInput?.custo_embalagem_envio_unitario, "2.00");
+  const volume = clampInt(rawInput?.volume_mensal_estimado, 100, 1, 1000000);
+  const margemAlvoC = normalizeNonNegCents(rawInput?.margem_alvo_pct, "20.00");
+  const aliqDasMeC = normalizeNonNegCents(rawInput?.aliquota_das_me_pct, "6.00");
+  const baseEntradaC = custoNfC + freteCompraC;
+
+  const ufOrigRaw = String(rawInput?.uf_origem ?? "SP").toUpperCase();
+  const ufDestRaw = String(rawInput?.uf_destino ?? "BA").toUpperCase();
+  const ufOrigem = Object.hasOwn(dcfg.aliquotas_internas_uf, ufOrigRaw) ? ufOrigRaw : "SP";
+  const ufDestino = Object.hasOwn(dcfg.aliquotas_internas_uf, ufDestRaw) ? ufDestRaw : "BA";
+
+  const importada4 = Boolean(rawInput?.mercadoria_importada_4pct ?? false);
+  const baseDifalTipo = rawInput?.base_difal_tipo === "base_dupla" ? "base_dupla" : "base_simples";
+  const incluirFecp = rawInput?.incluir_fecp_destino === undefined ? true : Boolean(rawInput.incluir_fecp_destino);
+  const aplicarDifal = rawInput?.aplicar_difal_no_cmv === undefined ? true : Boolean(rawInput.aplicar_difal_no_cmv);
+
+  const scaleFactor = 1000000n;
+  const aliqIntBaseS = toScaledRate6(dcfg.aliquotas_internas_uf[ufDestino]);
+  const fecpRaw = incluirFecp && Object.hasOwn(dcfg.fecp_padrao_uf || {}, ufDestino) ? dcfg.fecp_padrao_uf[ufDestino] : "0.000";
+  const fecpS = toScaledRate6(fecpRaw);
+  const aliqIntTotalS = aliqIntBaseS + fecpS;
+  const operacaoInterestadual = ufOrigem !== ufDestino;
+
+  let aliqInterS = 0n;
+  let difalSimplesC = 0n;
+  let difalDuplaC = 0n;
+  if (operacaoInterestadual) {
+    const origensRed = Array.isArray(dcfg.origens_aliquota_reduzida) ? dcfg.origens_aliquota_reduzida : [];
+    if (importada4) {
+      aliqInterS = toScaledRate6(dcfg.aliquota_interestadual_importados);
+    } else if (origensRed.includes(ufOrigem) && !origensRed.includes(ufDestino)) {
+      aliqInterS = toScaledRate6(dcfg.aliquota_interestadual_reduzida);
+    } else {
+      aliqInterS = toScaledRate6(dcfg.aliquota_interestadual_padrao);
+    }
+
+    if (baseEntradaC > 0n && aliqIntTotalS > aliqInterS) {
+      difalSimplesC = divHalfUpBigInt(baseEntradaC * (aliqIntTotalS - aliqInterS), scaleFactor);
+      const icmsOrigemC = divHalfUpBigInt(baseEntradaC * aliqInterS, scaleFactor);
+      const valorSemIcmsC = baseEntradaC - icmsOrigemC;
+      const baseDuplaC = divHalfUpBigInt(valorSemIcmsC * scaleFactor, scaleFactor - aliqIntTotalS);
+      const icmsDestC = divHalfUpBigInt(baseDuplaC * aliqIntTotalS, scaleFactor);
+      difalDuplaC = icmsDestC > icmsOrigemC ? icmsDestC - icmsOrigemC : 0n;
+    }
+  }
+
+  const difalAplicadoC = aplicarDifal
+    ? baseDifalTipo === "base_dupla"
+      ? difalDuplaC
+      : difalSimplesC
+    : 0n;
+  const cmvEfetivoC = baseEntradaC + difalAplicadoC;
+
+  const volumeBig = BigInt(volume);
+  const faturamentoAnualC = precoC * volumeBig * 12n;
+  const comprasAnuaisC = cmvEfetivoC * volumeBig * 12n;
+  const razaoComprasPctC = divHalfUpBigInt(cmvEfetivoC * 10000n, precoC);
+  const limiteComprasPctC = mulScaledHalfUp(10000n, params.mei.limite_compras_pct);
+  const trava80 = porte === "mei" && razaoComprasPctC > limiteComprasPctC;
+  const tetoMeiC = toCents(params.mei.limite_anual_geral);
+  const estouraTeto = porte === "mei" && faturamentoAnualC > tetoMeiC;
+
+  const dasPctC = porte === "mei" ? 0n : aliqDasMeC;
+  const canaisInp =
+    Array.isArray(rawInput?.canais) && rawInput.canais.length > 0
+      ? rawInput.canais.slice(0, 12)
+      : DEFAULT_CANAIS_VENDA;
+
+  const canaisRes = [];
+  for (const c of canaisInp) {
+    const codRaw = String(c?.codigo ?? "personalizado");
+    const codigo = Object.hasOwn(CANAL_DEFAULT_NAMES, codRaw) ? codRaw : "personalizado";
+    const rotuloLimpo = String(c?.rotulo ?? "").trim();
+    const nomeCanal = rotuloLimpo ? rotuloLimpo : CANAL_DEFAULT_NAMES[codigo];
+
+    const comPctC = normalizeNonNegCents(c?.comissao_pct, "0.00");
+    const fixaC = normalizeNonNegCents(c?.taxa_fixa_por_item, "0.00");
+    const freteSubC = normalizeNonNegCents(c?.frete_subsidiado_unitario, "0.00");
+    const cupomPctC = normalizeNonNegCents(c?.cupom_desconto_pct, "0.00");
+    const antecPctC = normalizeNonNegCents(c?.taxa_antecipacao_pct, "0.00");
+
+    const comValC = divHalfUpBigInt(precoC * comPctC, 10000n);
+    const cupValC = divHalfUpBigInt(precoC * cupomPctC, 10000n);
+    const antValC = divHalfUpBigInt(precoC * antecPctC, 10000n);
+    const dasValC = divHalfUpBigInt(precoC * dasPctC, 10000n);
+
+    const taxasVarC = comValC + cupValC + antValC + fixaC + freteSubC;
+    const custoTotalC = cmvEfetivoC + embalagemC + dasValC + taxasVarC;
+    const margemUC = precoC - custoTotalC;
+    const margemPctC = divHalfUpBigInt(margemUC * 10000n, precoC);
+    const lucroMC = margemUC * volumeBig;
+
+    const cargaEmpateC = comPctC + cupomPctC + antecPctC + dasPctC;
+    const custoFixoCanalC = cmvEfetivoC + embalagemC + fixaC + freteSubC;
+    const precoEmpateC = cargaEmpateC < 9900n ? divHalfUpBigInt(custoFixoCanalC * 10000n, 10000n - cargaEmpateC) : 0n;
+    const cargaAlvoC = cargaEmpateC + margemAlvoC;
+    const metaViavel = cargaAlvoC <= 9500n;
+    const precoAlvoC = metaViavel ? divHalfUpBigInt(custoFixoCanalC * 10000n, 10000n - cargaAlvoC) : 0n;
+
+    canaisRes.push({
+      codigo,
+      nome: nomeCanal,
+      comissao_pct: centsToFixed(comPctC),
+      comissao_valor: centsToFixed(comValC),
+      taxa_fixa_por_item: centsToFixed(fixaC),
+      frete_subsidiado_unitario: centsToFixed(freteSubC),
+      cupom_desconto_pct: centsToFixed(cupomPctC),
+      cupom_valor: centsToFixed(cupValC),
+      taxa_antecipacao_pct: centsToFixed(antecPctC),
+      antecipacao_valor: centsToFixed(antValC),
+      imposto_das_valor: centsToFixed(dasValC),
+      taxas_variaveis_totais: centsToFixed(taxasVarC),
+      custo_total_unitario: centsToFixed(custoTotalC),
+      margem_liquida_unitaria: centsToFixed(margemUC),
+      margem_liquida_pct: centsToFixed(margemPctC),
+      lucro_mensal_estimado: centsToFixed(lucroMC),
+      venda_no_prejuizo: margemUC < 0n,
+      abaixo_margem_alvo: margemPctC < margemAlvoC,
+      preco_minimo_empate: centsToFixed(precoEmpateC),
+      preco_sugerido_margem_alvo: centsToFixed(precoAlvoC),
+      meta_viavel: metaViavel,
+      _margemUC: margemUC,
+      _precoAlvoC: precoAlvoC,
+    });
+  }
+
+  let melhor = canaisRes[0];
+  let pior = canaisRes[0];
+  let qtdPrejuizo = 0;
+  for (let i = 0; i < canaisRes.length; i += 1) {
+    const ch = canaisRes[i];
+    if (ch._margemUC < 0n) qtdPrejuizo += 1;
+    if (i > 0) {
+      if (ch._margemUC > melhor._margemUC) melhor = ch;
+      if (ch._margemUC < pior._margemUC) pior = ch;
+    }
+  }
+
+  const aliqInterPctC = divHalfUpBigInt(aliqInterS, 100n);
+  const aliqIntBasePctC = divHalfUpBigInt(aliqIntBaseS, 100n);
+  const fecpPctC = divHalfUpBigInt(fecpS, 100n);
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisoria (${params.meta.version}): aliquotas modais estaduais ` +
+        `de ICMS e teto MEI (${formatBrlFromCents(tetoMeiC)}) seguem ` +
+        "base vigente/LC 238 ate eventuais alteracoes nas leis estaduais de destino.",
+    );
+  }
+  if (qtdPrejuizo > 0) {
+    alertas.push(
+      `ALERTA DE VENDA NO PREJUIZO: ${qtdPrejuizo} canal(is) operam com margem ` +
+        `negativa ao preco de ${formatBrlFromCents(precoC)} (pior canal: ${pior.nome} com ` +
+        `${formatBrlFromCents(pior._margemUC)}/un.). Ajuste o preco para ` +
+        `${formatBrlFromCents(pior._precoAlvoC)} ou revise as taxas do canal.`,
+    );
+  }
+  if (operacaoInterestadual && difalSimplesC > 0n) {
+    let msgDifal =
+      `DIFAL INTERESTADUAL (${ufOrigem} -> ${ufDestino}): STF Tema 517 ` +
+      `autoriza cobranca na entrada do Simples Nacional. Base simples = ` +
+      `${formatBrlFromCents(difalSimplesC)}/un. vs. base dupla (por dentro) = ` +
+      `${formatBrlFromCents(difalDuplaC)}/un.`;
+    if (porte === "mei") {
+      msgDifal +=
+        " Para MEI, confira na SEFAZ de destino se ha dispensa estadual " +
+        "especifica de antecipacao/DIFAL antes de recompor o preco.";
+    }
+    alertas.push(msgDifal);
+  }
+  if (trava80) {
+    alertas.push(
+      `RISCO TRAVA 80% DE COMPRAS MEI (Res. CGSN 140 art. 105 III): seu CMV ` +
+        `efetivo (${formatBrlFromCents(cmvEfetivoC)}) representa ` +
+        `${centsToFixed(razaoComprasPctC).replace(".", ",")}% do preco de venda (compras anuais de ` +
+        `${formatBrlFromCents(comprasAnuaisC)} vs. receita de ${formatBrlFromCents(faturamentoAnualC)}), ` +
+        "acima do limite de 80% para compras sobre receita bruta no ano.",
+    );
+  }
+  if (estouraTeto) {
+    alertas.push(
+      `ESTOURO DE TETO ANUAL MEI: faturamento anual estimado de ` +
+        `${formatBrlFromCents(faturamentoAnualC)} ultrapassa o teto de ` +
+        `${formatBrlFromCents(tetoMeiC)} da LC 238/2026 — simule ` +
+        "migracao para ME na Ferramenta 2 (Desenquadramento).",
+    );
+  }
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "SEFAZ Estadual de Destino / Contabilidade",
+      acao:
+        `Conferir na legislacao do ICMS de ${ufDestino} se a entrada ` +
+        "interestadual adota base simples ou base dupla, eventual MVA/ICMS-ST " +
+        "e guia GNRE/DAE de recolhimento.",
+      documentos_sugeridos: [
+        "DANFE de compra interestadual (CFOP/CST/NCM e UF de origem)",
+        "Tabela estadual vigente de aliquota interna e FECP",
+      ],
+      url_oficial: "https://www.confaz.fazenda.gov.br/",
+    },
+    {
+      ordem: 2,
+      canal: "Painel Financeiro dos Marketplaces / Maquininhas",
+      acao:
+        "Ajustar tabelas de preco por canal ou separar SKU com frete/comissao " +
+        "maior para evitar prejuizo liquido ou bloqueio na trava de 80% do MEI.",
+      documentos_sugeridos: [
+        "Extrato de repasses e taxas efetivas (comissao, tarifa fixa e antecipacao)",
+      ],
+      url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor",
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "LC nº 123/2006 e STF Tema 517 (RE 970.821)",
+      dispositivo: "Art. 13 par. 1 XIII 'h' (DIFAL na entrada de optantes pelo Simples)",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      resumo:
+        "Reconhece a constitucionalidade da cobranca de diferenca de aliquota de " +
+        "ICMS nas aquisicoes interestaduais para revenda por empresas do Simples.",
+    },
+    {
+      norma: "Resolucoes Senado Federal nº 22/1989 e nº 13/2012",
+      dispositivo: "Aliquotas interestaduais de ICMS (7%, 12% e 4% importados)",
+      url_oficial: "https://www25.senado.leg.br/",
+      resumo:
+        "Fixa 7% nas saidas de Sul/Sudeste (exceto ES) para Norte/Nordeste/" +
+        "Centro-Oeste/ES, 12% nos demais casos e 4% para importados.",
+    },
+    {
+      norma: "Resolucao CGSN nº 140/2018",
+      dispositivo: "Art. 105 III (desenquadramento por compras superiores a 80% da receita)",
+      url_oficial: "https://normasinternet2.receita.fazenda.gov.br/",
+      resumo:
+        "Determina exclusao de oficio do SIMEI quando as aquisicoes de mercadorias " +
+        "para revenda superarem 80% da receita bruta no ano-calendario.",
+    },
+  ];
+
+  const cleanCanais = canaisRes.map(({ _margemUC, _precoAlvoC, ...rest }) => rest);
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    porte,
+    uf_origem: ufOrigem,
+    uf_destino: ufDestino,
+    operacao_interestadual: operacaoInterestadual,
+    aliquota_interestadual_pct: centsToFixed(aliqInterPctC),
+    aliquota_interna_destino_pct: centsToFixed(aliqIntBasePctC),
+    fecp_destino_pct: centsToFixed(fecpPctC),
+    base_difal_tipo: baseDifalTipo,
+    aplicar_difal_no_cmv: aplicarDifal,
+    difal_base_simples_unitario: centsToFixed(difalSimplesC),
+    difal_base_dupla_unitario: centsToFixed(difalDuplaC),
+    difal_aplicado_unitario: centsToFixed(difalAplicadoC),
+    cmv_efetivo_unitario: centsToFixed(cmvEfetivoC),
+    preco_venda_unitario: centsToFixed(precoC),
+    volume_mensal_estimado: volume,
+    faturamento_anual_estimado: centsToFixed(faturamentoAnualC),
+    compras_anuais_estimadas: centsToFixed(comprasAnuaisC),
+    razao_compras_faturamento_pct: centsToFixed(razaoComprasPctC),
+    trava_80_compras_violada: trava80,
+    estoura_teto_mei: estouraTeto,
+    canais: cleanCanais,
+    melhor_canal_codigo: melhor.codigo,
+    melhor_canal_nome: melhor.nome,
+    melhor_margem_unitaria: melhor.margem_liquida_unitaria,
+    pior_canal_codigo: pior.codigo,
+    pior_canal_nome: pior.nome,
+    pior_margem_unitaria: pior.margem_liquida_unitaria,
+    quantidade_canais_prejuizo: qtdPrejuizo,
+    alertas,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

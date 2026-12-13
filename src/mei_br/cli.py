@@ -32,6 +32,7 @@ from mei_br.engine import (
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
+    run_unit_economics_difal,
 )
 from mei_br.mcp_server import run_stdio
 from mei_br.models import (
@@ -39,6 +40,7 @@ from mei_br.models import (
     AnexoSimplesTodos,
     AtividadeNanoMeiMe,
     AtividadeSimplesVsPresumido,
+    BaseDifalTipo,
     BoletoSuspeitoTipo,
     CapagPgfn,
     CategoriaMei,
@@ -66,6 +68,7 @@ from mei_br.models import (
     PorteCredito,
     PorteExportacao,
     PorteParcelamento,
+    PorteUnitEconomics,
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
@@ -78,6 +81,8 @@ from mei_br.models import (
     TipoClienteNf,
     TipoMeiPrevidencia,
     TipoOperacaoNf,
+    UfBrasil,
+    UnitEconomicsDifalInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -307,6 +312,17 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    ue_res = run_unit_economics_difal(
+        UnitEconomicsDifalInput(
+            porte="mei",
+            preco_venda_unitario=Decimal("100.00"),
+            custo_mercadoria_nf_unitario=Decimal("50.00"),
+            frete_compra_unitario=Decimal("4.00"),
+            uf_origem="SP",
+            uf_destino="BA",
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -327,6 +343,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "nanoempreendedor": nano_res.model_dump(mode="json"),
         "retirada_socios_me": ret_res.model_dump(mode="json"),
         "parcelamento_dividas": parc_res.model_dump(mode="json"),
+        "unit_economics_difal": ue_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -425,6 +442,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"consolidado={format_brl(parc_res.divida_consolidada_total)}, "
         f"modalidade={parc_res.modalidade_recomendada}, "
         f"salto exclusão={format_brl(parc_res.salto_tributario_anual_exclusao)}/ano"
+    )
+    click.echo(
+        f"20) Canais & DIFAL ({ue_res.uf_origem}->{ue_res.uf_destino}): "
+        f"DIFAL={format_brl(ue_res.difal_aplicado_unitario)}/un., "
+        f"melhor={ue_res.melhor_canal_codigo} ({format_brl(ue_res.melhor_margem_unitaria)}/un.)"
     )
 
 
@@ -1746,6 +1768,130 @@ def parcelamento(
         f"Indicada={res.modalidade_recomendada} | "
         f"Economia max={format_brl(res.economia_maxima_estimada)} | "
         f"Salto exclusão={format_brl(res.salto_tributario_anual_exclusao)}/ano"
+    )
+
+
+@main.command(
+    name="canais",
+    help="Ferramenta 21: Unit Economics por canal (iFood, ML, Shopee, Maquininha) e DIFAL.",
+)
+@click.option("--porte", default="mei", help="mei | me")
+@click.option("--preco", default="100.00", help="Preço de venda unitário (R$).")
+@click.option("--custo-nf", default="50.00", help="Custo de mercadoria na NF (R$).")
+@click.option("--frete-compra", default="0.00", help="Frete/seguro da compra por unidade (R$).")
+@click.option("--embalagem", default="2.00", help="Custo de embalagem/envio por unidade (R$).")
+@click.option("--volume", default=100, type=int, help="Volume mensal estimado em unidades.")
+@click.option("--margem-alvo", default="20.00", help="Margem líquida desejada (%).")
+@click.option("--das-me", default="6.00", help="Alíquota efetiva do DAS caso seja ME (%).")
+@click.option("--uf-origem", default="SP", help="UF de origem da compra (2 letras).")
+@click.option("--uf-destino", default="BA", help="UF de destino do negócio (2 letras).")
+@click.option(
+    "--importada-4pct",
+    is_flag=True,
+    help="Usa alíquota interestadual de 4% (importados).",
+)
+@click.option(
+    "--base-difal",
+    default="base_simples",
+    help="base_simples | base_dupla",
+)
+@click.option("--fecp/--sem-fecp", default=True, help="Inclui FECP estadual do destino no DIFAL.")
+@click.option(
+    "--aplicar-difal/--sem-difal",
+    default=True,
+    help="Incorpora o DIFAL ao CMV efetivo unitário.",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
+def canais(
+    porte: str,
+    preco: str,
+    custo_nf: str,
+    frete_compra: str,
+    embalagem: str,
+    volume: int,
+    margem_alvo: str,
+    das_me: str,
+    uf_origem: str,
+    uf_destino: str,
+    importada_4pct: bool,
+    base_difal: str,
+    fecp: bool,
+    aplicar_difal: bool,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if porte not in {"mei", "me"}:
+        raise click.BadParameter(f"Porte inválido: {porte}")
+    if base_difal not in {"base_simples", "base_dupla"}:
+        raise click.BadParameter(f"Base DIFAL inválida: {base_difal}")
+    uf_o_norm = uf_origem.strip().upper()
+    uf_d_norm = uf_destino.strip().upper()
+    valid_ufs = {
+        "AC",
+        "AL",
+        "AM",
+        "AP",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MG",
+        "MS",
+        "MT",
+        "PA",
+        "PB",
+        "PE",
+        "PI",
+        "PR",
+        "RJ",
+        "RN",
+        "RO",
+        "RR",
+        "RS",
+        "SC",
+        "SE",
+        "SP",
+        "TO",
+    }
+    if uf_o_norm not in valid_ufs:
+        raise click.BadParameter(f"UF origem inválida: {uf_origem}")
+    if uf_d_norm not in valid_ufs:
+        raise click.BadParameter(f"UF destino inválida: {uf_destino}")
+    parsed_porte: PorteUnitEconomics = porte  # type: ignore[assignment]
+    parsed_base: BaseDifalTipo = base_difal  # type: ignore[assignment]
+    parsed_uf_o: UfBrasil = uf_o_norm  # type: ignore[assignment]
+    parsed_uf_d: UfBrasil = uf_d_norm  # type: ignore[assignment]
+    res = run_unit_economics_difal(
+        UnitEconomicsDifalInput(
+            porte=parsed_porte,
+            preco_venda_unitario=_parse_decimal(preco, "preco"),
+            custo_mercadoria_nf_unitario=_parse_decimal(custo_nf, "custo_nf"),
+            frete_compra_unitario=_parse_decimal(frete_compra, "frete_compra"),
+            custo_embalagem_envio_unitario=_parse_decimal(embalagem, "embalagem"),
+            volume_mensal_estimado=volume,
+            margem_alvo_pct=_parse_decimal(margem_alvo, "margem_alvo"),
+            aliquota_das_me_pct=_parse_decimal(das_me, "das_me"),
+            uf_origem=parsed_uf_o,
+            uf_destino=parsed_uf_d,
+            mercadoria_importada_4pct=importada_4pct,
+            base_difal_tipo=parsed_base,
+            incluir_fecp_destino=fecp,
+            aplicar_difal_no_cmv=aplicar_difal,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"DIFAL ({res.uf_origem}->{res.uf_destino})="
+        f"{format_brl(res.difal_aplicado_unitario)}/un. | "
+        f"CMV efetivo={format_brl(res.cmv_efetivo_unitario)} | "
+        f"Melhor={res.melhor_canal_nome} ({format_brl(res.melhor_margem_unitaria)}/un.) | "
+        f"Canais prejuízo={res.quantidade_canais_prejuizo}"
     )
 
 

@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (20)",
-    description: "Visão completa das 20 ferramentas MEI & ME",
+    label: "Todas (21)",
+    description: "Visão completa das 21 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -34,15 +34,17 @@ export const HUB_GROUPS = [
       "nanoempreendedor",
       "retirada-socios-me",
       "parcelamento-dividas",
+      "unit-economics-difal",
     ],
   },
   {
     id: "dia_a_dia",
-    label: "Dia a Dia MEI (7)",
-    description: "Operação cotidiana: CNAE, Notas, Livro-Caixa, Guia .gov.br, Equipe, Governo & INSS",
+    label: "Dia a Dia MEI (8)",
+    description: "Operação cotidiana: CNAE, Notas, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe, Governo & INSS",
     tools: [
       "cnae",
       "preco-nfse",
+      "unit-economics-difal",
       "livro-caixa",
       "guia-mei",
       "funcionario",
@@ -152,6 +154,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "preco-nfse",
         refDate: "2027-01-15",
         hint: "Regras PF vs. PJ em 2026/2027 (CGSN 195/196) e multa MAED.",
+      },
+      {
+        id: "operando-unit-economics",
+        label: "Margem iFood/Shopee/ML/Maquininha + DIFAL",
+        toolId: "unit-economics-difal",
+        refDate: "2027-01-15",
+        hint: "Compara lucro líquido por canal, calcula DIFAL na compra e checa trava 80% MEI.",
       },
       {
         id: "operando-equipe",
@@ -554,6 +563,37 @@ export function extractComparableMetrics(toolId, result) {
           "lower",
         ),
       ];
+    case "unit-economics-difal":
+      return [
+        makeMetric(
+          "difal_aplicado_unitario",
+          "DIFAL aplicado / unid.",
+          result.difal_aplicado_unitario,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "cmv_efetivo_unitario",
+          "CMV efetivo / unid.",
+          result.cmv_efetivo_unitario,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "melhor_margem_unitaria",
+          "Melhor margem líquida / unid.",
+          result.melhor_margem_unitaria,
+          "money",
+          "higher",
+        ),
+        makeMetric(
+          "razao_compras_faturamento_pct",
+          "Compras / Receita (Trava 80%)",
+          result.razao_compras_faturamento_pct,
+          "pct",
+          "lower",
+        ),
+      ];
     default:
       return [];
   }
@@ -683,6 +723,7 @@ const COMPANION_BY_TOOL = {
   nanoempreendedor: ["mei", "irpf-anual", "inss"],
   "retirada-socios-me": ["irpf-anual", "salario-liquido", "inss"],
   "parcelamento-dividas": ["mei", "acredita", "inss"],
+  "unit-economics-difal": ["mei", "irpf-anual"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

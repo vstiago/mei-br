@@ -6,6 +6,8 @@ import html
 from typing import Any
 
 from mei_br.models import (
+    CanalVendaInput,
+    CanalVendaResultado,
     CnaeLookupInput,
     CnaeLookupResult,
     ComprasPublicasInput,
@@ -44,6 +46,8 @@ from mei_br.models import (
     SegregacaoPgdasResult,
     SimplesVsPresumidoInput,
     SimplesVsPresumidoResult,
+    UnitEconomicsDifalInput,
+    UnitEconomicsDifalResult,
 )
 
 
@@ -88,6 +92,10 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         RetiradaSociosMeResult,
         ParcelamentoDividasInput,
         ParcelamentoDividasResult,
+        CanalVendaInput,
+        CanalVendaResultado,
+        UnitEconomicsDifalInput,
+        UnitEconomicsDifalResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -293,6 +301,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "ParcelamentoDividasResult",
                 )
             },
+            "/api/v1/unit-economics-difal": {
+                "post": _post_op(
+                    "Unit Economics por Canal (iFood, ML, Shopee, Maquininha) e DIFAL ICMS",
+                    "UnitEconomicsDifalInput",
+                    "UnitEconomicsDifalResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -358,6 +373,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/parcelamento-dividas</code> — Parcelamento Dívidas
         (PGFN vs. 60x) &amp; Exclusão
+      </li>
+      <li>
+        <code>POST /api/v1/unit-economics-difal</code> — Unit Economics por Canal
+        &amp; DIFAL ICMS
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

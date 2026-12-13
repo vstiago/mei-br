@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CANAIS_VENDA,
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
@@ -18,6 +19,7 @@ import {
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
+  evaluateUnitEconomicsDifal,
   centsToFixed,
   formatBrlFromCents,
   selectParams,
@@ -92,6 +94,7 @@ const TOOL_IDS = [
   "nanoempreendedor",
   "retirada-socios-me",
   "parcelamento-dividas",
+  "unit-economics-difal",
 ];
 
 const TOOL_TITLES = {
@@ -115,6 +118,7 @@ const TOOL_TITLES = {
   nanoempreendedor: "18. Nanoempreendedor (LC 214/2025) × MEI × ME (Virada 2027)",
   "retirada-socios-me": "19. Retirada Sócios ME (Pró-Labore × Lucros × Trava R$ 50k) & EI/SLU/LTDA",
   "parcelamento-dividas": "20. Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) & Exclusão Simples",
+  "unit-economics-difal": "21. Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -712,20 +716,95 @@ function readToolInput(toolId) {
       migrando_do_mei: Boolean(document.getElementById("ret-migrando-mei").checked),
     };
   }
-  const selicParcRaw = document.getElementById("parc-selic").value.trim();
+  if (toolId === "parcelamento-dividas") {
+    const selicParcRaw = document.getElementById("parc-selic").value.trim();
+    return {
+      porte: document.getElementById("parc-porte").value,
+      valor_principal_das: document.getElementById("parc-principal").value || "18000",
+      dias_atraso: Number(document.getElementById("parc-dias-atraso").value || 180),
+      selic_anual_pct: selicParcRaw !== "" ? selicParcRaw : null,
+      inscrito_divida_ativa_pgfn: Boolean(document.getElementById("parc-pgfn").checked),
+      capacidade_pagamento_pgfn: document.getElementById("parc-capag").value,
+      recebeu_termo_exclusao: Boolean(document.getElementById("parc-exclusao").checked),
+      faturamento_mensal_atual: document.getElementById("parc-faturamento").value || "0",
+      atividade_empresa: document.getElementById("parc-atividade").value,
+      folha_mensal_total: document.getElementById("parc-folha").value || "0",
+      aliquota_iss_ou_icms_pct: document.getElementById("parc-aliquota-local").value || "5.00",
+    };
+  }
+  const customCanais = readUeCanaisFromDom();
   return {
-    porte: document.getElementById("parc-porte").value,
-    valor_principal_das: document.getElementById("parc-principal").value || "18000",
-    dias_atraso: Number(document.getElementById("parc-dias-atraso").value || 180),
-    selic_anual_pct: selicParcRaw !== "" ? selicParcRaw : null,
-    inscrito_divida_ativa_pgfn: Boolean(document.getElementById("parc-pgfn").checked),
-    capacidade_pagamento_pgfn: document.getElementById("parc-capag").value,
-    recebeu_termo_exclusao: Boolean(document.getElementById("parc-exclusao").checked),
-    faturamento_mensal_atual: document.getElementById("parc-faturamento").value || "0",
-    atividade_empresa: document.getElementById("parc-atividade").value,
-    folha_mensal_total: document.getElementById("parc-folha").value || "0",
-    aliquota_iss_ou_icms_pct: document.getElementById("parc-aliquota-local").value || "5.00",
+    porte: document.getElementById("ue-porte").value,
+    preco_venda_unitario: document.getElementById("ue-preco").value || "100",
+    custo_mercadoria_nf_unitario: document.getElementById("ue-custo-nf").value || "50",
+    frete_compra_unitario: document.getElementById("ue-frete-compra").value || "0",
+    custo_embalagem_envio_unitario: document.getElementById("ue-embalagem").value || "0",
+    volume_mensal_estimado: Number(document.getElementById("ue-volume").value || 100),
+    margem_alvo_pct: document.getElementById("ue-margem-alvo").value || "20",
+    aliquota_das_me_pct: document.getElementById("ue-das-me").value || "6",
+    uf_origem: document.getElementById("ue-uf-origem").value,
+    uf_destino: document.getElementById("ue-uf-destino").value,
+    mercadoria_importada_4pct: Boolean(document.getElementById("ue-importada").checked),
+    base_difal_tipo: document.getElementById("ue-base-difal").value,
+    incluir_fecp_destino: Boolean(document.getElementById("ue-fecp").checked),
+    aplicar_difal_no_cmv: Boolean(document.getElementById("ue-aplicar-difal").checked),
+    canais: customCanais,
   };
+}
+
+const UE_CHANNEL_LABELS = {
+  pix_balcao: "Pix / Dinheiro (Balcao)",
+  maquininha_debito: "Maquininha (Debito)",
+  maquininha_credito_antecipado: "Maquininha (Credito c/ Antecip.)",
+  ifood: "iFood (Entrega + Pagto Online)",
+  shopee: "Shopee (Frete Gratis Extra)",
+  mercado_livre: "Mercado Livre (Classico + Tarifa)",
+  amazon: "Amazon Brasil (Profissional + Env.)",
+  personalizado: "Canal Personalizado",
+};
+
+function renderUeChannelsTable(canais) {
+  const tbody = document.getElementById("ue-channels-tbody");
+  if (!tbody) return;
+  const rowsData = Array.isArray(canais) && canais.length > 0 ? canais : DEFAULT_CANAIS_VENDA;
+  tbody.innerHTML = rowsData
+    .map((ch, idx) => {
+      const code = ch.codigo || "personalizado";
+      const defLabel = UE_CHANNEL_LABELS[code] || "Canal Personalizado";
+      return `
+        <tr data-ue-row="${idx}" data-ue-codigo="${esc(code)}">
+          <td>
+            <input type="text" maxlength="60" data-ue-field="rotulo" placeholder="${esc(defLabel)}" value="${esc(ch.rotulo ?? "")}" aria-label="Rótulo canal ${esc(defLabel)}" style="min-width:165px;" />
+          </td>
+          <td><input type="number" step="0.01" min="0" max="60" data-ue-field="comissao_pct" value="${esc(ch.comissao_pct ?? "0.00")}" aria-label="Comissão % ${esc(defLabel)}" style="width:74px;" /></td>
+          <td><input type="number" step="0.01" min="0" max="500" data-ue-field="taxa_fixa_por_item" value="${esc(ch.taxa_fixa_por_item ?? "0.00")}" aria-label="Taxa fixa R$ ${esc(defLabel)}" style="width:74px;" /></td>
+          <td><input type="number" step="0.01" min="0" max="500" data-ue-field="frete_subsidiado_unitario" value="${esc(ch.frete_subsidiado_unitario ?? "0.00")}" aria-label="Frete sub. R$ ${esc(defLabel)}" style="width:74px;" /></td>
+          <td><input type="number" step="0.01" min="0" max="50" data-ue-field="cupom_desconto_pct" value="${esc(ch.cupom_desconto_pct ?? "0.00")}" aria-label="Cupom % ${esc(defLabel)}" style="width:70px;" /></td>
+          <td><input type="number" step="0.01" min="0" max="30" data-ue-field="taxa_antecipacao_pct" value="${esc(ch.taxa_antecipacao_pct ?? "0.00")}" aria-label="Antecipação % ${esc(defLabel)}" style="width:74px;" /></td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+function readUeCanaisFromDom() {
+  const tbody = document.getElementById("ue-channels-tbody");
+  if (!tbody) return null;
+  const rows = [...tbody.querySelectorAll("tr[data-ue-codigo]")];
+  if (rows.length === 0) return null;
+  return rows.map((tr) => {
+    const val = (f, fb = "0.00") => tr.querySelector(`[data-ue-field="${f}"]`)?.value ?? fb;
+    const rotRaw = String(val("rotulo", "")).trim();
+    return {
+      codigo: tr.getAttribute("data-ue-codigo") || "personalizado",
+      rotulo: rotRaw !== "" ? rotRaw : null,
+      comissao_pct: val("comissao_pct") || "0.00",
+      taxa_fixa_por_item: val("taxa_fixa_por_item") || "0.00",
+      frete_subsidiado_unitario: val("frete_subsidiado_unitario") || "0.00",
+      cupom_desconto_pct: val("cupom_desconto_pct") || "0.00",
+      taxa_antecipacao_pct: val("taxa_antecipacao_pct") || "0.00",
+    };
+  });
 }
 
 function getLcViewOptions() {
@@ -1034,6 +1113,22 @@ function applyToolState(toolId, refDate, formState) {
     setVal("parc-atividade", formState.atividade_empresa);
     setVal("parc-folha", formState.folha_mensal_total);
     setVal("parc-aliquota-local", formState.aliquota_iss_ou_icms_pct);
+  } else if (toolId === "unit-economics-difal") {
+    setVal("ue-porte", formState.porte);
+    setVal("ue-preco", formState.preco_venda_unitario);
+    setVal("ue-custo-nf", formState.custo_mercadoria_nf_unitario);
+    setVal("ue-frete-compra", formState.frete_compra_unitario);
+    setVal("ue-embalagem", formState.custo_embalagem_envio_unitario);
+    setVal("ue-volume", formState.volume_mensal_estimado);
+    setVal("ue-margem-alvo", formState.margem_alvo_pct);
+    setVal("ue-das-me", formState.aliquota_das_me_pct);
+    setVal("ue-uf-origem", formState.uf_origem);
+    setVal("ue-uf-destino", formState.uf_destino);
+    setVal("ue-base-difal", formState.base_difal_tipo);
+    setChk("ue-importada", formState.mercadoria_importada_4pct);
+    setChk("ue-fecp", formState.incluir_fecp_destino ?? true);
+    setChk("ue-aplicar-difal", formState.aplicar_difal_no_cmv ?? true);
+    renderUeChannelsTable(formState.canais || DEFAULT_CANAIS_VENDA);
   }
   switchTool(toolId);
 }
@@ -2460,6 +2555,122 @@ function renderParcelamentoDividasResults(res) {
   `;
 }
 
+function renderUnitEconomicsDifalResults(res) {
+  const canais = res.canais || [];
+  const hasLoss = (res.quantidade_canais_prejuizo || 0) > 0;
+  const bannerCls = hasLoss || res.trava_80_compras_violada ? "red" : res.operacao_interestadual ? "amber" : "green";
+  const bannerMsg = hasLoss
+    ? `Atenção: ${res.quantidade_canais_prejuizo} canal(is) vendem com prejuízo ao preço de ${money(res.preco_venda_unitario)}. Pior canal: ${res.pior_canal_nome} (${money(res.pior_margem_unitaria)}/un.) vs. melhor canal: ${res.melhor_canal_nome} (${money(res.melhor_margem_unitaria)}/un.).`
+    : `Todos os canais operam no azul com CMV efetivo de ${money(res.cmv_efetivo_unitario)}/un. Melhor canal: ${res.melhor_canal_nome} (${money(res.melhor_margem_unitaria)}/un.) vs. ${res.pior_canal_nome} (${money(res.pior_margem_unitaria)}/un.).`;
+
+  const fmtPct = (v) => `${String(v ?? "0.00").replace(".", ",")}%`;
+
+  const canalRows = canais
+    .map((c) => {
+      const isBest = c.codigo === res.melhor_canal_codigo && c.nome === res.melhor_canal_nome;
+      let statusBadge = '<span class="badge badge-green">Na meta</span>';
+      if (c.venda_no_prejuizo) {
+        statusBadge = '<span class="badge badge-red">Prejuízo</span>';
+      } else if (c.abaixo_margem_alvo) {
+        statusBadge = '<span class="badge badge-amber">Abaixo meta</span>';
+      } else if (isBest) {
+        statusBadge = '<span class="badge badge-green">Melhor canal</span>';
+      }
+      const pctVarSum =
+        Number(c.comissao_valor || 0) + Number(c.cupom_valor || 0) + Number(c.antecipacao_valor || 0);
+      const fixoSoma =
+        Number(c.taxa_fixa_por_item || 0) +
+        Number(c.frete_subsidiado_unitario || 0) +
+        Number(c.imposto_das_valor || 0);
+      const rowStyle = c.venda_no_prejuizo ? ' style="background:rgba(220,38,38,0.06);"' : "";
+      const marginStyle = c.venda_no_prejuizo ? ' style="color:#b91c1c;font-weight:700;"' : "";
+      const suggestedHtml = c.meta_viavel
+        ? `<strong>${money(c.preco_sugerido_margem_alvo)}</strong>`
+        : '<span class="badge badge-red">Meta inviável</span>';
+      return `
+        <tr${rowStyle}>
+          <td><strong>${esc(c.nome)}</strong><div style="margin-top:0.2rem;">${statusBadge}</div></td>
+          <td class="mono">${money(pctVarSum)} <small>(${fmtPct(c.comissao_pct)} com.)</small></td>
+          <td class="mono">${money(fixoSoma)}${res.porte === "me" ? ` <small>(DAS ${money(c.imposto_das_valor)})</small>` : ""}</td>
+          <td class="mono">${money(c.custo_total_unitario)}</td>
+          <td class="mono"${marginStyle}>${money(c.margem_liquida_unitaria)}<br><small>${fmtPct(c.margem_liquida_pct)}</small></td>
+          <td class="mono"${marginStyle}>${money(c.lucro_mensal_estimado)}/mês</td>
+          <td class="mono">${money(c.preco_minimo_empate)}</td>
+          <td class="mono">${suggestedHtml}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const difalCardHtml = res.operacao_interestadual
+    ? `<div class="alert-box amber" style="margin-top:0.85rem;">
+        <strong>DIFAL Interestadual (${esc(res.uf_origem)} → ${esc(res.uf_destino)}) — STF Tema 517:</strong>
+        Alíquota interestadual <strong>${fmtPct(res.aliquota_interestadual_pct)}</strong> vs. interna de destino
+        <strong>${fmtPct(res.aliquota_interna_destino_pct)}</strong>${res.fecp_destino_pct !== "0.00" ? ` + FECP <strong>${fmtPct(res.fecp_destino_pct)}</strong>` : ""}.
+        Base simples ("por fora"): <strong>${money(res.difal_base_simples_unitario)}/un.</strong> |
+        Base dupla ("por dentro"): <strong>${money(res.difal_base_dupla_unitario)}/un.</strong>
+        (${res.aplicar_difal_no_cmv ? `incorporado no CMV: ${money(res.difal_aplicado_unitario)}/un.` : "não incorporado ao CMV nesta simulação"}).
+      </div>`
+    : `<div class="alert-box blue" style="margin-top:0.85rem;">
+        <strong>Operação Interna (${esc(res.uf_origem)} → ${esc(res.uf_destino)}):</strong>
+        Compra e venda dentro da mesma UF (alíquota interna ${fmtPct(res.aliquota_interna_destino_pct)}) — sem incidência de DIFAL interestadual (R$ 0,00).
+      </div>`;
+
+  return `
+    <h2 class="card-title">Unit Economics por Canal &amp; DIFAL Interestadual (${esc(res.porte.toUpperCase())})</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge ${hasLoss ? "badge-red" : "badge-green"}">
+        ${hasLoss ? `${esc(res.quantidade_canais_prejuizo)} canal(is) no prejuízo` : "Nenhum canal no prejuízo"}
+      </span>
+      <span class="badge ${res.operacao_interestadual ? "badge-amber" : "badge-blue"}">
+        ${res.operacao_interestadual ? `DIFAL ${esc(res.uf_origem)}→${esc(res.uf_destino)}: ${money(res.difal_aplicado_unitario)}/un.` : `Compra interna ${esc(res.uf_origem)}`}
+      </span>
+      ${
+        res.porte === "mei"
+          ? `<span class="badge ${res.trava_80_compras_violada ? "badge-red" : "badge-green"}">
+              ${res.trava_80_compras_violada ? `Trava 80% MEI violada (${fmtPct(res.razao_compras_faturamento_pct)})` : `Trava 80% MEI OK (${fmtPct(res.razao_compras_faturamento_pct)})`}
+            </span>`
+          : ""
+      }
+      ${res.estoura_teto_mei ? '<span class="badge badge-red">Faturamento acima do teto MEI</span>' : ""}
+    </div>
+    <div class="alert-box ${bannerCls}">
+      <strong>Diagnóstico:</strong> ${esc(bannerMsg)}
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Melhor canal líquido</span><span class="metric-val">${esc(res.melhor_canal_nome)} (${money(res.melhor_margem_unitaria)}/un.)</span></div>
+      <div class="metric-box"><span class="metric-label">Pior canal líquido</span><span class="metric-val">${esc(res.pior_canal_nome)} (${money(res.pior_margem_unitaria)}/un.)</span></div>
+      <div class="metric-box"><span class="metric-label">DIFAL aplicado / unid.</span><span class="metric-val">${money(res.difal_aplicado_unitario)} (${esc(res.base_difal_tipo === "base_dupla" ? "Base dupla" : "Base simples")})</span></div>
+      <div class="metric-box"><span class="metric-label">CMV efetivo / unid.</span><span class="metric-val">${money(res.cmv_efetivo_unitario)} (${fmtPct(res.razao_compras_faturamento_pct)} da venda)</span></div>
+      <div class="metric-box"><span class="metric-label">Faturamento anual est.</span><span class="metric-val">${money(res.faturamento_anual_estimado)} (${esc(res.volume_mensal_estimado)} un./mês)</span></div>
+    </div>
+
+    ${difalCardHtml}
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo Lado a Lado por Canal de Venda (Preço base: ${money(res.preco_venda_unitario)})</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Canal</th>
+            <th>Comiss. + Cupom + Antec.</th>
+            <th>Fixa + Frete${res.porte === "me" ? " + DAS" : ""}</th>
+            <th>Custo Total/un.</th>
+            <th>Margem Líq.</th>
+            <th>Lucro Mensal</th>
+            <th>Empate (0%)</th>
+            <th>Preço p/ Meta</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${canalRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -2843,6 +3054,9 @@ function runActiveTool() {
         // Clipboard API bloqueado no ambiente atual.
       }
     });
+  } else if (ACTIVE_TOOL === "unit-economics-difal") {
+    LAST_RESULT = evaluateUnitEconomicsDifal(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderUnitEconomicsDifalResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -3264,6 +3478,48 @@ function wireEvents() {
         aliquota_iss_ou_icms_pct: "18.00",
       },
     ],
+    "unit-econ-ecommerce-difal": [
+      "unit-economics-difal",
+      "2027-01-15",
+      {
+        porte: "mei",
+        preco_venda_unitario: "100",
+        custo_mercadoria_nf_unitario: "50",
+        frete_compra_unitario: "4",
+        custo_embalagem_envio_unitario: "2",
+        volume_mensal_estimado: 100,
+        margem_alvo_pct: "20",
+        aliquota_das_me_pct: "6",
+        uf_origem: "SP",
+        uf_destino: "BA",
+        mercadoria_importada_4pct: false,
+        base_difal_tipo: "base_simples",
+        incluir_fecp_destino: true,
+        aplicar_difal_no_cmv: true,
+        canais: DEFAULT_CANAIS_VENDA,
+      },
+    ],
+    "unit-econ-ifood-prejuizo": [
+      "unit-economics-difal",
+      "2027-01-15",
+      {
+        porte: "mei",
+        preco_venda_unitario: "40",
+        custo_mercadoria_nf_unitario: "25",
+        frete_compra_unitario: "4",
+        custo_embalagem_envio_unitario: "3",
+        volume_mensal_estimado: 150,
+        margem_alvo_pct: "20",
+        aliquota_das_me_pct: "6",
+        uf_origem: "SP",
+        uf_destino: "BA",
+        mercadoria_importada_4pct: false,
+        base_difal_tipo: "base_simples",
+        incluir_fecp_destino: true,
+        aplicar_difal_no_cmv: true,
+        canais: DEFAULT_CANAIS_VENDA,
+      },
+    ],
   };
 
   for (const btn of document.querySelectorAll("[data-preset]")) {
@@ -3676,6 +3932,11 @@ function wireEvents() {
       document.querySelector(".workspace")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
     });
   }
+
+  document.getElementById("btn-ue-reset-canais")?.addEventListener("click", () => {
+    renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
+    runActiveTool();
+  });
 }
 
 async function init() {
@@ -3689,6 +3950,7 @@ async function init() {
 
   updateVersionBadge();
   renderLivroCaixaGrid(createDefaultLivroCaixaState(2027, "servicos"));
+  renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
   wireEvents();
   registerWebMcpTools(PARAMS_PAYLOAD, ANEXO_CATALOG);
 

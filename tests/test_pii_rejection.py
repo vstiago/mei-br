@@ -25,6 +25,7 @@ from mei_br.models import (
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
+    UnitEconomicsDifalInput,
 )
 
 
@@ -68,10 +69,21 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (NanoempreendedorInput, {"receita_bruta_anual": "42000", pii_key: pii_value}),
         (RetiradaSociosMeInput, {"faturamento_mensal": "35000", pii_key: pii_value}),
         (ParcelamentoDividasInput, {"valor_principal_das": "18000", pii_key: pii_value}),
+        (UnitEconomicsDifalInput, {"preco_venda_unitario": "100", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
         with pytest.raises(ValidationError, match="zero-PII"):
             model_cls.model_validate(data)  # type: ignore[attr-defined]
+
+
+def test_unit_economics_rejects_nome_inside_canais() -> None:
+    with pytest.raises(ValidationError, match="zero-PII"):
+        UnitEconomicsDifalInput.model_validate(
+            {
+                "preco_venda_unitario": "100",
+                "canais": [{"codigo": "personalizado", "nome": "Loja Propria"}],
+            }
+        )
 
 
 @pytest.mark.parametrize(

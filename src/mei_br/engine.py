@@ -43,6 +43,8 @@ from mei_br.models import (
     SegregacaoPgdasResult,
     SimplesVsPresumidoInput,
     SimplesVsPresumidoResult,
+    UnitEconomicsDifalInput,
+    UnitEconomicsDifalResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
@@ -64,6 +66,7 @@ from mei_br.rules.reforma_tributaria import evaluate_reforma_tributaria_me
 from mei_br.rules.retirada_socios import evaluate_retirada_socios_me
 from mei_br.rules.segregacao_pgdas import evaluate_segregacao_pgdas
 from mei_br.rules.simples_vs_presumido import evaluate_simples_vs_presumido
+from mei_br.rules.unit_economics import evaluate_unit_economics_difal
 
 
 def run_cnae_mei(
@@ -239,6 +242,15 @@ def run_parcelamento_dividas(
     return evaluate_parcelamento_dividas(inp, params)
 
 
+def run_unit_economics_difal(
+    inp: UnitEconomicsDifalInput,
+    reference_date: date | None = None,
+) -> UnitEconomicsDifalResult:
+    """Compara unit economics canal a canal e calcula DIFAL interestadual e trava 80%."""
+    params = load_params(reference_date)
+    return evaluate_unit_economics_difal(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -259,4 +271,5 @@ __all__ = [
     "run_retirada_socios_me",
     "run_segregacao_pgdas",
     "run_simples_vs_presumido",
+    "run_unit_economics_difal",
 ]

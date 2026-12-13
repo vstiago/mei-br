@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 19 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 20 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -22,6 +22,7 @@ import {
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
+  evaluateUnitEconomicsDifal,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
 
@@ -544,6 +545,36 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateParcelamentoDividas(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_unit_economics_difal",
+      description: "Compara margem líquida por canal (Pix, Maquininha, iFood, Shopee, ML, Amazon) + DIFAL ICMS e trava 80% MEI.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          porte: { type: "string", enum: ["mei", "me"] },
+          preco_venda_unitario: { type: "number", exclusiveMinimum: 0 },
+          custo_mercadoria_nf_unitario: { type: "number", minimum: 0 },
+          frete_compra_unitario: { type: "number", minimum: 0 },
+          custo_embalagem_envio_unitario: { type: "number", minimum: 0 },
+          volume_mensal_estimado: { type: "integer", minimum: 1 },
+          margem_alvo_pct: { type: "number", minimum: 0, maximum: 80 },
+          aliquota_das_me_pct: { type: "number", minimum: 0, maximum: 35 },
+          uf_origem: { type: "string", minLength: 2, maxLength: 2 },
+          uf_destino: { type: "string", minLength: 2, maxLength: 2 },
+          mercadoria_importada_4pct: { type: "boolean" },
+          base_difal_tipo: { type: "string", enum: ["base_simples", "base_dupla"] },
+          incluir_fecp_destino: { type: "boolean" },
+          aplicar_difal_no_cmv: { type: "boolean" },
+          canais: { type: "array" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateUnitEconomicsDifal(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

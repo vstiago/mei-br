@@ -552,6 +552,16 @@ export function detectMeiProtocolChannel(toolId, result = null) {
           "Solicito diagnóstico das pendências no e-CAC/DTE-SN vs. Regularize PGFN, adesão à modalidade mais vantajosa dentro do prazo " +
           "de 30 dias do Termo de Exclusão e preservação do enquadramento no Simples Nacional.",
       };
+    case "unit-economics-difal":
+      return {
+        destino: "SEFAZ de Destino / Contabilidade / Tabela de Preços por Canal",
+        destinatarioPlaceholder: "Ao(À) Contador(a) Responsável / Gestão Comercial — [NOME DO ESCRITÓRIO]",
+        assuntoPadrao: "Conferência de DIFAL Interestadual (STF Tema 517), Trava 80% MEI e Margens por Canal",
+        referenciaLegal:
+          "LC nº 123/2006 art. 13 § 1º XIII 'h'; STF Tema 517 (RE 970.821); Resoluções Senado nº 22/1989 e 13/2012; Res. CGSN nº 140/2018 art. 105 III",
+        pedidoObjetivo:
+          "Solicito conferência das guias de DIFAL/antecipação tributária na compra interestadual e validação dos custos líquidos por marketplace e maquininha.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -620,6 +630,10 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "parcelamento-dividas") {
     rows.push(`Dívida consolidada (${res.porte?.toUpperCase()}): ${fmtBrl(res.divida_consolidada_total)} | Modalidade indicada: ${res.modalidade_recomendada}`);
     rows.push(`Economia máxima estimada: ${fmtBrl(res.economia_maxima_estimada)} | Salto anual exclusão Simples: +${fmtBrl(res.salto_tributario_anual_exclusao)}/ano`);
+  } else if (toolId === "unit-economics-difal") {
+    rows.push(`DIFAL (${res.uf_origem} -> ${res.uf_destino}, ${res.base_difal_tipo}): ${fmtBrl(res.difal_aplicado_unitario)}/un. | CMV efetivo: ${fmtBrl(res.cmv_efetivo_unitario)}`);
+    rows.push(`Melhor canal: ${res.melhor_canal_nome} (${fmtBrl(res.melhor_margem_unitaria)}/un.) | Pior canal: ${res.pior_canal_nome} (${fmtBrl(res.pior_margem_unitaria)}/un.)`);
+    rows.push(`Trava 80% MEI: ${res.trava_80_compras_violada ? "VIOLADA" : "OK"} (${String(res.razao_compras_faturamento_pct || "0").replace(".", ",")}% compras/receita)`);
   }
   return rows;
 }

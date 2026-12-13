@@ -31,6 +31,7 @@ from mei_br.engine import (
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
+    run_unit_economics_difal,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -52,6 +53,7 @@ from mei_br.models import (
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
+    UnitEconomicsDifalInput,
 )
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -1102,6 +1104,95 @@ PARITY_CASES: list[dict[str, Any]] = [
             "faturamento_mensal_atual": "35000.00",
         },
     },
+    {
+        "tool": "unit-economics-difal",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "preco_venda_unitario": "100.00",
+            "custo_mercadoria_nf_unitario": "50.00",
+            "frete_compra_unitario": "4.00",
+            "uf_origem": "SP",
+            "uf_destino": "BA",
+            "base_difal_tipo": "base_simples",
+        },
+    },
+    {
+        "tool": "unit-economics-difal",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "me",
+            "preco_venda_unitario": "149.90",
+            "custo_mercadoria_nf_unitario": "60.00",
+            "frete_compra_unitario": "5.00",
+            "uf_origem": "SP",
+            "uf_destino": "RJ",
+            "mercadoria_importada_4pct": True,
+            "base_difal_tipo": "base_dupla",
+            "incluir_fecp_destino": True,
+            "aliquota_das_me_pct": "7.30",
+        },
+    },
+    {
+        "tool": "unit-economics-difal",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "preco_venda_unitario": "40.00",
+            "custo_mercadoria_nf_unitario": "33.00",
+            "custo_embalagem_envio_unitario": "3.00",
+            "uf_origem": "SP",
+            "uf_destino": "SP",
+        },
+    },
+    {
+        "tool": "unit-economics-difal",
+        "date": "2027-01-15",
+        "input": {
+            "porte": "mei",
+            "preco_venda_unitario": "120.00",
+            "custo_mercadoria_nf_unitario": "45.00",
+            "uf_origem": "SC",
+            "uf_destino": "PE",
+            "canais": [
+                {
+                    "codigo": "personalizado",
+                    "rotulo": "Loja Propria Pix + Cupom",
+                    "comissao_pct": "1.99",
+                    "taxa_fixa_por_item": "1.50",
+                    "frete_subsidiado_unitario": "5.00",
+                    "cupom_desconto_pct": "5.00",
+                    "taxa_antecipacao_pct": "2.10",
+                }
+            ],
+        },
+    },
+    {
+        "tool": "unit-economics-difal",
+        "date": "2026-10-25",
+        "input": {
+            "porte": "mei",
+            "preco_venda_unitario": "200.00",
+            "custo_mercadoria_nf_unitario": "90.00",
+            "volume_mensal_estimado": 40,
+            "uf_origem": "SP",
+            "uf_destino": "MG",
+        },
+    },
+    {
+        "tool": "unit-economics-difal",
+        "date": "2028-01-15",
+        "input": {
+            "porte": "me",
+            "preco_venda_unitario": "100.00",
+            "custo_mercadoria_nf_unitario": "40.00",
+            "uf_origem": "SP",
+            "uf_destino": "MA",
+            "aplicar_difal_no_cmv": False,
+            "margem_alvo_pct": "65.00",
+            "aliquota_das_me_pct": "10.00",
+        },
+    },
 ]
 
 
@@ -1185,6 +1276,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_parcelamento_dividas(
             ParcelamentoDividasInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "unit-economics-difal":
+        return run_unit_economics_difal(
+            UnitEconomicsDifalInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1193,7 +1288,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 93
+    assert len(PARITY_CASES) >= 99
 
     node_script = """
 import fs from "node:fs";
@@ -1218,6 +1313,7 @@ import {
   evaluateNanoempreendedor,
   evaluateRetiradaSociosMe,
   evaluateParcelamentoDividas,
+  evaluateUnitEconomicsDifal,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1268,6 +1364,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "parcelamento-dividas") {
     return evaluateParcelamentoDividas(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "unit-economics-difal") {
+    return evaluateUnitEconomicsDifal(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

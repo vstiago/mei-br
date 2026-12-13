@@ -45,6 +45,7 @@ from mei_br.engine import (
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
+    run_unit_economics_difal,
 )
 from mei_br.mcp_server import create_mcp_server
 from mei_br.models import (
@@ -67,6 +68,7 @@ from mei_br.models import (
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
+    UnitEconomicsDifalInput,
 )
 from mei_br.openapi_spec import build_openapi_schema, render_docs_html
 from mei_br.params import list_parameter_versions, load_params
@@ -301,6 +303,7 @@ def create_http_app(
                     "nanoempreendedor": "/api/v1/nanoempreendedor",
                     "retirada_socios_me": "/api/v1/retirada-socios-me",
                     "parcelamento_dividas": "/api/v1/parcelamento-dividas",
+                    "unit_economics_difal": "/api/v1/unit-economics-difal",
                 },
             }
         )
@@ -403,6 +406,11 @@ def create_http_app(
         Route(
             "/api/v1/parcelamento-dividas",
             endpoint=_make_tool_endpoint(ParcelamentoDividasInput, run_parcelamento_dividas),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/unit-economics-difal",
+            endpoint=_make_tool_endpoint(UnitEconomicsDifalInput, run_unit_economics_difal),
             methods=["POST"],
         ),
     ]

@@ -1495,13 +1495,160 @@ class ParcelamentoDividasResult(BaseModel):
     aviso_legal: str
 
 
+UfBrasil = Literal[
+    "AC",
+    "AL",
+    "AM",
+    "AP",
+    "BA",
+    "CE",
+    "DF",
+    "ES",
+    "GO",
+    "MA",
+    "MG",
+    "MS",
+    "MT",
+    "PA",
+    "PB",
+    "PE",
+    "PI",
+    "PR",
+    "RJ",
+    "RN",
+    "RO",
+    "RR",
+    "RS",
+    "SC",
+    "SE",
+    "SP",
+    "TO",
+]
+PorteUnitEconomics = Literal["mei", "me"]
+BaseDifalTipo = Literal["base_simples", "base_dupla"]
+CodigoCanalVenda = Literal[
+    "pix_balcao",
+    "maquininha_debito",
+    "maquininha_credito_antecipado",
+    "ifood",
+    "shopee",
+    "mercado_livre",
+    "amazon",
+    "personalizado",
+]
+
+
+class CanalVendaInput(StrictZeroPIIModel):
+    """Canal de venda com taxas editáveis (zero-PII; usa `rotulo` em vez de `nome`)."""
+
+    codigo: CodigoCanalVenda = "personalizado"
+    rotulo: str | None = Field(default=None, max_length=60)
+    comissao_pct: Decimal = Field(default=Decimal("0.00"), ge=0, le=Decimal("60.00"))
+    taxa_fixa_por_item: Decimal = Field(default=Decimal("0.00"), ge=0, le=Decimal("500.00"))
+    frete_subsidiado_unitario: Decimal = Field(default=Decimal("0.00"), ge=0, le=Decimal("500.00"))
+    cupom_desconto_pct: Decimal = Field(default=Decimal("0.00"), ge=0, le=Decimal("50.00"))
+    taxa_antecipacao_pct: Decimal = Field(default=Decimal("0.00"), ge=0, le=Decimal("30.00"))
+
+
+class UnitEconomicsDifalInput(StrictZeroPIIModel):
+    """Entrada anônima para simulação de Unit Economics por canal e DIFAL interestadual."""
+
+    porte: PorteUnitEconomics = "mei"
+    preco_venda_unitario: Decimal = Field(default=Decimal("100.00"), gt=0, le=Decimal("1000000.00"))
+    custo_mercadoria_nf_unitario: Decimal = Field(
+        default=Decimal("50.00"), ge=0, le=Decimal("1000000.00")
+    )
+    frete_compra_unitario: Decimal = Field(default=Decimal("0.00"), ge=0, le=Decimal("100000.00"))
+    custo_embalagem_envio_unitario: Decimal = Field(
+        default=Decimal("2.00"), ge=0, le=Decimal("100000.00")
+    )
+    volume_mensal_estimado: int = Field(default=100, ge=1, le=1000000)
+    margem_alvo_pct: Decimal = Field(default=Decimal("20.00"), ge=0, le=Decimal("80.00"))
+    aliquota_das_me_pct: Decimal = Field(default=Decimal("6.00"), ge=0, le=Decimal("35.00"))
+    uf_origem: UfBrasil = "SP"
+    uf_destino: UfBrasil = "BA"
+    mercadoria_importada_4pct: bool = False
+    base_difal_tipo: BaseDifalTipo = "base_simples"
+    incluir_fecp_destino: bool = True
+    aplicar_difal_no_cmv: bool = True
+    canais: list[CanalVendaInput] | None = Field(default=None, min_length=1, max_length=12)
+
+
+class CanalVendaResultado(BaseModel):
+    """Resultado detalhado de unit economics por canal de venda."""
+
+    codigo: CodigoCanalVenda
+    nome: str
+    comissao_pct: Decimal
+    comissao_valor: Decimal
+    taxa_fixa_por_item: Decimal
+    frete_subsidiado_unitario: Decimal
+    cupom_desconto_pct: Decimal
+    cupom_valor: Decimal
+    taxa_antecipacao_pct: Decimal
+    antecipacao_valor: Decimal
+    imposto_das_valor: Decimal
+    taxas_variaveis_totais: Decimal
+    custo_total_unitario: Decimal
+    margem_liquida_unitaria: Decimal
+    margem_liquida_pct: Decimal
+    lucro_mensal_estimado: Decimal
+    venda_no_prejuizo: bool
+    abaixo_margem_alvo: bool
+    preco_minimo_empate: Decimal
+    preco_sugerido_margem_alvo: Decimal
+    meta_viavel: bool
+
+
+class UnitEconomicsDifalResult(BaseModel):
+    """Resultado completo de Unit Economics por Canal, DIFAL e Trava 80% MEI."""
+
+    versao_tabela: str
+    provisorio: bool
+    porte: PorteUnitEconomics
+    uf_origem: UfBrasil
+    uf_destino: UfBrasil
+    operacao_interestadual: bool
+    aliquota_interestadual_pct: Decimal
+    aliquota_interna_destino_pct: Decimal
+    fecp_destino_pct: Decimal
+    base_difal_tipo: BaseDifalTipo
+    aplicar_difal_no_cmv: bool
+    difal_base_simples_unitario: Decimal
+    difal_base_dupla_unitario: Decimal
+    difal_aplicado_unitario: Decimal
+    cmv_efetivo_unitario: Decimal
+    preco_venda_unitario: Decimal
+    volume_mensal_estimado: int
+    faturamento_anual_estimado: Decimal
+    compras_anuais_estimadas: Decimal
+    razao_compras_faturamento_pct: Decimal
+    trava_80_compras_violada: bool
+    estoura_teto_mei: bool
+    canais: list[CanalVendaResultado]
+    melhor_canal_codigo: CodigoCanalVenda
+    melhor_canal_nome: str
+    melhor_margem_unitaria: Decimal
+    pior_canal_codigo: CodigoCanalVenda
+    pior_canal_nome: str
+    pior_margem_unitaria: Decimal
+    quantidade_canais_prejuizo: int
+    alertas: list[str]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
     "AtividadeNanoMeiMe",
     "AtividadeSimplesVsPresumido",
+    "BaseDifalTipo",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
+    "CanalVendaInput",
+    "CanalVendaResultado",
     "CapagPgfn",
     "CategoriaMei",
     "CenarioFatorR",
@@ -1511,6 +1658,7 @@ __all__ = [
     "CnaeLookupInput",
     "CnaeLookupResult",
     "CnaeMatchItem",
+    "CodigoCanalVenda",
     "CodigoLinhaCredito",
     "CodigoModalidadeParcelamento",
     "CodigoParcelaSegregacao",
@@ -1560,6 +1708,7 @@ __all__ = [
     "PorteCredito",
     "PorteExportacao",
     "PorteParcelamento",
+    "PorteUnitEconomics",
     "PrecoNfseInput",
     "PrecoNfseResult",
     "PrevidenciaMeiInput",
@@ -1590,4 +1739,7 @@ __all__ = [
     "TipoClienteNf",
     "TipoMeiPrevidencia",
     "TipoOperacaoNf",
+    "UfBrasil",
+    "UnitEconomicsDifalInput",
+    "UnitEconomicsDifalResult",
 ]

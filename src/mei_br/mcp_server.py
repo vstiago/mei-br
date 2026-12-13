@@ -33,6 +33,7 @@ from mei_br.engine import (
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
+    run_unit_economics_difal,
 )
 from mei_br.models import (
     CnaeLookupInput,
@@ -54,6 +55,7 @@ from mei_br.models import (
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
+    UnitEconomicsDifalInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -86,6 +88,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "comparar_nanoempreendedor_mei_me",
     "planejar_retirada_socios_me",
     "simular_parcelamento_dividas",
+    "simular_unit_economics_difal",
 )
 
 _INSTRUCTIONS = (
@@ -417,6 +420,23 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_parcelamento_dividas(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_unit_economics_difal(
+        entrada: UnitEconomicsDifalInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Compara margem por canal de venda e calcula DIFAL interestadual + trava 80% MEI."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_unit_economics_difal(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:

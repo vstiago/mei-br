@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (20 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (21 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -99,13 +99,14 @@
           <button type="button" class="btn btn-sm" data-preset="nano-app-2027">Nanoempreendedor 2027: App Motorista × MEI</button>
           <button type="button" class="btn btn-sm" data-preset="retirada-trava-50k">Retirada ME: Trava 10% R$ 50k/mês &amp; SLU</button>
           <button type="button" class="btn btn-sm" data-preset="parcelamento-pgfn-exclusao">Dívida DAS + PGFN &amp; Termo Exclusão</button>
+          <button type="button" class="btn btn-sm" data-preset="unit-econ-ecommerce-difal">Canais (iFood/ML/Shopee) + DIFAL SP→BA</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (20)</button>
-        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (7)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (21)</button>
+        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (8)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (7)</button>
       </div>
@@ -210,6 +211,11 @@
           <span class="hub-tab-num">20 • DÍVIDAS PGFN</span>
           <span class="hub-tab-title">Parcelamento &amp; Exclusão</span>
           <span class="hub-tab-sub">PGFN vs. 60x &amp; risco Presumido</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-unit-economics-difal" data-tool="unit-economics-difal" data-group="dia_a_dia" aria-selected="false">
+          <span class="hub-tab-num">21 • CANAIS &amp; DIFAL</span>
+          <span class="hub-tab-title">Margem por Canal + DIFAL</span>
+          <span class="hub-tab-sub">iFood, Shopee, ML, Maquininha &amp; 80% MEI</span>
         </button>
       </nav>
 
@@ -1412,6 +1418,123 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="parcelamento-pgfn-exclusao">Exemplo: ME Dívida PGFN + Termo de Exclusão</button>
               <button type="button" class="btn btn-sm" data-preset="parcelamento-mei-ordinario">Exemplo: MEI 30 Dias Atraso (Parcela R$ 50 RFB)</button>
+            </div>
+          </div>
+
+          <!-- FORM 21: UNIT ECONOMICS POR CANAL + DIFAL -->
+          <div id="form-panel-unit-economics-difal" class="tool-form" hidden>
+            <h2 class="card-title">21. Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS</h2>
+            <p class="card-desc">Compare margem líquida e preço mínimo em 7 canais simultaneamente, calcule o DIFAL interestadual na compra (STF Tema 517) e monitore a trava de 80% do MEI.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ue-porte">Enquadramento</label>
+                <select id="ue-porte">
+                  <option value="mei" selected>MEI (DAS fixo / sem DAS % na venda)</option>
+                  <option value="me">Microempresa — Simples Nacional</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ue-preco">Preço de venda unitário (R$)</label>
+                <input id="ue-preco" type="number" step="0.01" min="0.01" value="100" />
+              </div>
+              <div class="field">
+                <label for="ue-custo-nf">Custo mercadoria na NF (R$)</label>
+                <input id="ue-custo-nf" type="number" step="0.01" min="0" value="50" />
+              </div>
+              <div class="field">
+                <label for="ue-frete-compra">Frete compra / unidade (R$)</label>
+                <input id="ue-frete-compra" type="number" step="0.01" min="0" value="4" />
+              </div>
+              <div class="field">
+                <label for="ue-embalagem">Embalagem / envio unitário (R$)</label>
+                <input id="ue-embalagem" type="number" step="0.01" min="0" value="2" />
+              </div>
+              <div class="field">
+                <label for="ue-volume">Volume mensal estimado (unid.)</label>
+                <input id="ue-volume" type="number" min="1" max="1000000" value="100" />
+              </div>
+              <div class="field">
+                <label for="ue-margem-alvo">Margem líquida desejada (%)</label>
+                <input id="ue-margem-alvo" type="number" step="0.1" min="0" max="80" value="20" />
+              </div>
+              <div class="field">
+                <label for="ue-das-me">Alíquota efetiva DAS se ME (%)</label>
+                <input id="ue-das-me" type="number" step="0.1" min="0" max="35" value="6" />
+              </div>
+              <div class="field">
+                <label for="ue-uf-origem">UF de origem (compra)</label>
+                <select id="ue-uf-origem">
+                  <option value="AC">AC</option><option value="AL">AL</option><option value="AM">AM</option>
+                  <option value="AP">AP</option><option value="BA">BA</option><option value="CE">CE</option>
+                  <option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option>
+                  <option value="MA">MA</option><option value="MG">MG</option><option value="MS">MS</option>
+                  <option value="MT">MT</option><option value="PA">PA</option><option value="PB">PB</option>
+                  <option value="PE">PE</option><option value="PI">PI</option><option value="PR">PR</option>
+                  <option value="RJ">RJ</option><option value="RN">RN</option><option value="RO">RO</option>
+                  <option value="RR">RR</option><option value="RS">RS</option><option value="SC">SC</option>
+                  <option value="SE">SE</option><option value="SP" selected>SP</option><option value="TO">TO</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ue-uf-destino">UF de destino (sua empresa)</label>
+                <select id="ue-uf-destino">
+                  <option value="AC">AC</option><option value="AL">AL</option><option value="AM">AM</option>
+                  <option value="AP">AP</option><option value="BA" selected>BA</option><option value="CE">CE</option>
+                  <option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option>
+                  <option value="MA">MA</option><option value="MG">MG</option><option value="MS">MS</option>
+                  <option value="MT">MT</option><option value="PA">PA</option><option value="PB">PB</option>
+                  <option value="PE">PE</option><option value="PI">PI</option><option value="PR">PR</option>
+                  <option value="RJ">RJ</option><option value="RN">RN</option><option value="RO">RO</option>
+                  <option value="RR">RR</option><option value="RS">RS</option><option value="SC">SC</option>
+                  <option value="SE">SE</option><option value="SP">SP</option><option value="TO">TO</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ue-base-difal">Metodologia de cálculo do DIFAL</label>
+                <select id="ue-base-difal">
+                  <option value="base_simples" selected>Base simples ("por fora")</option>
+                  <option value="base_dupla">Base dupla ("por dentro" — art. 13 LC 87/Conv. 236)</option>
+                </select>
+              </div>
+              <label class="check-row">
+                <input id="ue-importada" type="checkbox" />
+                <span>Mercadoria importada / conteúdo &gt; 40% (alíquota interestadual 4%)</span>
+              </label>
+              <label class="check-row">
+                <input id="ue-fecp" type="checkbox" checked />
+                <span>Incluir FECP estadual do destino quando aplicável (ex.: RJ +2%)</span>
+              </label>
+              <label class="check-row">
+                <input id="ue-aplicar-difal" type="checkbox" checked />
+                <span>Incorporar DIFAL ao CMV efetivo unitário e trava 80% MEI</span>
+              </label>
+            </div>
+
+            <div style="margin-top:0.85rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                <strong style="font-size:0.9rem;">Taxas Editáveis por Canal de Venda (Comissão, Fixa/Item, Frete, Cupom, Antecipação)</strong>
+                <button type="button" class="btn btn-sm" id="btn-ue-reset-canais">Restaurar taxas padrão</button>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Canal (Rótulo)</th>
+                      <th>Comissão (%)</th>
+                      <th>Taxa fixa (R$)</th>
+                      <th>Frete sub. (R$)</th>
+                      <th>Cupom (%)</th>
+                      <th>Antecip. (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ue-channels-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="unit-econ-ecommerce-difal">Exemplo: MEI E-commerce SP→BA (Base Simples)</button>
+              <button type="button" class="btn btn-sm" data-preset="unit-econ-ifood-prejuizo">Exemplo: Ticket Baixo R$ 40 (Prejuízo no App + 80%)</button>
             </div>
           </div>
         </section>

@@ -207,6 +207,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "PGFN (Pequeno Valor 60 SM e CAPAG) e estime o salto tributário se excluído do Simples."
         ),
     ),
+    ToolPageSpec(
+        slug="unit-economics-difal",
+        tool_id="unit-economics-difal",
+        title="Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS - mei-br",
+        description=(
+            "Compare margem líquida real e preço mínimo entre Pix, Maquininha, iFood, Shopee, "
+            "Mercado Livre e Amazon com cálculo de DIFAL interestadual e trava 80% do MEI."
+        ),
+    ),
 )
 
 
