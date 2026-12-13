@@ -1645,3 +1645,111 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_accessibility_raiox_hero_and_lazy_loaders() -> None:
+    """Garante hero Raio-X, WAI-ARIA tabs/tabpanels, zero btn-secondary e lazy import()."""
+    import re as _re
+    import shutil as _shutil
+    from html.parser import HTMLParser as _HTMLParser
+
+    html_text = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'id="home-raiox-hero"' in html_text
+    assert 'id="btn-hero-open-raiox"' in html_text
+    assert "btn-secondary" not in html_text
+
+    for js_file in sorted(WEB_DIR.rglob("*.js")):
+        assert "btn-secondary" not in js_file.read_text(encoding="utf-8"), str(js_file)
+
+    class _AriaIndexParser(_HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.tabs: list[dict[str, str | None]] = []
+            self.panels: list[dict[str, str | None]] = []
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            attr_map = dict(attrs)
+            classes = (attr_map.get("class") or "").split()
+            el_id = attr_map.get("id") or ""
+            if tag == "button" and "hub-tab" in classes:
+                self.tabs.append(attr_map)
+            elif el_id.startswith("form-panel-"):
+                self.panels.append(attr_map)
+
+    parser = _AriaIndexParser()
+    parser.feed(html_text)
+
+    assert len(parser.tabs) == 26
+    assert len(parser.panels) == 26
+
+    for tab in parser.tabs:
+        tab_id = tab.get("id") or ""
+        assert tab_id.startswith("tab-"), tab
+        suffix = tab_id.removeprefix("tab-")
+        assert tab.get("aria-controls") == f"form-panel-{suffix}", tab
+        expected_tabindex = "0" if tab_id == "tab-cnae" else "-1"
+        assert tab.get("tabindex") == expected_tabindex, tab
+
+    for panel in parser.panels:
+        panel_id = panel.get("id") or ""
+        suffix = panel_id.removeprefix("form-panel-")
+        assert panel.get("role") == "tabpanel", panel
+        assert panel.get("aria-labelledby") == f"tab-{suffix}", panel
+
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    static_imports = _re.findall(
+        r'^\s*import\b[^;]*?\bfrom\s+["\']([^"\']+)["\']',
+        app_js,
+        flags=_re.MULTILINE,
+    )
+    assert "./app/loaders.js" in static_imports
+    forbidden_static = {
+        "./engine.js",
+        "./livro-caixa.js",
+        "./bank-import.js",
+        "./xml-sanitizer.js",
+        "./report-tools.js",
+        "./pncp-radar.js",
+        "./webmcp.js",
+    }
+    for imp in static_imports:
+        assert imp not in forbidden_static, f"Static import proibido em app.js: {imp}"
+        assert not imp.startswith("./app/render-"), f"Render estático em app.js: {imp}"
+
+    for token in ("ArrowRight", "ArrowLeft", "Home", "End", "hashchange"):
+        assert token in app_js
+
+    for mod_name in (
+        "hub-ux.js",
+        "livro-caixa.js",
+        "bank-import.js",
+        "pncp-radar.js",
+        "xml-sanitizer.js",
+    ):
+        mod_text = (WEB_DIR / mod_name).read_text(encoding="utf-8")
+        assert _re.search(r'from\s+["\']\./engine/core\.js["\']', mod_text), mod_name
+        assert "./engine.js" not in mod_text, mod_name
+
+    node = _shutil.which("node")
+    assert node is not None
+    script = """
+import { loadToolBundle } from './app/loaders.js';
+const cnae = await loadToolBundle('cnae');
+const raiox = await loadToolBundle('raio-x');
+const ok = (
+  typeof cnae?.engine?.evaluateCnaeMei === 'function' &&
+  typeof cnae?.render?.renderCnaeResults === 'function' &&
+  typeof raiox?.engine?.evaluateRaioX === 'function' &&
+  typeof raiox?.render?.renderRaioXResults === 'function'
+);
+console.log(JSON.stringify({ ok }));
+if (!ok) process.exit(1);
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

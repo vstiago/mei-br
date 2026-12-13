@@ -32,14 +32,14 @@ from mei_br.models import (
 
 @click.command(
     "validar-xml",
-    help="Ferramenta 25: Audita XML local (NFS-e Nacional/NF-e 2027) com sanitizacao zero-PII.",
+    help="Ferramenta 25: Audita XML local (NFS-e Nacional/NF-e 2027) com sanitização zero-PII.",
 )
 @click.option(
     "--xml",
     "xml_path",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     default=None,
-    help="Arquivo XML local (sanitizado em memoria; nenhuma PII sai do disco).",
+    help="Arquivo XML local (sanitizado em memória; nenhuma PII sai do disco).",
 )
 @click.option("--tipo", default="nfe", help="nfe | nfce | nfse_nacional")
 @click.option(
@@ -52,24 +52,24 @@ from mei_br.models import (
     default=None,
     help="pf_consumidor | pj_b2b | orgao_publico | exterior",
 )
-@click.option("--ano", default=2027, type=int, help="Ano de competencia (2025-2033).")
+@click.option("--ano", default=2027, type=int, help="Ano de competência (2025-2033).")
 @click.option("--crt", default=4, type=int, help="CRT NF-e/NFC-e (1, 2, 3 ou 4=MEI).")
 @click.option("--op-simp-nac", default=None, type=int, help="opSimpNac NFS-e (1, 2=MEI, 3=ME).")
-@click.option("--ncm", default="61091000", help="NCM do item (2, 4 ou 8 digitos).")
-@click.option("--cfop", default="5102", help="CFOP de 4 digitos.")
-@click.option("--csosn", default="102", help="CSOSN de 3 digitos (Simples/MEI).")
-@click.option("--cst-icms", default=None, help="CST ICMS de 2 digitos (Regime Normal).")
-@click.option("--cst-pis", default="49", help="CST PIS/COFINS de 2 digitos (04=monofasico).")
+@click.option("--ncm", default="61091000", help="NCM do item (2, 4 ou 8 dígitos).")
+@click.option("--cfop", default="5102", help="CFOP de 4 dígitos.")
+@click.option("--csosn", default="102", help="CSOSN de 3 dígitos (Simples/MEI).")
+@click.option("--cst-icms", default=None, help="CST ICMS de 2 dígitos (Regime Normal).")
+@click.option("--cst-pis", default="49", help="CST PIS/COFINS de 2 dígitos (04=monofásico).")
 @click.option("--valor", default="1000.00", help="Valor do item/documento (R$).")
-@click.option("--c-trib-nac", default=None, help="Codigo cTribNac (6 digitos, NFS-e).")
-@click.option("--nbs", default=None, help="Codigo cNBS (9 digitos, NFS-e).")
+@click.option("--c-trib-nac", default=None, help="Código cTribNac (6 dígitos, NFS-e).")
+@click.option("--nbs", default=None, help="Código cNBS (9 dígitos, NFS-e).")
 @click.option("--iss-retido", is_flag=True, help="ISS retido na fonte pelo tomador.")
-@click.option("--exportacao", is_flag=True, help="Exportacao de servicos/mercadorias.")
-@click.option("--bloco-ibs-cbs", is_flag=True, help="Presenca do grupo <IBSCBS>.")
-@click.option("--cst-ibs", default=None, help="CST IBS/CBS (3 digitos).")
-@click.option("--cclass-trib", default=None, help="Codigo cClassTrib IBS/CBS (6 digitos).")
-@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
-@click.option("--json", "as_json", is_flag=True, help="Saida estruturada em JSON.")
+@click.option("--exportacao", is_flag=True, help="Exportação de serviços/mercadorias.")
+@click.option("--bloco-ibs-cbs", is_flag=True, help="Presença do grupo <IBSCBS>.")
+@click.option("--cst-ibs", default=None, help="CST IBS/CBS (3 dígitos).")
+@click.option("--cclass-trib", default=None, help="Código cClassTrib IBS/CBS (6 dígitos).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
 def validar_xml(
     xml_path: Path | None,
     tipo: str,
@@ -96,7 +96,7 @@ def validar_xml(
 ) -> None:
     parsed_reg = parse_choice(regime, REGIME_XML_OPTIONS, "Regime") if regime is not None else None
     parsed_dest_opt = (
-        parse_choice(destinatario, TIPO_DEST_XML_OPTIONS, "Destinatario")
+        parse_choice(destinatario, TIPO_DEST_XML_OPTIONS, "Destinatário")
         if destinatario is not None
         else None
     )
@@ -175,7 +175,7 @@ def validar_xml(
 
 @click.command(
     name="raio-x",
-    help="Ferramenta 26: Diagnostico Unificado Raio-X MEI/ME (Top 3 Riscos & Economias).",
+    help="Ferramenta 26: Diagnóstico Unificado Raio-X MEI/ME (Top 3 Riscos & Economias).",
 )
 @click.option(
     "--enquadramento",
@@ -200,7 +200,7 @@ def validar_xml(
     default="servicos_anexo_3",
     show_default=True,
 )
-@click.option("--cnae", "consulta_cnae", default="", help="CNAE ou ocupacao (sem PII).")
+@click.option("--cnae", "consulta_cnae", default="", help="CNAE ou ocupação (sem PII).")
 @click.option("--faturamento-12m", default="90000.00", show_default=True)
 @click.option("--meses-atividade", default=12, type=int, show_default=True)
 @click.option("--meses-decorridos", default=12, type=int, show_default=True)
@@ -210,18 +210,18 @@ def validar_xml(
 @click.option("--empregados", default=0, type=int, show_default=True)
 @click.option("--folha", default="0.00", show_default=True)
 @click.option("--pro-labore", default="0.00", show_default=True)
-@click.option("--escrituracao-contabil", is_flag=True, help="Possui escrituracao contabil (DRE).")
+@click.option("--escrituracao-contabil", is_flag=True, help="Possui escrituração contábil (DRE).")
 @click.option("--b2b-pct", default="50.00", show_default=True)
 @click.option("--st-mono-pct", default="0.00", show_default=True)
-@click.option("--clt", "possui_clt", is_flag=True, help="Tambem possui emprego CLT.")
+@click.option("--clt", "possui_clt", is_flag=True, help="Também possui emprego CLT.")
 @click.option("--salario-clt", default="0.00", show_default=True)
 @click.option("--seguro-desemprego", is_flag=True, help="Sol./recebendo Seguro-Desemprego.")
-@click.option("--bolsa-familia", is_flag=True, help="Recebe Bolsa Familia.")
-@click.option("--impedimento-societario", is_flag=True, help="Socio de outra PJ/impeditivo.")
+@click.option("--bolsa-familia", is_flag=True, help="Recebe Bolsa Família.")
+@click.option("--impedimento-societario", is_flag=True, help="Sócio de outra PJ/impeditivo.")
 @click.option("--meses-perdoados", default=0, type=int, show_default=True)
 @click.option("--divida-das", default="0.00", show_default=True)
-@click.option("--termo-exclusao", is_flag=True, help="Recebeu Termo de Exclusao.")
-@click.option("--exporta", is_flag=True, help="Exporta servicos para o exterior.")
+@click.option("--termo-exclusao", is_flag=True, help="Recebeu Termo de Exclusão.")
+@click.option("--exporta", is_flag=True, help="Exporta serviços para o exterior.")
 @click.option("--governo", is_flag=True, help="Vende ou planeja vender para o governo.")
 @click.option("--contribuicoes-inss", default=24, type=int, show_default=True)
 @click.option("--meses-sem-inss", default=0, type=int, show_default=True)
@@ -299,7 +299,7 @@ def raio_x(
     click.echo(
         f"Raio-X ({res.enquadramento} / {res.atividade_principal} · {res.versao_tabela}): "
         f"Score={res.score_saude_fiscal}/100 ({res.saude_geral}) | "
-        f"Modulos={res.total_modulos_executados} | Riscos={res.total_riscos_identificados} | "
+        f"Módulos={res.total_modulos_executados} | Riscos={res.total_riscos_identificados} | "
         f"Economias={res.total_economias_identificadas}"
     )
     for idx, r in enumerate(res.top_3_riscos, start=1):

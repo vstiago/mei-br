@@ -5,7 +5,7 @@ import {
   formatBrlFromCents,
   selectParams,
   toCents,
-} from "./engine.js";
+} from "./engine/core.js";
 import { containsPiiInInput } from "./share-state.js";
 import { buildXlsxBytes, colIndexToLetter, readXlsxFirstSheetRows } from "./xlsx-mini.js";
 

@@ -4,7 +4,7 @@
  */
 
 import { CNAE_SECTORS_DATA } from "./data/cnae-sectors.js";
-import { centsToFixed, divHalfUpBigInt, toCents } from "./engine.js";
+import { centsToFixed, divHalfUpBigInt, toCents } from "./engine/core.js";
 
 export const PNCP_UFS = [
   { code: "AC", name: "Acre" },

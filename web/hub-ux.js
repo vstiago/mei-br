@@ -6,7 +6,7 @@
  * - Deep-links seguros para módulos complementares do `vstiago/direitos-br`
  */
 
-import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./engine.js";
+import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./engine/core.js";
 
 export const HUB_GROUPS = [
   {

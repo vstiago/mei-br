@@ -306,7 +306,7 @@ def credito(
     )
     for linha in res.linhas:
         click.echo(
-            f"- {linha.nome}: elegivel={linha.elegivel} | CET={linha.cet_anual_aproximado_pct}% | "
+            f"- {linha.nome}: elegível={linha.elegivel} | CET={linha.cet_anual_aproximado_pct}% | "
             f"1ª parc={format_brl(linha.primeira_parcela)} | total={format_brl(linha.total_pago)}"
         )
 
@@ -321,24 +321,24 @@ def credito(
     help="abrir_mei | alterar_mei | migrar_mei_para_me | baixar_mei",
 )
 @click.option("--empregado", is_flag=True, help="Possui empregado ativo registrado no eSocial.")
-@click.option("--dividas", is_flag=True, help="Possui debitos DAS pendentes no PGMEI/PGFN.")
+@click.option("--dividas", is_flag=True, help="Possui débitos DAS pendentes no PGMEI/PGFN.")
 @click.option(
     "--inscricao",
     is_flag=True,
-    help="Possui inscricao municipal (prefeitura) ou estadual (SEFAZ) ativa.",
+    help="Possui inscrição municipal (prefeitura) ou estadual (SEFAZ) ativa.",
 )
 @click.option(
     "--cobranca-taxa",
     is_flag=True,
-    help="Recebeu boleto, Pix ou cobranca privada para abrir, alterar ou baixar MEI.",
+    help="Recebeu boleto, Pix ou cobrança privada para abrir, alterar ou baixar MEI.",
 )
 @click.option(
     "--valor-taxa",
     default="0.00",
-    help="Valor da taxa cobrada pelo intermediario/site suspeito (R$).",
+    help="Valor da taxa cobrada pelo intermediário/site suspeito (R$).",
 )
-@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
-@click.option("--json", "as_json", is_flag=True, help="Saida em JSON.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
 def guia(
     operacao: str,
     empregado: bool,
@@ -349,7 +349,7 @@ def guia(
     ref_date_str: str | None,
     as_json: bool,
 ) -> None:
-    parsed_op = parse_choice(operacao, OPERACAO_GUIA_OPTIONS, "Operacao")
+    parsed_op = parse_choice(operacao, OPERACAO_GUIA_OPTIONS, "Operação")
     res = run_guia_operacao_mei(
         GuiaOperacaoMeiInput(
             operacao=parsed_op,
@@ -365,7 +365,7 @@ def guia(
         print_json(res.model_dump(mode="json"))
         return
     click.echo(
-        f"Operacao={res.titulo_fluxo} | Custo oficial={format_brl(res.custo_oficial_portal_brl)} "
+        f"Operação={res.titulo_fluxo} | Custo oficial={format_brl(res.custo_oficial_portal_brl)} "
         f"| Golpe={res.alerta_golpe_ativo}"
     )
     click.echo(f"Portal oficial: {res.portal_principal_url}")
@@ -461,14 +461,14 @@ def canais(
 
 @click.command(
     name="rescisao",
-    help="Ferramenta 22: Simula TRCT, picos de ferias/13o, custo de equipe MEI/ME e Fator R.",
+    help="Ferramenta 22: Simula TRCT, picos de férias/13º, custo de equipe MEI/ME e Fator R.",
 )
 @click.option("--regime", default="me_anexo_1_2_3_5", help="mei | me_anexo_1_2_3_5 | me_anexo_4")
-@click.option("--salario", default="2200.00", help="Salario mensal por empregado (R$).")
+@click.option("--salario", default="2200.00", help="Salário mensal por empregado (R$).")
 @click.option("--qtd", default=2, type=int, help="Quantidade de empregados na equipe (1 a 10).")
-@click.option("--rat", default="2.00", help="Aliquota RAT do Anexo IV (% de 1,00 a 3,00).")
+@click.option("--rat", default="2.00", help="Alíquota RAT do Anexo IV (% de 1,00 a 3,00).")
 @click.option("--faturamento", default="25000.00", help="Faturamento mensal da empresa (R$).")
-@click.option("--pro-labore", default="3000.00", help="Pro-labore mensal dos socios (R$).")
+@click.option("--pro-labore", default="3000.00", help="Pró-labore mensal dos sócios (R$).")
 @click.option(
     "--fator-r/--sem-fator-r",
     default=False,
@@ -483,25 +483,25 @@ def canais(
     ),
 )
 @click.option("--meses-total", default=14, type=int, help="Meses trabalhados no contrato.")
-@click.option("--dias-mes", default=15, type=int, help="Dias trabalhados no mes da rescisao.")
-@click.option("--meses-13", default=6, type=int, help="Avos proporcionais de 13o no ano.")
-@click.option("--meses-ferias", default=6, type=int, help="Avos proporcionais de ferias.")
+@click.option("--dias-mes", default=15, type=int, help="Dias trabalhados no mês da rescisão.")
+@click.option("--meses-13", default=6, type=int, help="Avos proporcionais de 13º no ano.")
+@click.option("--meses-ferias", default=6, type=int, help="Avos proporcionais de férias.")
 @click.option(
     "--ferias-vencidas/--sem-ferias-vencidas",
     default=False,
-    help="Inclui 1 periodo de ferias vencidas com terco.",
+    help="Inclui 1 período de férias vencidas com terço.",
 )
 @click.option(
     "--aviso-indenizado/--aviso-trabalhado",
     default=True,
-    help="Define se o aviso previo e indenizado ou trabalhado.",
+    help="Define se o aviso prévio é indenizado ou trabalhado.",
 )
-@click.option("--dias-exp", default=30, type=int, help="Dias restantes do contrato experiencia.")
+@click.option("--dias-exp", default=30, type=int, help="Dias restantes do contrato experiência.")
 @click.option("--saldo-fgts", default=None, help="Saldo acumulado informado de FGTS (R$).")
-@click.option("--abono-dias", default=0, type=int, help="Dias vendidos de ferias (0 a 10).")
-@click.option("--fracionamento", default=1, type=int, help="Parcelas de ferias (1 a 3).")
-@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
-@click.option("--json", "as_json", is_flag=True, help="Saida em JSON.")
+@click.option("--abono-dias", default=0, type=int, help="Dias vendidos de férias (0 a 10).")
+@click.option("--fracionamento", default=1, type=int, help="Parcelas de férias (1 a 3).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
 def rescisao(
     regime: str,
     salario: str,
@@ -557,38 +557,38 @@ def rescisao(
     click.echo(
         f"TRCT ({res.trct.tipo_desligamento})="
         f"{format_brl(res.trct.desembolso_imediato_caixa_total)} | "
-        f"Ferias eq.={format_brl(res.calendario_picos.desembolso_ferias_equipe)} | "
-        f"13o Dez eq.={format_brl(res.calendario_picos.pico_caixa_13_dezembro_equipe)} | "
-        f"Reserva/mes={format_brl(res.calendario_picos.reserva_mensal_recomendada_equipe)}"
+        f"Férias eq.={format_brl(res.calendario_picos.desembolso_ferias_equipe)} | "
+        f"13º Dez eq.={format_brl(res.calendario_picos.pico_caixa_13_dezembro_equipe)} | "
+        f"Reserva/mês={format_brl(res.calendario_picos.reserva_mensal_recomendada_equipe)}"
     )
 
 
 @click.command(
     name="calendario",
-    help="Ferramenta 23: Gera calendario anual fiscal/trabalhista, checklists DET/NFS-e e .ics.",
+    help="Ferramenta 23: Gera calendário anual fiscal/trabalhista, checklists DET/NFS-e e .ics.",
 )
 @click.option("--porte", default="mei_geral", help="mei_geral | mei_caminhoneiro | me_simples")
-@click.option("--ano", default=2027, type=int, help="Ano-calendario (2026 a 2030).")
+@click.option("--ano", default=2027, type=int, help="Ano-calendário (2026 a 2030).")
 @click.option("--empregado/--sem-empregado", default=False, help="Possui empregado CLT registrado.")
-@click.option("--comercio/--sem-comercio", default=False, help="Exerce atividade de comercio/ICMS.")
-@click.option("--servicos/--sem-servicos", default=True, help="Exerce prestacao de servicos/ISS.")
-@click.option("--ibs-cbs/--sem-ibs-cbs", default=False, help="Optante hibrido IBS/CBS fora DAS.")
+@click.option("--comercio/--sem-comercio", default=False, help="Exerce atividade de comércio/ICMS.")
+@click.option("--servicos/--sem-servicos", default=True, help="Exerce prestação de serviços/ISS.")
+@click.option("--ibs-cbs/--sem-ibs-cbs", default=False, help="Optante híbrido IBS/CBS fora DAS.")
 @click.option("--governo/--sem-governo", default=False, help="Participa de vendas ao governo.")
 @click.option("--fator-r/--sem-fator-r", default=False, help="Sujeito ao Fator R >= 28% (ME).")
 @click.option(
     "--perdao-lc238/--sem-perdao-lc238",
     default=False,
-    help="Possui perdao LC 238/2026 (6 DAS 01-06/2027).",
+    help="Possui perdão LC 238/2026 (6 DAS 01-06/2027).",
 )
-@click.option("--antecedencia", default=3, type=int, help="Dias de antecedencia do alarme (0-30).")
+@click.option("--antecedencia", default=3, type=int, help="Dias de antecedência do alarme (0-30).")
 @click.option(
     "--vespera/--sem-vespera",
     default=True,
-    help="Inclui lembrete adicional na vespera (1 dia antes).",
+    help="Inclui lembrete adicional na véspera (1 dia antes).",
 )
-@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
-@click.option("--json", "as_json", is_flag=True, help="Saida estruturada em JSON.")
-@click.option("--ics", "as_ics", is_flag=True, help="Emite apenas o conteudo bruto .ics RFC 5545.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
+@click.option("--ics", "as_ics", is_flag=True, help="Emite apenas o conteúdo bruto .ics RFC 5545.")
 def calendario(
     porte: str,
     ano: int,
@@ -629,8 +629,8 @@ def calendario(
         print_json(res.model_dump(mode="json"))
         return
     click.echo(
-        f"Calendario {res.porte_perfil} ({res.ano_calendario}): "
-        f"{res.total_eventos} eventos ({res.eventos_criticos} criticos) | "
+        f"Calendário {res.porte_perfil} ({res.ano_calendario}): "
+        f"{res.total_eventos} eventos ({res.eventos_criticos} críticos) | "
         f"Arquivo={res.ics_nome_arquivo}"
     )
 
@@ -651,28 +651,28 @@ def calendario(
 @click.option("--faturamento", default="40000.00", help="Faturamento bruto mensal (R$).")
 @click.option("--margem-bruta", default="45.00", help="Margem bruta operacional (%).")
 @click.option("--despesas-fixas", default="8000.00", help="Despesas fixas mensais (R$).")
-@click.option("--das-pct", default="6.00", help="Aliquota efetiva atual do DAS (%).")
-@click.option("--pix-pct", default="40.00", help="Participacao de vendas Pix/debito (%).")
-@click.option("--cartao-pct", default="35.00", help="Participacao de cartao parcelado (%).")
-@click.option("--boleto-pct", default="25.00", help="Participacao de boleto/prazo (%).")
-@click.option("--pme", default=30, type=int, help="Prazo Medio de Estoque (dias).")
-@click.option("--pmr", default=35, type=int, help="Prazo Medio de Recebimento (dias).")
-@click.option("--pmp", default=25, type=int, help="Prazo Medio de Pagamento (dias).")
-@click.option("--insumos-cred", default="70.00", help="% do CMV com credito de IBS/CBS.")
+@click.option("--das-pct", default="6.00", help="Alíquota efetiva atual do DAS (%).")
+@click.option("--pix-pct", default="40.00", help="Participação de vendas Pix/débito (%).")
+@click.option("--cartao-pct", default="35.00", help="Participação de cartão parcelado (%).")
+@click.option("--boleto-pct", default="25.00", help="Participação de boleto/prazo (%).")
+@click.option("--pme", default=30, type=int, help="Prazo Médio de Estoque (dias).")
+@click.option("--pmr", default=35, type=int, help="Prazo Médio de Recebimento (dias).")
+@click.option("--pmp", default=25, type=int, help="Prazo Médio de Pagamento (dias).")
+@click.option("--insumos-cred", default="70.00", help="% do CMV com crédito de IBS/CBS.")
 @click.option(
     "--prazo-cred",
     default=15,
     type=int,
-    help="Janela de compensacao/ressarcimento de creditos (dias).",
+    help="Janela de compensação/ressarcimento de créditos (dias).",
 )
-@click.option("--caixa", default="15000.00", help="Caixa disponivel atual (R$).")
+@click.option("--caixa", default="15000.00", help="Caixa disponível atual (R$).")
 @click.option(
     "--iva-pct",
     default=None,
-    help="Aliquota IBS/CBS personalizada (%) em vez da referencia.",
+    help="Alíquota IBS/CBS personalizada (%) em vez da referência.",
 )
-@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
-@click.option("--json", "as_json", is_flag=True, help="Saida estruturada em JSON.")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
 def capital_giro(
     regime: str,
     fase: str,
@@ -725,6 +725,6 @@ def capital_giro(
         f"Ciclo={res.ciclo_financeiro_dias}d | "
         f"NCG Antes={format_brl(res.ncg_antes_split)} | "
         f"Split (+NCG)={format_brl(res.impacto_split_na_ncg)} | "
-        f"NCG Apos={format_brl(res.ncg_apos_split)} | "
-        f"Deficit={format_brl(res.deficit_capital_giro)}"
+        f"NCG Após={format_brl(res.ncg_apos_split)} | "
+        f"Déficit={format_brl(res.deficit_capital_giro)}"
     )

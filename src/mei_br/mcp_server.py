@@ -141,12 +141,12 @@ MCP_RESOURCE_TEMPLATE_URIS: tuple[str, ...] = (
 )
 
 _INSTRUCTIONS = (
-    "Use apenas dados anonimos (valores numericos, categorias MEI, prazos e flags booleanas). "
-    "NUNCA envie CNPJ, CPF, NIS, PIS, nome, razao social, endereco, e-mail, telefone, chave Pix, "
-    "codigo de acesso do Simples/eSocial ou numero de nota fiscal - solicitacoes com PII sao "
+    "Use apenas dados anônimos (valores numéricos, categorias MEI, prazos e flags booleanas). "
+    "NUNCA envie CNPJ, CPF, NIS, PIS, nome, razão social, endereço, e-mail, telefone, chave Pix, "
+    "código de acesso do Simples/eSocial ou número de nota fiscal - solicitações com PII são "
     "estritamente rejeitadas (inclusive em prompts e templates de resource). Informe "
-    "`data_referencia` (YYYY-MM-DD) para alternar entre `2026-10`, `2027-01` (provisorio LC 238 "
-    "R$ 110 mil) e `2028-01` (provisorio R$ 140 mil). Aproveite os 4 Prompts guiados e os "
+    "`data_referencia` (YYYY-MM-DD) para alternar entre `2026-10`, `2027-01` (provisório LC 238 "
+    "R$ 110 mil) e `2028-01` (provisório R$ 140 mil). Aproveite os 4 Prompts guiados e os "
     "Resources (`mei-br://anexo-xi`, `mei-br://params/{version}`, `mei-br://pncp-radar/index` e "
     "`mei-br://pncp-radar/{uf}`)."
 )
@@ -166,20 +166,20 @@ def _parse_reference_date(data_referencia: str | None) -> date | None:
 def _ensure_zero_pii_arg(name: str, value: str) -> None:
     reason = detect_pii_in_string(value)
     if reason:
-        raise ToolError(f"Parametro '{name}' rejeitado pela politica zero-PII: {reason}")
+        raise ToolError(f"Parâmetro '{name}' rejeitado pela política zero-PII: {reason}")
 
 
 def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
-    """Constroi e registra 26 ferramentas, 4 prompts guiados e 4 resources no `MCPServer` v2."""
+    """Constrói e registra 26 ferramentas, 4 prompts guiados e 4 resources no `MCPServer` v2."""
     server = MCPServer(
         name="mei-br",
         title="MEI Brasil (Zero-PII) - LC 238/2026, Lei 15.270/2025 & CGSN 190/196/198",
         description=(
-            "Motor deterministico, zero-PII e MCP v2 (26 ferramentas, 4 prompts guiados e 4 "
+            "Motor determinístico, zero-PII e MCP v2 (26 ferramentas, 4 prompts guiados e 4 "
             "resources) para MEI e Microempresa (ME): Raio-X Completo, Anexo XI + art. 18-B, "
-            "teto/80% compras, perdao LC 238, 1-2 empregados, NFS-e 2027, Contrata+Brasil & Radar "
+            "teto/80% compras, perdão LC 238, 1-2 empregados, NFS-e 2027, Contrata+Brasil & Radar "
             "PNCP, IRPF, Fator R, PGDAS-D, Presumido, Reforma IBS/CBS, Split Payment, XML e "
-            "calendario .ics."
+            "calendário .ics."
         ),
         instructions=_INSTRUCTIONS,
         version=__version__,
@@ -452,14 +452,14 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             raise ToolError(str(exc)) from exc
 
     @server.tool(
-        title="Planejador de Retirada de Socios ME (Pro-Labore x Lucros x Trava 50k) & EI/SLU/LTDA",
+        title="Planejador de Retirada de Sócios ME (Pró-Labore x Lucros x Trava 50k) & EI/SLU/LTDA",
         annotations=READ_ONLY_ANNOTATIONS,
     )
     def planejar_retirada_socios_me(
         entrada: RetiradaSociosMeInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Planeja pro-labore, lucros isentos, trava 10% (> R$ 50k/mes) e EI vs. SLU vs. LTDA."""
+        """Planeja pró-labore, lucros isentos, trava 10% (> R$ 50k/mês) e EI vs. SLU vs. LTDA."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_retirada_socios_me(entrada, reference_date=ref_date).model_dump(mode="json")
@@ -467,14 +467,14 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             raise ToolError(str(exc)) from exc
 
     @server.tool(
-        title="Parcelamento de Dividas MEI/ME (PGFN vs. Ordinario 60x) & Risco de Exclusao",
+        title="Parcelamento de Dívidas MEI/ME (PGFN vs. Ordinário 60x) & Risco de Exclusão",
         annotations=READ_ONLY_ANNOTATIONS,
     )
     def simular_parcelamento_dividas(
         entrada: ParcelamentoDividasInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Simula multa/Selic DAS, PGFN Pequeno Valor/CAPAG vs. 60x e salto da exclusao Simples."""
+        """Simula multa/Selic DAS, PGFN Pequeno Valor/CAPAG vs. 60x e salto da exclusão Simples."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_parcelamento_dividas(entrada, reference_date=ref_date).model_dump(
@@ -501,14 +501,14 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             raise ToolError(str(exc)) from exc
 
     @server.tool(
-        title="Rescisao TRCT, Ferias, 13o e Custo de Equipe MEI vs. ME",
+        title="Rescisão TRCT, Férias, 13º e Custo de Equipe MEI vs. ME",
         annotations=READ_ONLY_ANNOTATIONS,
     )
     def simular_rescisao_equipe_mei_me(
         entrada: RescisaoEquipeInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Calcula TRCT, picos de caixa de ferias/13o, custo entre regimes e destrave Fator R."""
+        """Calcula TRCT, picos de caixa de férias/13º, custo entre regimes e destrave Fator R."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_rescisao_equipe(entrada, reference_date=ref_date).model_dump(mode="json")
@@ -516,14 +516,14 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             raise ToolError(str(exc)) from exc
 
     @server.tool(
-        title="Calendario Fiscal e Trabalhista Personalizado (.ics), DET e NFS-e",
+        title="Calendário Fiscal e Trabalhista Personalizado (.ics), DET e NFS-e",
         annotations=READ_ONLY_ANNOTATIONS,
     )
     def gerar_calendario_obrigacoes_ics(
         entrada: CalendarioObrigacoesInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Gera agenda anual DAS/DEFIS/DET/NFS-e/FGTS/13o e arquivo RFC 5545 .ics."""
+        """Gera agenda anual DAS/DEFIS/DET/NFS-e/FGTS/13º e arquivo RFC 5545 .ics."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_calendario_obrigacoes(entrada, reference_date=ref_date).model_dump(
@@ -540,7 +540,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         entrada: CapitalGiroSplitInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Calcula ciclo financeiro, NCG classica, retencao Split Payment e alerta ProCred."""
+        """Calcula ciclo financeiro, NCG clássica, retenção Split Payment e alerta ProCred."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_capital_giro_split(entrada, reference_date=ref_date).model_dump(mode="json")
@@ -555,7 +555,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         entrada: ValidadorXmlInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Audita CRT, CSOSN x CFOP, cTribNac/NBS, monofasicos/ST e tags IBS/CBS (sem PII)."""
+        """Audita CRT, CSOSN x CFOP, cTribNac/NBS, monofásicos/ST e tags IBS/CBS (sem PII)."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_validador_xml(entrada, reference_date=ref_date).model_dump(mode="json")
@@ -570,7 +570,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         entrada: RaioXInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Orquestra ate 14 motores MEI/ME e entrega Top 3 Riscos, Top 3 Economias e links #s=."""
+        """Orquestra até 14 motores MEI/ME e entrega Top 3 Riscos, Top 3 Economias e links #s=."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_raio_x(entrada, reference_date=ref_date).model_dump(mode="json")
@@ -582,7 +582,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         annotations=READ_ONLY_EXTERNAL_ANNOTATIONS,
     )
     def buscar_editais_pncp(entrada: PncpBuscaInput) -> dict[str, Any]:
-        """Consulta editais abertos do Radar PNCP por UF com filtro e aderencia CNAE/Anexo XI."""
+        """Consulta editais abertos do Radar PNCP por UF com filtro e aderência CNAE/Anexo XI."""
         try:
             return search_pncp_notices(entrada, fetcher=pncp_fetcher).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
@@ -615,10 +615,10 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
     @server.resource(
         "mei-br://anexo-xi",
         name="catalogo_anexo_xi_mei",
-        title="Catalogo Oficial Anexo XI do MEI (471 Ocupacoes + Vedacoes)",
+        title="Catálogo Oficial Anexo XI do MEI (471 Ocupações + Vedações)",
         description=(
-            "Retorna as 471 ocupacoes permitidas no Anexo XI (Tabela A + Tabela B Caminhoneiro) "
-            "com flags ICMS/ISS/art. 18-B e a lista de ocupacoes comumente vedadas ao MEI."
+            "Retorna as 471 ocupações permitidas no Anexo XI (Tabela A + Tabela B Caminhoneiro) "
+            "com flags ICMS/ISS/art. 18-B e a lista de ocupações comumente vedadas ao MEI."
         ),
         mime_type="application/json",
     )
@@ -629,9 +629,9 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
     @server.resource(
         "mei-br://pncp-radar/index",
         name="indice_radar_pncp_mei",
-        title="Indice do Radar PNCP por UF",
+        title="Índice do Radar PNCP por UF",
         description=(
-            "Retorna os metadados e contagens por UF do snapshot publico do Radar PNCP "
+            "Retorna os metadados e contagens por UF do snapshot público do Radar PNCP "
             "para MEI/ME (com fallback gracioso offline)."
         ),
         mime_type="application/json",
@@ -646,7 +646,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         title="Editais Abertos do Radar PNCP por UF",
         description=(
             "Lista os editais abertos filtrados para a UF informada (sigla BR sem PII) "
-            "nos shards estaticos do Radar PNCP (com fallback gracioso offline)."
+            "nos shards estáticos do Radar PNCP (com fallback gracioso offline)."
         ),
         mime_type="application/json",
     )
@@ -660,10 +660,10 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
 
     @server.prompt(
         name="diagnostico-completo-mei",
-        title="Diagnostico Unificado MEI/ME (Raio-X Completo)",
+        title="Diagnóstico Unificado MEI/ME (Raio-X Completo)",
         description=(
-            "Conduz o diagnostico completo em 1 perfil anonimo usando "
-            "`diagnostico_completo_mei_me` e recomenda aprofundamentos prioritarios."
+            "Conduz o diagnóstico completo em 1 perfil anônimo usando "
+            "`diagnostico_completo_mei_me` e recomenda aprofundamentos prioritários."
         ),
     )
     def prompt_diagnostico_completo_mei(
@@ -681,18 +681,18 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         _ensure_zero_pii_arg("objetivo_principal", objetivo_principal)
         _parse_reference_date(data_referencia)
         return (
-            "Execute um diagnostico deterministico e estritamente zero-PII (sem pedir CNPJ, CPF, "
+            "Execute um diagnóstico determinístico e estritamente zero-PII (sem pedir CNPJ, CPF, "
             "nome ou e-mail) para o perfil abaixo:\n"
             f"- Enquadramento atual: {enquadramento}\n"
             f"- Atividade principal: {atividade_principal}\n"
-            f"- Ocupacao ou CNAE: {cnae_ou_ocupacao or '(nao informado)'}\n"
+            f"- Ocupação ou CNAE: {cnae_ou_ocupacao or '(não informado)'}\n"
             f"- Faturamento bruto 12 meses (R$): {faturamento_12m}\n"
-            f"- Objetivo prioritario: {objetivo_principal}\n"
-            f"- Data de referencia normativa: {data_referencia}\n\n"
-            "Roteiro obrigatorio de ferramentas MCP:\n"
+            f"- Objetivo prioritário: {objetivo_principal}\n"
+            f"- Data de referência normativa: {data_referencia}\n\n"
+            "Roteiro obrigatório de ferramentas MCP:\n"
             "1. Chame `diagnostico_completo_mei_me` com `data_referencia` e os dados acima.\n"
             "2. Liste os Top 3 Riscos Urgentes e as Top 3 Economias Imediatas em R$, citando "
-            "exatamente os valores e artigos retornados pelo motor (nunca invente numeros).\n"
+            "exatamente os valores e artigos retornados pelo motor (nunca invente números).\n"
             "3. Caso algum risco/economia aponte alerta de Anexo XI, teto, Fator R, PGDAS-D, "
             "INSS ou conflito CLT, chame a ferramenta especializada correspondente "
             "(`consultar_cnae_mei`, `simular_desenquadramento_mei`, `otimizar_fator_r_me`, "
@@ -703,10 +703,10 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
 
     @server.prompt(
         name="planejar-migracao-mei-para-me",
-        title="Planejar Transicao Segura MEI -> ME (Simples ou Presumido)",
+        title="Planejar Transição Segura MEI -> ME (Simples ou Presumido)",
         description=(
             "Roteiro passo a passo para avaliar estouro de teto MEI, Fator R, Simples vs. "
-            "Lucro Presumido, retirada de socios e abertura sem golpes."
+            "Lucro Presumido, retirada de sócios e abertura sem golpes."
         ),
     )
     def prompt_planejar_migracao_mei_para_me(
@@ -722,19 +722,19 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         _ensure_zero_pii_arg("pct_vendas_b2b", pct_vendas_b2b)
         _parse_reference_date(data_referencia)
         return (
-            "Planeje a transicao de MEI para Microempresa (ME) mantendo zero-PII:\n"
+            "Planeje a transição de MEI para Microempresa (ME) mantendo zero-PII:\n"
             f"- Faturamento bruto 12m (R$): {faturamento_12m}\n"
             f"- Atividade principal: {atividade_principal}\n"
-            f"- Folha + Pro-labore estimado/mes (R$): {folha_e_pro_labore_mensal}\n"
-            f"- Participacao B2B (%): {pct_vendas_b2b}\n"
-            f"- Data de referencia: {data_referencia}\n\n"
-            "Sequencia de execucao no mei-br:\n"
+            f"- Folha + Pró-labore estimado/mês (R$): {folha_e_pro_labore_mensal}\n"
+            f"- Participação B2B (%): {pct_vendas_b2b}\n"
+            f"- Data de referência: {data_referencia}\n\n"
+            "Sequência de execução no mei-br:\n"
             "1. `simular_desenquadramento_mei` para verificar regra dos <= 20% vs. > 20% "
             "(efeito janeiro vs. retroativo) e DAS do excesso.\n"
             "2. `otimizar_fator_r_me` para testar a trava dos 28% (Anexo V vs. Anexo III).\n"
             "3. `comparar_simples_vs_presumido` e `planejar_retirada_socios_me` (regra da "
-            "trava de IRRF 10% > R$ 50k/mes na Lei 15.270/2025 e comparativo EI/SLU/LTDA).\n"
-            "4. `simular_reforma_tributaria_me` (DAS Unificado vs. Regime Hibrido c/ B2B).\n"
+            "trava de IRRF 10% > R$ 50k/mês na Lei 15.270/2025 e comparativo EI/SLU/LTDA).\n"
+            "4. `simular_reforma_tributaria_me` (DAS Unificado vs. Regime Híbrido c/ B2B).\n"
             '5. `guia_oficial_mei_antigolpe` (`operacao="desenquadrar_mei"`) para listar '
             "o passo a passo gratuito no Portal do Simples/Redesim sem taxas indevidas."
         )
@@ -743,8 +743,8 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         name="checklist-virada-2027",
         title="Checklist Completo da Virada Normativa 2026 -> 2027",
         description=(
-            "Compara tabelas 2026-10 e 2027-01 e verifica teto provisorio LC 238/2026, "
-            "2 empregados, perdao federal, Nanoempreendedor, IBS/CBS e XML 2027."
+            "Compara tabelas 2026-10 e 2027-01 e verifica teto provisório LC 238/2026, "
+            "2 empregados, perdão federal, Nanoempreendedor, IBS/CBS e XML 2027."
         ),
     )
     def prompt_checklist_virada_2027(
@@ -760,24 +760,24 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         return (
             "Monte o checklist objetivo da virada 2026 -> 2027 sem solicitar dados pessoais:\n"
             f"- Perfil: {enquadramento} | Possui empregados: {possui_empregados}\n"
-            f"- Divida DAS em aberto (R$): {valor_divida_das} | Exporta/B2B: {exporta_ou_b2b}\n\n"
-            "Passos obrigatorios:\n"
+            f"- Dívida DAS em aberto (R$): {valor_divida_das} | Exporta/B2B: {exporta_ou_b2b}\n\n"
+            "Passos obrigatórios:\n"
             "1. Leia os resources `mei-br://params/2026-10` e `mei-br://params/2027-01` para "
-            "contrastar teto MEI, salario minimo, faixa IRPF e regras provisoria LC 238/2026.\n"
-            "2. Conforme o perfil, execute: `avaliar_perdao_dividas_mei` (se houver divida DAS), "
+            "contrastar teto MEI, salário mínimo, faixa IRPF e regras provisórias LC 238/2026.\n"
+            "2. Conforme o perfil, execute: `avaliar_perdao_dividas_mei` (se houver dívida DAS), "
             "`calcular_funcionario_mei` (1 -> 2 empregados em 2027), "
             "`comparar_nanoempreendedor_mei_me` (LC 214/2025), "
             "`simular_reforma_tributaria_me` + `simular_capital_de_giro_split` (Split Payment "
-            "e credito IBS/CBS) e `auditar_resumo_xml_fiscal` (bloco <IBSCBS> e CRT=4).\n"
+            "e crédito IBS/CBS) e `auditar_resumo_xml_fiscal` (bloco <IBSCBS> e CRT=4).\n"
             "3. Gere a agenda de prazos em `gerar_calendario_obrigacoes_ics`."
         )
 
     @server.prompt(
         name="avaliar-edital-pncp",
-        title="Triagem de Editais PNCP, Art. 18-B e Preco para Licitacao",
+        title="Triagem de Editais PNCP, Art. 18-B e Preço para Licitação",
         description=(
-            "Combina Radar PNCP da UF, Anexo XI (art. 18-B), habilitacao na Lei 14.133/2021 "
-            "e formacao de preco sem prejuizo para orgao publico."
+            "Combina Radar PNCP da UF, Anexo XI (art. 18-B), habilitação na Lei 14.133/2021 "
+            "e formação de preço sem prejuízo para órgão público."
         ),
     )
     def prompt_avaliar_edital_pncp(
@@ -796,17 +796,17 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         _ensure_zero_pii_arg("modalidade", modalidade)
         _ensure_zero_pii_arg("faturamento_acumulado_ano", faturamento_acumulado_ano)
         return (
-            "Avalie oportunidades reais de compras publicas (PNCP + Contrata+Brasil) com "
-            "aderencia de CNAE e margem segura (zero-PII):\n"
-            f"- UF: {uf_clean} | Ocupacao/CNAE: {cnae_ou_ocupacao}\n"
-            f"- Valor maximo (R$): {valor_maximo_brl} | Modalidade: {modalidade}\n"
-            f"- Faturamento ja acumulado no ano (R$): {faturamento_acumulado_ano}\n\n"
-            "Sequencia obrigatoria:\n"
+            "Avalie oportunidades reais de compras públicas (PNCP + Contrata+Brasil) com "
+            "aderência de CNAE e margem segura (zero-PII):\n"
+            f"- UF: {uf_clean} | Ocupação/CNAE: {cnae_ou_ocupacao}\n"
+            f"- Valor máximo (R$): {valor_maximo_brl} | Modalidade: {modalidade}\n"
+            f"- Faturamento já acumulado no ano (R$): {faturamento_acumulado_ano}\n\n"
+            "Sequência obrigatória:\n"
             f"1. Consulte `buscar_editais_pncp` (uf='{uf_clean}', "
             f"cnae_ou_ocupacao='{cnae_ou_ocupacao}', valor_maximo={valor_maximo_brl}, "
             f"modalidade='{modalidade}') — ou leia `mei-br://pncp-radar/{uf_clean}`.\n"
-            "2. Valide em `consultar_cnae_mei` se a ocupacao e permitida no Anexo XI e se "
-            "possui trava do art. 18-B (20% INSS patronal pago pelo orgao contratante).\n"
+            "2. Valide em `consultar_cnae_mei` se a ocupação é permitida no Anexo XI e se "
+            "possui trava do art. 18-B (20% INSS patronal pago pelo órgão contratante).\n"
             "3. Para os editais selecionados, execute `avaliar_venda_governo_mei` (checar "
             "exclusividade ME/EPP, dispensa por valor e margem anual remanescente no teto MEI) "
             "e `simular_preco_e_nf_mei` (tipo_cliente='orgao_publico')."

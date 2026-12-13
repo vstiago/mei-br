@@ -4,7 +4,7 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 26 Ferramentas Integradas (`v0.9.0`)
+## 26 Ferramentas Integradas (`v0.10.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -33,7 +33,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 25. **Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027):** Sanitiza XMLs localmente em memória (descartando CNPJ/CPF, nomes, endereços, chaves e texto livre sem enviar nenhum byte) e audita **CRT = 4 (MEI)**, **CSOSN × CFOP**, **cTribNac/NBS**, **ISS retido vedado ao MEI**, **bitributação de monofásicos/ICMS-ST (com atalho para Ferramenta 16)** e presença do bloco **IBS/CBS (2026–2027)** (`/validador-xml/`).
 26. **Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias + Dossiê A4):** Orquestra até 14 calculadoras determinísticas a partir de 1 perfil anônimo em 3 passos (Zero-PII), entrega score de saúde fiscal `0..100`, **Top 3 Riscos Urgentes**, **Top 3 Economias Imediatas em R$**, deep-links pré-preenchidos `#s=` para cada ferramenta e minuta pronta para o contador (`/raio-x/`).
 
-## Recursos do Hub & Dossiês (`v0.9.0`)
+## Recursos do Hub & Dossiês (`v0.10.0`)
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.

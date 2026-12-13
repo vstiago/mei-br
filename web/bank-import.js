@@ -4,7 +4,7 @@
  * de retornar qualquer estrutura agregada ou pré-visualização anônima.
  */
 
-import { centsToFixed, toCents } from "./engine.js";
+import { centsToFixed, toCents } from "./engine/core.js";
 import { normalizeLivroCaixaState, parseDelimitedText } from "./livro-caixa.js";
 import { containsPiiInInput } from "./share-state.js";
 

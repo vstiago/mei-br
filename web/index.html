@@ -61,6 +61,23 @@
     </header>
 
     <main id="main-content" class="wrap">
+      <section id="home-raiox-hero" class="raiox-hero-cta no-print" aria-label="Atalho Raio-X Completo MEI e ME">
+        <div class="raiox-hero-copy">
+          <span class="badge badge-green">Diagnóstico em 60 segundos · Zero-PII</span>
+          <h2>Comece pelo Raio-X Completo MEI/ME em 1 Tela</h2>
+          <p>
+            Preencha 1 perfil anônimo para rodar até 14 simuladores de uma vez e descobrir seus
+            <strong>Top 3 Riscos Urgentes</strong> e <strong>Top 3 Economias Imediatas em R$</strong>
+            — 100% offline no navegador.
+          </p>
+        </div>
+        <div class="raiox-hero-actions">
+          <button type="button" id="btn-hero-open-raiox" class="btn btn-primary">
+            Fazer Raio-X Completo (60s) →
+          </button>
+        </div>
+      </section>
+
       <section id="triage-bar" class="triage-card no-print" aria-label="Triagem guiada">
         <div class="triage-header">
           <span class="triage-title">Qual ferramenta usar? (Triagem rápida em 2 cliques)</span>
@@ -115,132 +132,132 @@
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="Ferramentas MEI e ME">
-        <button type="button" class="hub-tab" role="tab" id="tab-cnae" data-tool="cnae" data-group="dia_a_dia" aria-selected="true">
+        <button type="button" class="hub-tab" role="tab" id="tab-cnae" data-tool="cnae" data-group="dia_a_dia" aria-selected="true" aria-controls="form-panel-cnae" tabindex="0">
           <span class="hub-tab-num">01 • ANEXO XI</span>
           <span class="hub-tab-title">CNAE &amp; Ocupações MEI</span>
           <span class="hub-tab-sub">471 permitidas, vedadas &amp; art. 18-B</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-desenquadramento" data-tool="desenquadramento" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-desenquadramento" data-tool="desenquadramento" data-group="transicao" aria-selected="false" aria-controls="form-panel-desenquadramento" tabindex="-1">
           <span class="hub-tab-num">02 • LIMITES</span>
           <span class="hub-tab-title">Teto, 80% &amp; MEI → ME</span>
           <span class="hub-tab-sub">LC 238, compras 80% &amp; Simples</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-perdao" data-tool="perdao" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-perdao" data-tool="perdao" data-group="transicao" aria-selected="false" aria-controls="form-panel-perdao" tabindex="-1">
           <span class="hub-tab-num">03 • REMISSÃO</span>
           <span class="hub-tab-title">Perdão de Dívidas &amp; Golpes</span>
           <span class="hub-tab-sub">LC 238 art. 5º + 6 DAS 2027</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-funcionario" data-tool="funcionario" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-funcionario" data-tool="funcionario" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-funcionario" tabindex="-1">
           <span class="hub-tab-num">04 • EQUIPE</span>
           <span class="hub-tab-title">1 ou 2 Funcionários</span>
           <span class="hub-tab-sub">3% INSS, 8% FGTS &amp; provisões</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-preco-nfse" data-tool="preco-nfse" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-preco-nfse" data-tool="preco-nfse" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-preco-nfse" tabindex="-1">
           <span class="hub-tab-num">05 • CAIXA &amp; NF</span>
           <span class="hub-tab-title">Preço, Nota Fiscal &amp; MAED</span>
           <span class="hub-tab-sub">CGSN 195/196, IBS/CBS &amp; DASN</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-compras-publicas" data-tool="compras-publicas" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-compras-publicas" data-tool="compras-publicas" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-compras-publicas" tabindex="-1">
           <span class="hub-tab-num">06 • PNCP / MGI</span>
           <span class="hub-tab-title">Vender para o Governo</span>
           <span class="hub-tab-sub">Contrata+Brasil &amp; art. 48 I/IV</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-irpf-mei" data-tool="irpf-mei" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-irpf-mei" data-tool="irpf-mei" data-group="transicao" aria-selected="false" aria-controls="form-panel-irpf-mei" tabindex="-1">
           <span class="hub-tab-num">07 • CPF &amp; IRPF</span>
           <span class="hub-tab-title">MEI no IRPF</span>
           <span class="hub-tab-sub">Lucro isento &amp; Lei 15.270</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-fator-r" data-tool="fator-r" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-fator-r" data-tool="fator-r" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-fator-r" tabindex="-1">
           <span class="hub-tab-num">08 • SIMPLES ME</span>
           <span class="hub-tab-title">Fator R &amp; Pró-Labore</span>
           <span class="hub-tab-sub">Anexo V → III + Lei 15.270</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-previdencia-mei" data-tool="previdencia-mei" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-previdencia-mei" data-tool="previdencia-mei" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-previdencia-mei" tabindex="-1">
           <span class="hub-tab-num">09 • INSS &amp; GPS</span>
           <span class="hub-tab-title">Previdência &amp; GPS 1910</span>
           <span class="hub-tab-sub">Carências, benefícios &amp; 15%/8%</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-reforma-tributaria" data-tool="reforma-tributaria" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-reforma-tributaria" data-tool="reforma-tributaria" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-reforma-tributaria" tabindex="-1">
           <span class="hub-tab-num">10 • REFORMA 2027+</span>
           <span class="hub-tab-title">Reforma ME (IBS/CBS)</span>
           <span class="hub-tab-sub">DAS vs. Híbrido &amp; crédito B2B</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-exportacao-servicos" data-tool="exportacao-servicos" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-exportacao-servicos" data-tool="exportacao-servicos" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-exportacao-servicos" tabindex="-1">
           <span class="hub-tab-num">11 • EXTERIOR</span>
           <span class="hub-tab-title">Exportação (USD/EUR)</span>
           <span class="hub-tab-sub">ISS/PIS/COFINS 0%, IOF 0% &amp; Anexo XI</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-conflitos-mei" data-tool="conflitos-mei" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-conflitos-mei" data-tool="conflitos-mei" data-group="transicao" aria-selected="false" aria-controls="form-panel-conflitos-mei" tabindex="-1">
           <span class="hub-tab-num">12 • CONFLITOS</span>
           <span class="hub-tab-title">CLT, Seguro &amp; Bolsa</span>
           <span class="hub-tab-sub">INSS teto, SD &amp; cargos públicos</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-credito-mei" data-tool="credito-mei" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-credito-mei" data-tool="credito-mei" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-credito-mei" tabindex="-1">
           <span class="hub-tab-num">13 • CRÉDITO ACREDITA</span>
           <span class="hub-tab-title">ProCred 360 &amp; Pronampe</span>
           <span class="hub-tab-sub">Teto 30%/50%, CET &amp; e-CAC</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-livro-caixa" data-tool="livro-caixa" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-livro-caixa" data-tool="livro-caixa" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-livro-caixa" tabindex="-1">
           <span class="hub-tab-num">14 • LIVRO-CAIXA</span>
           <span class="hub-tab-title">Relatório Mensal (Anexo X)</span>
           <span class="hub-tab-sub">12 meses, JSON/CSV &amp; DASN</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-guia-mei" data-tool="guia-mei" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-guia-mei" data-tool="guia-mei" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-guia-mei" tabindex="-1">
           <span class="hub-tab-num">15 • GUIA .GOV.BR</span>
           <span class="hub-tab-title">Abrir, Alterar, Migrar &amp; Baixar</span>
           <span class="hub-tab-sub">100% gratuito &amp; anti-golpe</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-segregacao-pgdas" data-tool="segregacao-pgdas" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-segregacao-pgdas" data-tool="segregacao-pgdas" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-segregacao-pgdas" tabindex="-1">
           <span class="hub-tab-num">16 • PGDAS-D</span>
           <span class="hub-tab-title">Segregação PGDAS-D</span>
           <span class="hub-tab-sub">Monofásicos, ICMS-ST &amp; 5 anos</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-simples-vs-presumido" data-tool="simples-vs-presumido" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-simples-vs-presumido" data-tool="simples-vs-presumido" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-simples-vs-presumido" tabindex="-1">
           <span class="hub-tab-num">17 • SIMPLES × LP</span>
           <span class="hub-tab-title">Simples (Anexo IV) × Presumido</span>
           <span class="hub-tab-sub">CPP fora DAS, Terceiros &amp; breakeven</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-nanoempreendedor" data-tool="nanoempreendedor" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-nanoempreendedor" data-tool="nanoempreendedor" data-group="transicao" aria-selected="false" aria-controls="form-panel-nanoempreendedor" tabindex="-1">
           <span class="hub-tab-num">18 • VIRADA 2027</span>
           <span class="hub-tab-title">Nano × MEI × ME</span>
           <span class="hub-tab-sub">LC 214/2025, apps 25% &amp; INSS/IRPF</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-retirada-socios-me" data-tool="retirada-socios-me" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-retirada-socios-me" data-tool="retirada-socios-me" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-retirada-socios-me" tabindex="-1">
           <span class="hub-tab-num">19 • SÓCIOS ME</span>
           <span class="hub-tab-title">Retirada Sócios &amp; SLU</span>
           <span class="hub-tab-sub">Trava 10% R$ 50k &amp; EI/SLU/LTDA</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-parcelamento-dividas" data-tool="parcelamento-dividas" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-parcelamento-dividas" data-tool="parcelamento-dividas" data-group="transicao" aria-selected="false" aria-controls="form-panel-parcelamento-dividas" tabindex="-1">
           <span class="hub-tab-num">20 • DÍVIDAS PGFN</span>
           <span class="hub-tab-title">Parcelamento &amp; Exclusão</span>
           <span class="hub-tab-sub">PGFN vs. 60x &amp; risco Presumido</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-unit-economics-difal" data-tool="unit-economics-difal" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-unit-economics-difal" data-tool="unit-economics-difal" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-unit-economics-difal" tabindex="-1">
           <span class="hub-tab-num">21 • CANAIS &amp; DIFAL</span>
           <span class="hub-tab-title">Margem por Canal + DIFAL</span>
           <span class="hub-tab-sub">iFood, Shopee, ML, Maquininha &amp; 80% MEI</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-rescisao-equipe" data-tool="rescisao-equipe" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-rescisao-equipe" data-tool="rescisao-equipe" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-rescisao-equipe" tabindex="-1">
           <span class="hub-tab-num">22 • EQUIPE &amp; TRCT</span>
           <span class="hub-tab-title">Rescisão, Férias &amp; 13º</span>
           <span class="hub-tab-sub">TRCT, picos nov/dez, Anexo IV &amp; Fator R</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-calendario-obrigacoes" data-tool="calendario-obrigacoes" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-calendario-obrigacoes" data-tool="calendario-obrigacoes" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-calendario-obrigacoes" tabindex="-1">
           <span class="hub-tab-num">23 • CALENDÁRIO .ICS</span>
           <span class="hub-tab-title">Calendário &amp; DET (.ics)</span>
           <span class="hub-tab-sub">DAS, DEFIS, DET, NFS-e &amp; Janelas 2027</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-capital-de-giro-split" data-tool="capital-de-giro-split" data-group="estrategia_me" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-capital-de-giro-split" data-tool="capital-de-giro-split" data-group="estrategia_me" aria-selected="false" aria-controls="form-panel-capital-de-giro-split" tabindex="-1">
           <span class="hub-tab-num">24 • GIRO &amp; SPLIT</span>
           <span class="hub-tab-title">Capital de Giro &amp; Split</span>
           <span class="hub-tab-sub">PME/PMR/PMP, NCG &amp; LC 214/2025</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-validador-xml" data-tool="validador-xml" data-group="dia_a_dia" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-validador-xml" data-tool="validador-xml" data-group="dia_a_dia" aria-selected="false" aria-controls="form-panel-validador-xml" tabindex="-1">
           <span class="hub-tab-num">25 • XML 2027</span>
           <span class="hub-tab-title">Validador Offline XML</span>
           <span class="hub-tab-sub">NFS-e, NF-e, CSOSN &amp; IBS/CBS</span>
         </button>
-        <button type="button" class="hub-tab" role="tab" id="tab-raio-x" data-tool="raio-x" data-group="transicao" aria-selected="false">
+        <button type="button" class="hub-tab" role="tab" id="tab-raio-x" data-tool="raio-x" data-group="transicao" aria-selected="false" aria-controls="form-panel-raio-x" tabindex="-1">
           <span class="hub-tab-num">26 • RAIO-X 60S</span>
           <span class="hub-tab-title">Raio-X Completo MEI/ME</span>
           <span class="hub-tab-sub">Top 3 Riscos, Economias &amp; Score</span>
@@ -250,7 +267,7 @@
       <div class="workspace">
         <section class="card form-card" aria-label="Parâmetros da simulação">
           <!-- FORM 1: CNAE -->
-          <div id="form-panel-cnae" class="tool-form">
+          <div id="form-panel-cnae" class="tool-form" role="tabpanel" aria-labelledby="tab-cnae" tabindex="0">
             <h2 class="card-title">1. Buscador Anexo XI &amp; CNAE</h2>
             <p class="card-desc">Pesquise ocupação ou código CNAE (ex.: 4321-5/00, eletricista, caminhoneiro, programador).</p>
             <div class="form-grid">
@@ -271,7 +288,7 @@
           </div>
 
           <!-- FORM 2: DESENQUADRAMENTO -->
-          <div id="form-panel-desenquadramento" class="tool-form" hidden>
+          <div id="form-panel-desenquadramento" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-desenquadramento" tabindex="0">
             <h2 class="card-title">2. Termômetro de Limite &amp; MEI → ME</h2>
             <p class="card-desc">Monitora teto proporcional, regra dos 80% de compras, transição 2026→2027 e lucro líquido no Simples Nacional.</p>
             <div class="form-grid">
@@ -333,7 +350,7 @@
           </div>
 
           <!-- FORM 3: PERDAO -->
-          <div id="form-panel-perdao" class="tool-form" hidden>
+          <div id="form-panel-perdao" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-perdao" tabindex="0">
             <h2 class="card-title">3. Perdão de Dívidas &amp; Anti-Golpe</h2>
             <p class="card-desc">Verifica elegibilidade à remissão da LC 238/2026 (Portaria RFB/PGFN 740/2026) e boletos suspeitos.</p>
             <div class="form-grid">
@@ -399,7 +416,7 @@
           </div>
 
           <!-- FORM 4: FUNCIONARIO -->
-          <div id="form-panel-funcionario" class="tool-form" hidden>
+          <div id="form-panel-funcionario" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-funcionario" tabindex="0">
             <h2 class="card-title">4. Custo Real de 1 ou 2 Empregados</h2>
             <p class="card-desc">Calcula guia DAE (3% INSS + 8% FGTS), provisões mensais de 13º/férias/40% e teto legal.</p>
             <div class="form-grid">
@@ -439,7 +456,7 @@
           </div>
 
           <!-- FORM 5: PRECO & NF -->
-          <div id="form-panel-preco-nfse" class="tool-form" hidden>
+          <div id="form-panel-preco-nfse" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-preco-nfse" tabindex="0">
             <h2 class="card-title">5. Preço, Nota Fiscal &amp; MAED</h2>
             <p class="card-desc">Forma preço considerando taxas, DAS e lucro; orienta NFS-e/NF-e (CGSN 195/196) e multa MAED.</p>
             <div class="form-grid">
@@ -509,7 +526,7 @@
           </div>
 
           <!-- FORM 6: COMPRAS PUBLICAS -->
-          <div id="form-panel-compras-publicas" class="tool-form" hidden>
+          <div id="form-panel-compras-publicas" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-compras-publicas" tabindex="0">
             <h2 class="card-title">6. Vender para o Governo (MEI/ME)</h2>
             <p class="card-desc">Avalia Contrata+Brasil, faixas exclusivas LC 238/2026 (art. 48 I/IV), impacto no teto e art. 18-B.</p>
             <div class="form-grid">
@@ -664,7 +681,7 @@
           </div>
 
           <!-- FORM 7: MEI NO IRPF -->
-          <div id="form-panel-irpf-mei" class="tool-form" hidden>
+          <div id="form-panel-irpf-mei" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-irpf-mei" tabindex="0">
             <h2 class="card-title">7. MEI no IRPF (Lucro Isento vs. Tributável)</h2>
             <p class="card-desc">Separa lucro isento (8%/16%/32%), obrigatoriedade DIRPF, isenção de R$ 5 mil/mês (Lei 15.270/2025) e ponto de equilíbrio da contabilidade formal.</p>
             <div class="form-grid">
@@ -712,7 +729,7 @@
           </div>
 
           <!-- FORM 8: OTIMIZADOR FATOR R & PRO-LABORE -->
-          <div id="form-panel-fator-r" class="tool-form" hidden>
+          <div id="form-panel-fator-r" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-fator-r" tabindex="0">
             <h2 class="card-title">8. Otimizador Fator R &amp; Pró-Labore (Anexo V → III)</h2>
             <p class="card-desc">Calcula o pró-labore mínimo exato para atingir 28% da folha, compara DAS + INSS (11%) + IRRF mensal atualizado pela Lei nº 15.270/2025.</p>
             <div class="form-grid">
@@ -745,7 +762,7 @@
           </div>
 
           <!-- FORM 9: PREVIDÊNCIA DO MEI & GPS 1910 -->
-          <div id="form-panel-previdencia-mei" class="tool-form" hidden>
+          <div id="form-panel-previdencia-mei" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-previdencia-mei" tabindex="0">
             <h2 class="card-title">9. Previdência do MEI, Carências &amp; GPS 1910</h2>
             <p class="card-desc">Verifica qualidade de segurado, carências (salário-maternidade com 1 contribuição pela IN 188/2025), aposentadoria EC 103 e custo real da GPS 1910 (15%/8%).</p>
             <div class="form-grid">
@@ -800,7 +817,7 @@
           </div>
 
           <!-- FORM 10: REFORMA TRIBUTARIA ME (IBS/CBS DENTRO DO DAS vs HIBRIDO) -->
-          <div id="form-panel-reforma-tributaria" class="tool-form" hidden>
+          <div id="form-panel-reforma-tributaria" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-reforma-tributaria" tabindex="0">
             <h2 class="card-title">10. Reforma Tributária ME (IBS/CBS: DAS vs. Híbrido)</h2>
             <p class="card-desc">Compara permanecer no Simples Unificado (IBS/CBS dentro do DAS) vs. Regime Híbrido (por fora na LC 214/2025 e Res. CGSN 190/2026) considerando insumos e competitividade B2B.</p>
             <div class="form-grid">
@@ -850,7 +867,7 @@
           </div>
 
           <!-- FORM 11: EXPORTACAO DE SERVICOS MEI & ME -->
-          <div id="form-panel-exportacao-servicos" class="tool-form" hidden>
+          <div id="form-panel-exportacao-servicos" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-exportacao-servicos" tabindex="0">
             <h2 class="card-title">11. Exportação de Serviços MEI &amp; ME (USD / EUR / GBP)</h2>
             <p class="card-desc">Apura isenção de ISS, PIS, COFINS e IBS/CBS (LC 116 art. 2º e LC 123 art. 18 § 14), IOF 0% no câmbio (Decreto 6.306 art. 15-B) e checa vedação no Anexo XI.</p>
             <div class="form-grid">
@@ -915,7 +932,7 @@
           </div>
 
           <!-- FORM 12: CONFLITOS DO MEI -->
-          <div id="form-panel-conflitos-mei" class="tool-form" hidden>
+          <div id="form-panel-conflitos-mei" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-conflitos-mei" tabindex="0">
             <h2 class="card-title">12. Conflitos do MEI (CLT, Seguro-Desemprego, Bolsa Família &amp; Cargos)</h2>
             <p class="card-desc">Analisa soma CLT + MEI no teto INSS, recurso do Seguro-Desemprego com DASN zerada, Regra de Proteção do Bolsa Família e impedimentos societários/públicos.</p>
             <div class="form-grid">
@@ -986,7 +1003,7 @@
           </div>
 
           <!-- FORM 13: CREDITO OFICIAL -->
-          <div id="form-panel-credito-mei" class="tool-form" hidden>
+          <div id="form-panel-credito-mei" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-credito-mei" tabindex="0">
             <h2 class="card-title">13. Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Mercado)</h2>
             <p class="card-desc">Compare limites de faturamento (30% geral ou 50% liderança feminina no ProCred 360), parcelas Price/SAC, carência capitalizada, IOF, CET e autorização segura no e-CAC.</p>
             <div class="form-grid">
@@ -1045,7 +1062,7 @@
           </div>
 
           <!-- FORM 14: LIVRO-CAIXA -->
-          <div id="form-panel-livro-caixa" class="tool-form" hidden>
+          <div id="form-panel-livro-caixa" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-livro-caixa" tabindex="0">
             <h2 class="card-title">14. Livro-Caixa Zero-PII &amp; Relatório Mensal (Anexo X)</h2>
             <p class="card-desc">Colunas adaptadas ao seu Enquadramento MEI (padrão Anexo X Res. CGSN 140/2018) — 100% offline no navegador, com Excel (<code>.xlsx</code>), Google Sheets (<code>Ctrl+V</code> / TSV / <code>.csv</code>), backup <code>.json</code> e Espelho DASN-SIMEI.</p>
             <div class="form-grid">
@@ -1159,7 +1176,7 @@
           </div>
 
           <!-- FORM 15: GUIA OFICIAL .GOV.BR ANTI-GOLPE -->
-          <div id="form-panel-guia-mei" class="tool-form" hidden>
+          <div id="form-panel-guia-mei" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-guia-mei" tabindex="0">
             <h2 class="card-title">15. Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar ou Baixar)</h2>
             <p class="card-desc">Fluxos oficiais 100% gratuitos em domínios terminados em <strong>.gov.br</strong> para evitar cobranças indevidas de R$ 200 a R$ 500 por intermediação privada, com prazos de guarda documental.</p>
             <div class="form-grid">
@@ -1197,7 +1214,7 @@
           </div>
 
           <!-- FORM 16: SEGREGAÇÃO PGDAS-D -->
-          <div id="form-panel-segregacao-pgdas" class="tool-form" hidden>
+          <div id="form-panel-segregacao-pgdas" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-segregacao-pgdas" tabindex="0">
             <h2 class="card-title">16. Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST &amp; ISS Retido)</h2>
             <p class="card-desc">Calcule a economia mensal no DAS ao segregar receitas monofásicas, com ICMS-ST (CSOSN 500) ou ISS retido na fonte e estime a recuperação retroativa de até 60 meses.</p>
             <div class="form-grid">
@@ -1255,7 +1272,7 @@
           </div>
 
           <!-- FORM 17: SIMPLES NACIONAL (ANEXO IV) x LUCRO PRESUMIDO -->
-          <div id="form-panel-simples-vs-presumido" class="tool-form" hidden>
+          <div id="form-panel-simples-vs-presumido" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-simples-vs-presumido" tabindex="0">
             <h2 class="card-title">17. Simples Nacional (incluindo Anexo IV) × Lucro Presumido</h2>
             <p class="card-desc">Compare o custo tributário e de folha (inclusive CPP 20% + RAT fora do DAS no Anexo IV e isenção de 5,8% de Terceiros) entre Simples Nacional e Lucro Presumido.</p>
             <div class="form-grid">
@@ -1318,7 +1335,7 @@
           </div>
 
           <!-- FORM 18: NANOEMPREENDEDOR x MEI x ME -->
-          <div id="form-panel-nanoempreendedor" class="tool-form" hidden>
+          <div id="form-panel-nanoempreendedor" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-nanoempreendedor" tabindex="0">
             <h2 class="card-title">18. Nanoempreendedor (LC 214/2025) × MEI × ME (Virada 2027)</h2>
             <p class="card-desc">Compare atuar no CPF como Nanoempreendedor (isento de IBS/CBS até 50% do teto MEI, regra de 25% para motoristas/entregadores de aplicativo), abrir MEI ou migrar para ME.</p>
             <div class="form-grid">
@@ -1381,7 +1398,7 @@
           </div>
 
           <!-- FORM 19: RETIRADA DE SOCIOS ME & EI/SLU/LTDA -->
-          <div id="form-panel-retirada-socios-me" class="tool-form" hidden>
+          <div id="form-panel-retirada-socios-me" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-retirada-socios-me" tabindex="0">
             <h2 class="card-title">19. Planejador de Retirada de Sócios ME (Pró-Labore × Lucros × Trava R$ 50k) &amp; EI/SLU/LTDA</h2>
             <p class="card-desc">Calcule pró-labore mínimo (1 SM ou Fator R 28%), lucros isentos (com vs. sem contabilidade formal), evite a retenção de 10% sobre dividendos &gt; R$ 50 mil/mês (Lei 15.270/2025) e decida entre EI, SLU e LTDA.</p>
             <div class="form-grid">
@@ -1459,7 +1476,7 @@
           </div>
 
           <!-- FORM 20: PARCELAMENTO DE DIVIDAS MEI/ME (PGFN x 60x) & EXCLUSAO -->
-          <div id="form-panel-parcelamento-dividas" class="tool-form" hidden>
+          <div id="form-panel-parcelamento-dividas" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-parcelamento-dividas" tabindex="0">
             <h2 class="card-title">20. Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) &amp; Risco de Exclusão Simples</h2>
             <p class="card-desc">Atualize DAS em atraso (multa 0,33%/dia até 20% + Selic), compare Ordinário Simples 60x vs. Transação PGFN (Pequeno Valor até 60 SM e CAPAG até 120x) e simule o salto tributário se o CNPJ for excluído para o Lucro Presumido.</p>
             <div class="form-grid">
@@ -1531,7 +1548,7 @@
           </div>
 
           <!-- FORM 21: UNIT ECONOMICS POR CANAL + DIFAL -->
-          <div id="form-panel-unit-economics-difal" class="tool-form" hidden>
+          <div id="form-panel-unit-economics-difal" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-unit-economics-difal" tabindex="0">
             <h2 class="card-title">21. Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS</h2>
             <p class="card-desc">Compare margem líquida e preço mínimo em 7 canais simultaneamente, calcule o DIFAL interestadual na compra (STF Tema 517) e monitore a trava de 80% do MEI.</p>
             <div class="form-grid">
@@ -1648,7 +1665,7 @@
           </div>
 
           <!-- FORM 22: RESCISÃO TRCT, FÉRIAS, 13º & CUSTO EQUIPE MEI/ME -->
-          <div id="form-panel-rescisao-equipe" class="tool-form" hidden>
+          <div id="form-panel-rescisao-equipe" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-rescisao-equipe" tabindex="0">
             <h2 class="card-title">22. Rescisão (TRCT), Férias, 13º &amp; Custo de Equipe MEI/ME</h2>
             <p class="card-desc">Calcule o desembolso imediato do TRCT (10 dias corridos), picos sazonais de caixa em Férias/13º (nov/dez), comparativo MEI × ME (Anexos I/II/III/V × Anexo IV 20% CPP) e o destrave do Fator R ≥ 28%.</p>
             <div class="form-grid">
@@ -1746,7 +1763,7 @@
           </div>
 
           <!-- FORM 23: CALENDÁRIO FISCAL & TRABALHISTA PERSONALIZADO (.ICS) -->
-          <div id="form-panel-calendario-obrigacoes" class="tool-form" hidden>
+          <div id="form-panel-calendario-obrigacoes" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-calendario-obrigacoes" tabindex="0">
             <h2 class="card-title">23. Calendário Fiscal &amp; Trabalhista Personalizado (.ics)</h2>
             <p class="card-desc">Gere sua agenda anual 100% zero-PII (.ics) com DAS, DASN-SIMEI, DEFIS, DET (obrigatório até sem empregado), NFS-e Padrão Nacional 2027, janelas IBS/CBS e FGTS Digital.</p>
             <div class="form-grid">
@@ -1812,7 +1829,7 @@
           </div>
 
           <!-- FORM 24: CAPITAL DE GIRO (NCG) & SPLIT PAYMENT LC 214/2025 -->
-          <div id="form-panel-capital-de-giro-split" class="tool-form" hidden>
+          <div id="form-panel-capital-de-giro-split" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-capital-de-giro-split" tabindex="0">
             <h2 class="card-title">24. Capital de Giro (Ciclo Financeiro) &amp; Split Payment (LC 214/2025)</h2>
             <p class="card-desc">Meça PME, PMR e PMP, a Necessidade de Capital de Giro (NCG) antes e após a retenção automática de IBS/CBS em Pix, cartões e boletos, e veja se o déficit recomenda ProCred 360 ou Pronampe.</p>
             <div class="form-grid">
@@ -1895,7 +1912,7 @@
           </div>
 
           <!-- FORM 25: VALIDADOR OFFLINE DE XML (NFS-e NACIONAL & NF-e 2027) -->
-          <div id="form-panel-validador-xml" class="tool-form" hidden>
+          <div id="form-panel-validador-xml" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-validador-xml" tabindex="0">
             <h2 class="card-title">25. Validador Offline de XML (NFS-e Nacional &amp; NF-e 2027)</h2>
             <p class="card-desc">
               Inspecione localmente seu arquivo XML em memória (zero bytes enviados): o sanitizador remove CNPJ/CPF, nomes, endereços, chaves e texto livre antes de auditar CRT, CSOSN × CFOP, cTribNac/NBS, monofásicos/ST e tags IBS/CBS.
@@ -2015,7 +2032,7 @@
           </div>
 
           <!-- FORM 26: RAIO-X COMPLETO MEI/ME -->
-          <div id="form-panel-raio-x" class="tool-form" hidden>
+          <div id="form-panel-raio-x" class="tool-form" hidden role="tabpanel" aria-labelledby="tab-raio-x" tabindex="0">
             <h2 class="card-title">26. Raio-X Completo MEI/ME em 1 Tela (60s)</h2>
             <p class="card-desc">
               Preencha o perfil anônimo em 3 passos curtos (Zero-PII): o motor orquestra até 14 calculadoras (Teto, 80%, IRPF, Fator R, PGDAS-D, Presumido, Reforma 2027, INSS, Conflitos, Dívidas &amp; Calendário) e ranqueia Top 3 Riscos Urgentes + Top 3 Economias em R$.

@@ -3,7 +3,7 @@
   "name": "io.github.vstiago/mei-br",
   "title": "mei-br",
   "description": "Zero-PII Brazilian MEI/ME MCP: Raio-X, CNAE Anexo XI, LC 238/2026, IRPF, Fator R & PNCP radar.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "websiteUrl": "https://vstiago.github.io/mei-br/",
   "repository": {
     "url": "https://github.com/vstiago/mei-br",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "mei-br",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "runtimeHint": "uvx",
       "packageArguments": [
         {

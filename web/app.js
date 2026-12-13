@@ -4,57 +4,6 @@ import {
   selectParams,
   toCents,
 } from "./engine/core.js";
-import {
-  evaluateComprasPublicasMei,
-  evaluateDesenquadramentoMei,
-  evaluateFuncionarioMei,
-  evaluatePerdaoDividasMei,
-  evaluatePrecoNfseMei,
-} from "./engine/mei-core.js";
-import {
-  evaluateExportacaoServicos,
-  evaluateFatorRMe,
-  evaluateIrpfMei,
-  evaluatePrevidenciaMei,
-  evaluateReformaTributariaMe,
-} from "./engine/tributario-base.js";
-import {
-  evaluateConflitosMei,
-  evaluateCreditoOficialMei,
-  evaluateGuiaOperacaoMei,
-} from "./engine/conflitos-credito-guia.js";
-import {
-  evaluateNanoempreendedor,
-  evaluateParcelamentoDividas,
-  evaluateRetiradaSociosMe,
-  evaluateSegregacaoPgdas,
-  evaluateSimplesVsPresumido,
-} from "./engine/me-estrategia.js";
-import {
-  evaluateCalendarioObrigacoes,
-  evaluateCapitalGiroSplit,
-  evaluateRescisaoEquipe,
-  evaluateUnitEconomicsDifal,
-} from "./engine/operacional.js";
-import { evaluateValidadorXml } from "./engine/validador-xml.js";
-import { evaluateRaioX } from "./engine/raio-x.js";
-import { evaluateCnaeMei } from "./engine/core.js";
-import {
-  SAMPLE_XML_NFE_MEI_2027,
-  SAMPLE_XML_NFE_ME_BITRIBUTACAO,
-  SAMPLE_XML_NFSE_NACIONAL_2027,
-  decodeXmlBytes,
-  sanitizeFiscalXml,
-} from "./xml-sanitizer.js";
-import {
-  buildAnnualMeiIcs,
-  buildPerdao2027Ics,
-  buildProtocolText,
-  collectPanelParameters,
-  populatePrintDossier,
-  renderShareQrInto,
-  triggerIcsDownload,
-} from "./report-tools.js";
 import { parseShareFragment, serializeShareFragment } from "./share-state.js";
 import {
   TRIAGE_MOMENTS,
@@ -64,7 +13,6 @@ import {
   getGroupForTool,
   resolveTriageRecommendation,
 } from "./hub-ux.js";
-import { registerWebMcpTools } from "./webmcp.js";
 import {
   TOOL_IDS,
   TOOL_TITLES,
@@ -81,59 +29,68 @@ import {
 } from "./app/forms.js";
 import { PRESETS } from "./app/presets.js";
 import {
-  applyLivroCaixaFormState,
-  compactLivroCaixaState,
-  evaluateLivroCaixaCurrent,
-  initLivroCaixaUi,
-  readLivroCaixaInput,
-} from "./app/livro-caixa-ui.js";
-import {
-  ensurePncpLoaded,
-  initPncpUi,
-  renderPncpNoticeList,
-} from "./app/pncp-ui.js";
-import {
-  renderCnaeResults,
-  renderComprasPublicasResults,
-  renderDesenquadramentoResults,
-  renderFuncionarioResults,
-  renderPerdaoResults,
-  renderPrecoNfseResults,
-} from "./app/render-mei-core.js";
-import {
-  renderExportacaoServicosResults,
-  renderFatorRResults,
-  renderIrpfMeiResults,
-  renderNanoempreendedorResults,
-  renderParcelamentoDividasResults,
-  renderPrevidenciaMeiResults,
-  renderReformaTributariaResults,
-  renderRetiradaSociosMeResults,
-  renderSegregacaoPgdasResults,
-  renderSimplesVsPresumidoResults,
-} from "./app/render-tributario.js";
-import {
-  renderCalendarioObrigacoesResults,
-  renderCapitalGiroSplitResults,
-  renderConflitosMeiResults,
-  renderCreditoOficialResults,
-  renderGuiaMeiResults,
-  renderLivroCaixaResults,
-  renderRescisaoEquipeResults,
-  renderUnitEconomicsDifalResults,
-} from "./app/render-operacional.js";
-import {
-  renderRaioXResults,
-  renderValidadorXmlResults,
-} from "./app/render-auditoria.js";
+  isReportToolsLoaded,
+  loadAnexoCatalog,
+  loadLivroCaixaUi,
+  loadPncpUi,
+  loadReportTools,
+  loadToolBundle,
+  loadWebMcp,
+  loadXmlSanitizer,
+  needsAnexoCatalog,
+} from "./app/loaders.js";
+
+let lcModule = null;
+let pncpModule = null;
+let reportModule = null;
+
+async function ensureAnexoCatalog() {
+  if (!appState.anexoCatalog) {
+    appState.anexoCatalog = await loadAnexoCatalog(getAssetPrefix());
+  }
+  return appState.anexoCatalog;
+}
+
+async function ensureLivroCaixaUi() {
+  if (!lcModule) {
+    const mod = await loadLivroCaixaUi();
+    mod.initLivroCaixaUi({ runActiveTool });
+    lcModule = mod;
+  } else if (appState.pendingLivroCaixaShare) {
+    const pending = appState.pendingLivroCaixaShare;
+    appState.pendingLivroCaixaShare = null;
+    lcModule.applyLivroCaixaFormState(pending, runActiveTool);
+  }
+  return lcModule;
+}
+
+async function ensurePncpUi() {
+  if (!pncpModule) {
+    const mod = await loadPncpUi();
+    mod.initPncpUi({ applyToolState, ensureAnexoCatalog });
+    pncpModule = mod;
+  }
+  return pncpModule;
+}
+
+async function ensureReportTools() {
+  if (!reportModule) {
+    reportModule = await loadReportTools();
+  }
+  return reportModule;
+}
 
 function readToolInput(toolId) {
-  return readToolInputBase(toolId, { readLivroCaixaInput });
+  return readToolInputBase(
+    toolId,
+    lcModule ? { readLivroCaixaInput: lcModule.readLivroCaixaInput } : {},
+  );
 }
 
 function updateVersionBadge() {
   const active = selectParams(appState.paramsPayload, getRefDate());
   const badge = document.getElementById("active-version-badge");
+  if (!badge) return;
   badge.textContent =
     `Tabela ${active.meta.version}` + (active.meta.provisional ? " [Provisório]" : " [Vigente]");
   badge.className = `badge ${active.meta.provisional ? "badge-amber" : "badge-green"}`;
@@ -146,9 +103,22 @@ function applyHubGroupFilter(groupId) {
     const val = pill.getAttribute("data-group-filter");
     pill.setAttribute("aria-pressed", val === nextGroup ? "true" : "false");
   }
+  const visibleTabs = [];
   for (const tab of document.querySelectorAll(".hub-tab[data-tool]")) {
     const tGroup = tab.getAttribute("data-group") || getGroupForTool(tab.getAttribute("data-tool"));
-    tab.hidden = nextGroup !== "all" && tGroup !== nextGroup;
+    const isHidden = nextGroup !== "all" && tGroup !== nextGroup;
+    tab.hidden = isHidden;
+    if (!isHidden) visibleTabs.push(tab);
+  }
+  const activeTab = document.getElementById(`tab-${appState.activeTool}`);
+  if (activeTab && activeTab.hidden && visibleTabs.length > 0) {
+    for (const tab of visibleTabs) {
+      tab.tabIndex = tab === visibleTabs[0] ? 0 : -1;
+    }
+  } else {
+    for (const tab of visibleTabs) {
+      tab.tabIndex = tab.getAttribute("data-tool") === appState.activeTool ? 0 : -1;
+    }
   }
 }
 
@@ -156,7 +126,7 @@ function applyToolState(toolId, refDate, formState) {
   return applyToolStateBase(toolId, refDate, formState, {
     updateVersionBadge,
     switchTool,
-    applyLivroCaixaFormState,
+    applyLivroCaixaFormState: lcModule ? lcModule.applyLivroCaixaFormState : null,
   });
 }
 
@@ -170,32 +140,42 @@ function switchTool(toolId) {
     const tab = document.getElementById(`tab-${id}`);
     const panel = document.getElementById(`form-panel-${id}`);
     const selected = id === toolId;
-    tab.setAttribute("aria-selected", selected ? "true" : "false");
-    panel.hidden = !selected;
+    if (tab) {
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    if (panel) panel.hidden = !selected;
   }
-  document.getElementById("share-panel").hidden = true;
+  const hero = document.getElementById("home-raiox-hero");
+  if (hero) hero.hidden = toolId === "raio-x";
+
+  const sharePanel = document.getElementById("share-panel");
+  if (sharePanel) sharePanel.hidden = true;
   const protoPanel = document.getElementById("protocol-panel");
   if (protoPanel) protoPanel.hidden = true;
   if (toolId === "compras-publicas") {
-    void ensurePncpLoaded();
+    void ensurePncpUi().then((mod) => mod.ensurePncpLoaded());
   }
-  runActiveTool();
+  void runActiveTool();
 }
 
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(appState.activeTool);
   const payload =
-    appState.activeTool === "livro-caixa" ? compactLivroCaixaState(rawInput) : rawInput;
+    appState.activeTool === "livro-caixa" && lcModule
+      ? lcModule.compactLivroCaixaState(rawInput)
+      : rawInput;
   const frag = serializeShareFragment(appState.activeTool, getRefDate(), payload);
   const fullUrl = `${window.location.origin}${window.location.pathname}${frag}`;
   return { frag, fullUrl };
 }
 
-function refreshPrintDossier() {
+async function refreshPrintDossier() {
   const headerEl = document.getElementById("print-dossier-header");
   const footerEl = document.getElementById("print-dossier-footer");
   if (!headerEl && !footerEl) return;
 
+  const rep = await ensureReportTools();
   let shareUrl = "";
   try {
     shareUrl = buildCurrentShareUrl().fullUrl;
@@ -211,9 +191,9 @@ function refreshPrintDossier() {
   const versionBadge =
     document.getElementById("active-version-badge")?.textContent?.trim() || "";
   const activePanel = document.getElementById(`form-panel-${appState.activeTool}`);
-  const paramsSummary = collectPanelParameters(activePanel);
+  const paramsSummary = rep.collectPanelParameters(activePanel);
 
-  populatePrintDossier({
+  rep.populatePrintDossier({
     headerEl,
     footerEl,
     toolTitle: TOOL_TITLES[appState.activeTool] || "Simulação MEI / ME",
@@ -227,17 +207,18 @@ function refreshPrintDossier() {
   });
 }
 
-function refreshOpenSharePanel() {
+async function refreshOpenSharePanel() {
   const sharePanel = document.getElementById("share-panel");
   const qrSlot = document.getElementById("share-qr-slot");
   const urlBox = document.getElementById("share-url-text");
   if (!sharePanel || sharePanel.hidden) return;
 
+  const rep = await ensureReportTools();
   try {
     const { frag, fullUrl } = buildCurrentShareUrl();
     window.history.replaceState(null, "", frag);
     urlBox.textContent = fullUrl;
-    renderShareQrInto(qrSlot, fullUrl, { size: 152 });
+    rep.renderShareQrInto(qrSlot, fullUrl, { size: 152 });
   } catch (err) {
     qrSlot.replaceChildren();
     urlBox.textContent =
@@ -245,20 +226,21 @@ function refreshOpenSharePanel() {
   }
 }
 
-function refreshOpenProtocolPanel() {
+async function refreshOpenProtocolPanel() {
   const protocolPanel = document.getElementById("protocol-panel");
   const textarea = document.getElementById("protocol-draft-text");
   if (!protocolPanel || protocolPanel.hidden || !textarea) return;
 
+  const rep = await ensureReportTools();
   const refSelect = document.getElementById("ref-date-select");
   const selectedOpt = refSelect?.selectedOptions?.[0];
   const refDateLabel = selectedOpt ? selectedOpt.textContent.trim() : getRefDate();
   const versionBadge =
     document.getElementById("active-version-badge")?.textContent?.trim() || "";
   const activePanel = document.getElementById(`form-panel-${appState.activeTool}`);
-  const paramsSummary = collectPanelParameters(activePanel);
+  const paramsSummary = rep.collectPanelParameters(activePanel);
 
-  textarea.value = buildProtocolText({
+  textarea.value = rep.buildProtocolText({
     toolId: appState.activeTool,
     toolTitle: TOOL_TITLES[appState.activeTool] || "Simulação MEI / ME",
     refDateLabel,
@@ -390,28 +372,43 @@ function renderCompanionLinks(toolId) {
   `;
 }
 
-function runActiveTool() {
-  if (!appState.paramsPayload || !appState.anexoCatalog) return;
+async function runActiveTool() {
+  if (!appState.paramsPayload) return;
+  const seq = ++appState.runSeq;
   const root = document.getElementById("results-root");
   try {
-    runActiveToolInner(root);
+    await runActiveToolInner(root, seq);
   } catch (err) {
+    if (seq !== appState.runSeq) return;
     if (root) {
       root.innerHTML = `<div class="alert-box red">Verifique os valores informados: ${esc(err?.message ?? err)}</div>`;
     }
   }
 }
 
-function runActiveToolInner(root) {
-  const refDate = getRefDate();
+async function runActiveToolInner(root, seq) {
   const tool = appState.activeTool;
-  const input = readToolInput(tool);
+  const refDate = getRefDate();
   const paramsPayload = appState.paramsPayload;
+
+  if (needsAnexoCatalog(tool) && !appState.anexoCatalog) {
+    await ensureAnexoCatalog();
+    if (seq !== appState.runSeq) return;
+  }
+  if (tool === "livro-caixa") {
+    await ensureLivroCaixaUi();
+    if (seq !== appState.runSeq) return;
+  }
+
+  const { engine, render } = await loadToolBundle(tool);
+  if (seq !== appState.runSeq) return;
+
+  const input = readToolInput(tool);
   const anexoCatalog = appState.anexoCatalog;
 
   if (tool === "cnae") {
-    appState.lastResult = evaluateCnaeMei(input, paramsPayload, anexoCatalog, refDate);
-    root.innerHTML = renderCnaeResults(appState.lastResult);
+    appState.lastResult = engine.evaluateCnaeMei(input, paramsPayload, anexoCatalog, refDate);
+    root.innerHTML = render.renderCnaeResults(appState.lastResult);
     for (const btn of root.querySelectorAll("[data-use-cat]")) {
       btn.addEventListener("click", () => {
         const cat = btn.getAttribute("data-use-cat");
@@ -423,80 +420,88 @@ function runActiveToolInner(root) {
     for (const btn of root.querySelectorAll("[data-cnae-pncp]")) {
       btn.addEventListener("click", () => {
         const cnaeVal = btn.getAttribute("data-cnae-pncp") || "";
-        const qEl = document.getElementById("pncp-cnae-query");
-        const grpEl = document.getElementById("pncp-cnae-group");
-        const sortEl = document.getElementById("pncp-sort");
-        const panelEl = document.getElementById("pncp-radar-panel");
-        if (qEl) qEl.value = cnaeVal;
-        if (grpEl) grpEl.value = "all";
-        if (sortEl && cnaeVal) sortEl.value = "cnae_match";
-        if (panelEl) panelEl.open = true;
-        appState.pncpVisibleLimit = 20;
-        switchTool("compras-publicas");
-        if (appState.pncpBootstrapped) {
-          renderPncpNoticeList();
-        } else {
-          void ensurePncpLoaded();
-        }
-        panelEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+        void ensurePncpUi().then((pncp) => {
+          const qEl = document.getElementById("pncp-cnae-query");
+          const grpEl = document.getElementById("pncp-cnae-group");
+          const sortEl = document.getElementById("pncp-sort");
+          const panelEl = document.getElementById("pncp-radar-panel");
+          if (qEl) qEl.value = cnaeVal;
+          if (grpEl) grpEl.value = "all";
+          if (sortEl && cnaeVal) sortEl.value = "cnae_match";
+          if (panelEl) panelEl.open = true;
+          appState.pncpVisibleLimit = 20;
+          switchTool("compras-publicas");
+          if (appState.pncpBootstrapped) {
+            pncp.renderPncpNoticeList();
+          } else {
+            void pncp.ensurePncpLoaded();
+          }
+          panelEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+        });
       });
     }
   } else if (tool === "desenquadramento") {
-    appState.lastResult = evaluateDesenquadramentoMei(input, paramsPayload, refDate);
-    root.innerHTML = renderDesenquadramentoResults(appState.lastResult);
+    appState.lastResult = engine.evaluateDesenquadramentoMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderDesenquadramentoResults(appState.lastResult);
   } else if (tool === "perdao") {
-    appState.lastResult = evaluatePerdaoDividasMei(input, paramsPayload, refDate);
-    root.innerHTML = renderPerdaoResults(appState.lastResult);
+    appState.lastResult = engine.evaluatePerdaoDividasMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderPerdaoResults(appState.lastResult);
     const icsBtn = document.getElementById("btn-perdao-ics");
     if (icsBtn) {
-      icsBtn.addEventListener("click", () => {
-        const content = buildPerdao2027Ics(appState.lastResult.cronograma_6_meses_2027);
-        triggerIcsDownload("perdao-mei-6-das-2027.ics", content);
+      icsBtn.addEventListener("click", async () => {
+        const rep = await ensureReportTools();
+        const content = rep.buildPerdao2027Ics(appState.lastResult.cronograma_6_meses_2027);
+        rep.triggerIcsDownload("perdao-mei-6-das-2027.ics", content);
       });
     }
   } else if (tool === "funcionario") {
-    appState.lastResult = evaluateFuncionarioMei(input, paramsPayload, refDate);
-    root.innerHTML = renderFuncionarioResults(appState.lastResult);
+    appState.lastResult = engine.evaluateFuncionarioMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderFuncionarioResults(appState.lastResult);
   } else if (tool === "preco-nfse") {
-    appState.lastResult = evaluatePrecoNfseMei(input, paramsPayload, refDate);
-    root.innerHTML = renderPrecoNfseResults(appState.lastResult);
+    appState.lastResult = engine.evaluatePrecoNfseMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderPrecoNfseResults(appState.lastResult);
     document.getElementById("btn-preco-open-lc")?.addEventListener("click", () => {
       switchTool("livro-caixa");
     });
   } else if (tool === "compras-publicas") {
-    appState.lastResult = evaluateComprasPublicasMei(input, paramsPayload, refDate);
-    root.innerHTML = renderComprasPublicasResults(appState.lastResult);
+    appState.lastResult = engine.evaluateComprasPublicasMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderComprasPublicasResults(appState.lastResult);
     if (!appState.pncpBootstrapped) {
-      void ensurePncpLoaded();
+      void ensurePncpUi().then((pncp) => pncp.ensurePncpLoaded());
     }
   } else if (tool === "irpf-mei") {
-    appState.lastResult = evaluateIrpfMei(input, paramsPayload, refDate);
-    root.innerHTML = renderIrpfMeiResults(appState.lastResult);
+    appState.lastResult = engine.evaluateIrpfMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderIrpfMeiResults(appState.lastResult);
   } else if (tool === "fator-r") {
-    appState.lastResult = evaluateFatorRMe(input, paramsPayload, refDate);
-    root.innerHTML = renderFatorRResults(appState.lastResult);
+    appState.lastResult = engine.evaluateFatorRMe(input, paramsPayload, refDate);
+    root.innerHTML = render.renderFatorRResults(appState.lastResult);
   } else if (tool === "previdencia-mei") {
-    appState.lastResult = evaluatePrevidenciaMei(input, paramsPayload, refDate);
-    root.innerHTML = renderPrevidenciaMeiResults(appState.lastResult);
+    appState.lastResult = engine.evaluatePrevidenciaMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderPrevidenciaMeiResults(appState.lastResult);
   } else if (tool === "reforma-tributaria") {
-    appState.lastResult = evaluateReformaTributariaMe(input, paramsPayload, refDate);
-    root.innerHTML = renderReformaTributariaResults(appState.lastResult);
+    appState.lastResult = engine.evaluateReformaTributariaMe(input, paramsPayload, refDate);
+    root.innerHTML = render.renderReformaTributariaResults(appState.lastResult);
   } else if (tool === "exportacao-servicos") {
-    appState.lastResult = evaluateExportacaoServicos(input, paramsPayload, anexoCatalog, refDate);
-    root.innerHTML = renderExportacaoServicosResults(appState.lastResult);
+    appState.lastResult = engine.evaluateExportacaoServicos(
+      input,
+      paramsPayload,
+      anexoCatalog,
+      refDate,
+    );
+    root.innerHTML = render.renderExportacaoServicosResults(appState.lastResult);
   } else if (tool === "conflitos-mei") {
-    appState.lastResult = evaluateConflitosMei(input, paramsPayload, refDate);
-    root.innerHTML = renderConflitosMeiResults(appState.lastResult);
+    appState.lastResult = engine.evaluateConflitosMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderConflitosMeiResults(appState.lastResult);
   } else if (tool === "credito-mei") {
-    appState.lastResult = evaluateCreditoOficialMei(input, paramsPayload, refDate);
-    root.innerHTML = renderCreditoOficialResults(appState.lastResult);
+    appState.lastResult = engine.evaluateCreditoOficialMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderCreditoOficialResults(appState.lastResult);
   } else if (tool === "livro-caixa") {
-    appState.lastResult = evaluateLivroCaixaCurrent(input, paramsPayload, refDate);
+    appState.lastResult = engine.evaluateLivroCaixaCurrent(input, paramsPayload, refDate);
     for (const m of appState.lastResult.meses) {
       const cell = document.querySelector(`[data-lc-row-total="${m.mes}"]`);
       if (cell) cell.textContent = money(m.total_mes);
     }
-    root.innerHTML = renderLivroCaixaResults(appState.lastResult);
+    root.innerHTML = render.renderLivroCaixaResults(appState.lastResult);
     document.getElementById("btn-lc-send-desenq")?.addEventListener("click", () => {
       const catMap = {
         misto: "comercio_e_servicos",
@@ -545,11 +550,11 @@ function runActiveToolInner(root) {
       });
     });
   } else if (tool === "guia-mei") {
-    appState.lastResult = evaluateGuiaOperacaoMei(input, paramsPayload, refDate);
-    root.innerHTML = renderGuiaMeiResults(appState.lastResult);
+    appState.lastResult = engine.evaluateGuiaOperacaoMei(input, paramsPayload, refDate);
+    root.innerHTML = render.renderGuiaMeiResults(appState.lastResult);
   } else if (tool === "segregacao-pgdas") {
-    appState.lastResult = evaluateSegregacaoPgdas(input, paramsPayload, refDate);
-    root.innerHTML = renderSegregacaoPgdasResults(appState.lastResult);
+    appState.lastResult = engine.evaluateSegregacaoPgdas(input, paramsPayload, refDate);
+    root.innerHTML = render.renderSegregacaoPgdasResults(appState.lastResult);
     document.getElementById("btn-copy-seg-minuta")?.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(appState.lastResult.minuta_contador);
@@ -560,8 +565,8 @@ function runActiveToolInner(root) {
       }
     });
   } else if (tool === "simples-vs-presumido") {
-    appState.lastResult = evaluateSimplesVsPresumido(input, paramsPayload, refDate);
-    root.innerHTML = renderSimplesVsPresumidoResults(appState.lastResult);
+    appState.lastResult = engine.evaluateSimplesVsPresumido(input, paramsPayload, refDate);
+    root.innerHTML = render.renderSimplesVsPresumidoResults(appState.lastResult);
     document.getElementById("btn-sp-goto-reforma")?.addEventListener("click", () => {
       switchTool("reforma-tributaria");
     });
@@ -578,11 +583,11 @@ function runActiveToolInner(root) {
       }
     });
   } else if (tool === "nanoempreendedor") {
-    appState.lastResult = evaluateNanoempreendedor(input, paramsPayload, refDate);
-    root.innerHTML = renderNanoempreendedorResults(appState.lastResult);
+    appState.lastResult = engine.evaluateNanoempreendedor(input, paramsPayload, refDate);
+    root.innerHTML = render.renderNanoempreendedorResults(appState.lastResult);
   } else if (tool === "retirada-socios-me") {
-    appState.lastResult = evaluateRetiradaSociosMe(input, paramsPayload, refDate);
-    root.innerHTML = renderRetiradaSociosMeResults(appState.lastResult);
+    appState.lastResult = engine.evaluateRetiradaSociosMe(input, paramsPayload, refDate);
+    root.innerHTML = render.renderRetiradaSociosMeResults(appState.lastResult);
     document.getElementById("btn-copy-ret-minuta")?.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(appState.lastResult.minuta_contador);
@@ -593,8 +598,8 @@ function runActiveToolInner(root) {
       }
     });
   } else if (tool === "parcelamento-dividas") {
-    appState.lastResult = evaluateParcelamentoDividas(input, paramsPayload, refDate);
-    root.innerHTML = renderParcelamentoDividasResults(appState.lastResult);
+    appState.lastResult = engine.evaluateParcelamentoDividas(input, paramsPayload, refDate);
+    root.innerHTML = render.renderParcelamentoDividasResults(appState.lastResult);
     document.getElementById("btn-copy-parc-minuta")?.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(appState.lastResult.minuta_contador);
@@ -605,16 +610,17 @@ function runActiveToolInner(root) {
       }
     });
   } else if (tool === "unit-economics-difal") {
-    appState.lastResult = evaluateUnitEconomicsDifal(input, paramsPayload, refDate);
-    root.innerHTML = renderUnitEconomicsDifalResults(appState.lastResult);
+    appState.lastResult = engine.evaluateUnitEconomicsDifal(input, paramsPayload, refDate);
+    root.innerHTML = render.renderUnitEconomicsDifalResults(appState.lastResult);
   } else if (tool === "rescisao-equipe") {
-    appState.lastResult = evaluateRescisaoEquipe(input, paramsPayload, refDate);
-    root.innerHTML = renderRescisaoEquipeResults(appState.lastResult);
+    appState.lastResult = engine.evaluateRescisaoEquipe(input, paramsPayload, refDate);
+    root.innerHTML = render.renderRescisaoEquipeResults(appState.lastResult);
   } else if (tool === "calendario-obrigacoes") {
-    appState.lastResult = evaluateCalendarioObrigacoes(input, paramsPayload, refDate);
-    root.innerHTML = renderCalendarioObrigacoesResults(appState.lastResult);
-    document.getElementById("btn-download-calendario-ics")?.addEventListener("click", () => {
-      triggerIcsDownload(appState.lastResult.ics_nome_arquivo, appState.lastResult.ics_conteudo);
+    appState.lastResult = engine.evaluateCalendarioObrigacoes(input, paramsPayload, refDate);
+    root.innerHTML = render.renderCalendarioObrigacoesResults(appState.lastResult);
+    document.getElementById("btn-download-calendario-ics")?.addEventListener("click", async () => {
+      const rep = await ensureReportTools();
+      rep.triggerIcsDownload(appState.lastResult.ics_nome_arquivo, appState.lastResult.ics_conteudo);
     });
     document.getElementById("btn-copy-calendario-ics")?.addEventListener("click", async () => {
       try {
@@ -626,8 +632,8 @@ function runActiveToolInner(root) {
       }
     });
   } else if (tool === "capital-de-giro-split") {
-    appState.lastResult = evaluateCapitalGiroSplit(input, paramsPayload, refDate);
-    root.innerHTML = renderCapitalGiroSplitResults(appState.lastResult);
+    appState.lastResult = engine.evaluateCapitalGiroSplit(input, paramsPayload, refDate);
+    root.innerHTML = render.renderCapitalGiroSplitResults(appState.lastResult);
     document.getElementById("btn-ir-credito-oficial")?.addEventListener("click", () => {
       const sug = appState.lastResult?.valor_credito_sugerido_tool13 || "20000.00";
       const sugC = toCents(sug);
@@ -648,8 +654,8 @@ function runActiveToolInner(root) {
       });
     });
   } else if (tool === "validador-xml") {
-    appState.lastResult = evaluateValidadorXml(input, paramsPayload, refDate);
-    root.innerHTML = renderValidadorXmlResults(appState.lastResult);
+    appState.lastResult = engine.evaluateValidadorXml(input, paramsPayload, refDate);
+    root.innerHTML = render.renderValidadorXmlResults(appState.lastResult);
     document.getElementById("btn-xml-goto-pgdas")?.addEventListener("click", () => {
       const r = appState.lastResult;
       if (!r) return;
@@ -674,8 +680,8 @@ function runActiveToolInner(root) {
       });
     });
   } else if (tool === "raio-x") {
-    appState.lastResult = evaluateRaioX(input, paramsPayload, anexoCatalog, refDate);
-    root.innerHTML = renderRaioXResults(appState.lastResult);
+    appState.lastResult = engine.evaluateRaioX(input, paramsPayload, anexoCatalog, refDate);
+    root.innerHTML = render.renderRaioXResults(appState.lastResult);
     for (const btn of root.querySelectorAll("[data-raiox-frag]")) {
       btn.addEventListener("click", () => {
         const frag = btn.getAttribute("data-raiox-frag") || "";
@@ -687,8 +693,8 @@ function runActiveToolInner(root) {
         }
       });
     }
-    document.getElementById("btn-rx-print")?.addEventListener("click", () => {
-      refreshPrintDossier();
+    document.getElementById("btn-rx-print")?.addEventListener("click", async () => {
+      await refreshPrintDossier();
       window.print();
     });
     document.getElementById("btn-rx-copy-minuta")?.addEventListener("click", async (evt) => {
@@ -712,17 +718,58 @@ function runActiveToolInner(root) {
     });
   }
 
-  refreshPrintDossier();
-  refreshOpenSharePanel();
-  refreshOpenProtocolPanel();
+  if (isReportToolsLoaded()) {
+    await refreshPrintDossier();
+    await refreshOpenSharePanel();
+    await refreshOpenProtocolPanel();
+  }
   renderComparePanel();
   renderCompanionLinks(appState.activeTool);
 }
 
 function wireEvents() {
+  document.getElementById("btn-hero-open-raiox")?.addEventListener("click", () => {
+    switchTool("raio-x");
+    const panel = document.getElementById("form-panel-raio-x");
+    panel?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    document.getElementById("rx-enquadramento")?.focus?.({ preventScroll: true });
+  });
+
+  const tablist = document.querySelector(".hub-nav[role='tablist']");
+  tablist?.addEventListener("keydown", (evt) => {
+    const targetTab = evt.target?.closest?.(".hub-tab[role='tab']");
+    if (!targetTab) return;
+    const visibleTabs = [...tablist.querySelectorAll(".hub-tab[role='tab']")].filter(
+      (t) => !t.hidden,
+    );
+    const curIdx = visibleTabs.indexOf(targetTab);
+    if (curIdx < 0 || visibleTabs.length === 0) return;
+
+    let nextIdx = -1;
+    if (evt.key === "ArrowRight" || evt.key === "ArrowDown") {
+      nextIdx = (curIdx + 1) % visibleTabs.length;
+    } else if (evt.key === "ArrowLeft" || evt.key === "ArrowUp") {
+      nextIdx = (curIdx - 1 + visibleTabs.length) % visibleTabs.length;
+    } else if (evt.key === "Home") {
+      nextIdx = 0;
+    } else if (evt.key === "End") {
+      nextIdx = visibleTabs.length - 1;
+    }
+    if (nextIdx < 0) return;
+
+    evt.preventDefault();
+    const nextTab = visibleTabs[nextIdx];
+    const nextTool = nextTab?.getAttribute("data-tool");
+    if (nextTool) {
+      switchTool(nextTool);
+      nextTab.focus();
+    }
+  });
+
   for (const id of TOOL_IDS) {
-    document.getElementById(`tab-${id}`).addEventListener("click", () => switchTool(id));
+    document.getElementById(`tab-${id}`)?.addEventListener("click", () => switchTool(id));
     const formPanel = document.getElementById(`form-panel-${id}`);
+    if (!formPanel) continue;
     formPanel.addEventListener("input", (evt) => {
       if (evt.target?.closest?.("#pncp-radar-panel")) return;
       if (id === "validador-xml" && String(evt.target?.id || "").startsWith("xml-item-")) {
@@ -732,12 +779,14 @@ function wireEvents() {
       }
       if (id === "cnae") {
         clearTimeout(appState.searchTimer);
-        appState.searchTimer = setTimeout(runActiveTool, 90);
+        appState.searchTimer = setTimeout(() => {
+          void runActiveTool();
+        }, 90);
       } else if (id === "livro-caixa") {
         const tgt = evt.target;
-        if (tgt?.id === "lc-ano") runActiveTool();
+        if (tgt?.id === "lc-ano") void runActiveTool();
       } else {
-        runActiveTool();
+        void runActiveTool();
       }
     });
     formPanel.addEventListener("change", (evt) => {
@@ -750,41 +799,60 @@ function wireEvents() {
       }
       if (id === "livro-caixa") {
         const tgt = evt.target;
-        if (tgt?.id === "lc-ano") runActiveTool();
+        if (tgt?.id === "lc-ano") void runActiveTool();
         return;
       }
-      runActiveTool();
+      void runActiveTool();
     });
   }
 
-  initPncpUi({ applyToolState });
-  queueMicrotask(() => {
-    if (appState.activeTool === "compras-publicas" && !appState.pncpBootstrapped) {
-      void ensurePncpLoaded();
+  const pncpRss = document.getElementById("pncp-rss-link");
+  if (pncpRss) {
+    pncpRss.setAttribute("href", `${getAssetPrefix()}pncp-mei.xml`);
+  }
+  const pncpPanel = document.getElementById("pncp-radar-panel");
+  pncpPanel?.addEventListener("toggle", () => {
+    if (pncpPanel.open) {
+      void ensurePncpUi().then((mod) => mod.ensurePncpLoaded());
     }
   });
 
-  document.getElementById("ref-date-select").addEventListener("change", () => {
+  document.getElementById("ref-date-select")?.addEventListener("change", () => {
     updateVersionBadge();
-    runActiveTool();
+    void runActiveTool();
   });
 
-  document.getElementById("btn-annual-ics").addEventListener("click", () => {
+  document.getElementById("btn-annual-ics")?.addEventListener("click", async () => {
+    const rep = await ensureReportTools();
     const refYear = Number(getRefDate().slice(0, 4)) || 2027;
-    triggerIcsDownload(`calendario-mei-${refYear}.ics`, buildAnnualMeiIcs(refYear));
+    rep.triggerIcsDownload(`calendario-mei-${refYear}.ics`, rep.buildAnnualMeiIcs(refYear));
   });
 
-  document.getElementById("chk-print-qr")?.addEventListener("change", refreshPrintDossier);
+  document.getElementById("chk-print-qr")?.addEventListener("change", () => {
+    void refreshPrintDossier();
+  });
 
-  document.getElementById("btn-print-dossier").addEventListener("click", () => {
-    refreshPrintDossier();
+  document.getElementById("btn-print-dossier")?.addEventListener("click", async () => {
+    await refreshPrintDossier();
     window.print();
   });
 
-  window.addEventListener("beforeprint", refreshPrintDossier);
+  window.addEventListener("beforeprint", () => {
+    void refreshPrintDossier();
+  });
+
+  window.addEventListener("hashchange", () => {
+    const shared = parseShareFragment(window.location.hash);
+    if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
+      applyToolState(shared.toolId, shared.refDate, shared.formState);
+      document
+        .querySelector(".workspace")
+        ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }
+  });
 
   const btnCopySummary = document.getElementById("btn-copy-summary");
-  btnCopySummary.addEventListener("click", async () => {
+  btnCopySummary?.addEventListener("click", async () => {
     if (!appState.lastResult) return;
     const text = [
       `mei-br (${appState.activeTool} | tabela ${appState.lastResult.versao_tabela})`,
@@ -805,12 +873,12 @@ function wireEvents() {
   const btnCopyProtocol = document.getElementById("btn-copy-protocol");
   const btnCloseProtocol = document.getElementById("btn-close-protocol");
 
-  btnProtocol?.addEventListener("click", () => {
+  btnProtocol?.addEventListener("click", async () => {
     if (!protocolPanel) return;
     const willOpen = protocolPanel.hidden;
     protocolPanel.hidden = !willOpen;
     if (willOpen) {
-      refreshOpenProtocolPanel();
+      await refreshOpenProtocolPanel();
       protocolPanel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
     }
   });
@@ -841,17 +909,18 @@ function wireEvents() {
   });
 
   const btnShare = document.getElementById("btn-share-link");
-  btnShare.addEventListener("click", async () => {
+  btnShare?.addEventListener("click", async () => {
     const sharePanel = document.getElementById("share-panel");
     const qrSlot = document.getElementById("share-qr-slot");
     const urlBox = document.getElementById("share-url-text");
     try {
+      const rep = await ensureReportTools();
       const { frag, fullUrl } = buildCurrentShareUrl();
       window.history.replaceState(null, "", frag);
       urlBox.textContent = fullUrl;
-      renderShareQrInto(qrSlot, fullUrl, { size: 152 });
+      rep.renderShareQrInto(qrSlot, fullUrl, { size: 152 });
       sharePanel.hidden = false;
-      refreshPrintDossier();
+      await refreshPrintDossier();
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(fullUrl).catch(() => {});
       }
@@ -884,8 +953,6 @@ function wireEvents() {
       if (spec) applyToolState(spec[0], spec[1], spec[2]);
     });
   }
-
-  initLivroCaixaUi({ runActiveTool });
 
   for (const btn of document.querySelectorAll("[data-group-filter]")) {
     btn.addEventListener("click", () => {
@@ -964,13 +1031,14 @@ function wireEvents() {
 
   document.getElementById("btn-ue-reset-canais")?.addEventListener("click", () => {
     renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
-    runActiveTool();
+    void runActiveTool();
   });
 
-  const applyLoadedXmlText = (rawInput, label) => {
+  const applyLoadedXmlText = async (rawInput, label) => {
     const badge = document.getElementById("xml-sanitize-badge");
     try {
-      const { entrada, resumo_sanitizacao } = sanitizeFiscalXml(rawInput);
+      const sanitizer = await loadXmlSanitizer();
+      const { entrada, resumo_sanitizacao } = sanitizer.sanitizeFiscalXml(rawInput);
       const removed = resumo_sanitizacao.pii_removidos_total;
       if (badge) {
         badge.className = "alert-box green";
@@ -983,7 +1051,6 @@ function wireEvents() {
           `Texto/Assin=${resumo_sanitizacao.tags_texto_livre_removidas}).`;
       }
       applyToolState("validador-xml", getRefDate(), entrada);
-      runActiveTool();
     } catch (err) {
       if (badge) {
         badge.className = "alert-box red";
@@ -1002,18 +1069,21 @@ function wireEvents() {
   xmlFileInput?.addEventListener("change", async (evt) => {
     const file = evt.target?.files?.[0];
     if (!file) return;
-    const buf = await file.arrayBuffer();
-    const xmlStr = decodeXmlBytes(buf);
-    applyLoadedXmlText(xmlStr, "Arquivo XML local");
+    const [buf, sanitizer] = await Promise.all([file.arrayBuffer(), loadXmlSanitizer()]);
+    const xmlStr = sanitizer.decodeXmlBytes(buf);
+    await applyLoadedXmlText(xmlStr, "Arquivo XML local");
   });
-  document.getElementById("btn-xml-sample-mei")?.addEventListener("click", () => {
-    applyLoadedXmlText(SAMPLE_XML_NFE_MEI_2027, "NF-e Fictícia MEI 2027");
+  document.getElementById("btn-xml-sample-mei")?.addEventListener("click", async () => {
+    const sanitizer = await loadXmlSanitizer();
+    await applyLoadedXmlText(sanitizer.SAMPLE_XML_NFE_MEI_2027, "NF-e Fictícia MEI 2027");
   });
-  document.getElementById("btn-xml-sample-me-st")?.addEventListener("click", () => {
-    applyLoadedXmlText(SAMPLE_XML_NFE_ME_BITRIBUTACAO, "NF-e Fictícia ME ST/Mono");
+  document.getElementById("btn-xml-sample-me-st")?.addEventListener("click", async () => {
+    const sanitizer = await loadXmlSanitizer();
+    await applyLoadedXmlText(sanitizer.SAMPLE_XML_NFE_ME_BITRIBUTACAO, "NF-e Fictícia ME ST/Mono");
   });
-  document.getElementById("btn-xml-sample-nfse")?.addEventListener("click", () => {
-    applyLoadedXmlText(SAMPLE_XML_NFSE_NACIONAL_2027, "NFS-e Nacional Fictícia 2027");
+  document.getElementById("btn-xml-sample-nfse")?.addEventListener("click", async () => {
+    const sanitizer = await loadXmlSanitizer();
+    await applyLoadedXmlText(sanitizer.SAMPLE_XML_NFSE_NACIONAL_2027, "NFS-e Nacional Fictícia 2027");
   });
 
   let raioxShowAll = false;
@@ -1030,6 +1100,11 @@ function wireEvents() {
       } else {
         pill.removeAttribute("aria-current");
       }
+    }
+    if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 768px)")?.matches) {
+      document
+        .getElementById("form-panel-raio-x")
+        ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     }
   };
   for (const btn of document.querySelectorAll("[data-raiox-step]")) {
@@ -1057,25 +1132,31 @@ function wireEvents() {
 async function init() {
   const initialToolId = getInitialToolId();
   const basePrefix = `${getAssetPrefix()}data/`;
-  const [paramsResp, anexoResp] = await Promise.all([
-    fetch(`${basePrefix}params.json`),
-    fetch(`${basePrefix}anexo_xi.json`),
-  ]);
+  const paramsResp = await fetch(`${basePrefix}params.json`);
   appState.paramsPayload = await paramsResp.json();
-  appState.anexoCatalog = await anexoResp.json();
 
   updateVersionBadge();
   renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
   wireEvents();
-  registerWebMcpTools(appState.paramsPayload, appState.anexoCatalog);
+
+  if (typeof navigator !== "undefined" && typeof navigator.modelContext?.registerTool === "function") {
+    void Promise.all([loadWebMcp(), ensureAnexoCatalog()])
+      .then(([wm, catalog]) => {
+        wm.registerWebMcpTools(appState.paramsPayload, catalog);
+      })
+      .catch(() => {});
+  }
 
   const shared = parseShareFragment(window.location.hash);
   if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
     applyToolState(shared.toolId, shared.refDate, shared.formState);
+    document
+      .querySelector(".workspace")
+      ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   } else if (initialToolId && TOOL_IDS.includes(initialToolId)) {
     switchTool(initialToolId);
   } else {
-    runActiveTool();
+    void runActiveTool();
   }
 
   if ("serviceWorker" in navigator && !initialToolId) {

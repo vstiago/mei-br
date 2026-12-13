@@ -1,4 +1,4 @@
-const CACHE_NAME = "mei-br-v0.9.0";
+const CACHE_NAME = "mei-br-v0.10.0";
 const PNCP_CACHE_NAME = "mei-br-pncp-runtime";
 const PRECACHE_URLS = [
   "./",
@@ -8,6 +8,7 @@ const PRECACHE_URLS = [
   "./app/dom.js",
   "./app/forms.js",
   "./app/livro-caixa-ui.js",
+  "./app/loaders.js",
   "./app/pncp-ui.js",
   "./app/presets.js",
   "./app/render-auditoria.js",

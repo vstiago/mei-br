@@ -395,7 +395,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
     )
     click.echo(
         f"7) MEI no IRPF R$ 80 mil: isento={format_brl(irpf_res.parcela_isenta_mei)}, "
-        f"tributavel={format_brl(irpf_res.parcela_tributavel_mei)}, "
+        f"tributável={format_brl(irpf_res.parcela_tributavel_mei)}, "
         f"IR={format_brl(irpf_res.irpf_anual_devido)}"
     )
     click.echo(
@@ -428,7 +428,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
     )
     click.echo(
         f"13) Crédito Oficial R$ 20 mil: melhor={credito_res.melhor_linha_codigo}, "
-        f"economia max.={format_brl(credito_res.economia_maxima_vs_mercado_brl)}"
+        f"economia máx.={format_brl(credito_res.economia_maxima_vs_mercado_brl)}"
     )
     click.echo(
         f"14) Guia .gov.br ({guia_res.operacao}): "
@@ -438,7 +438,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
     click.echo(
         f"15) Segregação PGDAS-D ({seg_res.anexo}): "
         f"economia={format_brl(seg_res.economia_mensal)}/mês, "
-        f"5 anos liq={format_brl(seg_res.recuperacao_liquida_estimada)}"
+        f"5 anos líq.={format_brl(seg_res.recuperacao_liquida_estimada)}"
     )
     click.echo(
         f"16) Simples ({sp_res.simples_nacional.anexo_aplicado}) vs. Presumido: "
@@ -467,14 +467,14 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"melhor={ue_res.melhor_canal_codigo} ({format_brl(ue_res.melhor_margem_unitaria)}/un.)"
     )
     click.echo(
-        f"21) Rescisao & Equipe ({rescisao_res.regime_empregador}): "
+        f"21) Rescisão & Equipe ({rescisao_res.regime_empregador}): "
         f"TRCT={format_brl(rescisao_res.trct.desembolso_imediato_caixa_total)}, "
-        f"13o Dez={format_brl(rescisao_res.calendario_picos.pico_caixa_13_dezembro_equipe)}, "
+        f"13º Dez={format_brl(rescisao_res.calendario_picos.pico_caixa_13_dezembro_equipe)}, "
         f"Fator R destravado={rescisao_res.destrava_fator_r_anexo_iii}"
     )
     click.echo(
-        f"22) Calendario .ics ({cal_res.porte_perfil} {cal_res.ano_calendario}): "
-        f"eventos={cal_res.total_eventos} ({cal_res.eventos_criticos} criticos), "
+        f"22) Calendário .ics ({cal_res.porte_perfil} {cal_res.ano_calendario}): "
+        f"eventos={cal_res.total_eventos} ({cal_res.eventos_criticos} críticos), "
         f"arquivo={cal_res.ics_nome_arquivo}"
     )
     click.echo(
@@ -490,7 +490,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
     )
     click.echo(
         f"25) Raio-X Completo MEI/ME: score={raiox_res.score_saude_fiscal}/100 "
-        f"({raiox_res.saude_geral}), modulos={raiox_res.total_modulos_executados}, "
+        f"({raiox_res.saude_geral}), módulos={raiox_res.total_modulos_executados}, "
         f"riscos={raiox_res.total_riscos_identificados}, "
         f"economias={raiox_res.total_economias_identificadas}"
     )

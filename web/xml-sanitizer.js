@@ -4,7 +4,7 @@
  * expurgando CNPJ/CPF, nomes, endereços, chaves e texto livre antes de acionar o motor de regras.
  */
 
-import { centsToFixed, toCents } from "./engine.js";
+import { centsToFixed, toCents } from "./engine/core.js";
 import { containsPiiInInput } from "./share-state.js";
 
 const MAX_XML_CHARS = 2_000_000;

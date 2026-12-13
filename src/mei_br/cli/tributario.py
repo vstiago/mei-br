@@ -115,7 +115,7 @@ def irpf(
     click.echo(
         f"Lucro={format_brl(res.lucro_liquido_mei)} | "
         f"Isento={format_brl(res.parcela_isenta_mei)} | "
-        f"Tributavel={format_brl(res.parcela_tributavel_mei)} | "
+        f"Tributável={format_brl(res.parcela_tributavel_mei)} | "
         f"IRPF={format_brl(res.irpf_anual_devido)} (Obrigatório={res.obrigado_declarar_irpf})"
     )
 
@@ -664,13 +664,13 @@ def retirada_socios(
 
 @click.command(
     name="parcelamento",
-    help="Ferramenta 20: Parcelamento MEI/ME (PGFN vs. 60x) e Risco de Exclusao Simples.",
+    help="Ferramenta 20: Parcelamento MEI/ME (PGFN vs. 60x) e Risco de Exclusão Simples.",
 )
 @click.option("--porte", default="me", help="mei | me")
 @click.option("--principal", default="18000.00", help="Principal de DAS em atraso (R$).")
-@click.option("--dias-atraso", default=180, type=int, help="Dias medios de atraso (1-1825).")
-@click.option("--selic", default=None, help="Taxa Selic anual (% - opcional, padrao tabela).")
-@click.option("--pgfn", is_flag=True, help="Marca debito ja inscrito em Divida Ativa (PGFN).")
+@click.option("--dias-atraso", default=180, type=int, help="Dias médios de atraso (1-1825).")
+@click.option("--selic", default=None, help="Taxa Selic anual (% - opcional, padrão tabela).")
+@click.option("--pgfn", is_flag=True, help="Marca débito já inscrito em Dívida Ativa (PGFN).")
 @click.option(
     "--capag",
     default="c_baixa",
@@ -679,7 +679,7 @@ def retirada_socios(
 @click.option(
     "--termo-exclusao",
     is_flag=True,
-    help="Indica recebimento de Termo de Exclusao no DTE-SN.",
+    help="Indica recebimento de Termo de Exclusão no DTE-SN.",
 )
 @click.option("--faturamento-mensal", default="25000.00", help="Faturamento mensal atual (R$).")
 @click.option(
@@ -690,8 +690,8 @@ def retirada_socios(
         "servicos_anexo_5_fator_r | transporte_passageiros"
     ),
 )
-@click.option("--folha-mensal", default="3000.00", help="Pro-labore / folha mensal (R$).")
-@click.option("--aliquota-local", default="5.00", help="Aliquota efetiva de ISS ou ICMS (%).")
+@click.option("--folha-mensal", default="3000.00", help="Pró-labore / folha mensal (R$).")
+@click.option("--aliquota-local", default="5.00", help="Alíquota efetiva de ISS ou ICMS (%).")
 @click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
 @click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")
 def parcelamento(
@@ -734,6 +734,6 @@ def parcelamento(
     click.echo(
         f"Consolidado={format_brl(res.divida_consolidada_total)} | "
         f"Indicada={res.modalidade_recomendada} | "
-        f"Economia max={format_brl(res.economia_maxima_estimada)} | "
+        f"Economia máx.={format_brl(res.economia_maxima_estimada)} | "
         f"Salto exclusão={format_brl(res.salto_tributario_anual_exclusao)}/ano"
     )
