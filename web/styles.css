@@ -1360,6 +1360,12 @@ button:focus-visible {
   color: var(--civic-red);
 }
 
+.pncp-tag-match {
+  border-color: var(--civic-green-border, var(--border-strong));
+  background: var(--civic-green-soft, var(--bg-subtle));
+  color: var(--civic-green-ink);
+}
+
 .pncp-card-meta {
   font-size: 0.76rem;
   color: var(--ink-secondary);

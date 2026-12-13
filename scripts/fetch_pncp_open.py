@@ -74,6 +74,261 @@ _BENS_RE = re.compile(
 _CONTROLE_PNCP_RE = re.compile(r"^(\d{14})-1-(\d+)/(\d{4})$")
 _USER_AGENT = "mei-br-pncp-radar/0.5 (+https://github.com/vstiago/mei-br)"
 
+CNAE_DIVISION_TO_GROUP: dict[str, str] = {
+    "01": "alimentos_eventos",
+    "03": "alimentos_eventos",
+    "08": "alimentos_eventos",
+    "10": "alimentos_eventos",
+    "11": "alimentos_eventos",
+    "12": "alimentos_eventos",
+    "13": "vestuario_textil_moveis",
+    "14": "vestuario_textil_moveis",
+    "15": "vestuario_textil_moveis",
+    "16": "vestuario_textil_moveis",
+    "17": "vestuario_textil_moveis",
+    "18": "ti_telecom_grafica",
+    "22": "vestuario_textil_moveis",
+    "23": "vestuario_textil_moveis",
+    "25": "obras_manutencao",
+    "27": "vestuario_textil_moveis",
+    "29": "manutencao_veiculos",
+    "31": "vestuario_textil_moveis",
+    "32": "vestuario_textil_moveis",
+    "33": "maquinas_reparos",
+    "36": "transporte_logistica",
+    "37": "limpeza_jardinagem_apoio",
+    "38": "limpeza_jardinagem_apoio",
+    "43": "obras_manutencao",
+    "45": "manutencao_veiculos",
+    "47": "comercio_suprimentos",
+    "49": "transporte_logistica",
+    "50": "transporte_logistica",
+    "52": "transporte_logistica",
+    "53": "transporte_logistica",
+    "55": "alimentos_eventos",
+    "56": "alimentos_eventos",
+    "58": "ti_telecom_grafica",
+    "59": "ti_telecom_grafica",
+    "61": "ti_telecom_grafica",
+    "63": "ti_telecom_grafica",
+    "73": "ti_telecom_grafica",
+    "74": "ti_telecom_grafica",
+    "77": "limpeza_jardinagem_apoio",
+    "79": "educacao_servicos_pessoais",
+    "80": "limpeza_jardinagem_apoio",
+    "81": "limpeza_jardinagem_apoio",
+    "82": "limpeza_jardinagem_apoio",
+    "85": "educacao_servicos_pessoais",
+    "87": "educacao_servicos_pessoais",
+    "90": "alimentos_eventos",
+    "93": "alimentos_eventos",
+    "95": "maquinas_reparos",
+    "96": "educacao_servicos_pessoais",
+    "97": "limpeza_jardinagem_apoio",
+}
+
+CNAE_SECTOR_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "obras_manutencao": (
+        "eletric",
+        "hidraulic",
+        "encanador",
+        "pintura",
+        "pintor",
+        "alvenaria",
+        "pedreiro",
+        "carpint",
+        "serralher",
+        "gesso",
+        "azulej",
+        "impermeabiliz",
+        "reforma",
+        "manutencao predial",
+        "instalacao",
+        "obra",
+        "construcao",
+        "telhado",
+        "esquadria",
+        "ar condicionado",
+        "refrigeracao",
+    ),
+    "manutencao_veiculos": (
+        "veicul",
+        "automotiv",
+        "mecanica",
+        "funilaria",
+        "borracharia",
+        "pneu",
+        "troca de oleo",
+        "lavagem de veicul",
+        "frota",
+        "auto eletric",
+        "pecas automotiv",
+        "manutencao de veicul",
+    ),
+    "ti_telecom_grafica": (
+        "informatica",
+        "computador",
+        "rede de dados",
+        "rede logica",
+        "telecom",
+        "cftv",
+        "camera",
+        "impres",
+        "grafic",
+        "banner",
+        "faixa",
+        "sinalizacao",
+        "fotograf",
+        "filmagem",
+        "audiovisual",
+        "sonorizacao",
+        "publicidade",
+        "comunicacao visual",
+        "suporte",
+        "toner",
+        "cartucho",
+    ),
+    "alimentos_eventos": (
+        "aliment",
+        "refeic",
+        "marmit",
+        "coffee break",
+        "lanche",
+        "buffet",
+        "hortifruti",
+        "carne",
+        "panific",
+        "salgado",
+        "bebida",
+        "agua mineral",
+        "evento",
+        "palco",
+        "hospedagem",
+        "cultural",
+        "musica",
+    ),
+    "comercio_suprimentos": (
+        "aquisicao",
+        "fornecimento",
+        "papelaria",
+        "expediente",
+        "material de limpeza",
+        "higiene",
+        "ferramenta",
+        "material eletrico",
+        "material hidraulico",
+        "mobiliario",
+        "uniforme",
+        "epi",
+        "equipamento",
+        "insumo",
+        "medicamento",
+        "pecas",
+    ),
+    "vestuario_textil_moveis": (
+        "uniforme",
+        "confecc",
+        "costura",
+        "fardamento",
+        "calcado",
+        "bota",
+        "textil",
+        "cortina",
+        "estofado",
+        "colchao",
+        "movel",
+        "moveis",
+        "marcenaria",
+        "madeira",
+        "embalagem",
+        "artesanal",
+        "ceramica",
+        "luminaria",
+    ),
+    "maquinas_reparos": (
+        "manutencao de equip",
+        "manutencao de maq",
+        "reparo",
+        "conserto",
+        "calibracao",
+        "ar condicionado",
+        "refrigeracao",
+        "eletrodomest",
+        "eletronic",
+        "impressora",
+        "bomba",
+        "gerador",
+        "instalacao industrial",
+    ),
+    "transporte_logistica": (
+        "transporte",
+        "frete",
+        "mudanca",
+        "carga",
+        "entrega",
+        "motoboy",
+        "caminhao",
+        "pipa",
+        "agua potavel",
+        "logistica",
+        "passageiro",
+        "escolar",
+        "locacao de veiculo",
+        "embarcacao",
+    ),
+    "limpeza_jardinagem_apoio": (
+        "limpeza",
+        "conservacao",
+        "jardinagem",
+        "poda",
+        "rocagem",
+        "paisagismo",
+        "capina",
+        "coleta",
+        "residuo",
+        "entulho",
+        "fossa",
+        "dedetizacao",
+        "locacao",
+        "andaime",
+        "tenda",
+        "cadeira",
+        "apoio administrativo",
+        "digitacao",
+        "recepcao",
+        "portaria",
+    ),
+    "educacao_servicos_pessoais": (
+        "curso",
+        "oficina",
+        "capacitacao",
+        "treinamento",
+        "instrutor",
+        "palestra",
+        "viagem",
+        "passagem",
+        "cuidador",
+        "lavanderia",
+        "estetica",
+        "barbearia",
+        "adestramento",
+        "veterinar",
+    ),
+}
+
+_CNAE_EXACT_SHORT_KWS = frozenset({"epi", "obra", "poda", "pneu", "carne", "cftv", "frota"})
+_CNAE_SECTOR_REGEX: dict[str, re.Pattern[str]] = {
+    grp: re.compile(
+        "|".join(
+            rf"\b{re.escape(kw)}\b"
+            if kw in _CNAE_EXACT_SHORT_KWS
+            else (rf"\b{re.escape(kw)}\w*" if " " not in kw else rf"\b{re.escape(kw)}")
+            for kw in kws
+        )
+    )
+    for grp, kws in CNAE_SECTOR_KEYWORDS.items()
+}
+
 
 class NonRetryablePncpError(RuntimeError):
     """Erro HTTP 400/422 de validação de parâmetro (não deve repetir requisição)."""
@@ -83,6 +338,66 @@ def _normalize_text(text: str) -> str:
     nfd = unicodedata.normalize("NFD", text)
     ascii_only = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
     return re.sub(r"\s+", " ", ascii_only).strip().lower()
+
+
+def classify_cnae_groups(norm_obj: str) -> list[str]:
+    """Classifica objeto normalizado do PNCP em até 4 grupos setoriais compatíveis ao Anexo XI."""
+    if not norm_obj:
+        return []
+    matched = [grp for grp, pat in sorted(_CNAE_SECTOR_REGEX.items()) if pat.search(norm_obj)]
+    return matched[:4]
+
+
+def match_notices_by_cnae(
+    notices: list[dict[str, Any]],
+    cnae_query: str,
+    catalog_items: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Filtra e ordena editais compatíveis com um código CNAE ou ocupação do Anexo XI."""
+    q_norm = _normalize_text(cnae_query)
+    q_digits = re.sub(r"\D", "", str(cnae_query or ""))
+    if not q_norm and not q_digits:
+        return list(notices)
+
+    target_groups: set[str] = set()
+    query_tokens = [tok for tok in re.split(r"\W+", q_norm) if len(tok) >= 4]
+
+    if catalog_items:
+        for item in catalog_items:
+            cnae_str = str(item.get("cnae") or "")
+            cnae_digits = re.sub(r"\D", "", cnae_str)
+            occ_norm = _normalize_text(
+                f"{item.get('ocupacao', '')} {item.get('descricao_cnae', '')}"
+            )
+            matched = (len(q_digits) >= 4 and cnae_digits.startswith(q_digits)) or (
+                bool(query_tokens) and all(tok in occ_norm for tok in query_tokens)
+            )
+            if matched and len(cnae_digits) >= 2:
+                grp = CNAE_DIVISION_TO_GROUP.get(cnae_digits[:2])
+                if grp:
+                    target_groups.add(grp)
+                for tok in re.split(r"\W+", occ_norm):
+                    if len(tok) >= 4 and tok not in {"independente", "comercio", "servicos"}:
+                        query_tokens.append(tok)
+
+    if len(q_digits) >= 2 and q_digits[:2] in CNAE_DIVISION_TO_GROUP:
+        target_groups.add(CNAE_DIVISION_TO_GROUP[q_digits[:2]])
+
+    tok_set = set(query_tokens)
+    scored: list[tuple[int, str, dict[str, Any]]] = []
+    for notice in notices:
+        obj_norm = _normalize_text(str(notice.get("obj") or ""))
+        grupos = list(notice.get("cnae_grupos") or classify_cnae_groups(obj_norm))
+        score = 0
+        if target_groups and any(g in target_groups for g in grupos):
+            score += 40
+        hits = sum(1 for tok in tok_set if tok in obj_norm)
+        score += min(45, hits * 15)
+        if score > 0:
+            scored.append((score, str(notice.get("fim") or ""), notice))
+
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return [pair[2] for pair in scored]
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -210,7 +525,9 @@ def classify_notice(
 
     objeto_raw = str(raw.get("objetoCompra") or "").strip()
     obj_clean = _truncate(objeto_raw, 240)
-    obj_tipo = _classify_objeto(_normalize_text(objeto_raw))
+    norm_obj = _normalize_text(objeto_raw)
+    obj_tipo = _classify_objeto(norm_obj)
+    cnae_grupos = classify_cnae_groups(norm_obj)
 
     tags: list[str] = []
     if val <= contratamais_cap and obj_tipo != "obras_engenharia":
@@ -236,6 +553,7 @@ def classify_notice(
         "mod_label": mod_label,
         "obj": obj_clean,
         "obj_tipo": obj_tipo,
+        "cnae_grupos": cnae_grupos,
         "val": f"{val:.2f}",
         "fim": fim_dt.astimezone(BRT_TZ).isoformat(timespec="seconds"),
         "pub": pub,

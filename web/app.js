@@ -70,10 +70,13 @@ import {
 } from "./hub-ux.js";
 import { registerWebMcpTools } from "./webmcp.js";
 import {
+  CNAE_SECTOR_GROUPS,
   PNCP_UFS,
   filterPncpNotices,
   formatDeadlineCountdown,
   mapNoticeToComprasInput,
+  mapNoticeToPrecoInput,
+  resolveCnaeProfile,
 } from "./pncp-radar.js";
 
 const TOOL_IDS = [
@@ -190,6 +193,24 @@ function populatePncpUfOptions(counts = null) {
   }
 }
 
+function populatePncpCnaeGroupOptions() {
+  const grpSel = document.getElementById("pncp-cnae-group");
+  if (!grpSel) return;
+  const prev = grpSel.value || "all";
+  grpSel.replaceChildren();
+  const allOpt = document.createElement("option");
+  allOpt.value = "all";
+  allOpt.textContent = "Todos os setores Anexo XI";
+  grpSel.appendChild(allOpt);
+  for (const grp of CNAE_SECTOR_GROUPS) {
+    const opt = document.createElement("option");
+    opt.value = grp.id;
+    opt.textContent = grp.label;
+    grpSel.appendChild(opt);
+  }
+  grpSel.value = CNAE_SECTOR_GROUPS.some((g) => g.id === prev) ? prev : "all";
+}
+
 function renderPncpNoticeList() {
   const listEl = document.getElementById("pncp-results-list");
   const statusEl = document.getElementById("pncp-status-bar");
@@ -237,11 +258,17 @@ function renderPncpNoticeList() {
     return;
   }
 
+  const cnaeQ = document.getElementById("pncp-cnae-query")?.value || "";
+  const cnaeGroup = document.getElementById("pncp-cnae-group")?.value || "all";
+  const cnaeProfile = resolveCnaeProfile(cnaeQ, ANEXO_CATALOG, cnaeGroup);
+
   const filtered = filterPncpNotices(cached, {
     query: document.getElementById("pncp-query")?.value || "",
     modalidade: document.getElementById("pncp-mod")?.value || "all",
+    tag: document.getElementById("pncp-tag")?.value || "all",
     maxValue: document.getElementById("pncp-faixa")?.value || "",
     sortBy: document.getElementById("pncp-sort")?.value || "soonest",
+    cnaeProfile,
   });
 
   if (!filtered.length) {
@@ -253,18 +280,24 @@ function renderPncpNoticeList() {
 
   const shown = filtered.slice(0, PNCP_VISIBLE_LIMIT);
   const totalInUf = cached.length;
-  statusEl.textContent = `${filtered.length} ${filtered.length === 1 ? "edital aberto" : "editais abertos"} em ${uf} (de ${totalInUf} no snapshot da UF).`;
+  statusEl.textContent = `${filtered.length} ${filtered.length === 1 ? "edital aberto" : "editais abertos"} em ${uf} (de ${totalInUf} no snapshot da UF)${cnaeProfile ? " · filtrado por aderência CNAE" : ""}.`;
 
   const html = shown
     .map((n) => {
       const countdown = formatDeadlineCountdown(n.fim);
+      const matchBadge = n._cnaeMatch
+        ? `<span class="pncp-tag pncp-tag-match">${esc(n._cnaeMatch.label)} (${esc(n._cnaeMatch.score)}%)</span>`
+        : "";
       const tagsHtml = [
+        matchBadge,
         `<span class="pncp-tag${countdown.urgent ? " pncp-tag-urgent" : ""}">${esc(countdown.label)}</span>`,
         `<span class="pncp-tag">${esc(n.mod_label || n.mod)}</span>`,
         ...(Array.isArray(n.tags)
           ? n.tags.map((t) => `<span class="pncp-tag">${esc(PNCP_TAG_LABELS[t] || t)}</span>`)
           : []),
-      ].join("");
+      ]
+        .filter(Boolean)
+        .join("");
       const loc = n.mun ? `${n.uf}/${n.mun}` : n.uf;
       const fimFmt = formatPncpDateShort(n.fim);
       const isSelected = PNCP_ACTIVE_NOTICE_ID === n.id;
@@ -278,7 +311,10 @@ function renderPncpNoticeList() {
           <p class="pncp-card-obj">${esc(n.obj || "")}</p>
           <div class="pncp-card-actions">
             <button type="button" class="btn btn-sm" data-pncp-sim-id="${esc(n.id)}">
-              ${isSelected ? "Reaplicar na calculadora ↓" : "Simular este edital ↓"}
+              ${isSelected ? "Reaplicar Margem & Teto ↓" : "Simular Margem & Teto ↓"}
+            </button>
+            <button type="button" class="btn btn-sm" data-pncp-preco-id="${esc(n.id)}">
+              Preço/Margem (Ferr. 5) →
             </button>
             <a class="pncp-rss-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">
               Edital no PNCP ↗
@@ -302,11 +338,33 @@ function renderPncpNoticeList() {
         const locTxt = notice.mun ? `${notice.uf}/${notice.mun}` : notice.uf;
         banner.innerHTML = `
           <span><strong>Simulando edital:</strong> ${esc(locTxt)} · ${esc(notice.mod_label)} · ${esc(money(notice.val))}</span>
-          <a class="pncp-rss-link" href="${esc(notice.url)}" target="_blank" rel="noopener noreferrer">Abrir no PNCP ↗</a>`;
+          <span style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
+            <button type="button" class="btn btn-sm" id="btn-pncp-banner-preco">Simular Preço &amp; Margem (Ferr. 5) →</button>
+            <button type="button" class="btn btn-sm" id="btn-pncp-banner-share">Gerar Link #s=</button>
+            <a class="pncp-rss-link" href="${esc(notice.url)}" target="_blank" rel="noopener noreferrer">Abrir no PNCP ↗</a>
+          </span>`;
         banner.hidden = false;
+        document.getElementById("btn-pncp-banner-preco")?.addEventListener("click", () => {
+          const precoMapped = mapNoticeToPrecoInput(notice, readToolInput("preco-nfse"));
+          applyToolState("preco-nfse", getRefDate(), precoMapped);
+        });
+        document.getElementById("btn-pncp-banner-share")?.addEventListener("click", () => {
+          document.getElementById("btn-share-link")?.click();
+        });
       }
       renderPncpNoticeList();
       document.getElementById("results-root")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  for (const btn of listEl.querySelectorAll("[data-pncp-preco-id]")) {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-pncp-preco-id");
+      const notice = filtered.find((item) => item.id === targetId);
+      if (!notice) return;
+      PNCP_ACTIVE_NOTICE_ID = notice.id;
+      const precoMapped = mapNoticeToPrecoInput(notice, readToolInput("preco-nfse"));
+      applyToolState("preco-nfse", getRefDate(), precoMapped);
     });
   }
 
@@ -1341,6 +1399,9 @@ function renderCnaeResults(res) {
           }
           <button type="button" class="btn btn-sm no-print" data-use-cat="${esc(cat)}" data-index="${idx}">
             Simular no Termômetro →
+          </button>
+          <button type="button" class="btn btn-sm no-print" data-cnae-pncp="${esc(item.cnae)}">
+            Editais PNCP p/ este CNAE →
           </button>
         </div>
       </div>`;
@@ -3396,6 +3457,27 @@ function runActiveTool() {
         switchTool("desenquadramento");
       });
     }
+    for (const btn of root.querySelectorAll("[data-cnae-pncp]")) {
+      btn.addEventListener("click", () => {
+        const cnaeVal = btn.getAttribute("data-cnae-pncp") || "";
+        const qEl = document.getElementById("pncp-cnae-query");
+        const grpEl = document.getElementById("pncp-cnae-group");
+        const sortEl = document.getElementById("pncp-sort");
+        const panelEl = document.getElementById("pncp-radar-panel");
+        if (qEl) qEl.value = cnaeVal;
+        if (grpEl) grpEl.value = "all";
+        if (sortEl && cnaeVal) sortEl.value = "cnae_match";
+        if (panelEl) panelEl.open = true;
+        PNCP_VISIBLE_LIMIT = 20;
+        switchTool("compras-publicas");
+        if (PNCP_BOOTSTRAPPED) {
+          renderPncpNoticeList();
+        } else {
+          void ensurePncpLoaded();
+        }
+        panelEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      });
+    }
   } else if (ACTIVE_TOOL === "desenquadramento") {
     LAST_RESULT = evaluateDesenquadramentoMei(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderDesenquadramentoResults(LAST_RESULT);
@@ -3637,6 +3719,7 @@ function wireEvents() {
   }
 
   populatePncpUfOptions(null);
+  populatePncpCnaeGroupOptions();
   const pncpRss = document.getElementById("pncp-rss-link");
   if (pncpRss) {
     pncpRss.setAttribute("href", `${getPncpAssetPrefix()}pncp-mei.xml`);
@@ -3649,14 +3732,28 @@ function wireEvents() {
     PNCP_VISIBLE_LIMIT = 20;
     void loadPncpUf(evt.target.value);
   });
-  document.getElementById("pncp-query")?.addEventListener("input", () => {
-    clearTimeout(PNCP_QUERY_TIMER);
-    PNCP_QUERY_TIMER = setTimeout(() => {
-      PNCP_VISIBLE_LIMIT = 20;
-      renderPncpNoticeList();
-    }, 120);
+  for (const qId of ["pncp-query", "pncp-cnae-query"]) {
+    document.getElementById(qId)?.addEventListener("input", (evt) => {
+      if (qId === "pncp-cnae-query" && String(evt.target?.value || "").trim().length >= 3) {
+        const sortEl = document.getElementById("pncp-sort");
+        if (sortEl && sortEl.value === "soonest") sortEl.value = "cnae_match";
+      }
+      clearTimeout(PNCP_QUERY_TIMER);
+      PNCP_QUERY_TIMER = setTimeout(() => {
+        PNCP_VISIBLE_LIMIT = 20;
+        renderPncpNoticeList();
+      }, 120);
+    });
+  }
+  document.getElementById("pncp-cnae-group")?.addEventListener("change", (evt) => {
+    const sortEl = document.getElementById("pncp-sort");
+    if (evt.target?.value !== "all" && sortEl && sortEl.value === "soonest") {
+      sortEl.value = "cnae_match";
+    }
+    PNCP_VISIBLE_LIMIT = 20;
+    renderPncpNoticeList();
   });
-  for (const fId of ["pncp-mod", "pncp-faixa", "pncp-sort"]) {
+  for (const fId of ["pncp-mod", "pncp-tag", "pncp-faixa", "pncp-sort"]) {
     document.getElementById(fId)?.addEventListener("change", () => {
       PNCP_VISIBLE_LIMIT = 20;
       renderPncpNoticeList();

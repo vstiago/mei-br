@@ -567,6 +567,21 @@
                   <select id="pncp-uf"></select>
                 </div>
                 <div class="field">
+                  <label for="pncp-cnae-query">Seu CNAE ou ocupação (Anexo XI)</label>
+                  <input
+                    id="pncp-cnae-query"
+                    type="search"
+                    placeholder="Ex.: 4321-5/00, eletricista, jardinagem..."
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pncp-cnae-group">Setor CNAE</label>
+                  <select id="pncp-cnae-group">
+                    <option value="all">Todos os setores Anexo XI</option>
+                  </select>
+                </div>
+                <div class="field">
                   <label for="pncp-query">Buscar no objeto ou órgão</label>
                   <input
                     id="pncp-query"
@@ -584,6 +599,17 @@
                   </select>
                 </div>
                 <div class="field">
+                  <label for="pncp-tag">Exclusividade / Tag</label>
+                  <select id="pncp-tag">
+                    <option value="all">Todas as tags</option>
+                    <option value="contratamais">Contrata+Brasil (MEI)</option>
+                    <option value="excl_mei_2027">Excl. MEI Art. 48 IV (2027)</option>
+                    <option value="excl_me_epp">Excl. ME/EPP Art. 48 I</option>
+                    <option value="art_18b">Art. 18-B (+20% INSS)</option>
+                    <option value="srp">Registro de Preços (SRP)</option>
+                  </select>
+                </div>
+                <div class="field">
                   <label for="pncp-faixa">Faixa máxima de valor</label>
                   <select id="pncp-faixa">
                     <option value="">Qualquer valor até R$ 110 mil</option>
@@ -597,6 +623,7 @@
                   <label for="pncp-sort">Ordenação</label>
                   <select id="pncp-sort">
                     <option value="soonest">Prazo mais urgente</option>
+                    <option value="cnae_match">Maior aderência ao CNAE</option>
                     <option value="val_asc">Menor valor estimado</option>
                     <option value="val_desc">Maior valor estimado</option>
                   </select>

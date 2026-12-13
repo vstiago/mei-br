@@ -956,7 +956,15 @@ console.log(JSON.stringify({ ok: true }));
 def test_pncp_radar_assets_and_sw_rules() -> None:
     assert (WEB_DIR / "pncp-radar.js").is_file()
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    for dom_id in ("pncp-radar-panel", "pncp-uf", "pncp-results-list", "pncp-rss-link"):
+    for dom_id in (
+        "pncp-radar-panel",
+        "pncp-uf",
+        "pncp-cnae-query",
+        "pncp-cnae-group",
+        "pncp-tag",
+        "pncp-results-list",
+        "pncp-rss-link",
+    ):
         assert f'id="{dom_id}"' in index_html, f"Missing #{dom_id} in web/index.html"
     assert "btn-secondary" not in index_html
 
@@ -978,17 +986,25 @@ def test_pncp_radar_filter_and_zero_pii_mapping_in_node() -> None:
     assert node is not None
     script = r"""
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
+  CNAE_SECTOR_GROUPS,
   PNCP_UFS,
+  classifyNoticeCnaeGroups,
   filterPncpNotices,
   formatDeadlineCountdown,
   isNoticeStillOpen,
   mapNoticeToComprasInput,
+  mapNoticeToPrecoInput,
   normalizeSearchText,
+  resolveCnaeProfile,
+  scoreNoticeForCnae,
 } from "./pncp-radar.js";
 import { containsPiiInInput } from "./share-state.js";
 
+const catalog = JSON.parse(fs.readFileSync("./data/anexo_xi.json", "utf8"));
 assert.equal(PNCP_UFS.length, 27);
+assert.equal(CNAE_SECTOR_GROUPS.length, 10);
 assert.equal(normalizeSearchText("Pintura Elétrica"), "pintura eletrica");
 
 const nowMs = Date.parse("2027-01-15T12:00:00Z");
@@ -1002,6 +1018,7 @@ const notices = [
     mod_label: "Dispensa Eletrônica",
     obj: "Pintura predial escolar e manutenção elétrica",
     obj_tipo: "servicos_art_18b",
+    cnae_grupos: ["obras_manutencao"],
     val: "12500.00",
     fim: "2027-01-16T10:00:00Z",
     url: "https://pncp.gov.br/app/editais/12345678000199/2027/1",
@@ -1016,6 +1033,7 @@ const notices = [
     mod_label: "Pregão Eletrônico",
     obj: "Aquisição de suprimentos de informática",
     obj_tipo: "bens_comuns",
+    cnae_grupos: ["comercio_suprimentos", "ti_telecom_grafica"],
     val: "65000.00",
     fim: "2027-01-25T18:00:00Z",
     url: "https://pncp.gov.br/app/editais/12345678000199/2027/2",
@@ -1039,6 +1057,8 @@ const notices = [
 
 assert.equal(isNoticeStillOpen(notices[0], nowMs), true);
 assert.equal(isNoticeStillOpen(notices[2], nowMs), false);
+const groupsReforma = classifyNoticeCnaeGroups({ obj: "Reforma elétrica predial" });
+assert.ok(groupsReforma.includes("obras_manutencao"));
 
 const urgentCd = formatDeadlineCountdown(notices[0].fim, nowMs);
 assert.equal(urgentCd.urgent, true);
@@ -1049,13 +1069,33 @@ const foundPaint = filterPncpNotices(notices, { query: "eletrica" }, nowMs);
 assert.equal(foundPaint.length, 1);
 assert.equal(foundPaint[0].mod, "dispensa");
 
-// Max value + modality filters + sorting
+// Max value + tag filter + sorting
 const under30k = filterPncpNotices(notices, { maxValue: "30000" }, nowMs);
 assert.equal(under30k.length, 1);
+
+const contratamais = filterPncpNotices(notices, { tag: "contratamais" }, nowMs);
+assert.equal(contratamais.length, 1);
 
 const sortedDesc = filterPncpNotices(notices, { sortBy: "val_desc" }, nowMs);
 assert.equal(sortedDesc.length, 2);
 assert.equal(sortedDesc[0].val, "65000.00");
+
+// CNAE matching via Anexo XI
+const profile = resolveCnaeProfile("4321-5/00", catalog, "all");
+assert.ok(profile && profile.targetGroups.includes("obras_manutencao"));
+const score0 = scoreNoticeForCnae(notices[0], profile);
+const score1 = scoreNoticeForCnae(notices[1], profile);
+assert.ok(score0 && score0.score >= 60);
+assert.equal(score1, null);
+
+const matchedCnae = filterPncpNotices(
+  notices,
+  { cnaeQuery: "4321-5/00", anexoCatalog: catalog, sortBy: "cnae_match" },
+  nowMs,
+);
+assert.equal(matchedCnae.length, 1);
+assert.equal(matchedCnae[0].id, notices[0].id);
+assert.ok(matchedCnae[0]._cnaeMatch.score >= 60);
 
 // Mapping to Tool 6 stays zero-PII (no CNPJ, URL or control id leaks into mapped state)
 const mapped = mapNoticeToComprasInput(notices[0], {
@@ -1073,6 +1113,17 @@ assert.equal(containsPiiInInput(mapped), null);
 const serialized = JSON.stringify(mapped);
 assert.ok(!serialized.includes("12345678000199"));
 assert.ok(!serialized.includes("https://"));
+
+// Mapping to Tool 5 (Preço/Margem) stays zero-PII and sets orgão público + 60% estimated unit cost
+const mappedPreco = mapNoticeToPrecoInput(notices[0], { margem_lucro_desejada_pct: "28.00" });
+assert.equal(mappedPreco.tipo_cliente, "orgao_publico");
+assert.equal(mappedPreco.tipo_operacao, "servicos_iss");
+assert.equal(mappedPreco.custo_direto_unitario, "7500.00");
+assert.equal(mappedPreco.margem_lucro_desejada_pct, "28.00");
+assert.equal(containsPiiInInput(mappedPreco), null);
+const serializedPreco = JSON.stringify(mappedPreco);
+assert.ok(!serializedPreco.includes("12345678000199"));
+assert.ok(!serializedPreco.includes("https://"));
 
 console.log(JSON.stringify({ ok: true }));
 """

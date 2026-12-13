@@ -311,3 +311,35 @@ def test_load_fallback_snapshot_and_main_resilient_exit_zero(
     assert meta_empty["status"] == "unavailable"
     assert meta_empty["total"] == 0
     assert rss_empty.is_file()
+
+
+def test_cnae_groups_and_match_notices_by_cnae() -> None:
+    now = datetime(2027, 1, 15, 12, 0, tzinfo=UTC)
+    assert len(fetch_pncp_open.CNAE_DIVISION_TO_GROUP) == 50
+    n_elet = fetch_pncp_open.classify_notice(
+        _make_raw_notice(
+            seq=41,
+            obj="Manutencao eletrica predial e instalacao de quadros",
+            val=18_000.0,
+        ),
+        now,
+    )
+    n_pap = fetch_pncp_open.classify_notice(
+        _make_raw_notice(
+            seq=42,
+            obj="Aquisicao de papelaria e material de expediente",
+            val=9_000.0,
+        ),
+        now,
+    )
+    assert n_elet is not None and n_pap is not None
+    assert "obras_manutencao" in n_elet["cnae_grupos"]
+    assert "comercio_suprimentos" in n_pap["cnae_grupos"]
+
+    anexo_path = Path(__file__).resolve().parents[1] / "web" / "data" / "anexo_xi.json"
+    catalog = json.loads(anexo_path.read_text(encoding="utf-8"))["ocupacoes"]
+    matched_elet = fetch_pncp_open.match_notices_by_cnae([n_pap, n_elet], "4321-5/00", catalog)
+    assert [m["id"] for m in matched_elet] == [n_elet["id"]]
+
+    matched_pap = fetch_pncp_open.match_notices_by_cnae([n_elet, n_pap], "4761-0/03", catalog)
+    assert [m["id"] for m in matched_pap] == [n_pap["id"]]
