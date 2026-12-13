@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import uvicorn
 from mcp.server.transport_security import TransportSecuritySettings
@@ -573,6 +573,19 @@ def run_http_cli() -> None:
     )
 
 
-app = create_http_app()
+_DEFAULT_APP: Starlette | None = None
+
+
+def __getattr__(name: str) -> Any:
+    global _DEFAULT_APP
+    if name == "app":
+        if _DEFAULT_APP is None:
+            _DEFAULT_APP = create_http_app()
+        return _DEFAULT_APP
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+if TYPE_CHECKING:
+    app: Starlette
 
 __all__ = ["app", "create_http_app", "run_http_cli"]

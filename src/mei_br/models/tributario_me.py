@@ -1,0 +1,816 @@
+"""Modelos Pydantic v2 de Tributação IRPF/Simples/Reforma/ME (Tools 7, 8, 10, 11, 16-20)."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from mei_br.core.citations import ActionStep, LegalCitation, StatutoryDeadline
+from mei_br.core.money import CEM, ZERO
+from mei_br.core.zero_pii import StrictZeroPIIModel
+from mei_br.models._base import (
+    AnexoSimplesMe,
+    AnexoSimplesTodos,
+    AtividadeSimplesVsPresumido,
+    FaseReformaTributaria,
+)
+
+# ---------------------------------------------------------------------------
+# Tool 7: MEI no IRPF (Lucro Isento vs. Tributável + Lei 15.270/2025)
+# ---------------------------------------------------------------------------
+IrpfAtividadeMei = Literal[
+    "comercio_industria_carga",
+    "transporte_passageiros",
+    "servicos",
+]
+
+
+class IrpfMeiInput(StrictZeroPIIModel):
+    """Entrada anônima para apuração do lucro isento vs. tributável do MEI no IRPF."""
+
+    atividade: IrpfAtividadeMei = "servicos"
+    receita_bruta_anual: Decimal = Field(default=Decimal("80000.00"), ge=ZERO)
+    despesas_comprovadas_anuais: Decimal = Field(default=Decimal("10000.00"), ge=ZERO)
+    possui_escrituracao_contabil: bool = False
+    outros_rendimentos_tributaveis_anuais: Decimal = Field(default=ZERO, ge=ZERO)
+    contribuicao_previdenciaria_anual: Decimal = Field(default=ZERO, ge=ZERO)
+    dependentes: int = Field(default=0, ge=0, le=20)
+    outras_deducoes_legais_anuais: Decimal = Field(default=ZERO, ge=ZERO)
+    custo_anual_contador_escrituracao: Decimal = Field(default=Decimal("2400.00"), ge=ZERO)
+
+
+class IrpfMeiResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    atividade: IrpfAtividadeMei
+    receita_bruta_anual: Decimal
+    despesas_comprovadas_anuais: Decimal
+    lucro_liquido_mei: Decimal
+    percentual_presuncao_isenta_pct: Decimal
+    teto_presuncao_isenta: Decimal
+    parcela_isenta_mei: Decimal
+    parcela_tributavel_mei: Decimal
+    total_rendimentos_tributaveis: Decimal
+    melhor_modelo_declaracao: Literal["simplificado", "completo"]
+    deducao_aplicada: Decimal
+    base_calculo_irpf: Decimal
+    imposto_tabela_progressiva: Decimal
+    reducao_lei_15270: Decimal
+    irpf_anual_devido: Decimal
+    aliquota_efetiva_irpf_pct: Decimal
+    irpf_sem_escrituracao_contabil: Decimal
+    irpf_com_escrituracao_contabil: Decimal
+    economia_escrituracao_contabil: Decimal
+    escrituracao_contabil_compensa: bool
+    obrigado_declarar_irpf: bool
+    motivos_obrigatoriedade: list[str]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 8: Otimizador Fator R (>= 28%) & Pró-Labore para ME
+# ---------------------------------------------------------------------------
+class FatorRInput(StrictZeroPIIModel):
+    """Entrada anônima para otimização do Fator R e pró-labore em Microempresa (Simples)."""
+
+    faturamento_mensal: Decimal = Field(default=Decimal("15000.00"), gt=ZERO)
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO)
+    folha_12m_atual: Decimal | None = Field(default=None, ge=ZERO)
+    folha_empregados_mensal: Decimal = Field(default=ZERO, ge=ZERO)
+    pro_labore_atual_mensal: Decimal | None = Field(default=None, ge=ZERO)
+    dependentes_irpf: int = Field(default=0, ge=0, le=20)
+
+
+class CenarioFatorR(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    anexo: Literal["anexo_3", "anexo_5"]
+    aliquota_nominal_pct: Decimal
+    parcela_deduzir_simples: Decimal
+    aliquota_efetiva_simples_pct: Decimal
+    das_mensal: Decimal
+    pro_labore_mensal: Decimal
+    folha_total_mensal: Decimal
+    inss_pro_labore_mensal: Decimal
+    modelo_irrf: Literal["simplificado", "legal"]
+    imposto_irrf_tabela_mensal: Decimal
+    reducao_irrf_lei_15270: Decimal
+    irrf_mensal: Decimal
+    carga_tributaria_total_mensal: Decimal
+    carga_tributaria_total_anual: Decimal
+    aliquota_carga_total_efetiva_pct: Decimal
+    liquido_disponivel_socio_mensal: Decimal
+
+
+class FatorRResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    faturamento_mensal: Decimal
+    rbt12_utilizada: Decimal
+    folha_12m_atual: Decimal
+    folha_12m_minima_28: Decimal
+    gap_folha_12m: Decimal
+    fator_r_atual_pct: Decimal
+    ja_atinge_fator_r_atual: bool
+    folha_mensal_alvo_28: Decimal
+    folha_empregados_mensal: Decimal
+    pro_labore_otimo_mensal: Decimal
+    cenario_anexo_v: CenarioFatorR
+    cenario_anexo_iii_otimo: CenarioFatorR
+    anexo_recomendado: Literal["anexo_3", "anexo_5"]
+    fator_r_compensa: bool
+    economia_mensal_fator_r: Decimal
+    economia_anual_fator_r: Decimal
+    diferenca_carga_mensal_iii_menos_v: Decimal
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 10: Reforma Tributária ME (IBS/CBS Dentro do DAS vs. Híbrido)
+# ---------------------------------------------------------------------------
+RecomendacaoReformaMe = Literal[
+    "simples_unificado_das",
+    "simples_hibrido_fora_das",
+    "avaliar_renegociacao_b2b",
+]
+
+
+class ReformaTributariaMeInput(StrictZeroPIIModel):
+    """Entrada anônima para comparação Simples Unificado (DAS) vs. Híbrido (IBS/CBS fora)."""
+
+    anexo: AnexoSimplesMe = "anexo_3"
+    faturamento_mensal: Decimal = Field(default=Decimal("30000.00"), gt=ZERO)
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO)
+    percentual_vendas_b2b: Decimal = Field(default=Decimal("80.00"), ge=ZERO, le=CEM)
+    percentual_insumos_com_credito: Decimal = Field(default=Decimal("25.00"), ge=ZERO, le=CEM)
+    fase_reforma: FaseReformaTributaria = "vigente_2027_2028"
+    aliquota_iva_personalizada_pct: Decimal | None = Field(
+        default=None, ge=ZERO, le=Decimal("40.00")
+    )
+    custo_contabilidade_extra_hibrido_mensal: Decimal = Field(default=Decimal("350.00"), ge=ZERO)
+
+
+class CenarioReformaMe(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    regime: Literal["unificado_das", "hibrido_fora_das"]
+    das_mensal: Decimal
+    ibs_cbs_debito_mensal: Decimal
+    ibs_cbs_credito_insumos_mensal: Decimal
+    ibs_cbs_liquido_mensal: Decimal
+    custo_contabilidade_extra_mensal: Decimal
+    custo_total_empresa_mensal: Decimal
+    custo_total_empresa_anual: Decimal
+    carga_efetiva_empresa_pct: Decimal
+    aliquota_credito_transferido_b2b_pct: Decimal
+    credito_gerado_cliente_b2b_mensal: Decimal
+    custo_liquido_cliente_b2b_mensal: Decimal
+
+
+class ReformaTributariaMeResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    hibrido_vigente_na_data: bool
+    fase_reforma: FaseReformaTributaria
+    anexo: AnexoSimplesMe
+    faturamento_mensal: Decimal
+    rbt12_utilizada: Decimal
+    receita_b2b_mensal: Decimal
+    base_insumos_com_credito_mensal: Decimal
+    aliquota_efetiva_das_cheio_pct: Decimal
+    fracao_das_substituida_pct: Decimal
+    aliquota_iva_externa_utilizada_pct: Decimal
+    acima_sublimite_icms_iss: bool
+    cenario_unificado_das: CenarioReformaMe
+    cenario_hibrido_fora_das: CenarioReformaMe
+    diferenca_custo_empresa_mensal_hibrido_menos_unificado: Decimal
+    credito_extra_b2b_hibrido_mensal: Decimal
+    saldo_competitivo_b2b_mensal: Decimal
+    saldo_competitivo_b2b_anual: Decimal
+    regime_recomendado: RecomendacaoReformaMe
+    janela_opcao_1_semestre: str
+    janela_opcao_2_semestre: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 11: Exportação de Serviços MEI & ME (USD/EUR/GBP & IOF 0%)
+# ---------------------------------------------------------------------------
+PorteExportacao = Literal["mei", "me_anexo_3", "me_anexo_5"]
+MoedaExportacao = Literal["USD", "EUR", "GBP"]
+
+
+class ExportacaoServicosInput(StrictZeroPIIModel):
+    """Entrada anônima para simulação de exportação de serviços (MEI vs. ME) e câmbio."""
+
+    porte: PorteExportacao = "me_anexo_3"
+    ocupacao_consulta: str = Field(default="", max_length=120)
+    moeda: MoedaExportacao = "USD"
+    valor_mensal_moeda_estrangeira: Decimal = Field(default=Decimal("3000.00"), gt=ZERO)
+    cotacao_cambio: Decimal = Field(default=Decimal("5.80"), gt=ZERO, le=Decimal("100.00"))
+    spread_cambio_pct: Decimal = Field(default=Decimal("1.00"), ge=ZERO, le=Decimal("20.00"))
+    tarifa_fixa_remessa_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    iof_cambio_pct: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("10.00"))
+    resultado_verificado_no_exterior: bool = True
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO)
+    pro_labore_mensal: Decimal | None = Field(default=None, ge=ZERO)
+    custo_contabilidade_mensal: Decimal = Field(default=Decimal("350.00"), ge=ZERO)
+
+
+class ExportacaoServicosResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    porte: PorteExportacao
+    moeda: MoedaExportacao
+    valor_mensal_moeda_estrangeira: Decimal
+    cotacao_cambio: Decimal
+    receita_bruta_mensal_brl: Decimal
+    receita_bruta_anual_brl: Decimal
+    custo_spread_cambio_mensal: Decimal
+    custo_iof_cambio_mensal: Decimal
+    tarifa_fixa_remessa_brl: Decimal
+    custo_cambial_total_mensal: Decimal
+    valor_creditado_conta_brl: Decimal
+    resultado_verificado_no_exterior: bool
+    fracao_das_isenta_exportacao_pct: Decimal
+    aliquota_efetiva_domestica_pct: Decimal
+    aliquota_efetiva_exportacao_pct: Decimal
+    das_sem_isencao_exportacao_mensal: Decimal
+    das_com_isencao_exportacao_mensal: Decimal
+    economia_tributaria_exportacao_mensal: Decimal
+    economia_tributaria_exportacao_anual: Decimal
+    pro_labore_utilizado_mensal: Decimal
+    inss_pro_labore_mensal: Decimal
+    irrf_pro_labore_mensal: Decimal
+    tributos_totais_mensais: Decimal
+    custo_contabilidade_aplicado: Decimal
+    valor_liquido_mensal_brl: Decimal
+    valor_liquido_anual_brl: Decimal
+    carga_total_combinada_pct: Decimal
+    teto_anual_aplicavel: Decimal
+    excede_teto_enquadramento: bool
+    ocupacao_vedada_mei: bool
+    ocupacao_vedada_motivo: str | None
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 16: Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido)
+# ---------------------------------------------------------------------------
+CodigoParcelaSegregacao = Literal[
+    "normal",
+    "monofasico_pis_cofins",
+    "icms_st",
+    "monofasico_e_icms_st",
+    "iss_retido",
+]
+
+
+class SegregacaoPgdasInput(StrictZeroPIIModel):
+    """Entrada anônima para Segregação PGDAS-D (Monofásicos, ICMS-ST e ISS Retido)."""
+
+    anexo: AnexoSimplesTodos = "anexo_1"
+    rbt12_atual: Decimal | None = Field(default=None, gt=ZERO, le=Decimal("4800000.00"))
+    receita_tributacao_normal_mensal: Decimal = Field(
+        default=ZERO, ge=ZERO, le=Decimal("1000000.00")
+    )
+    receita_monofasico_pis_cofins_mensal: Decimal = Field(
+        default=ZERO, ge=ZERO, le=Decimal("1000000.00")
+    )
+    receita_icms_st_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("1000000.00"))
+    receita_monofasico_e_icms_st_mensal: Decimal = Field(
+        default=ZERO, ge=ZERO, le=Decimal("1000000.00")
+    )
+    receita_iss_retido_mensal: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("1000000.00"))
+    meses_retroativos_recuperacao: int = Field(default=60, ge=1, le=60)
+    taxa_honorarios_recuperacao_pct: Decimal = Field(default=ZERO, ge=ZERO, le=Decimal("50.00"))
+
+    @model_validator(mode="after")
+    def _ensure_positive_total_revenue(self) -> SegregacaoPgdasInput:
+        total = (
+            self.receita_tributacao_normal_mensal
+            + self.receita_monofasico_pis_cofins_mensal
+            + self.receita_icms_st_mensal
+            + self.receita_monofasico_e_icms_st_mensal
+            + self.receita_iss_retido_mensal
+        )
+        if total <= ZERO:
+            raise ValueError("Informe ao menos uma parcela de receita mensal maior que zero.")
+        return self
+
+
+class ParcelaSegregacaoPgdas(BaseModel):
+    """Detalhe de uma parcela de receita mensal com e sem segregação no PGDAS-D."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: CodigoParcelaSegregacao
+    descricao: str
+    receita_mensal: Decimal
+    aplicavel_ao_anexo: bool
+    reducao_reparticao_pct: Decimal
+    das_sem_segregacao_mensal: Decimal
+    das_com_segregacao_mensal: Decimal
+    economia_mensal: Decimal
+    aliquota_efetiva_parcela_pct: Decimal
+
+
+class SegregacaoPgdasResult(BaseModel):
+    """Resultado completo da segregação PGDAS-D e potencial de recuperação em 5 anos."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    anexo: AnexoSimplesTodos
+    faixa_simples: int = Field(ge=1, le=6)
+    acima_sublimite_iss_icms: bool
+    faturamento_mensal_total: Decimal
+    rbt12_utilizada: Decimal
+    aliquota_efetiva_sem_segregacao_pct: Decimal
+    aliquota_efetiva_com_segregacao_pct: Decimal
+    reparticao_pis_cofins_pct: Decimal
+    reparticao_icms_iss_pct: Decimal
+    das_sem_segregacao_mensal: Decimal
+    das_com_segregacao_mensal: Decimal
+    economia_mensal: Decimal
+    economia_anual: Decimal
+    reducao_carga_pct: Decimal
+    meses_retroativos_recuperacao: int = Field(ge=1, le=60)
+    recuperacao_bruta_retroativa: Decimal
+    honorarios_recuperacao_estimados: Decimal
+    recuperacao_liquida_estimada: Decimal
+    parcelas: list[ParcelaSegregacaoPgdas]
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 17: Simples Nacional (incluindo Anexo IV) x Lucro Presumido
+# ---------------------------------------------------------------------------
+RegimeRecomendadoSp = Literal["simples_nacional", "lucro_presumido", "empate_tecnico"]
+
+
+class SimplesVsPresumidoInput(StrictZeroPIIModel):
+    """Entrada anônima para comparar Simples Nacional (Anexos I-V / IV) vs. Lucro Presumido."""
+
+    atividade: AtividadeSimplesVsPresumido = "servicos_anexo_4"
+    faturamento_mensal: Decimal = Field(
+        default=Decimal("30000.00"),
+        gt=ZERO,
+        le=Decimal("6500000.00"),
+    )
+    rbt12_atual: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=Decimal("78000000.00"),
+    )
+    folha_mensal_empregados: Decimal = Field(
+        default=Decimal("6000.00"),
+        ge=ZERO,
+        le=Decimal("3000000.00"),
+    )
+    pro_labore_mensal: Decimal = Field(
+        default=Decimal("3000.00"),
+        ge=ZERO,
+        le=Decimal("500000.00"),
+    )
+    aliquota_iss_municipal_pct: Decimal = Field(
+        default=Decimal("5.00"),
+        ge=Decimal("2.00"),
+        le=Decimal("5.00"),
+    )
+    aliquota_icms_efetiva_pct: Decimal = Field(
+        default=Decimal("4.00"),
+        ge=ZERO,
+        le=Decimal("25.00"),
+    )
+    aliquota_rat_pct: Decimal = Field(
+        default=Decimal("2.00"),
+        ge=Decimal("0.50"),
+        le=Decimal("6.00"),
+    )
+    custo_contabilidade_simples_mensal: Decimal = Field(
+        default=Decimal("250.00"),
+        ge=ZERO,
+        le=Decimal("50000.00"),
+    )
+    custo_contabilidade_presumido_mensal: Decimal = Field(
+        default=Decimal("600.00"),
+        ge=ZERO,
+        le=Decimal("50000.00"),
+    )
+
+
+class ResumoSimplesNacionalSp(BaseModel):
+    """Apuração mensal e anual no Simples Nacional (incluindo CPP/RAT fora do DAS no Anexo IV)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    elegivel: bool
+    anexo_aplicado: AnexoSimplesTodos
+    faixa_simples: int = Field(ge=1, le=6)
+    acima_sublimite_iss_icms: bool
+    aliquota_nominal_pct: Decimal
+    aliquota_efetiva_das_pct: Decimal
+    das_mensal: Decimal
+    tributo_indireto_fora_das_mensal: Decimal
+    cpp_patronal_fora_das_mensal: Decimal
+    rat_fora_das_mensal: Decimal
+    encargos_folha_mensal: Decimal
+    carga_tributaria_mensal: Decimal
+    carga_tributaria_anual: Decimal
+    aliquota_carga_tributaria_efetiva_pct: Decimal
+    custo_contabilidade_mensal: Decimal
+    custo_total_mensal: Decimal
+    custo_total_anual: Decimal
+
+
+class ResumoLucroPresumidoSp(BaseModel):
+    """Apuração mensal e anual no Lucro Presumido (tributos federais, ISS/ICMS e folha)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    presuncao_irpj_pct: Decimal
+    presuncao_csll_pct: Decimal
+    base_presumida_irpj_mensal: Decimal
+    irpj_base_mensal: Decimal
+    irpj_adicional_mensal: Decimal
+    csll_mensal: Decimal
+    pis_mensal: Decimal
+    cofins_mensal: Decimal
+    tributo_indireto_tipo: Literal["ISS", "ICMS"]
+    tributo_indireto_mensal: Decimal
+    tributos_sobre_receita_mensal: Decimal
+    cpp_patronal_mensal: Decimal
+    rat_mensal: Decimal
+    terceiros_sistema_s_mensal: Decimal
+    encargos_folha_mensal: Decimal
+    carga_tributaria_mensal: Decimal
+    carga_tributaria_anual: Decimal
+    aliquota_carga_tributaria_efetiva_pct: Decimal
+    custo_contabilidade_mensal: Decimal
+    custo_total_mensal: Decimal
+    custo_total_anual: Decimal
+
+
+class SimplesVsPresumidoResult(BaseModel):
+    """Comparativo determinístico Simples Nacional (Anexo IV) x Lucro Presumido."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    atividade: AtividadeSimplesVsPresumido
+    faturamento_mensal: Decimal
+    rbt12_utilizada: Decimal
+    folha_total_mensal: Decimal
+    razao_folha_receita_pct: Decimal
+    simples_nacional: ResumoSimplesNacionalSp
+    lucro_presumido: ResumoLucroPresumidoSp
+    regime_recomendado: RegimeRecomendadoSp
+    economia_mensal_melhor_regime: Decimal
+    economia_anual_melhor_regime: Decimal
+    ponto_equilibrio_folha_receita_pct: Decimal | None
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 18: Nanoempreendedor (LC 214/2025) x MEI x ME (Virada 2027)
+# ---------------------------------------------------------------------------
+AtividadeNanoMeiMe = Literal["servicos", "comercio", "motorista_entregador_app"]
+PlanoInssAutonomo = Literal["simplificado_11", "normal_20", "nenhum"]
+EnquadramentoNanoMeiMe = Literal["nanoempreendedor_cpf", "mei", "me_simples"]
+
+
+class NanoempreendedorInput(StrictZeroPIIModel):
+    """Entrada anônima para comparar Nanoempreendedor (LC 214/2025) vs. MEI vs. ME."""
+
+    atividade: AtividadeNanoMeiMe = "servicos"
+    receita_bruta_anual: Decimal = Field(
+        default=Decimal("42000.00"),
+        gt=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    despesas_comprovadas_anuais: Decimal = Field(
+        default=Decimal("6000.00"),
+        ge=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    precisa_emitir_nf_pj_b2b: bool = False
+    profissao_regulamentada_ou_socio_pj: bool = False
+    plano_inss_autonomo: PlanoInssAutonomo = "simplificado_11"
+    anexo_me: AnexoSimplesTodos = "anexo_3"
+    custo_contabilidade_me_mensal: Decimal = Field(
+        default=Decimal("250.00"),
+        ge=ZERO,
+        le=Decimal("20000.00"),
+    )
+    dependentes_irpf: int = Field(default=0, ge=0, le=20)
+
+
+class CenarioNanoMeiMe(BaseModel):
+    """Resultado financeiro e tributário anual para um dos 3 enquadramentos."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enquadramento: EnquadramentoNanoMeiMe
+    titulo: str
+    elegivel: bool
+    motivos_inelegibilidade: list[str]
+    receita_bruta_anual: Decimal
+    despesas_anuais: Decimal
+    tributos_pj_anual: Decimal
+    inss_anual: Decimal
+    irpf_anual: Decimal
+    custo_contabilidade_anual: Decimal
+    custo_total_anual: Decimal
+    renda_liquida_anual: Decimal
+    carga_total_pct: Decimal
+    cobertura_inss_inclusa: bool
+
+
+class NanoempreendedorResult(BaseModel):
+    """Comparativo determinístico 2027: Nanoempreendedor (LC 214) vs. MEI vs. ME."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    atividade: AtividadeNanoMeiMe
+    nanoempreendedor_vigente_na_data: bool
+    limite_nanoempreendedor_anual: Decimal
+    teto_bruto_efetivo_nano_anual: Decimal
+    receita_considerada_nano_anual: Decimal
+    limite_mei_anual: Decimal
+    cenarios: list[CenarioNanoMeiMe]
+    enquadramento_recomendado: EnquadramentoNanoMeiMe
+    renda_liquida_recomendada_anual: Decimal
+    economia_anual_vs_melhor_alternativa_elegivel: Decimal
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 19: Planejador de Retirada de Socios ME & Decisor EI vs. SLU vs. LTDA
+# ---------------------------------------------------------------------------
+PeriodicidadeDistribuicao = Literal["mensal", "trimestral", "semestral", "anual_unica"]
+NaturezaJuridicaMe = Literal["ei", "slu", "ltda"]
+
+
+class RetiradaSociosMeInput(StrictZeroPIIModel):
+    """Entrada anonima para planejamento de pro-labore, lucros e tipo societario da ME."""
+
+    atividade: AtividadeSimplesVsPresumido = "servicos_anexo_3"
+    faturamento_mensal: Decimal = Field(
+        default=Decimal("35000.00"),
+        gt=ZERO,
+        le=Decimal("400000.00"),
+    )
+    rbt12_atual: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=Decimal("4800000.00"),
+    )
+    despesas_operacionais_mensais: Decimal = Field(
+        default=Decimal("5000.00"),
+        ge=ZERO,
+        le=Decimal("400000.00"),
+    )
+    folha_mensal_empregados: Decimal = Field(
+        default=ZERO,
+        ge=ZERO,
+        le=Decimal("200000.00"),
+    )
+    pro_labore_total_mensal: Decimal | None = Field(
+        default=None,
+        ge=ZERO,
+        le=Decimal("200000.00"),
+    )
+    quantidade_socios: int = Field(default=1, ge=1, le=10)
+    participacao_socio_principal_pct: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=CEM,
+    )
+    possui_escrituracao_contabil: bool = True
+    periodicidade_distribuicao: PeriodicidadeDistribuicao = "mensal"
+    dependentes_socio_principal: int = Field(default=0, ge=0, le=20)
+    outras_rendas_pf_anuais_socio_principal: Decimal = Field(
+        default=ZERO,
+        ge=ZERO,
+        le=Decimal("10000000.00"),
+    )
+    migrando_do_mei: bool = False
+
+
+class ResumoSocioRetirada(BaseModel):
+    """Detalhamento mensal e anual das retiradas por socio (sem PII)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    indice_socio: int
+    participacao_pct: Decimal
+    pro_labore_mensal: Decimal
+    inss_mensal: Decimal
+    irrf_pro_labore_mensal: Decimal
+    lucro_isento_mensal: Decimal
+    lucro_tributavel_sem_contab_mensal: Decimal
+    parcela_distribuicao_evento: Decimal
+    irrf_dividendos_anual_escolhida: Decimal
+    irrf_dividendos_anual_otimo_mensal: Decimal
+    economia_anual_calendario: Decimal
+    renda_total_anual_irpfm: Decimal
+    aciona_trava_50k_mes: bool
+    aciona_alerta_irpfm_600k: bool
+    liquido_anual_socio: Decimal
+
+
+class ComparativoNaturezaJuridica(BaseModel):
+    """Comparativo deterministico EI vs. SLU vs. LTDA."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: NaturezaJuridicaMe
+    nome: str
+    elegivel: bool
+    recomendada: bool
+    protecao_patrimonial: str
+    capital_minimo_legal: str
+    exige_socio: bool
+    observacao_migracao_mei: str
+
+
+class RetiradaSociosMeResult(BaseModel):
+    """Resultado completo de pro-labore, lucros isentos, trava R$ 50k e tipo societario."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    anexo_aplicado: AnexoSimplesTodos
+    faixa_simples: int
+    fator_r_aplicavel: bool
+    fator_r_atingido: bool
+    pro_labore_minimo_recomendado_total_mensal: Decimal
+    pro_labore_aplicado_total_mensal: Decimal
+    das_mensal: Decimal
+    cpp_anexo4_fora_das_mensal: Decimal
+    lucro_contabil_mensal: Decimal
+    teto_lucro_isento_sem_contab_mensal: Decimal
+    lucro_isento_total_mensal: Decimal
+    lucro_excedente_tributavel_mensal: Decimal
+    economia_anual_escrituracao_contabil: Decimal
+    irrf_dividendos_anual_total_escolhida: Decimal
+    irrf_dividendos_anual_total_otimo_mensal: Decimal
+    economia_anual_calendario_total: Decimal
+    qualquer_socio_aciona_trava_50k: bool
+    qualquer_socio_aciona_irpfm_600k: bool
+    socios: list[ResumoSocioRetirada]
+    natureza_juridica_recomendada: NaturezaJuridicaMe
+    matriz_natureza_juridica: list[ComparativoNaturezaJuridica]
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 20: Parcelamento de Dividas MEI/ME (PGFN vs. Ordinario 60x) & Exclusao
+# ---------------------------------------------------------------------------
+PorteParcelamento = Literal["mei", "me"]
+CapagPgfn = Literal["a_alta", "b_media", "c_baixa", "d_irrecuperavel"]
+CodigoModalidadeParcelamento = Literal[
+    "a_vista",
+    "ordinario_simples",
+    "pgfn_pequeno_valor",
+    "pgfn_capag",
+]
+
+
+class ParcelamentoDividasInput(StrictZeroPIIModel):
+    """Entrada anonima para simulacao de dividas DAS, PGFN e risco de exclusao do Simples."""
+
+    porte: PorteParcelamento = "me"
+    valor_principal_das: Decimal = Field(
+        default=Decimal("18000.00"),
+        gt=ZERO,
+        le=Decimal("10000000.00"),
+    )
+    dias_atraso: int = Field(default=180, ge=1, le=1825)
+    selic_anual_pct: Decimal | None = Field(
+        default=None,
+        ge=ZERO,
+        le=Decimal("50.00"),
+    )
+    inscrito_divida_ativa_pgfn: bool = False
+    capacidade_pagamento_pgfn: CapagPgfn = "c_baixa"
+    recebeu_termo_exclusao: bool = False
+    faturamento_mensal_atual: Decimal = Field(
+        default=Decimal("25000.00"),
+        ge=ZERO,
+        le=Decimal("400000.00"),
+    )
+    atividade_empresa: AtividadeSimplesVsPresumido = "servicos_anexo_3"
+    folha_mensal_total: Decimal = Field(
+        default=Decimal("3000.00"),
+        ge=ZERO,
+        le=Decimal("200000.00"),
+    )
+    aliquota_iss_ou_icms_pct: Decimal = Field(
+        default=Decimal("5.00"),
+        ge=ZERO,
+        le=Decimal("25.00"),
+    )
+
+
+class ModalidadeParcelamento(BaseModel):
+    """Detalhamento financeiro e de elegibilidade de uma modalidade de regularizacao."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: CodigoModalidadeParcelamento
+    nome: str
+    elegivel: bool
+    disponivel_imediatamente: bool
+    observacao_elegibilidade: str
+    divida_base_calculo: Decimal
+    desconto_estimado: Decimal
+    valor_final_estimado: Decimal
+    entrada_valor: Decimal
+    numero_parcelas: int
+    valor_parcela_inicial: Decimal
+    economia_vs_consolidado: Decimal
+
+
+class ParcelamentoDividasResult(BaseModel):
+    """Comparativo de quitacao DAS/PGFN e impacto da exclusao do Simples para o Presumido."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    porte: PorteParcelamento
+    valor_principal: Decimal
+    dias_atraso: int
+    multa_mora_pct: Decimal
+    multa_mora_valor: Decimal
+    juros_selic_pct: Decimal
+    juros_selic_valor: Decimal
+    encargo_legal_pgfn_valor: Decimal
+    divida_consolidada_total: Decimal
+    limite_pgfn_pequeno_valor: Decimal
+    parcela_minima_legal: Decimal
+    modalidades: list[ModalidadeParcelamento]
+    modalidade_recomendada: CodigoModalidadeParcelamento
+    economia_maxima_estimada: Decimal
+    custo_anual_simples_atual: Decimal
+    custo_anual_lucro_presumido_se_excluido: Decimal
+    salto_tributario_anual_exclusao: Decimal
+    prazo_regularizacao_exclusao_dias: int
+    minuta_contador: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str

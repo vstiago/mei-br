@@ -12,6 +12,16 @@ import pytest
 from mei_br.core.zero_pii import detect_pii_in_string
 from mei_br.engine import run_raio_x
 from mei_br.models import RaioXInput, RaioXResult
+from mei_br.params import load_anexo_xi_catalog, load_params
+from mei_br.rules.raio_x import (
+    _build_context,
+    _run_modulo_calendario,
+    _run_modulo_cnae,
+    _run_modulo_desenquadramento,
+    _run_modulo_empregados_mei,
+    _run_modulo_fator_r,
+    _run_modulo_parcelamento,
+)
 
 
 def _decode_fragment(frag: str) -> dict[str, object]:
@@ -141,3 +151,57 @@ def test_raio_x_limite_empregados_2026_vs_2027_e_cnae_vedado(
     assert "RISCO_CNAE_VEDADO_MEI" in risk_codes
     assert ("RISCO_MEI_LIMITE_EMPREGADOS" in risk_codes) is expected_risk
     _assert_all_fragments_valid_and_zero_pii(res)
+
+
+def test_raio_x_modulos_isolados_diretos() -> None:
+    params = load_params(date(2027, 1, 15))
+    catalog = load_anexo_xi_catalog()
+
+    ctx_mei = _build_context(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="comercio",
+            consulta_cnae_ou_ocupacao="programador",
+            faturamento_12m=Decimal("135000.00"),
+            compras_mercadorias_ano=Decimal("115000.00"),
+            quantidade_empregados=2,
+            valor_divida_das_atraso=Decimal("6000.00"),
+        ),
+        params,
+        catalog,
+        date(2027, 1, 15),
+    )
+    assert _run_modulo_cnae(ctx_mei) is not None
+    assert _run_modulo_desenquadramento(ctx_mei) is not None
+    assert ctx_mei.desenq_res is not None
+    assert ctx_mei.me_ou_estouro() is True
+    _run_modulo_empregados_mei(ctx_mei)
+    assert _run_modulo_fator_r(ctx_mei) is None
+    assert _run_modulo_parcelamento(ctx_mei) is not None
+    cal_res = _run_modulo_calendario(ctx_mei)
+    assert cal_res.total_eventos > 0
+    assert [m.tool_id for m in ctx_mei.modulos] == [
+        "cnae",
+        "desenquadramento",
+        "parcelamento-dividas",
+        "calendario-obrigacoes",
+    ]
+    assert "RISCO_CNAE_VEDADO_MEI" in {r.codigo for r in ctx_mei.riscos}
+    assert "RISCO_TRAVA_80_COMPRAS" in {r.codigo for r in ctx_mei.riscos}
+
+    ctx_me = _build_context(
+        RaioXInput(
+            enquadramento="me_simples",
+            atividade_principal="servicos_anexo_5_fator_r",
+            faturamento_12m=Decimal("240000.00"),
+            pro_labore_mensal=Decimal("1800.00"),
+        ),
+        params,
+        catalog,
+        date(2027, 1, 15),
+    )
+    assert _run_modulo_cnae(ctx_me) is None
+    assert _run_modulo_desenquadramento(ctx_me) is None
+    fr_res = _run_modulo_fator_r(ctx_me)
+    assert fr_res is not None
+    assert any(e.codigo == "ECON_FATOR_R_ANEXO_III" for e in ctx_me.economias)

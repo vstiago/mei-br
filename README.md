@@ -109,7 +109,17 @@ uv run mei-br calendario --porte mei_geral --ano 2027 --perdao-lc238 --date 2027
 uv run mei-br capital-giro --regime me_simples_hibrido --fase pleno_2033 --faturamento 40000 --json
 uv run mei-br validar-xml --tipo nfe --regime me_simples_unificado --crt 1 --cfop 5405 --csosn 102 --ncm 22021000 --valor 5000 --json
 uv run mei-br-mcp
+uv run mei-br-http
 ```
+
+### Servidor HTTP / Web UI (`mei-br-http`)
+
+O pacote inclui por padrão `starlette` e `uvicorn` (dependências transitivas já exigidas pelo `mcp`) para subir a API REST zero-PII, o endpoint MCP Streamable HTTP (`/mcp`) e os estáticos da Web UI via `mei-br-http` ou `uvicorn mei_br.http_app:app` sem extras adicionais:
+
+- `HOST` / `PORT` (padrão `127.0.0.1:8080`): endereço e porta de bind do servidor.
+- `MEI_BR_WEB_DIR`: caminho absoluto opcional para servir uma cópia customizada da pasta `web/`. Quando omitido em instalações via `pip`/`uvx` sem a pasta local `web/`, o servidor serve apenas API REST, `/docs` e `/mcp` normalmente.
+- `MEI_BR_ALLOWED_HOSTS`: lista CSV opcional de hosts permitidos para proteção anti-DNS-rebinding (em `localhost`/`127.0.0.1`, a porta local já é liberada automaticamente).
+- `MEI_BR_FORWARDED_ALLOW_IPS` / `MEI_BR_CORS_ORIGINS`: ajustes opcionais para reverse proxy e CORS.
 
 ## Ecossistema Aberto BR
 

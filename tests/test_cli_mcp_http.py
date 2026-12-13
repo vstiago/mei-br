@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from click.testing import CliRunner
@@ -875,3 +877,22 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         tools_payload = r_mcp.json()
         tool_names = [t["name"] for t in tools_payload["result"]["tools"]]
         assert tool_names == list(MCP_TOOL_NAMES)
+
+
+def test_http_app_module_lazy_app_init() -> None:
+    script = (
+        "import mei_br.http_app as m; "
+        "from starlette.applications import Starlette; "
+        "assert m._DEFAULT_APP is None; "
+        "inst = m.app; "
+        "assert isinstance(inst, Starlette); "
+        "assert m._DEFAULT_APP is inst; "
+        "assert m.app is inst"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0

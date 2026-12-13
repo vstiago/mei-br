@@ -11,7 +11,12 @@ from pathlib import Path
 
 import pytest
 from scripts.build_web_pages import TOOL_SPECS, build_site, render_sitemap_xml
-from scripts.export_web_params import render_anexo_xi_json, render_params_json
+from scripts.export_web_params import (
+    render_anexo_xi_json,
+    render_cnae_sectors_js,
+    render_cnae_sectors_json,
+    render_params_json,
+)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT_DIR / "web"
@@ -22,6 +27,12 @@ def test_web_data_files_match_generators() -> None:
     assert (WEB_DIR / "data" / "anexo_xi.json").read_text(
         encoding="utf-8"
     ) == render_anexo_xi_json()
+    assert (WEB_DIR / "data" / "cnae_sectors.json").read_text(
+        encoding="utf-8"
+    ) == render_cnae_sectors_json()
+    assert (WEB_DIR / "data" / "cnae-sectors.js").read_text(
+        encoding="utf-8"
+    ) == render_cnae_sectors_js()
 
 
 def test_sitemap_and_subroute_build(tmp_path: Path) -> None:
@@ -1422,9 +1433,10 @@ def test_validador_xml_web_assets_and_sw_precache() -> None:
 
 
 def test_hardening_zero_pii_patterns_and_safe_links() -> None:
-    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
-    assert "var(--muted" not in app_js
-    assert "function safeHttpsUrl(" in app_js
+    for js_file in WEB_DIR.rglob("*.js"):
+        assert "var(--muted" not in js_file.read_text(encoding="utf-8"), str(js_file)
+    dom_js = (WEB_DIR / "app" / "dom.js").read_text(encoding="utf-8")
+    assert "function safeHttpsUrl(" in dom_js
 
     node = shutil.which("node")
     if node is None:
@@ -1530,6 +1542,99 @@ const csvRow = "2027-01-10;Venda pix;10,00\n";
 const manyCsvRows = "Data;Descricao;Valor\n" + csvRow.repeat(MAX_BANK_TRANSACTIONS + 1);
 assert.throws(() => parseBankCsvZeroPii(manyCsvRows), /limite de segurança/);
 
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_sw_precaches_all_web_js_modules() -> None:
+    import re
+
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    m = re.search(r"const PRECACHE_URLS\s*=\s*\[(.*?)\];", sw_js, re.S)
+    assert m is not None
+    precache_block = m.group(1)
+    assert "data/pncp" not in precache_block
+
+    precache_entries = set(re.findall(r'"([^"]+)"', precache_block))
+    for js_file in WEB_DIR.rglob("*.js"):
+        rel = f"./{js_file.relative_to(WEB_DIR).as_posix()}"
+        if rel == "./sw.js":
+            continue
+        assert rel in precache_entries, f"Missing {rel} in web/sw.js PRECACHE_URLS"
+
+    assert "./data/cnae_sectors.json" in precache_entries
+    assert "./data/cnae-sectors.js" in precache_entries
+
+
+def test_web_modular_esm_exports_in_node() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação de módulos ESM web.")
+
+    script = r"""
+import assert from "node:assert/strict";
+import * as engine from "./engine.js";
+import * as stateMod from "./app/state.js";
+import * as domMod from "./app/dom.js";
+import * as formsMod from "./app/forms.js";
+import * as presetsMod from "./app/presets.js";
+import * as renderMei from "./app/render-mei-core.js";
+import * as renderTrib from "./app/render-tributario.js";
+import * as renderOp from "./app/render-operacional.js";
+import * as renderAud from "./app/render-auditoria.js";
+import * as lcUi from "./app/livro-caixa-ui.js";
+import * as pncpUi from "./app/pncp-ui.js";
+
+const expectedEngineFns = [
+  "evaluateCnaeMei",
+  "evaluateDesenquadramentoMei",
+  "evaluatePerdaoDividasMei",
+  "evaluateFuncionarioMei",
+  "evaluatePrecoNfseMei",
+  "evaluateComprasPublicasMei",
+  "evaluateIrpfMei",
+  "evaluateFatorRMe",
+  "evaluatePrevidenciaMei",
+  "evaluateReformaTributariaMe",
+  "evaluateExportacaoServicos",
+  "evaluateConflitosMei",
+  "evaluateCreditoOficialMei",
+  "evaluateGuiaOperacaoMei",
+  "evaluateSegregacaoPgdas",
+  "evaluateSimplesVsPresumido",
+  "evaluateNanoempreendedor",
+  "evaluateRetiradaSociosMe",
+  "evaluateParcelamentoDividas",
+  "evaluateUnitEconomicsDifal",
+  "evaluateRescisaoEquipe",
+  "evaluateCalendarioObrigacoes",
+  "evaluateCapitalGiroSplit",
+  "evaluateValidadorXml",
+  "evaluateRaioX",
+];
+for (const fnName of expectedEngineFns) {
+  assert.equal(typeof engine[fnName], "function", `Missing export engine.${fnName}`);
+}
+assert.ok(Array.isArray(engine.DEFAULT_CANAIS_VENDA) && engine.DEFAULT_CANAIS_VENDA.length >= 7);
+assert.equal(stateMod.TOOL_IDS.length, 26);
+assert.equal(typeof domMod.safeHttpsUrl, "function");
+assert.equal(typeof formsMod.readToolInput, "function");
+assert.equal(typeof formsMod.applyToolState, "function");
+assert.equal(typeof presetsMod.PRESETS, "object");
+assert.equal(typeof renderMei.renderCnaeResults, "function");
+assert.equal(typeof renderTrib.renderIrpfMeiResults, "function");
+assert.equal(typeof renderOp.renderConflitosMeiResults, "function");
+assert.equal(typeof renderAud.renderRaioXResults, "function");
+assert.equal(typeof lcUi.initLivroCaixaUi, "function");
+assert.equal(typeof pncpUi.initPncpUi, "function");
 console.log(JSON.stringify({ ok: true }));
 """
     proc = subprocess.run(
