@@ -51,6 +51,13 @@ import {
   setColumnCellValue,
 } from "./livro-caixa.js";
 import {
+  BANK_BATCH_CATEGORIES,
+  applyBankBatchToLivroCaixa,
+  decodeBankBuffer,
+  parseBankStatementZeroPii,
+  summarizeBankBatch,
+} from "./bank-import.js";
+import {
   buildAnnualMeiIcs,
   buildPerdao2027Ics,
   buildProtocolText,
@@ -4588,6 +4595,143 @@ function wireEvents() {
     } finally {
       lcFileInput.value = "";
     }
+  });
+
+  let LC_BANK_BATCH = null;
+  const lcBankFileInput = document.getElementById("lc-bank-file-input");
+  const lcBankPreviewPanel = document.getElementById("lc-bank-preview-panel");
+  const lcBankSummaryEl = document.getElementById("lc-bank-summary");
+  const lcBankTbody = document.getElementById("lc-bank-preview-tbody");
+  const lcBankPrivacyBadge = document.getElementById("lc-bank-privacy-badge");
+
+  const renderLcBankPreview = () => {
+    if (!lcBankPreviewPanel || !lcBankSummaryEl || !lcBankTbody) return;
+    if (!LC_BANK_BATCH || !Array.isArray(LC_BANK_BATCH.itens) || LC_BANK_BATCH.itens.length === 0) {
+      lcBankPreviewPanel.hidden = true;
+      lcBankTbody.replaceChildren();
+      lcBankSummaryEl.replaceChildren();
+      return;
+    }
+    const sum = summarizeBankBatch(LC_BANK_BATCH.itens);
+    const pii = LC_BANK_BATCH.pii_descartados_resumo || {};
+    if (lcBankPrivacyBadge) {
+      const removedTotal =
+        Number(pii.campos_conta_cabecalho || 0) +
+        Number(pii.ids_bancarios_descartados || 0) +
+        Number(pii.padroes_cpf_cnpj_email_removidos || 0) +
+        Number(pii.descricoes_originais_descartadas || 0);
+      lcBankPrivacyBadge.textContent = `Zero-PII ativo · ${removedTotal} campos/descrições descartados em RAM`;
+    }
+    lcBankSummaryEl.innerHTML = `
+      <div class="metric-box"><span class="metric-label">Receitas (Serv + Com)</span><span class="metric-val">${money(sum.total_receitas_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Compras Mercadorias</span><span class="metric-val">${money(sum.total_compras_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Despesas Operac.</span><span class="metric-val">${money(sum.total_despesas_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Lançamentos Válidos / Ign.</span><span class="metric-val">${esc(sum.itens_validos)} / ${esc(sum.itens_ignorados)}</span></div>
+    `;
+
+    lcBankTbody.innerHTML = LC_BANK_BATCH.itens
+      .slice(0, 120)
+      .map((it) => {
+        const mesStr = `${String(it.mes).padStart(2, "0")}/${it.ano}`;
+        const dirLabel = it.direcao === "credito" ? "Crédito" : "Débito";
+        const optsHtml = BANK_BATCH_CATEGORIES.map(
+          (c) => `<option value="${esc(c.id)}"${it.categoria === c.id ? " selected" : ""}>${esc(c.label)}</option>`,
+        ).join("");
+        return `
+          <tr>
+            <td class="mono">${esc(mesStr)}</td>
+            <td><span class="badge ${it.direcao === "credito" ? "badge-green" : "badge-amber"}">${esc(dirLabel)}</span></td>
+            <td class="mono">${money(it.valor)}</td>
+            <td><select data-lc-bank-item-id="${esc(it.id)}" style="font-size:0.78rem;max-width:220px;">${optsHtml}</select></td>
+            <td><small>${esc(it.motivo_anonimo)}</small></td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    for (const sel of lcBankTbody.querySelectorAll("[data-lc-bank-item-id]")) {
+      sel.addEventListener("change", () => {
+        const targetId = Number(sel.getAttribute("data-lc-bank-item-id"));
+        const item = LC_BANK_BATCH?.itens?.find((x) => x.id === targetId);
+        if (item) {
+          item.categoria = sel.value;
+          const nextSum = summarizeBankBatch(LC_BANK_BATCH.itens);
+          lcBankSummaryEl.innerHTML = `
+            <div class="metric-box"><span class="metric-label">Receitas (Serv + Com)</span><span class="metric-val">${money(nextSum.total_receitas_brl)}</span></div>
+            <div class="metric-box"><span class="metric-label">Compras Mercadorias</span><span class="metric-val">${money(nextSum.total_compras_brl)}</span></div>
+            <div class="metric-box"><span class="metric-label">Despesas Operac.</span><span class="metric-val">${money(nextSum.total_despesas_brl)}</span></div>
+            <div class="metric-box"><span class="metric-label">Lançamentos Válidos / Ign.</span><span class="metric-val">${esc(nextSum.itens_validos)} / ${esc(nextSum.itens_ignorados)}</span></div>
+          `;
+        }
+      });
+    }
+    lcBankPreviewPanel.hidden = false;
+  };
+
+  document.getElementById("btn-lc-import-bank")?.addEventListener("click", () => {
+    lcBankFileInput?.click();
+  });
+
+  lcBankFileInput?.addEventListener("change", async (evt) => {
+    const file = evt.target?.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const rawText = decodeBankBuffer(buf);
+      const curState = readToolInput("livro-caixa");
+      const defaultRevCat =
+        curState.categoria_mei === "comercio" ? "receita_comercio" : "receita_servicos";
+      const preset = document.getElementById("lc-bank-preset")?.value || "auto";
+      LC_BANK_BATCH = parseBankStatementZeroPii(rawText, {
+        preset,
+        defaultRevenueCategory: defaultRevCat,
+      });
+      renderLcBankPreview();
+      if (LC_BANK_BATCH.total_itens === 0) {
+        setLcFeedback("Nenhuma transação válida localizada no extrato selecionado.", "amber");
+      } else {
+        setLcFeedback(
+          `Extrato (${LC_BANK_BATCH.preset_detectado.toUpperCase()}) sanitizado em memória: ${LC_BANK_BATCH.total_itens} lançamentos anônimos prontos para revisão.`,
+          "green",
+        );
+      }
+    } catch (err) {
+      LC_BANK_BATCH = null;
+      renderLcBankPreview();
+      setLcFeedback(err?.message || "Falha ao processar extrato bancário.", "red");
+    } finally {
+      lcBankFileInput.value = "";
+    }
+  });
+
+  document.getElementById("btn-lc-bank-apply")?.addEventListener("click", () => {
+    if (!LC_BANK_BATCH) return;
+    try {
+      const curState = readToolInput("livro-caixa");
+      const mergeMode = document.getElementById("lc-bank-merge-mode")?.value || "somar";
+      const useComNf = Boolean(document.getElementById("lc-bank-nf-mode")?.checked ?? true);
+      const res = applyBankBatchToLivroCaixa(curState, LC_BANK_BATCH.itens, {
+        mergeMode,
+        useComNf,
+        targetYear: curState.ano,
+      });
+      renderLivroCaixaGrid(res.state);
+      LC_BANK_BATCH = null;
+      renderLcBankPreview();
+      setLcFeedback(
+        `Lote aplicado: ${res.appliedCount} lançamentos consolidados em ${res.monthsAffected} meses (Zero-PII validado).`,
+        "green",
+      );
+      runActiveTool();
+    } catch (err) {
+      setLcFeedback(err?.message || "Erro ao aplicar extrato no Livro-Caixa.", "red");
+    }
+  });
+
+  document.getElementById("btn-lc-bank-clear")?.addEventListener("click", () => {
+    LC_BANK_BATCH = null;
+    renderLcBankPreview();
+    setLcFeedback("Lote temporário descartado da memória.", "green");
   });
 
   const lcPastePanel = document.getElementById("lc-paste-panel");

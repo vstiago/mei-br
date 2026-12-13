@@ -1072,10 +1072,64 @@
               <button type="button" id="btn-lc-export-csv" class="btn btn-sm">Exportar CSV</button>
               <button type="button" id="btn-lc-export-json" class="btn btn-sm">Backup JSON</button>
               <button type="button" id="btn-lc-import-file" class="btn btn-sm">Importar .xlsx / .csv / .json</button>
+              <button type="button" id="btn-lc-import-bank" class="btn btn-sm">Importar Extrato (.ofx / .csv)</button>
               <button type="button" id="btn-lc-toggle-paste" class="btn btn-sm">Colar do Sheets / Excel</button>
               <button type="button" id="btn-lc-example" class="btn btn-sm">Exemplo realista</button>
               <button type="button" id="btn-lc-clear" class="btn btn-sm">Zerar 12 meses</button>
               <input id="lc-file-input" type="file" accept=".xlsx,.csv,.tsv,.json,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+              <input id="lc-bank-file-input" type="file" accept=".ofx,.qfx,.csv,.txt,text/csv,application/x-ofx" hidden />
+            </div>
+
+            <div class="ledger-view-bar" style="margin-top:0.35rem;">
+              <label for="lc-bank-preset" style="font-size:0.78rem;font-weight:600;">Banco / layout do extrato (.ofx/.csv):</label>
+              <select id="lc-bank-preset" style="max-width:260px;font-size:0.8rem;">
+                <option value="auto" selected>Auto (Nubank, Inter, Itaú, BB, Cora, OFX)</option>
+                <option value="nubank">Nubank (.csv)</option>
+                <option value="inter">Banco Inter (.csv)</option>
+                <option value="itau">Itaú (.csv)</option>
+                <option value="bb">Banco do Brasil (.csv)</option>
+                <option value="cora">Banco Cora PJ (.csv)</option>
+                <option value="generico">CSV Genérico</option>
+              </select>
+            </div>
+
+            <div id="lc-bank-preview-panel" class="ledger-paste-panel" data-report-ignore="true" hidden>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;">
+                <strong>Pré-visualização Zero-PII do Extrato Bancário</strong>
+                <span id="lc-bank-privacy-badge" class="badge badge-green">Zero-PII ativo</span>
+              </div>
+              <div class="form-grid" style="margin-bottom:0.5rem;">
+                <div class="field">
+                  <label for="lc-bank-merge-mode">Modo de aplicação</label>
+                  <select id="lc-bank-merge-mode">
+                    <option value="somar" selected>Somar aos valores já lançados</option>
+                    <option value="substituir_meses">Substituir meses importados</option>
+                  </select>
+                </div>
+                <label class="check-row" style="margin:0;">
+                  <input id="lc-bank-nf-mode" type="checkbox" checked />
+                  <span>Lançar receitas importadas em &ldquo;Com NF&rdquo;</span>
+                </label>
+              </div>
+              <div id="lc-bank-summary" class="metrics-grid" style="margin-bottom:0.55rem;"></div>
+              <div style="max-height:240px;overflow:auto;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Mês/Ano</th>
+                      <th>Direção</th>
+                      <th>Valor</th>
+                      <th>Categoria no Livro-Caixa</th>
+                      <th>Critério Anônimo (sem descrição/PII)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="lc-bank-preview-tbody"></tbody>
+                </table>
+              </div>
+              <div class="ledger-toolbar" style="margin-top:0.55rem;">
+                <button type="button" id="btn-lc-bank-apply" class="btn btn-primary btn-sm">Aplicar Lote na Planilha (12 Meses)</button>
+                <button type="button" id="btn-lc-bank-clear" class="btn btn-sm">Descartar Lote</button>
+              </div>
             </div>
 
             <div id="lc-paste-panel" class="ledger-paste-panel" hidden>

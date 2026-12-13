@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   "./qrcode.js",
   "./report-tools.js",
   "./livro-caixa.js",
+  "./bank-import.js",
   "./xlsx-mini.js",
   "./hub-ux.js",
   "./pncp-radar.js",

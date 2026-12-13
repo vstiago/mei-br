@@ -46,6 +46,7 @@ def test_pwa_and_discovery_assets_exist() -> None:
         "qrcode.js",
         "report-tools.js",
         "livro-caixa.js",
+        "bank-import.js",
         "xlsx-mini.js",
         "hub-ux.js",
         "webmcp.js",
@@ -68,6 +69,9 @@ def test_pwa_and_discovery_assets_exist() -> None:
         'id="lc-show-all-cols"',
         'id="btn-lc-export-xlsx"',
         'id="btn-lc-copy-sheets"',
+        'id="btn-lc-import-bank"',
+        'id="lc-bank-file-input"',
+        'id="lc-bank-preview-panel"',
         'id="btn-lc-toggle-paste"',
     ):
         assert required_id in index_html
@@ -1124,6 +1128,211 @@ assert.equal(containsPiiInInput(mappedPreco), null);
 const serializedPreco = JSON.stringify(mappedPreco);
 assert.ok(!serializedPreco.includes("12345678000199"));
 assert.ok(!serializedPreco.includes("https://"));
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_bank_statement_ofx_csv_zero_pii_import_in_node() -> None:
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert '"./bank-import.js"' in sw_js
+
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  applyBankBatchToLivroCaixa,
+  decodeBankBuffer,
+  parseBankStatementZeroPii,
+  summarizeBankBatch,
+} from "./bank-import.js";
+import {
+  compactLivroCaixaForShare,
+  computeLivroCaixaSummary,
+  createDefaultLivroCaixaState,
+} from "./livro-caixa.js";
+import { containsPiiInInput, serializeShareFragment } from "./share-state.js";
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
+
+const SECRET_PII_TOKENS = [
+  "998877-6",
+  "123.456.789-00",
+  "12.345.678/0001-95",
+  "cliente@teste.com.br",
+  "JOAO DA SILVA",
+  "MARIA OLIVEIRA",
+  "fitid-secreto-99",
+];
+
+// 1) OFX SGML 1.x + XML 2.x mix com PII fake, transferencia propria, compras e despesas
+const ofxSample = `OFXHEADER:100
+DATA:OFXSGML
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<BANKACCTFROM><BANKID>0260<ACCTID>998877-6</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20270310120000[-3:BRT]
+<TRNAMT>4500.00
+<FITID>fitid-secreto-99
+<MEMO>PIX RECEBIDO DE JOAO DA SILVA CPF 123.456.789-00 cliente@teste.com.br
+<STMTTRN>
+<TRNTYPE>DEBIT</TRNTYPE>
+<DTPOSTED>20270312120000[-3:BRT]</DTPOSTED>
+<TRNAMT>-3900.00</TRNAMT>
+<MEMO>COMPRA ATACADAO FORNECEDOR CNPJ 12.345.678/0001-95</MEMO>
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20270315090000
+<TRNAMT>-250.50
+<MEMO>ENEL ENERGIA ELETRICA LOJA MARIA OLIVEIRA
+<STMTTRN>
+<TRNTYPE>OTHER
+<DTPOSTED>20270320080000
+<TRNAMT>-1000.00
+<MEMO>RESGATE CDB MESMA TITULARIDADE 998877-6
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>`;
+
+const ofxParsed = parseBankStatementZeroPii(ofxSample, {
+  defaultRevenueCategory: "receita_comercio",
+});
+assert.equal(ofxParsed.formato_origem, "ofx");
+assert.equal(ofxParsed.total_itens, 4);
+assert.equal(ofxParsed.itens_validos, 3);
+assert.equal(ofxParsed.itens_ignorados, 1);
+assert.equal(ofxParsed.total_receitas_brl, "4500.00");
+assert.equal(ofxParsed.total_compras_brl, "3900.00");
+assert.equal(ofxParsed.total_despesas_brl, "250.50");
+assert.equal(ofxParsed.itens[0].categoria, "receita_comercio");
+assert.equal(ofxParsed.itens[1].categoria, "compras_mercadorias");
+assert.equal(ofxParsed.itens[2].categoria, "despesas_comprovadas");
+assert.equal(ofxParsed.itens[3].categoria, "ignorar");
+assert.equal(containsPiiInInput(ofxParsed), null);
+const ofxSerialized = JSON.stringify(ofxParsed);
+for (const tok of SECRET_PII_TOKENS) {
+  assert.ok(!ofxSerialized.includes(tok), `PII token leaked in OFX output: ${tok}`);
+}
+
+// 2) Nubank CSV
+const nubankCsv = [
+  "Data,Valor,Identificador,Descrição",
+  "05/04/2027,2200.00,id-pix-001,Transferência recebida pelo Pix - MARIA OLIVEIRA 123.456.789-00",
+  "06/04/2027,-85.00,id-das-002,Pagamento DAS PGMEI",
+].join("\n");
+const nuParsed = parseBankStatementZeroPii(nubankCsv);
+assert.equal(nuParsed.preset_detectado, "nubank");
+assert.equal(nuParsed.total_receitas_brl, "2200.00");
+assert.equal(nuParsed.total_despesas_brl, "85.00");
+assert.equal(containsPiiInInput(nuParsed), null);
+assert.ok(!JSON.stringify(nuParsed).includes("MARIA OLIVEIRA"));
+
+// 3) Banco Inter CSV com preambulo de conta e linhas de saldo
+const interCsv = [
+  "Extrato Conta Corrente;Banco Inter",
+  "Conta ;998877-6",
+  "Saldo Disponivel;1.000,00",
+  "",
+  "Data Lançamento;Histórico;Descrição;Valor;Saldo",
+  "10/05/2027;Pix recebido;JOAO DA SILVA cliente@teste.com.br;1.500,00;2.500,00",
+  "11/05/2027;Compra fornecedor;Distribuidora Embalagens LTDA 12.345.678/0001-95;-600,00;1.900,00",
+].join("\n");
+const interParsed = parseBankStatementZeroPii(interCsv);
+assert.equal(interParsed.preset_detectado, "inter");
+assert.ok(interParsed.pii_descartados_resumo.campos_conta_cabecalho >= 3);
+assert.equal(interParsed.total_receitas_brl, "1500.00");
+assert.equal(interParsed.total_compras_brl, "600.00");
+assert.ok(!JSON.stringify(interParsed).includes("cliente@teste.com.br"));
+
+// 4) Itau CSV com colunas separadas Credito / Debito + ISO-8859-1 fallback decode
+const itauLatin1Bytes = Buffer.from(
+  [
+    "Data;Lancamento;Ag./Origem;Credito;Debito",
+    "12/06/2027;Recebimento servicos consultoria;0001;3200,00;",
+    "13/06/2027;Tarifa Bancaria Mensal;0001;;49,90",
+    "",
+  ].join("\n"),
+  "latin1",
+);
+const decodedItau = decodeBankBuffer(itauLatin1Bytes);
+const itauParsed = parseBankStatementZeroPii(decodedItau);
+assert.equal(itauParsed.preset_detectado, "itau");
+assert.equal(itauParsed.total_receitas_brl, "3200.00");
+assert.equal(itauParsed.total_despesas_brl, "49.90");
+
+// 5) BB e Cora (ENTRADA / SAIDA + Saldo Anterior)
+const bbCsv = [
+  "Data;Dependencia Origem;Historico;Numero do documento;Valor",
+  "01/07/2027;;Saldo Anterior;;500,00",
+  "02/07/2027;0123;Pix Recebido Cliente 123.456.789-00;9988;1800,00 C",
+  "03/07/2027;0123;Fornecedor Mercadoria Atacado;7766;1200,00 D",
+].join("\n");
+const bbParsed = parseBankStatementZeroPii(bbCsv);
+assert.equal(bbParsed.total_receitas_brl, "1800.00");
+assert.equal(bbParsed.total_compras_brl, "1200.00");
+assert.ok(bbParsed.linhas_saldo_descartadas >= 1);
+
+const coraCsv = [
+  "Data;Tipo;Descrição;Valor",
+  "05/08/2027;ENTRADA;Venda Loja Shopee;950,00",
+  "06/08/2027;SAIDA;Internet Vivo Fibra;120,00",
+].join("\n");
+const coraParsed = parseBankStatementZeroPii(coraCsv, { preset: "cora" });
+assert.equal(coraParsed.preset_detectado, "cora");
+assert.equal(coraParsed.total_receitas_brl, "950.00");
+assert.equal(coraParsed.total_despesas_brl, "120.00");
+
+// 6) Aplicacao no Livro-Caixa (somar & substituir_meses), alerta 80% compras e link #s=
+const initialLc = createDefaultLivroCaixaState(2027, "comercio");
+const applied1 = applyBankBatchToLivroCaixa(initialLc, ofxParsed.itens, {
+  mergeMode: "somar",
+  useComNf: true,
+  targetYear: 2027,
+});
+assert.equal(applied1.appliedCount, 3);
+assert.equal(applied1.state.meses[2].comercio_com_nf, "4500.00");
+assert.equal(applied1.state.meses[2].compras_mercadorias, "3900.00");
+assert.equal(applied1.state.meses[2].despesas_comprovadas, "250.50");
+
+const summary = computeLivroCaixaSummary(applied1.state, paramsPayload, "2027-01-15");
+assert.equal(summary.receita_bruta_total_anual, "4500.00");
+assert.equal(summary.compras_mercadorias_total, "3900.00");
+assert.equal(summary.alerta_regra_80_compras, true);
+
+const appliedReplace = applyBankBatchToLivroCaixa(applied1.state, ofxParsed.itens, {
+  mergeMode: "substituir_meses",
+  useComNf: true,
+  targetYear: 2027,
+});
+assert.equal(appliedReplace.state.meses[2].comercio_com_nf, "4500.00");
+
+const frag = serializeShareFragment(
+  "livro-caixa",
+  "2027-01-15",
+  compactLivroCaixaForShare(applied1.state),
+);
+assert.ok(frag.startsWith("#s="));
+
+const batchSum = summarizeBankBatch(ofxParsed.itens);
+assert.equal(batchSum.total_receitas_brl, "4500.00");
 
 console.log(JSON.stringify({ ok: true }));
 """
