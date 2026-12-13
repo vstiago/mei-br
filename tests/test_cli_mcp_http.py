@@ -593,7 +593,8 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res25 is not None
-        assert len(names) == 25
+        assert "buscar_editais_pncp" in names
+        assert len(names) == 26
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)

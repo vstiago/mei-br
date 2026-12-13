@@ -22,6 +22,7 @@ from mei_br.models import (
     NanoempreendedorInput,
     ParcelamentoDividasInput,
     PerdaoDividasInput,
+    PncpBuscaInput,
     PrecoNfseInput,
     PrevidenciaMeiInput,
     RaioXInput,
@@ -82,6 +83,7 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (ItemXmlNfeResumo, {"ncm": "61091000", pii_key: pii_value}),
         (ValidadorXmlInput, {"tipo_documento": "nfe", pii_key: pii_value}),
         (RaioXInput, {"faturamento_12m": "95000", pii_key: pii_value}),
+        (PncpBuscaInput, {"uf": "SP", "consulta": "eletricista", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
         with pytest.raises(ValidationError, match="zero-PII"):
@@ -113,6 +115,8 @@ def test_string_value_rejects_embedded_cpf_cnpj_email(embedded_pii: str) -> None
         CnaeLookupInput.model_validate({"consulta": f"buscar {embedded_pii}"})
     with pytest.raises(ValidationError, match="zero-PII"):
         RaioXInput.model_validate({"consulta_cnae_ou_ocupacao": f"buscar {embedded_pii}"})
+    with pytest.raises(ValidationError, match="zero-PII"):
+        PncpBuscaInput.model_validate({"uf": "SP", "cnae_ou_ocupacao": f"buscar {embedded_pii}"})
 
 
 def test_extra_forbid_rejects_unknown_fields() -> None:

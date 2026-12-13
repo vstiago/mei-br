@@ -4,7 +4,7 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 25 Ferramentas Integradas (`v0.8.0`)
+## 26 Ferramentas Integradas (`v0.9.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -31,16 +31,21 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 23. **Calendário Fiscal & Trabalhista Personalizado (.ics):** Gera agenda anual zero-PII RFC 5545 com DAS, DASN-SIMEI, DEFIS, checklists DET e NFS-e Padrão Nacional 2027, janelas IBS/CBS, FGTS Digital e perdão LC 238/2026 (`/calendario-obrigacoes/`).
 24. **Simulador de Capital de Giro (Ciclo Financeiro) & Split Payment (LC 214/2025):** Calcula PME/PMR/PMP, NCG clássica vs. impacto de liquidez da retenção automática de IBS/CBS em Pix/cartões/boletos, projeção de 3 meses e alerta ProCred 360/Pronampe (`/capital-de-giro-split/`).
 25. **Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027):** Sanitiza XMLs localmente em memória (descartando CNPJ/CPF, nomes, endereços, chaves e texto livre sem enviar nenhum byte) e audita **CRT = 4 (MEI)**, **CSOSN × CFOP**, **cTribNac/NBS**, **ISS retido vedado ao MEI**, **bitributação de monofásicos/ICMS-ST (com atalho para Ferramenta 16)** e presença do bloco **IBS/CBS (2026–2027)** (`/validador-xml/`).
+26. **Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias + Dossiê A4):** Orquestra até 14 calculadoras determinísticas a partir de 1 perfil anônimo em 3 passos (Zero-PII), entrega score de saúde fiscal `0..100`, **Top 3 Riscos Urgentes**, **Top 3 Economias Imediatas em R$**, deep-links pré-preenchidos `#s=` para cada ferramenta e minuta pronta para o contador (`/raio-x/`).
 
-## Recursos do Hub & Dossiês (`v0.8.0`)
+## Recursos do Hub & Dossiês (`v0.9.0`)
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
 - **Comparador Lado a Lado (`Cenário A vs. B`) + Links Complementares:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para o portal [`direitos-br`](https://vstiago.github.io/direitos-br/).
 
-## Servidor MCP (`uvx`)
+## Servidor MCP v2 (`uvx`)
 
-O `mei-br` expõe **24 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+O `mei-br` expõe **26 ferramentas MCP somente-leitura e zero-PII**, **4 MCP Prompts guiados** e **4 MCP Resources** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+
+- **26 MCP Tools (Read-Only):** 25 motores determinísticos 100% locais (`diagnostico_completo_mei_me` + calculadoras 1–25) e `buscar_editais_pncp` (consulta somente-leitura aos shards públicos por UF com fallback gracioso offline e ranking CNAE).
+- **4 MCP Prompts Guiados:** `diagnostico-completo-mei`, `planejar-migracao-mei-para-me`, `checklist-virada-2027` e `avaliar-edital-pncp` (todos validando estritamente zero-PII).
+- **4 MCP Resources:** `mei-br://params/{version}`, `mei-br://anexo-xi` (471 ocupações + vedações), `mei-br://pncp-radar/index` e `mei-br://pncp-radar/{uf}`.
 
 ### Claude Desktop (`claude_desktop_config.json`)
 
@@ -94,6 +99,7 @@ claude mcp add mei-br -- uvx mei-br serve
 uv sync
 uv run mei-br params --list
 uv run mei-br demo --date 2027-01-15
+uv run mei-br raio-x --enquadramento mei_geral --faturamento-12m 95000 --cnae eletricista --date 2027-01-15 --json
 uv run mei-br conflitos --clt --salario-clt 7500 --seguro-desemprego --date 2027-01-15
 uv run mei-br credito --porte mei --faturamento 80000 --valor 40000 --lideranca-feminina --date 2027-01-15
 uv run mei-br guia --operacao baixar_mei --dividas --cobranca-taxa --valor-taxa 380 --date 2027-01-15

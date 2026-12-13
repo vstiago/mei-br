@@ -2204,6 +2204,73 @@ class RaioXResult(BaseModel):
     aviso_legal: str
 
 
+ModalidadeBuscaPncp = Literal["todas", "dispensa", "pregao"]
+TagBuscaPncp = Literal[
+    "todas",
+    "exclusivo_me_epp",
+    "art_18b",
+    "contratamais",
+    "srp",
+    "ate_81k",
+]
+
+
+class PncpBuscaInput(StrictZeroPIIModel):
+    """Parametros anonimos e zero-PII para consulta ao radar PNCP por UF."""
+
+    uf: UfBrasil
+    consulta: str = Field(default="", max_length=120)
+    cnae_ou_ocupacao: str = Field(default="", max_length=120)
+    grupo_setorial: str = Field(default="all", max_length=60)
+    modalidade: ModalidadeBuscaPncp = "todas"
+    tag: TagBuscaPncp = "todas"
+    valor_maximo: Decimal | None = Field(
+        default=None,
+        gt=ZERO,
+        le=Decimal("10000000.00"),
+    )
+    limite: int = Field(default=10, ge=1, le=25)
+
+
+class PncpEditalResumo(BaseModel):
+    """Resumo sanitizado e ranqueado de um edital aberto do PNCP."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    uf: str
+    municipio: str
+    orgao: str
+    objeto: str
+    modalidade: str
+    modalidade_label: str
+    valor_estimado: Decimal
+    encerramento_iso: str
+    objeto_tipo: str
+    tags: list[str]
+    cnae_grupos: list[str]
+    url_pncp: str
+    aderencia_cnae_score: int | None = None
+    aderencia_cnae_label: str | None = None
+    termos_cnae_encontrados: list[str] = Field(default_factory=list)
+
+
+class PncpBuscaResult(BaseModel):
+    """Resultado estruturado da consulta ao feed aberto PNCP por UF."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    status: Literal["ok", "offline_fallback"]
+    uf: UfBrasil
+    atualizado_em: str | None
+    fonte_url: str
+    total_disponivel_uf: int
+    total_filtrado: int
+    editais: list[PncpEditalResumo]
+    alertas: list[str]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -2267,6 +2334,7 @@ __all__ = [
     "IrpfMeiResult",
     "ItemXmlNfeResumo",
     "LinhaCreditoResumo",
+    "ModalidadeBuscaPncp",
     "ModalidadeLicitacao",
     "ModalidadeParcelamento",
     "MoedaExportacao",
@@ -2285,6 +2353,9 @@ __all__ = [
     "PerdaoDividasResult",
     "PeriodicidadeDistribuicao",
     "PlanoInssAutonomo",
+    "PncpBuscaInput",
+    "PncpBuscaResult",
+    "PncpEditalResumo",
     "PorteCalendario",
     "PorteCredito",
     "PorteExportacao",
@@ -2333,6 +2404,7 @@ __all__ = [
     "StatusModuloRaioX",
     "StatusQualidadeSegurado",
     "StatusSeguroDesempregoMei",
+    "TagBuscaPncp",
     "TipoClienteNf",
     "TipoDesligamentoTrct",
     "TipoDestinatarioXml",
