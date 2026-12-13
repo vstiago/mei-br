@@ -258,7 +258,9 @@ button:focus-visible {
   border-color: var(--civic-green-hover);
 }
 @media (prefers-color-scheme: dark) {
-  .btn-primary {
+  .btn-primary,
+  .raiox-step-pill[aria-current="step"],
+  .skip-link:focus {
     color: #0b1912;
   }
 }

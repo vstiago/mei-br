@@ -92,7 +92,7 @@ class _PayloadTooLargeError(Exception):
 
 
 class _SecurityHeadersMiddleware:
-    """Adiciona cabeçalhos de segurança e desabilita cache em rotas dinâmicas."""
+    """Adiciona cabeçalhos de segurança, CSP, cache no-store e teto de corpo em /mcp."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -103,7 +103,23 @@ class _SecurityHeadersMiddleware:
             return
 
         path = str(scope.get("path", ""))
+        method = str(scope.get("method", "GET")).upper()
         no_store = path.startswith("/api/") or path == "/mcp" or path.startswith("/mcp/")
+        enforce_mcp_cap = method == "POST" and (path == "/mcp" or path.startswith("/mcp/"))
+        csp = (
+            "default-src 'none'; frame-ancestors 'none'"
+            if no_store
+            else (
+                "default-src 'self'; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                "font-src 'self' https://fonts.gstatic.com; "
+                "img-src 'self' data:; "
+                "connect-src 'self'; "
+                "base-uri 'self'; "
+                "form-action 'self'; "
+                "frame-ancestors 'none'"
+            )
+        )
 
         async def _send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -112,9 +128,58 @@ class _SecurityHeadersMiddleware:
                 headers.setdefault("referrer-policy", "no-referrer")
                 headers.setdefault("x-frame-options", "DENY")
                 headers.setdefault("x-robots-tag", "noindex, nofollow")
+                headers.setdefault(
+                    "permissions-policy",
+                    "geolocation=(), microphone=(), camera=(), payment=()",
+                )
+                headers.setdefault("content-security-policy", csp)
                 if no_store:
                     headers["cache-control"] = "no-store"
             await send(message)
+
+        if enforce_mcp_cap:
+            raw_headers = dict(scope.get("headers") or ())
+            cl_raw = raw_headers.get(b"content-length")
+            if cl_raw is not None:
+                try:
+                    if int(cl_raw.decode("ascii")) > MAX_JSON_BODY_BYTES:
+                        resp = JSONResponse(
+                            {
+                                "error": "payload_too_large",
+                                "detail": (
+                                    f"Corpo MCP excede o limite de {MAX_JSON_BODY_BYTES} bytes."
+                                ),
+                            },
+                            status_code=413,
+                        )
+                        await resp(scope, receive, _send_wrapper)
+                        return
+                except (ValueError, UnicodeDecodeError):
+                    pass
+
+            seen_bytes = 0
+
+            async def _limited_receive() -> Message:
+                nonlocal seen_bytes
+                msg = await receive()
+                if msg["type"] == "http.request":
+                    body = msg.get("body", b"")
+                    seen_bytes += len(body)
+                    if seen_bytes > MAX_JSON_BODY_BYTES:
+                        raise _PayloadTooLargeError(
+                            f"Corpo MCP excede o limite de {MAX_JSON_BODY_BYTES} bytes."
+                        )
+                return msg
+
+            try:
+                await self.app(scope, _limited_receive, _send_wrapper)
+            except _PayloadTooLargeError as exc:
+                resp = JSONResponse(
+                    {"error": "payload_too_large", "detail": str(exc)},
+                    status_code=413,
+                )
+                await resp(scope, receive, _send_wrapper)
+            return
 
         await self.app(scope, receive, _send_wrapper)
 
@@ -485,15 +550,24 @@ def create_http_app(
 
 def run_http_cli() -> None:
     """Ponto de entrada CLI `mei-br-http`."""
-    host = os.environ.get("HOST", "0.0.0.0")
+    host = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
     port = int(os.environ.get("PORT", "8080"))
+    forwarded_ips = os.environ.get("MEI_BR_FORWARDED_ALLOW_IPS", "127.0.0.1").strip() or "127.0.0.1"
+    allowed_hosts: list[str] | None = None
+    if not _parse_csv_env("MEI_BR_ALLOWED_HOSTS") and host in {"127.0.0.1", "localhost", "::1"}:
+        allowed_hosts = [
+            f"127.0.0.1:{port}",
+            f"localhost:{port}",
+            "127.0.0.1",
+            "localhost",
+        ]
     logging.basicConfig(level=logging.INFO)
     uvicorn.run(
-        create_http_app(),
+        create_http_app(allowed_hosts=allowed_hosts),
         host=host,
         port=port,
         proxy_headers=True,
-        forwarded_allow_ips="*",
+        forwarded_allow_ips=forwarded_ips,
         access_log=False,
     )
 

@@ -825,6 +825,10 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             resp = client.post(f"{path}?data_referencia=2027-01-15", json=body)
             assert resp.status_code == 200, resp.text
             assert resp.headers.get("cache-control") == "no-store"
+            assert "default-src 'none'" in resp.headers.get("content-security-policy", "")
+            assert "geolocation=()" in resp.headers.get("permissions-policy", "")
+
+        assert "default-src 'self'" in r_docs.headers.get("content-security-policy", "")
 
         # Garante rejeição zero-PII com status 422 e sem vazar o CNPJ na resposta
         secret_cnpj = "12.345.678/0001-95"
@@ -834,6 +838,19 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         )
         assert r_pii.status_code == 422
         assert secret_cnpj not in r_pii.text
+
+        # Garante bloqueio 413 quando POST /mcp ultrapassa 128 KB
+        r_mcp_big = client.post(
+            "/mcp",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+            content=b'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"pad":"'
+            + (b"a" * 140_000)
+            + b'"}}',
+        )
+        assert r_mcp_big.status_code == 413
 
         # MCP Streamable HTTP endpoint
         r_mcp = client.post(

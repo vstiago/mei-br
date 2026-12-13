@@ -1415,3 +1415,40 @@ def test_validador_xml_web_assets_and_sw_precache() -> None:
     webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
     assert "auditar_resumo_xml_fiscal" in webmcp_js
     assert "diagnostico_completo_mei_me" in webmcp_js
+
+
+def test_hardening_zero_pii_patterns_and_safe_links() -> None:
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert "var(--muted" not in app_js
+    assert "function safeHttpsUrl(" in app_js
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação Web.")
+    script = r"""
+import assert from "node:assert/strict";
+import { containsPiiInInput } from "./share-state.js";
+
+for (const sample of [
+  "35261212345678000195550010000000011000000011",
+  "(11) 99876-5432",
+  "01001-000",
+  "123.45678.90-1",
+  "123 456 789 00",
+  "550e8400-e29b-41d4-a716-446655440000",
+]) {
+  assert.ok(containsPiiInInput(sample) !== null, `Failed to reject ${sample}`);
+}
+for (const safe of ["4321-5/00", "22021000", "115022000", "2027-01-15"]) {
+  assert.equal(containsPiiInInput(safe), null, `False positive on ${safe}`);
+}
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

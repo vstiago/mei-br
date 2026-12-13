@@ -105,8 +105,15 @@ def test_unit_economics_rejects_nome_inside_canais() -> None:
     [
         "12.345.678/0001-95",
         "123.456.789-00",
+        "123 456 789 00",
         "12345678000195",
         "11998765432",
+        "(11) 99876-5432",
+        "+55 11 99876-5432",
+        "123.45678.90-1",
+        "01001-000",
+        "35261212345678000195550010000000011000000011",
+        "550e8400-e29b-41d4-a716-446655440000",
         "dono@empresa.com.br",
     ],
 )
@@ -126,6 +133,16 @@ def test_extra_forbid_rejects_unknown_fields() -> None:
         )
 
 
-def test_cnae_format_is_not_falsely_flagged_as_pii() -> None:
-    model = CnaeLookupInput.model_validate({"consulta": "4321-5/00"})
-    assert model.consulta == "4321-5/00"
+@pytest.mark.parametrize(
+    "safe_text",
+    [
+        "4321-5/00",
+        "22021000",
+        "115022000",
+        "2027-01-15",
+        "programador",
+    ],
+)
+def test_cnae_format_is_not_falsely_flagged_as_pii(safe_text: str) -> None:
+    model = CnaeLookupInput.model_validate({"consulta": safe_text})
+    assert model.consulta == safe_text

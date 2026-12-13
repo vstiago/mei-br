@@ -337,9 +337,13 @@ function renderPncpNoticeList() {
             <button type="button" class="btn btn-sm" data-pncp-preco-id="${esc(n.id)}">
               Preço/Margem (Ferr. 5) →
             </button>
-            <a class="pncp-rss-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">
+            ${
+              safeHttpsUrl(n.url)
+                ? `<a class="pncp-rss-link" href="${esc(safeHttpsUrl(n.url))}" target="_blank" rel="noopener noreferrer">
               Edital no PNCP ↗
-            </a>
+            </a>`
+                : ""
+            }
           </div>
         </article>`;
     })
@@ -357,12 +361,13 @@ function renderPncpNoticeList() {
       const banner = document.getElementById("pncp-active-banner");
       if (banner) {
         const locTxt = notice.mun ? `${notice.uf}/${notice.mun}` : notice.uf;
+        const safeNoticeUrl = safeHttpsUrl(notice.url);
         banner.innerHTML = `
           <span><strong>Simulando edital:</strong> ${esc(locTxt)} · ${esc(notice.mod_label)} · ${esc(money(notice.val))}</span>
           <span style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
             <button type="button" class="btn btn-sm" id="btn-pncp-banner-preco">Simular Preço &amp; Margem (Ferr. 5) →</button>
             <button type="button" class="btn btn-sm" id="btn-pncp-banner-share">Gerar Link #s=</button>
-            <a class="pncp-rss-link" href="${esc(notice.url)}" target="_blank" rel="noopener noreferrer">Abrir no PNCP ↗</a>
+            ${safeNoticeUrl ? `<a class="pncp-rss-link" href="${esc(safeNoticeUrl)}" target="_blank" rel="noopener noreferrer">Abrir no PNCP ↗</a>` : ""}
           </span>`;
         banner.hidden = false;
         document.getElementById("btn-pncp-banner-preco")?.addEventListener("click", () => {
@@ -475,6 +480,17 @@ function esc(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function safeHttpsUrl(rawUrl) {
+  const s = String(rawUrl ?? "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.href : "";
+  } catch {
+    return "";
+  }
 }
 
 function money(val) {
@@ -1497,8 +1513,8 @@ function renderAlertsAndFooter(res) {
            .map(
              (p) =>
                `<li><strong>${esc(p.canal)}:</strong> ${esc(p.acao)}${
-                 p.url_oficial
-                   ? ` — <a href="${esc(p.url_oficial)}" target="_blank" rel="noopener">Acessar portal ↗</a>`
+                 safeHttpsUrl(p.url_oficial)
+                   ? ` — <a href="${esc(safeHttpsUrl(p.url_oficial))}" target="_blank" rel="noopener">Acessar portal ↗</a>`
                    : ""
                }</li>`,
            )
@@ -1719,7 +1735,7 @@ function renderPrecoNfseResults(res) {
       <div class="metric-box"><span class="metric-label">DAS mensal MEI</span><span class="metric-val">${money(res.das_mensal)}</span></div>
       <div class="metric-box"><span class="metric-label">NF obrigatória?</span><span class="metric-val">${res.emissao_nf_obrigatoria ? "Sim" : "Dispensada (PF 2026)"}</span></div>
     </div>
-    <p style="font-size:0.86rem;"><strong>Documento indicado:</strong> ${esc(res.documento_fiscal_indicado)} — <a href="${esc(res.portal_emissao_url)}" target="_blank" rel="noopener">Abrir portal ↗</a></p>
+    <p style="font-size:0.86rem;"><strong>Documento indicado:</strong> ${esc(res.documento_fiscal_indicado)}${safeHttpsUrl(res.portal_emissao_url) ? ` — <a href="${esc(safeHttpsUrl(res.portal_emissao_url))}" target="_blank" rel="noopener">Abrir portal ↗</a>` : ""}</p>
     ${pfList}
     ${
       Number(res.multa_maed_cheia) > 0
@@ -1746,7 +1762,7 @@ function renderComprasPublicasResults(res) {
   const chkRows = res.checklist_habilitacao
     .map(
       (c) => `<tr>
-        <td>${esc(c.item)}${c.url_oficial ? ` (<a href="${esc(c.url_oficial)}" target="_blank" rel="noopener">Portal ↗</a>)` : ""}</td>
+        <td>${esc(c.item)}${safeHttpsUrl(c.url_oficial) ? ` (<a href="${esc(safeHttpsUrl(c.url_oficial))}" target="_blank" rel="noopener">Portal ↗</a>)` : ""}</td>
         <td>${esc(c.orgao_sistema)}</td>
         <td><span class="badge ${c.obrigatoriedade === "obrigatorio" ? "badge-blue" : "badge-green"}">${esc(c.obrigatoriedade)}</span></td>
       </tr>`,
@@ -2059,8 +2075,9 @@ function renderConflitosMeiResults(res) {
           : item.status === "atencao"
             ? "Atenção / Recurso"
             : "Impedido / Risco Alto";
-      const linkHtml = item.link_direitos_br
-        ? `<div style="margin-top:0.3rem;"><a href="${esc(item.link_direitos_br)}" target="_blank" rel="noopener">Abrir no direitos-br ↗</a></div>`
+      const safeLink = safeHttpsUrl(item.link_direitos_br);
+      const linkHtml = safeLink
+        ? `<div style="margin-top:0.3rem;"><a href="${esc(safeLink)}" target="_blank" rel="noopener">Abrir no direitos-br ↗</a></div>`
         : "";
       return `
         <tr>
@@ -2374,7 +2391,7 @@ function renderGuiaMeiResults(res) {
     <div class="metrics-grid">
       <div class="metric-box"><span class="metric-label">Custo oficial (.gov.br)</span><span class="metric-val">${money(res.custo_oficial_portal_brl)}</span></div>
       <div class="metric-box"><span class="metric-label">Contador obrigatório</span><span class="metric-val">${res.requer_contador ? "Sim (após migrar p/ ME)" : "Não exigido"}</span></div>
-      <div class="metric-box"><span class="metric-label">Portal oficial principal</span><span class="metric-val"><a href="${esc(res.portal_principal_url)}" target="_blank" rel="noopener">Abrir .gov.br ↗</a></span></div>
+      <div class="metric-box"><span class="metric-label">Portal oficial principal</span><span class="metric-val">${safeHttpsUrl(res.portal_principal_url) ? `<a href="${esc(safeHttpsUrl(res.portal_principal_url))}" target="_blank" rel="noopener">Abrir .gov.br ↗</a>` : "—"}</span></div>
     </div>
 
     <div class="alert-box amber" style="margin-top:0.75rem;">
@@ -2583,7 +2600,7 @@ function renderNanoempreendedorResults(res) {
         : '<span class="badge badge-amber">Sem INSS</span>';
       const motivosHtml =
         c.motivos_inelegibilidade && c.motivos_inelegibilidade.length
-          ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:0.2rem;">${c.motivos_inelegibilidade.map((m) => esc(m)).join(" • ")}</div>`
+          ? `<div style="font-size:0.78rem;color:var(--ink-muted);margin-top:0.2rem;">${c.motivos_inelegibilidade.map((m) => esc(m)).join(" • ")}</div>`
           : "";
       return `
         <tr>
@@ -2803,7 +2820,7 @@ function renderParcelamentoDividasResults(res) {
       return `
         <tr>
           <td><strong>${esc(m.nome)}</strong>${recBadge}</td>
-          <td>${statusBadge}<div style="font-size:0.82rem;color:var(--muted,#64748b);margin-top:0.2rem;">${esc(m.observacao_elegibilidade)}</div></td>
+          <td>${statusBadge}<div style="font-size:0.82rem;color:var(--ink-muted);margin-top:0.2rem;">${esc(m.observacao_elegibilidade)}</div></td>
           <td class="mono">${money(m.desconto_estimado)}</td>
           <td class="mono">${money(m.entrada_valor)}</td>
           <td class="mono"><strong>${money(m.valor_final_estimado)}</strong></td>
@@ -3190,7 +3207,7 @@ function renderCalendarioObrigacoesResults(res) {
             <td>${esc(it.prazo_referencia)}</td>
             <td>${esc(it.acao_pratica)}</td>
             <td>${esc(it.risco_ou_multa)}</td>
-            <td><a href="${esc(it.url_oficial)}" target="_blank" rel="noopener">Portal .gov.br</a></td>
+            <td>${safeHttpsUrl(it.url_oficial) ? `<a href="${esc(safeHttpsUrl(it.url_oficial))}" target="_blank" rel="noopener">Portal .gov.br</a>` : "—"}</td>
           </tr>
         `,
       )
@@ -3208,7 +3225,7 @@ function renderCalendarioObrigacoesResults(res) {
             <div><small><strong>Risco/Multa:</strong> ${esc(ev.multa_atraso_resumo)}</small></div>
           </td>
           <td><small>${esc(ev.base_legal)}</small></td>
-          <td><a href="${esc(ev.url_oficial)}" target="_blank" rel="noopener">Acessar</a></td>
+          <td>${safeHttpsUrl(ev.url_oficial) ? `<a href="${esc(safeHttpsUrl(ev.url_oficial))}" target="_blank" rel="noopener">Acessar</a>` : "—"}</td>
         </tr>
       `,
     )
@@ -3444,7 +3461,7 @@ function renderValidadorXmlResults(res) {
           </td>
           <td>
             <small>${esc(d.recomendacao)}</small><br />
-            <small style="color:var(--muted);"><em>${esc(d.base_legal)}</em></small>
+            <small style="color:var(--ink-muted);"><em>${esc(d.base_legal)}</em></small>
           </td>
         </tr>
       `;
@@ -3550,9 +3567,9 @@ function renderRaioXResults(res) {
         </div>
         <h4 class="raiox-card-title">${esc(item.titulo)}</h4>
         <p class="raiox-card-desc">${esc(item.resumo)}</p>
-        <small style="color:var(--muted);font-size:0.74rem;">${esc(item.base_legal)}</small>
+        <small style="color:var(--ink-muted);font-size:0.74rem;">${esc(item.base_legal)}</small>
         <div class="raiox-action-row no-print">
-          <span style="font-size:0.74rem;color:var(--muted);">Módulo: ${esc(item.modulo_origem)}</span>
+          <span style="font-size:0.74rem;color:var(--ink-muted);">Módulo: ${esc(item.modulo_origem)}</span>
           <button type="button" class="btn btn-sm btn-primary" data-raiox-frag="${esc(item.deep_link_fragment)}">
             Aprofundar no módulo →
           </button>
@@ -3609,7 +3626,7 @@ function renderRaioXResults(res) {
     <div class="raiox-score-banner">
       <div>
         <div class="raiox-score-circle" style="color:${scoreColor};">
-          <span>${esc(res.score_saude_fiscal)}</span><small style="font-size:0.92rem;color:var(--muted);">/100</small>
+          <span>${esc(res.score_saude_fiscal)}</span><small style="font-size:0.92rem;color:var(--ink-muted);">/100</small>
         </div>
         <div style="margin-top:0.25rem;">
           <span class="badge ${sg.cls}">${esc(sg.label)}</span>
@@ -3860,13 +3877,15 @@ function renderCompanionLinks(toolId) {
     <div class="companion-strip-title">Simuladores Complementares no Portal Irmão (direitos-br — zero-PII):</div>
     <div class="companion-grid">
       ${links
-        .map(
-          (l) => `
-          <a class="companion-link" href="${esc(l.url)}" target="_blank" rel="noopener">
+        .map((l) => {
+          const safeUrl = safeHttpsUrl(l.url);
+          if (!safeUrl) return "";
+          return `
+          <a class="companion-link" href="${esc(safeUrl)}" target="_blank" rel="noopener">
             <strong>${esc(l.title)} ↗</strong>
             <span>${esc(l.subtitle)}</span>
-          </a>`,
-        )
+          </a>`;
+        })
         .join("")}
     </div>
   `;
@@ -3874,9 +3893,19 @@ function renderCompanionLinks(toolId) {
 
 function runActiveTool() {
   if (!PARAMS_PAYLOAD || !ANEXO_CATALOG) return;
+  const root = document.getElementById("results-root");
+  try {
+    runActiveToolInner(root);
+  } catch (err) {
+    if (root) {
+      root.innerHTML = `<div class="alert-box red">Verifique os valores informados: ${esc(err?.message ?? err)}</div>`;
+    }
+  }
+}
+
+function runActiveToolInner(root) {
   const refDate = getRefDate();
   const input = readToolInput(ACTIVE_TOOL);
-  const root = document.getElementById("results-root");
 
   if (ACTIVE_TOOL === "cnae") {
     LAST_RESULT = evaluateCnaeMei(input, PARAMS_PAYLOAD, ANEXO_CATALOG, refDate);

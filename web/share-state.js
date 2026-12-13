@@ -9,18 +9,30 @@ export const PII_FIELD_DENYLIST_RE =
   /^(cnpj|cpf|nis|pis|pasep|nit|nome|name|nome_completo|razao_social|nome_fantasia|endereco|address|cep|email|telefone|celular|whatsapp|rg|inscricao_estadual|ie|inscricao_municipal|im|chave_nfe|numero_nfe|chave_nfse|numero_nfse|chave_pix|pix|conta_bancaria|numero_conta|agencia|numero_cartao|cartao_credito|cvv|codigo_acesso_simples|codigo_acesso|esocial_codigo|codigo_acesso_esocial|numero_dae|nis_empregado|codigo_barras|linha_digitavel|titulo_eleitoral|numero_autos|processo_judicial|numero_recibo_dasn|senha|token)$/i;
 
 const FORMATTED_CPF_RE = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/;
+const SPACED_CPF_RE = /(?<!\d)\d{3}\s\d{3}\s\d{3}\s\d{2}(?!\d)/;
 const FORMATTED_CNPJ_RE = /\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/;
+const FORMATTED_NIS_RE = /\b\d{3}\.\d{5}\.\d{2}-\d\b/;
+const FORMATTED_CEP_RE = /(?<!\d)\d{5}-\d{3}(?!\d)/;
+const FORMATTED_PHONE_RE = /(?<!\d)(?:\+55\s*)?\(?\d{2}\)?\s*9?\d{4}-\d{4}(?!\d)/;
+const NFE_KEY_RE = /(?<!\d)\d{44}(?!\d)/;
 const ELEVEN_DIGITS_RE = /(?<!\d)\d{11}(?!\d)/;
 const FOURTEEN_DIGITS_RE = /(?<!\d)\d{14}(?!\d)/;
+const UUID_PIX_RE = /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\b/;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
 export function containsPiiInInput(value, seen = new Set()) {
   if (value === null || value === undefined) return null;
   if (typeof value === "string") {
     if (FORMATTED_CPF_RE.test(value)) return "Possível CPF formatado detectado.";
+    if (SPACED_CPF_RE.test(value)) return "Possível CPF com espaços detectado.";
     if (FORMATTED_CNPJ_RE.test(value)) return "Possível CNPJ formatado detectado.";
+    if (FORMATTED_NIS_RE.test(value)) return "Possível NIS/PIS/PASEP formatado detectado.";
+    if (NFE_KEY_RE.test(value)) return "Sequência de 44 dígitos (possível chave NF-e/NFC-e/NFS-e) detectada.";
+    if (FORMATTED_CEP_RE.test(value)) return "Possível CEP formatado detectado.";
+    if (FORMATTED_PHONE_RE.test(value)) return "Possível telefone formatado detectado.";
     if (FOURTEEN_DIGITS_RE.test(value)) return "Sequência de 14 dígitos (possível CNPJ) detectada.";
     if (ELEVEN_DIGITS_RE.test(value)) return "Sequência de 11 dígitos (possível CPF/NIS/telefone) detectada.";
+    if (UUID_PIX_RE.test(value)) return "Possível chave aleatória Pix (UUID) detectada.";
     if (EMAIL_RE.test(value)) return "Possível endereço de e-mail detectado.";
     return null;
   }

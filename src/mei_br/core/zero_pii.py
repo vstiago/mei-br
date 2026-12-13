@@ -62,22 +62,42 @@ FORBIDDEN_PII_KEYS: frozenset[str] = frozenset(
 )
 
 _FORMATTED_CPF_RE = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
+_SPACED_CPF_RE = re.compile(r"(?<!\d)\d{3}\s\d{3}\s\d{3}\s\d{2}(?!\d)")
 _FORMATTED_CNPJ_RE = re.compile(r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b")
+_FORMATTED_NIS_RE = re.compile(r"\b\d{3}\.\d{5}\.\d{2}-\d\b")
+_FORMATTED_CEP_RE = re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")
+_FORMATTED_PHONE_RE = re.compile(r"(?<!\d)(?:\+55\s*)?\(?\d{2}\)?\s*9?\d{4}-\d{4}(?!\d)")
+_NFE_KEY_RE = re.compile(r"(?<!\d)\d{44}(?!\d)")
 _ELEVEN_DIGITS_RE = re.compile(r"(?<!\d)\d{11}(?!\d)")
 _FOURTEEN_DIGITS_RE = re.compile(r"(?<!\d)\d{14}(?!\d)")
+_UUID_PIX_RE = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\b"
+)
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def detect_pii_in_string(value: str) -> str | None:
-    """Detecta padrões de CPF, CNPJ, telefone de 11 dígitos ou e-mail em strings."""
+    """Detecta padrões de CPF, CNPJ, NIS, chave NF-e, CEP, telefone, UUID ou e-mail."""
     if _FORMATTED_CPF_RE.search(value):
         return "Possível CPF formatado detectado no texto."
+    if _SPACED_CPF_RE.search(value):
+        return "Possível CPF com espaços detectado no texto."
     if _FORMATTED_CNPJ_RE.search(value):
         return "Possível CNPJ formatado detectado no texto."
+    if _FORMATTED_NIS_RE.search(value):
+        return "Possível NIS/PIS/PASEP formatado detectado no texto."
+    if _NFE_KEY_RE.search(value):
+        return "Sequência de 44 dígitos (possível chave NF-e/NFC-e/NFS-e) detectada no texto."
+    if _FORMATTED_CEP_RE.search(value):
+        return "Possível CEP formatado detectado no texto."
+    if _FORMATTED_PHONE_RE.search(value):
+        return "Possível telefone formatado detectado no texto."
     if _FOURTEEN_DIGITS_RE.search(value):
         return "Sequência de 14 dígitos (possível CNPJ/chave) detectada no texto."
     if _ELEVEN_DIGITS_RE.search(value):
         return "Sequência de 11 dígitos (possível CPF/NIS/telefone) detectada no texto."
+    if _UUID_PIX_RE.search(value):
+        return "Possível chave aleatória Pix (UUID) detectada no texto."
     if _EMAIL_RE.search(value):
         return "Possível endereço de e-mail detectado no texto."
     return None

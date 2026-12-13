@@ -62,5 +62,7 @@ def test_release_workflow_contains_oidc_pypi_and_mcp_registry() -> None:
         "id-token: write",
         "mcp-publisher login github-oidc",
         "mcp-publisher publish",
+        "sha256sum -c",
+        "d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c",
     ):
         assert token in wf, f"Missing '{token}' in release.yml"

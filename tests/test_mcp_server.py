@@ -268,3 +268,50 @@ def test_mcp_pncp_graceful_offline_fallback_and_cache() -> None:
     assert offline_meta["status"] == "offline_fallback"
     offline_uf = fetch_pncp_uf("BA", fetcher=_failing_fetcher)
     assert offline_uf["status"] == "offline_fallback"
+
+
+def test_pncp_client_ssrf_scheme_guard_and_size_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.request
+
+    from mei_br.core.pncp_client import (
+        MAX_PNCP_RESPONSE_BYTES,
+        _default_fetcher,
+        _resolve_base_url,
+    )
+
+    assert _resolve_base_url("https://vstiago.github.io/mei-br/data/pncp/") == (
+        "https://vstiago.github.io/mei-br/data/pncp"
+    )
+    assert _resolve_base_url("http://127.0.0.1:8080/data/pncp") == (
+        "http://127.0.0.1:8080/data/pncp"
+    )
+
+    for bad_url in (
+        "file:///etc/passwd",
+        "http://example.com/pncp",
+        "ftp://example.com/pncp",
+        "https://user:pass@vstiago.github.io/pncp",
+    ):
+        with pytest.raises(ValueError):
+            _resolve_base_url(bad_url)
+        with pytest.raises(ValueError):
+            _default_fetcher(bad_url, 2.0)
+
+    class _OversizedResp:
+        def __enter__(self) -> _OversizedResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self, n: int = -1) -> bytes:
+            limit = n if n > 0 else MAX_PNCP_RESPONSE_BYTES + 1
+            return b"x" * limit
+
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda *_args, **_kwargs: _OversizedResp(),
+    )
+    with pytest.raises(ValueError, match="excede o limite"):
+        _default_fetcher("https://vstiago.github.io/mei-br/data/pncp/SP.json", 2.0)

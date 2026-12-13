@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -21,7 +22,9 @@ from mei_br.params import AnexoXICatalog, load_anexo_xi_catalog
 from mei_br.rules.cnae_anexo_xi import normalize_search_text
 
 DEFAULT_PNCP_BASE_URL = "https://vstiago.github.io/mei-br/data/pncp"
+MAX_PNCP_RESPONSE_BYTES = 2 * 1024 * 1024
 _CACHE_TTL_SECONDS = 300.0
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 VALID_PNCP_UFS: tuple[str, ...] = (
     "AC",
@@ -353,9 +356,26 @@ def clear_pncp_cache() -> None:
     _PNCP_CACHE.clear()
 
 
+def _validate_pncp_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url.strip())
+    scheme = parsed.scheme.lower()
+    if parsed.username or parsed.password:
+        raise ValueError("URL PNCP com credenciais embutidas rejeitada por seguranca.")
+    hostname = (parsed.hostname or "").lower()
+    if scheme == "https":
+        if not hostname:
+            raise ValueError("URL PNCP HTTPS invalida: host ausente.")
+        return url.strip()
+    if scheme == "http" and hostname in _LOOPBACK_HOSTS:
+        return url.strip()
+    raise ValueError(
+        f"Esquema/host PNCP nao permitido: '{url}'. Use apenas HTTPS (ou HTTP loopback local)."
+    )
+
+
 def _resolve_base_url(base_url: str | None = None) -> str:
     raw = base_url or os.environ.get("MEI_BR_PNCP_BASE_URL") or DEFAULT_PNCP_BASE_URL
-    return raw.rstrip("/")
+    return _validate_pncp_url(raw).rstrip("/")
 
 
 def validate_uf(uf: str) -> str:
@@ -374,16 +394,19 @@ def validate_uf(uf: str) -> str:
 
 
 def _default_fetcher(url: str, timeout: float) -> Any:
+    safe_url = _validate_pncp_url(url)
     req = urllib.request.Request(
-        url,
+        safe_url,
         headers={
             "Accept": "application/json",
             "User-Agent": f"mei-br/{__version__}",
         },
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8")
-    return json.loads(raw)
+        raw_bytes = resp.read(MAX_PNCP_RESPONSE_BYTES + 1)
+    if len(raw_bytes) > MAX_PNCP_RESPONSE_BYTES:
+        raise ValueError(f"Resposta PNCP excede o limite de {MAX_PNCP_RESPONSE_BYTES} bytes.")
+    return json.loads(raw_bytes.decode("utf-8"))
 
 
 def _fetch_json_cached(
@@ -842,6 +865,7 @@ __all__ = [
     "CNAE_STOPWORDS",
     "DEFAULT_PNCP_BASE_URL",
     "EXACT_SHORT_SECTOR_KWS",
+    "MAX_PNCP_RESPONSE_BYTES",
     "VALID_PNCP_UFS",
     "PncpFetcher",
     "classify_notice_cnae_groups",
