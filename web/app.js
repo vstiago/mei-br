@@ -16,6 +16,7 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateRescisaoEquipe,
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
@@ -95,6 +96,7 @@ const TOOL_IDS = [
   "retirada-socios-me",
   "parcelamento-dividas",
   "unit-economics-difal",
+  "rescisao-equipe",
 ];
 
 const TOOL_TITLES = {
@@ -119,6 +121,7 @@ const TOOL_TITLES = {
   "retirada-socios-me": "19. Retirada Sócios ME (Pró-Labore × Lucros × Trava R$ 50k) & EI/SLU/LTDA",
   "parcelamento-dividas": "20. Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) & Exclusão Simples",
   "unit-economics-difal": "21. Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS",
+  "rescisao-equipe": "22. Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -732,23 +735,46 @@ function readToolInput(toolId) {
       aliquota_iss_ou_icms_pct: document.getElementById("parc-aliquota-local").value || "5.00",
     };
   }
-  const customCanais = readUeCanaisFromDom();
+  if (toolId === "unit-economics-difal") {
+    const customCanais = readUeCanaisFromDom();
+    return {
+      porte: document.getElementById("ue-porte").value,
+      preco_venda_unitario: document.getElementById("ue-preco").value || "100",
+      custo_mercadoria_nf_unitario: document.getElementById("ue-custo-nf").value || "50",
+      frete_compra_unitario: document.getElementById("ue-frete-compra").value || "0",
+      custo_embalagem_envio_unitario: document.getElementById("ue-embalagem").value || "0",
+      volume_mensal_estimado: Number(document.getElementById("ue-volume").value || 100),
+      margem_alvo_pct: document.getElementById("ue-margem-alvo").value || "20",
+      aliquota_das_me_pct: document.getElementById("ue-das-me").value || "6",
+      uf_origem: document.getElementById("ue-uf-origem").value,
+      uf_destino: document.getElementById("ue-uf-destino").value,
+      mercadoria_importada_4pct: Boolean(document.getElementById("ue-importada").checked),
+      base_difal_tipo: document.getElementById("ue-base-difal").value,
+      incluir_fecp_destino: Boolean(document.getElementById("ue-fecp").checked),
+      aplicar_difal_no_cmv: Boolean(document.getElementById("ue-aplicar-difal").checked),
+      canais: customCanais,
+    };
+  }
+  const reSaldoFgtsRaw = document.getElementById("re-saldo-fgts").value.trim();
   return {
-    porte: document.getElementById("ue-porte").value,
-    preco_venda_unitario: document.getElementById("ue-preco").value || "100",
-    custo_mercadoria_nf_unitario: document.getElementById("ue-custo-nf").value || "50",
-    frete_compra_unitario: document.getElementById("ue-frete-compra").value || "0",
-    custo_embalagem_envio_unitario: document.getElementById("ue-embalagem").value || "0",
-    volume_mensal_estimado: Number(document.getElementById("ue-volume").value || 100),
-    margem_alvo_pct: document.getElementById("ue-margem-alvo").value || "20",
-    aliquota_das_me_pct: document.getElementById("ue-das-me").value || "6",
-    uf_origem: document.getElementById("ue-uf-origem").value,
-    uf_destino: document.getElementById("ue-uf-destino").value,
-    mercadoria_importada_4pct: Boolean(document.getElementById("ue-importada").checked),
-    base_difal_tipo: document.getElementById("ue-base-difal").value,
-    incluir_fecp_destino: Boolean(document.getElementById("ue-fecp").checked),
-    aplicar_difal_no_cmv: Boolean(document.getElementById("ue-aplicar-difal").checked),
-    canais: customCanais,
+    regime_empregador: document.getElementById("re-regime").value,
+    salario_mensal_empregado: document.getElementById("re-salario").value || "2200",
+    quantidade_empregados_equipe: Number(document.getElementById("re-qtd").value || 1),
+    aliquota_rat_anexo4_pct: document.getElementById("re-rat").value || "2.00",
+    faturamento_mensal_empresa: document.getElementById("re-faturamento").value || "0",
+    pro_labore_mensal_socios: document.getElementById("re-pro-labore").value || "0",
+    atividade_sujeita_fator_r: Boolean(document.getElementById("re-fator-r").checked),
+    tipo_desligamento: document.getElementById("re-tipo-deslig").value,
+    meses_trabalhados_total: Number(document.getElementById("re-meses-total").value || 1),
+    dias_trabalhados_no_mes_rescisao: Number(document.getElementById("re-dias-mes").value || 0),
+    meses_13_proporcional_ano: Number(document.getElementById("re-meses-13").value || 0),
+    meses_ferias_proporcionais: Number(document.getElementById("re-meses-ferias").value || 0),
+    possui_ferias_vencidas: Boolean(document.getElementById("re-ferias-venc").checked),
+    aviso_previo_indenizado: Boolean(document.getElementById("re-aviso-ind").checked),
+    dias_restantes_experiencia: Number(document.getElementById("re-dias-exp").value || 0),
+    saldo_fgts_informado: reSaldoFgtsRaw !== "" ? reSaldoFgtsRaw : null,
+    dias_abono_pecuniario_ferias: Number(document.getElementById("re-abono-dias").value || 0),
+    fracionamento_ferias_periodos: Number(document.getElementById("re-fracionamento").value || 1),
   };
 }
 
@@ -1129,6 +1155,25 @@ function applyToolState(toolId, refDate, formState) {
     setChk("ue-fecp", formState.incluir_fecp_destino ?? true);
     setChk("ue-aplicar-difal", formState.aplicar_difal_no_cmv ?? true);
     renderUeChannelsTable(formState.canais || DEFAULT_CANAIS_VENDA);
+  } else if (toolId === "rescisao-equipe") {
+    setVal("re-regime", formState.regime_empregador ?? "me_anexo_1_2_3_5");
+    setVal("re-salario", formState.salario_mensal_empregado ?? "2200");
+    setVal("re-qtd", formState.quantidade_empregados_equipe ?? 2);
+    setVal("re-rat", formState.aliquota_rat_anexo4_pct ?? "2.00");
+    setVal("re-faturamento", formState.faturamento_mensal_empresa ?? "25000");
+    setVal("re-pro-labore", formState.pro_labore_mensal_socios ?? "3000");
+    setChk("re-fator-r", formState.atividade_sujeita_fator_r ?? false);
+    setVal("re-tipo-deslig", formState.tipo_desligamento ?? "sem_justa_causa");
+    setVal("re-meses-total", formState.meses_trabalhados_total ?? 14);
+    setVal("re-dias-mes", formState.dias_trabalhados_no_mes_rescisao ?? 15);
+    setVal("re-meses-13", formState.meses_13_proporcional_ano ?? 6);
+    setVal("re-meses-ferias", formState.meses_ferias_proporcionais ?? 6);
+    setChk("re-ferias-venc", formState.possui_ferias_vencidas ?? false);
+    setChk("re-aviso-ind", formState.aviso_previo_indenizado ?? true);
+    setVal("re-dias-exp", formState.dias_restantes_experiencia ?? 30);
+    setVal("re-saldo-fgts", formState.saldo_fgts_informado ?? "");
+    setVal("re-abono-dias", formState.dias_abono_pecuniario_ferias ?? 0);
+    setVal("re-fracionamento", String(formState.fracionamento_ferias_periodos ?? 1));
   }
   switchTool(toolId);
 }
@@ -2671,6 +2716,137 @@ function renderUnitEconomicsDifalResults(res) {
   `;
 }
 
+function renderRescisaoEquipeResults(res) {
+  const t = res.trct;
+  const cal = res.calendario_picos;
+  const regimeLabelMap = {
+    mei: "MEI (3% INSS Patronal)",
+    me_anexo_1_2_3_5: "ME Simples (Anexos I/II/III/V)",
+    me_anexo_4: "ME Simples Anexo IV (20% CPP + RAT)",
+  };
+  const tipoDesligLabelMap = {
+    sem_justa_causa: "Dispensa Sem Justa Causa",
+    pedido_demissao: "Pedido de Demissão",
+    acordo_484a: "Acordo Trabalhista (CLT art. 484-A)",
+    termino_experiencia: "Término do Contrato de Experiência",
+    rescisao_antecipada_experiencia_empregador: "Rescisão Antecipada Experiência (Art. 479)",
+  };
+  const regimeTitle = regimeLabelMap[res.regime_empregador] || res.regime_empregador;
+  const tipoTitle = tipoDesligLabelMap[t.tipo_desligamento] || t.tipo_desligamento;
+
+  const regimeRows = (res.comparativo_regimes ?? [])
+    .map((r) => {
+      const isSelected = r.regime === res.regime_empregador;
+      const rowStyle = isSelected ? ' style="background:#f3f8ff;"' : "";
+      const eligBadge = r.elegivel
+        ? '<span class="badge badge-green">Elegível</span>'
+        : '<span class="badge badge-red">Inelegível</span>';
+      return `
+        <tr${rowStyle}>
+          <td>
+            <strong>${esc(r.nome)}</strong>${isSelected ? ' <span class="badge badge-blue">Selecionado</span>' : ""}
+            <div style="margin-top:0.2rem;">${eligBadge} <small>${esc(r.motivo_elegibilidade)}</small></div>
+          </td>
+          <td class="mono">${fmtPct(r.inss_patronal_pct)} + ${fmtPct(r.fgts_pct)}</td>
+          <td class="mono">${money(r.desembolso_mensal_caixa_unitario)}</td>
+          <td class="mono">${money(r.provisoes_mensais_unitario)}</td>
+          <td class="mono"><strong>${money(r.custo_real_mensal_unitario)}</strong><br><small>${esc(r.fator_multiplicador_salario)}x salário</small></td>
+          <td class="mono"><strong>${money(r.custo_real_mensal_equipe)}</strong>/mês<br><small>${money(r.custo_real_anual_equipe)}/ano</small></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const frBannerHtml = res.destrava_fator_r_anexo_iii
+    ? `<div class="alert-box green" style="margin-top:0.85rem;">
+        <strong>Destrave do Fator R ≥ 28% (Anexo V → Anexo III):</strong>
+        Sem a equipe, o Fator R era <strong>${fmtPct(res.fator_r_sem_equipe_pct)}</strong>; com a folha + encargos da equipe, sobe para
+        <strong>${fmtPct(res.fator_r_com_equipe_pct)}</strong>! Economia estimada no DAS de <strong>${money(res.economia_mensal_das_fator_r_estimada)}/mês</strong>
+        (${money(String(Number(res.economia_mensal_das_fator_r_estimada) * 12))}/ano).
+      </div>`
+    : `<div class="alert-box blue" style="margin-top:0.85rem;">
+        <strong>Fator R estimado:</strong> Sem equipe <strong>${fmtPct(res.fator_r_sem_equipe_pct)}</strong> →
+        com equipe <strong>${fmtPct(res.fator_r_com_equipe_pct)}</strong>
+        ${res.fator_r_com_equipe_pct !== "0.00" ? "(atinge ≥ 28% quando marcada atividade sujeita ao Fator R)." : "."}
+      </div>`;
+
+  return `
+    <h2 class="card-title">Rescisão (TRCT), Férias, 13º &amp; Custo de Equipe — ${esc(regimeTitle)}</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge badge-blue">${esc(regimeTitle)}</span>
+      <span class="badge badge-amber">${esc(tipoTitle)} (Prazo ${esc(t.prazo_pagamento_dias_corridos)}d)</span>
+      <span class="badge ${res.destrava_fator_r_anexo_iii ? "badge-green" : "badge-blue"}">
+        ${res.destrava_fator_r_anexo_iii ? `Fator R destravado (${fmtPct(res.fator_r_com_equipe_pct)})` : `Equipe: ${esc(res.quantidade_empregados_equipe)} empr.`}
+      </span>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Desembolso Imediato TRCT</span><span class="metric-val">${money(t.desembolso_imediato_caixa_total)}</span></div>
+      <div class="metric-box"><span class="metric-label">Impacto além da provisão</span><span class="metric-val">${money(t.impacto_liquido_alem_provisao)}</span></div>
+      <div class="metric-box"><span class="metric-label">Férias da Equipe (gozo+abono)</span><span class="metric-val">${money(cal.desembolso_ferias_equipe)}</span></div>
+      <div class="metric-box"><span class="metric-label">Pico 13º Dezembro (Equipe)</span><span class="metric-val">${money(cal.pico_caixa_13_dezembro_equipe)}</span></div>
+      <div class="metric-box"><span class="metric-label">Reserva Mensal Anti-Sufoco</span><span class="metric-val">${money(cal.reserva_mensal_recomendada_equipe)}/mês</span></div>
+    </div>
+
+    <div class="alert-box amber" style="margin-top:0.85rem;">
+      <strong>Calendário Sazonal (Férias &amp; 13º da Equipe):</strong>
+      ${esc(cal.regra_fracionamento_resumo)}.
+      Férias unitário: gozo (${esc(cal.dias_gozo_ferias)}d) + 1/3 = <strong>${money(cal.ferias_gozo_com_terco_unitario)}</strong>,
+      abono (${esc(cal.dias_abono_pecuniario)}d, isento FGTS/INSS) + 1/3 = <strong>${money(cal.abono_pecuniario_com_terco_unitario)}</strong>,
+      encargos = <strong>${money(cal.encargos_ferias_unitario)}</strong>.
+      Picos de 13º da equipe: Novembro (até 30/11) = <strong>${money(cal.pico_caixa_13_novembro_equipe)}</strong> |
+      Dezembro (até 20/12 c/ encargos) = <strong>${money(cal.pico_caixa_13_dezembro_equipe)}</strong>.
+    </div>
+
+    ${frBannerHtml}
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Detalhamento do TRCT (1 Empregado Desligado — Aviso Legal ${esc(t.dias_aviso_previo_legal)}d / Projeção +${esc(t.avos_projecao_aviso)} avo)</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Verba / Encargo no TRCT</th>
+            <th>Valor (R$)</th>
+            <th>Regra / Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Saldo de salário</td><td class="mono">${money(t.saldo_salario)}</td><td>Dias trabalhados no mês da saída</td></tr>
+          <tr><td>Aviso prévio indenizado / art. 479</td><td class="mono">${money(t.aviso_previo_valor)}</td><td>${esc(t.dias_aviso_previo_legal)} dias (Lei 12.506/2011; 50% no acordo 484-A)</td></tr>
+          <tr><td>13º salário proporcional</td><td class="mono">${money(t.decimo_terceiro_proporcional)}</td><td>Inclui avos projetados quando indenizado</td></tr>
+          <tr><td>Férias vencidas + 1/3</td><td class="mono">${money(t.ferias_vencidas_com_terco)}</td><td>Indenizável inclusive no pedido de demissão</td></tr>
+          <tr><td>Férias proporcionais + 1/3</td><td class="mono">${money(t.ferias_proporcionais_com_terco)}</td><td>Súmula 261 TST + projeção do aviso prévio</td></tr>
+          <tr><td><strong>Total Bruto das Verbas TRCT</strong></td><td class="mono"><strong>${money(t.total_bruto_verbas_trct)}</strong></td><td>Base para guias e quitação em ${esc(t.prazo_pagamento_dias_corridos)} dias corridos</td></tr>
+          <tr><td>FGTS (8% sobre verbas rescisórias)</td><td class="mono">${money(t.fgts_sobre_verbas_rescisao)}</td><td>Saldo base utilizado na multa: ${money(t.saldo_fgts_base_utilizado)}</td></tr>
+          <tr><td>Multa rescisória FGTS (${fmtPct(t.multa_fgts_pct)})</td><td class="mono">${money(t.multa_fgts_valor)}</td><td>40% sem justa causa / 20% acordo / 0% pedido</td></tr>
+          <tr><td>INSS patronal sobre verbas salariais TRCT</td><td class="mono">${money(t.inss_patronal_rescisao)}</td><td>3% MEI / 0% Anexos I-III-V / CPP+RAT Anexo IV</td></tr>
+          <tr style="background:#f9f6ee;"><td><strong>Desembolso Imediato de Caixa Total</strong></td><td class="mono"><strong>${money(t.desembolso_imediato_caixa_total)}</strong></td><td>Provisão mensal acumulada est.: ${money(t.valor_provisionado_estimado)} (Sufoco líquido: ${money(t.impacto_liquido_alem_provisao)})</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo por Regime (MEI × ME Anexos I/II/III/V × ME Anexo IV — Equipe de ${esc(res.quantidade_empregados_equipe)})</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Regime Tributário</th>
+            <th>INSS Patr. + FGTS</th>
+            <th>Caixa Mensal/un.</th>
+            <th>Provisões/un.</th>
+            <th>Custo Real/un.</th>
+            <th>Custo Equipe</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${regimeRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -3057,6 +3233,9 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "unit-economics-difal") {
     LAST_RESULT = evaluateUnitEconomicsDifal(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderUnitEconomicsDifalResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "rescisao-equipe") {
+    LAST_RESULT = evaluateRescisaoEquipe(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderRescisaoEquipeResults(LAST_RESULT);
   }
 
   refreshPrintDossier();
@@ -3518,6 +3697,54 @@ function wireEvents() {
         incluir_fecp_destino: true,
         aplicar_difal_no_cmv: true,
         canais: DEFAULT_CANAIS_VENDA,
+      },
+    ],
+    "rescisao-trct-acordo": [
+      "rescisao-equipe",
+      "2027-01-15",
+      {
+        regime_empregador: "me_anexo_1_2_3_5",
+        salario_mensal_empregado: "2200",
+        quantidade_empregados_equipe: 2,
+        aliquota_rat_anexo4_pct: "2.00",
+        faturamento_mensal_empresa: "25000",
+        pro_labore_mensal_socios: "3000",
+        atividade_sujeita_fator_r: true,
+        tipo_desligamento: "acordo_484a",
+        meses_trabalhados_total: 26,
+        dias_trabalhados_no_mes_rescisao: 20,
+        meses_13_proporcional_ano: 8,
+        meses_ferias_proporcionais: 7,
+        possui_ferias_vencidas: false,
+        aviso_previo_indenizado: true,
+        dias_restantes_experiencia: 30,
+        saldo_fgts_informado: null,
+        dias_abono_pecuniario_ferias: 0,
+        fracionamento_ferias_periodos: 1,
+      },
+    ],
+    "equipe-me-fator-r-anexo4": [
+      "rescisao-equipe",
+      "2027-01-15",
+      {
+        regime_empregador: "me_anexo_4",
+        salario_mensal_empregado: "3000",
+        quantidade_empregados_equipe: 3,
+        aliquota_rat_anexo4_pct: "3.00",
+        faturamento_mensal_empresa: "45000",
+        pro_labore_mensal_socios: "4000",
+        atividade_sujeita_fator_r: false,
+        tipo_desligamento: "sem_justa_causa",
+        meses_trabalhados_total: 36,
+        dias_trabalhados_no_mes_rescisao: 15,
+        meses_13_proporcional_ano: 6,
+        meses_ferias_proporcionais: 6,
+        possui_ferias_vencidas: false,
+        aviso_previo_indenizado: true,
+        dias_restantes_experiencia: 30,
+        saldo_fgts_informado: null,
+        dias_abono_pecuniario_ferias: 10,
+        fracionamento_ferias_periodos: 3,
       },
     ],
   };

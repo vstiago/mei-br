@@ -42,6 +42,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_rescisao_equipe,
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
@@ -65,6 +66,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RescisaoEquipeInput,
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
@@ -304,6 +306,7 @@ def create_http_app(
                     "retirada_socios_me": "/api/v1/retirada-socios-me",
                     "parcelamento_dividas": "/api/v1/parcelamento-dividas",
                     "unit_economics_difal": "/api/v1/unit-economics-difal",
+                    "rescisao_equipe": "/api/v1/rescisao-equipe",
                 },
             }
         )
@@ -411,6 +414,11 @@ def create_http_app(
         Route(
             "/api/v1/unit-economics-difal",
             endpoint=_make_tool_endpoint(UnitEconomicsDifalInput, run_unit_economics_difal),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/rescisao-equipe",
+            endpoint=_make_tool_endpoint(RescisaoEquipeInput, run_rescisao_equipe),
             methods=["POST"],
         ),
     ]

@@ -1639,6 +1639,126 @@ class UnitEconomicsDifalResult(BaseModel):
     aviso_legal: str
 
 
+RegimeEmpregadorEquipe = Literal["mei", "me_anexo_1_2_3_5", "me_anexo_4"]
+TipoDesligamentoTrct = Literal[
+    "sem_justa_causa",
+    "pedido_demissao",
+    "acordo_484a",
+    "termino_experiencia",
+    "rescisao_antecipada_experiencia_empregador",
+]
+
+
+class RescisaoEquipeInput(StrictZeroPIIModel):
+    """Entrada anônima para simulador de TRCT, Férias, 13º e Custo de Equipe MEI/ME."""
+
+    regime_empregador: RegimeEmpregadorEquipe = "me_anexo_1_2_3_5"
+    salario_mensal_empregado: Decimal = Field(
+        default=Decimal("2200.00"), gt=0, le=Decimal("50000.00")
+    )
+    quantidade_empregados_equipe: int = Field(default=2, ge=1, le=10)
+    aliquota_rat_anexo4_pct: Decimal = Field(
+        default=Decimal("2.00"), ge=Decimal("1.00"), le=Decimal("3.00")
+    )
+    faturamento_mensal_empresa: Decimal = Field(
+        default=Decimal("25000.00"), ge=0, le=Decimal("400000.00")
+    )
+    pro_labore_mensal_socios: Decimal = Field(
+        default=Decimal("3000.00"), ge=0, le=Decimal("200000.00")
+    )
+    atividade_sujeita_fator_r: bool = False
+    tipo_desligamento: TipoDesligamentoTrct = "sem_justa_causa"
+    meses_trabalhados_total: int = Field(default=14, ge=1, le=360)
+    dias_trabalhados_no_mes_rescisao: int = Field(default=15, ge=0, le=30)
+    meses_13_proporcional_ano: int = Field(default=6, ge=0, le=12)
+    meses_ferias_proporcionais: int = Field(default=6, ge=0, le=11)
+    possui_ferias_vencidas: bool = False
+    aviso_previo_indenizado: bool = True
+    dias_restantes_experiencia: int = Field(default=30, ge=0, le=89)
+    saldo_fgts_informado: Decimal | None = Field(default=None, ge=0, le=Decimal("500000.00"))
+    dias_abono_pecuniario_ferias: int = Field(default=0, ge=0, le=10)
+    fracionamento_ferias_periodos: int = Field(default=1, ge=1, le=3)
+
+
+class ResumoTrctRescisao(BaseModel):
+    """Verbas rescisórias detalhadas e comparação caixa imediato vs. provisão acumulada."""
+
+    tipo_desligamento: TipoDesligamentoTrct
+    dias_aviso_previo_legal: int
+    avos_projecao_aviso: int
+    saldo_salario: Decimal
+    aviso_previo_valor: Decimal
+    decimo_terceiro_proporcional: Decimal
+    ferias_vencidas_com_terco: Decimal
+    ferias_proporcionais_com_terco: Decimal
+    total_bruto_verbas_trct: Decimal
+    saldo_fgts_base_utilizado: Decimal
+    fgts_sobre_verbas_rescisao: Decimal
+    multa_fgts_pct: Decimal
+    multa_fgts_valor: Decimal
+    inss_patronal_rescisao: Decimal
+    desembolso_imediato_caixa_total: Decimal
+    valor_provisionado_estimado: Decimal
+    impacto_liquido_alem_provisao: Decimal
+    prazo_pagamento_dias_corridos: int
+
+
+class CalendarioFeriasDecimoTerceiro(BaseModel):
+    """Picos sazonais de caixa em Férias (c/ abono e fracionamento) e 13º (nov/dez)."""
+
+    dias_gozo_ferias: int
+    dias_abono_pecuniario: int
+    fracionamento_periodos: int
+    regra_fracionamento_resumo: str
+    ferias_gozo_com_terco_unitario: Decimal
+    abono_pecuniario_com_terco_unitario: Decimal
+    encargos_ferias_unitario: Decimal
+    desembolso_ferias_unitario: Decimal
+    desembolso_ferias_equipe: Decimal
+    pico_caixa_13_novembro_equipe: Decimal
+    pico_caixa_13_dezembro_equipe: Decimal
+    reserva_mensal_recomendada_equipe: Decimal
+
+
+class ComparativoRegimeEquipe(BaseModel):
+    """Custo mensal e anual de contratação por regime tributário (MEI vs. ME Anexos)."""
+
+    regime: RegimeEmpregadorEquipe
+    nome: str
+    elegivel: bool
+    motivo_elegibilidade: str
+    inss_patronal_pct: Decimal
+    fgts_pct: Decimal
+    desembolso_mensal_caixa_unitario: Decimal
+    provisoes_mensais_unitario: Decimal
+    custo_real_mensal_unitario: Decimal
+    custo_real_mensal_equipe: Decimal
+    custo_real_anual_equipe: Decimal
+    fator_multiplicador_salario: Decimal
+
+
+class RescisaoEquipeResult(BaseModel):
+    """Resultado completo de TRCT, picos Férias/13º, equipe ME e ganho Fator R."""
+
+    versao_tabela: str
+    provisorio: bool
+    regime_empregador: RegimeEmpregadorEquipe
+    salario_mensal_empregado: Decimal
+    quantidade_empregados_equipe: int
+    trct: ResumoTrctRescisao
+    calendario_picos: CalendarioFeriasDecimoTerceiro
+    comparativo_regimes: list[ComparativoRegimeEquipe]
+    fator_r_sem_equipe_pct: Decimal
+    fator_r_com_equipe_pct: Decimal
+    destrava_fator_r_anexo_iii: bool
+    economia_mensal_das_fator_r_estimada: Decimal
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -1647,6 +1767,7 @@ __all__ = [
     "BaseDifalTipo",
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
+    "CalendarioFeriasDecimoTerceiro",
     "CanalVendaInput",
     "CanalVendaResultado",
     "CapagPgfn",
@@ -1664,6 +1785,7 @@ __all__ = [
     "CodigoParcelaSegregacao",
     "ComparativoMeiVsMe",
     "ComparativoNaturezaJuridica",
+    "ComparativoRegimeEquipe",
     "ComprasPublicasInput",
     "ComprasPublicasResult",
     "ConflitoItem",
@@ -1716,10 +1838,14 @@ __all__ = [
     "RecomendacaoReformaMe",
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
+    "RegimeEmpregadorEquipe",
     "RegimeRecomendadoSp",
+    "RescisaoEquipeInput",
+    "RescisaoEquipeResult",
     "ResumoLucroPresumidoSp",
     "ResumoSimplesNacionalSp",
     "ResumoSocioRetirada",
+    "ResumoTrctRescisao",
     "RetencaoDocumentalItem",
     "RetiradaSociosMeInput",
     "RetiradaSociosMeResult",
@@ -1737,6 +1863,7 @@ __all__ = [
     "StatusQualidadeSegurado",
     "StatusSeguroDesempregoMei",
     "TipoClienteNf",
+    "TipoDesligamentoTrct",
     "TipoMeiPrevidencia",
     "TipoOperacaoNf",
     "UfBrasil",

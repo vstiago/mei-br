@@ -30,6 +30,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_rescisao_equipe,
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
@@ -52,6 +53,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RescisaoEquipeInput,
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
@@ -89,6 +91,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "planejar_retirada_socios_me",
     "simular_parcelamento_dividas",
     "simular_unit_economics_difal",
+    "simular_rescisao_equipe_mei_me",
 )
 
 _INSTRUCTIONS = (
@@ -439,6 +442,21 @@ def create_mcp_server() -> MCPServer:
             return run_unit_economics_difal(entrada, reference_date=ref_date).model_dump(
                 mode="json"
             )
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Rescisao TRCT, Ferias, 13o e Custo de Equipe MEI vs. ME",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_rescisao_equipe_mei_me(
+        entrada: RescisaoEquipeInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Calcula TRCT, picos de caixa de ferias/13o, custo entre regimes e destrave Fator R."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_rescisao_equipe(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

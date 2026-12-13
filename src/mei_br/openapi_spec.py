@@ -6,10 +6,12 @@ import html
 from typing import Any
 
 from mei_br.models import (
+    CalendarioFeriasDecimoTerceiro,
     CanalVendaInput,
     CanalVendaResultado,
     CnaeLookupInput,
     CnaeLookupResult,
+    ComparativoRegimeEquipe,
     ComprasPublicasInput,
     ComprasPublicasResult,
     ConflitosMeiInput,
@@ -40,6 +42,9 @@ from mei_br.models import (
     PrevidenciaMeiResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
+    RescisaoEquipeInput,
+    RescisaoEquipeResult,
+    ResumoTrctRescisao,
     RetiradaSociosMeInput,
     RetiradaSociosMeResult,
     SegregacaoPgdasInput,
@@ -96,6 +101,11 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         CanalVendaResultado,
         UnitEconomicsDifalInput,
         UnitEconomicsDifalResult,
+        ResumoTrctRescisao,
+        CalendarioFeriasDecimoTerceiro,
+        ComparativoRegimeEquipe,
+        RescisaoEquipeInput,
+        RescisaoEquipeResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -308,6 +318,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "UnitEconomicsDifalResult",
                 )
             },
+            "/api/v1/rescisao-equipe": {
+                "post": _post_op(
+                    "Rescisao TRCT, Ferias, 13o e Custo de Equipe MEI vs. ME",
+                    "RescisaoEquipeInput",
+                    "RescisaoEquipeResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -377,6 +394,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/unit-economics-difal</code> — Unit Economics por Canal
         &amp; DIFAL ICMS
+      </li>
+      <li>
+        <code>POST /api/v1/rescisao-equipe</code> — Rescisão TRCT, Férias, 13º
+        &amp; Custo de Equipe MEI/ME
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

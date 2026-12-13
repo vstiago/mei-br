@@ -6805,3 +6805,440 @@ export function evaluateUnitEconomicsDifal(rawInput, paramsPayload, referenceDat
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+function inssPatronalPctForRegime(regime, ratPctC, params) {
+  if (regime === "mei") {
+    return mulScaledHalfUp(10000n, params.mei.empregado_inss_patronal);
+  }
+  if (regime === "me_anexo_4") {
+    const cppPctC = mulScaledHalfUp(10000n, params.simples_nacional.anexo_4_cpp_patronal_fora_das);
+    return cppPctC + ratPctC;
+  }
+  return 0n;
+}
+
+export function evaluateRescisaoEquipe(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+
+  const validRegimes = new Set(["mei", "me_anexo_1_2_3_5", "me_anexo_4"]);
+  const regimeRaw = String(rawInput?.regime_empregador ?? "me_anexo_1_2_3_5");
+  const regime = validRegimes.has(regimeRaw) ? regimeRaw : "me_anexo_1_2_3_5";
+
+  let salC = normalizeNonNegCents(rawInput?.salario_mensal_empregado, "2200.00");
+  if (salC <= 0n) salC = 220000n;
+  const qtd = clampInt(rawInput?.quantidade_empregados_equipe, 2, 1, 10);
+  let ratPctC = normalizeNonNegCents(rawInput?.aliquota_rat_anexo4_pct, "2.00");
+  if (ratPctC < 100n) ratPctC = 100n;
+  if (ratPctC > 300n) ratPctC = 300n;
+
+  const fatMC = normalizeNonNegCents(rawInput?.faturamento_mensal_empresa, "25000.00");
+  const proLabC = normalizeNonNegCents(rawInput?.pro_labore_mensal_socios, "3000.00");
+  const ativFatorR = Boolean(rawInput?.atividade_sujeita_fator_r ?? false);
+
+  const validTipos = new Set([
+    "sem_justa_causa",
+    "pedido_demissao",
+    "acordo_484a",
+    "termino_experiencia",
+    "rescisao_antecipada_experiencia_empregador",
+  ]);
+  const tipoRaw = String(rawInput?.tipo_desligamento ?? "sem_justa_causa");
+  const tipoDeslig = validTipos.has(tipoRaw) ? tipoRaw : "sem_justa_causa";
+
+  const mesesTotal = clampInt(rawInput?.meses_trabalhados_total, 14, 1, 360);
+  const diasMes = clampInt(rawInput?.dias_trabalhados_no_mes_rescisao, 15, 0, 30);
+  const meses13Prop = clampInt(rawInput?.meses_13_proporcional_ano, 6, 0, 12);
+  const mesesFerProp = clampInt(rawInput?.meses_ferias_proporcionais, 6, 0, 11);
+  const possuiFerVenc = Boolean(rawInput?.possui_ferias_vencidas ?? false);
+  const avisoIndenizado =
+    rawInput?.aviso_previo_indenizado === undefined ? true : Boolean(rawInput.aviso_previo_indenizado);
+  const diasRestExp = clampInt(rawInput?.dias_restantes_experiencia, 30, 0, 89);
+  const hasSaldoFgts =
+    rawInput?.saldo_fgts_informado !== undefined &&
+    rawInput?.saldo_fgts_informado !== null &&
+    String(rawInput.saldo_fgts_informado).trim() !== "";
+  const diasAbono = clampInt(rawInput?.dias_abono_pecuniario_ferias, 0, 0, 10);
+  const fracionamentoPeriodos = clampInt(rawInput?.fracionamento_ferias_periodos, 1, 1, 3);
+
+  const fgtsRateRaw = params.mei.empregado_fgts;
+  const fgtsPctC = mulScaledHalfUp(10000n, fgtsRateRaw);
+  const inssPctAtivoC = inssPatronalPctForRegime(regime, ratPctC, params);
+
+  // Pilar A: TRCT
+  const anosCompletos = Math.floor(mesesTotal / 12);
+  const diasAviso = Math.min(90, 30 + 3 * anosCompletos);
+
+  let avisoValC = 0n;
+  if (tipoDeslig === "sem_justa_causa" && avisoIndenizado) {
+    avisoValC = divHalfUpBigInt(salC * BigInt(diasAviso), 30n);
+  } else if (tipoDeslig === "acordo_484a" && avisoIndenizado) {
+    avisoValC = divHalfUpBigInt(salC * BigInt(diasAviso), 60n);
+  } else if (tipoDeslig === "rescisao_antecipada_experiencia_empregador") {
+    avisoValC = divHalfUpBigInt(salC * BigInt(diasRestExp), 60n);
+  }
+
+  const projetaAviso =
+    (tipoDeslig === "sem_justa_causa" || tipoDeslig === "acordo_484a") && avisoIndenizado;
+  const avosProj = projetaAviso ? Math.floor((diasAviso + 15) / 30) : 0;
+
+  const saldoSalC = divHalfUpBigInt(salC * BigInt(diasMes), 30n);
+  const avos13 = Math.min(12, meses13Prop + avosProj);
+  const dec13PropC = divHalfUpBigInt(salC * BigInt(avos13), 12n);
+
+  const ferVencC = possuiFerVenc ? salC : 0n;
+  const tercoVencC = possuiFerVenc ? divHalfUpBigInt(ferVencC, 3n) : 0n;
+  const ferVencTotalC = ferVencC + tercoVencC;
+
+  const avosFer = Math.min(12, mesesFerProp + avosProj);
+  const ferPropC = divHalfUpBigInt(salC * BigInt(avosFer), 12n);
+  const tercoPropC = divHalfUpBigInt(ferPropC, 3n);
+  const ferPropTotalC = ferPropC + tercoPropC;
+
+  const totalBrutoTrctC = saldoSalC + avisoValC + dec13PropC + ferVencTotalC + ferPropTotalC;
+
+  const avisoFgtsC = tipoDeslig === "sem_justa_causa" || tipoDeslig === "acordo_484a" ? avisoValC : 0n;
+  const baseFgtsRescC = saldoSalC + dec13PropC + avisoFgtsC;
+  const fgtsRescC = mulScaledHalfUp(baseFgtsRescC, fgtsRateRaw);
+
+  let saldoFgtsBaseC = 0n;
+  if (hasSaldoFgts) {
+    saldoFgtsBaseC = normalizeNonNegCents(rawInput.saldo_fgts_informado, "0.00");
+  } else {
+    const fgtsMC = mulScaledHalfUp(salC, fgtsRateRaw);
+    const dep13C = divHalfUpBigInt(fgtsMC * BigInt(mesesTotal), 12n);
+    saldoFgtsBaseC = fgtsMC * BigInt(mesesTotal) + dep13C;
+  }
+
+  let multaPctC = 0n;
+  if (tipoDeslig === "sem_justa_causa" || tipoDeslig === "rescisao_antecipada_experiencia_empregador") {
+    multaPctC = 4000n;
+  } else if (tipoDeslig === "acordo_484a") {
+    multaPctC = 2000n;
+  }
+
+  const multaFgtsValC = divHalfUpBigInt((saldoFgtsBaseC + fgtsRescC) * multaPctC, 10000n);
+  const inssPatRescC = divHalfUpBigInt((saldoSalC + dec13PropC) * inssPctAtivoC, 10000n);
+  const desembolsoTrctC = totalBrutoTrctC + fgtsRescC + multaFgtsValC + inssPatRescC;
+
+  const prov13AcumC = divHalfUpBigInt(salC * BigInt(meses13Prop), 12n);
+  const mesesFerAcum = mesesFerProp + (possuiFerVenc ? 12 : 0);
+  const ferAcumBaseC = divHalfUpBigInt(salC * BigInt(mesesFerAcum), 12n);
+  const tercoAcumBaseC = divHalfUpBigInt(ferAcumBaseC, 3n);
+  const provMultaAcumC = mulScaledHalfUp(saldoFgtsBaseC, params.mei.empregado_multa_fgts_rescisao);
+  const valorProvC = prov13AcumC + ferAcumBaseC + tercoAcumBaseC + provMultaAcumC;
+  const impactoAlemProvC = desembolsoTrctC - valorProvC;
+
+  const trct = {
+    tipo_desligamento: tipoDeslig,
+    dias_aviso_previo_legal: diasAviso,
+    avos_projecao_aviso: avosProj,
+    saldo_salario: centsToFixed(saldoSalC),
+    aviso_previo_valor: centsToFixed(avisoValC),
+    decimo_terceiro_proporcional: centsToFixed(dec13PropC),
+    ferias_vencidas_com_terco: centsToFixed(ferVencTotalC),
+    ferias_proporcionais_com_terco: centsToFixed(ferPropTotalC),
+    total_bruto_verbas_trct: centsToFixed(totalBrutoTrctC),
+    saldo_fgts_base_utilizado: centsToFixed(saldoFgtsBaseC),
+    fgts_sobre_verbas_rescisao: centsToFixed(fgtsRescC),
+    multa_fgts_pct: centsToFixed(multaPctC),
+    multa_fgts_valor: centsToFixed(multaFgtsValC),
+    inss_patronal_rescisao: centsToFixed(inssPatRescC),
+    desembolso_imediato_caixa_total: centsToFixed(desembolsoTrctC),
+    valor_provisionado_estimado: centsToFixed(valorProvC),
+    impacto_liquido_alem_provisao: centsToFixed(impactoAlemProvC),
+    prazo_pagamento_dias_corridos: 10,
+  };
+
+  // Pilar B: Ferias & 13o
+  const diasGozo = 30 - diasAbono;
+  const ferGozoC = divHalfUpBigInt(salC * BigInt(diasGozo), 30n);
+  const tercoGozoC = divHalfUpBigInt(ferGozoC, 3n);
+  const ferGozoTotalC = ferGozoC + tercoGozoC;
+
+  const abonoVC = divHalfUpBigInt(salC * BigInt(diasAbono), 30n);
+  const tercoAbonoC = divHalfUpBigInt(abonoVC, 3n);
+  const abonoTotalC = abonoVC + tercoAbonoC;
+
+  const encFerPctC = inssPctAtivoC + fgtsPctC;
+  const encFerUnitC = divHalfUpBigInt(ferGozoTotalC * encFerPctC, 10000n);
+  const desembFerUnitC = ferGozoTotalC + abonoTotalC + encFerUnitC;
+  const desembFerEquipeC = desembFerUnitC * BigInt(qtd);
+
+  let regraFrac = "";
+  if (fracionamentoPeriodos === 1) {
+    regraFrac = "Periodo unico de gozo integral (pagamento ate 2 dias antes do inicio - CLT art. 145).";
+  } else if (fracionamentoPeriodos === 2) {
+    regraFrac = "Fracionamento em 2 periodos (CLT art. 134 par. 1: um periodo >= 14 dias e o outro >= 5 dias).";
+  } else {
+    regraFrac = "Fracionamento em 3 periodos (CLT art. 134 par. 1: um periodo >= 14 dias e demais >= 5 dias).";
+  }
+
+  const p113C = divHalfUpBigInt(salC, 2n);
+  const fgtsP1C = mulScaledHalfUp(p113C, fgtsRateRaw);
+  const picoNovEqC = (p113C + fgtsP1C) * BigInt(qtd);
+
+  const p213C = salC - p113C;
+  const fgtsP2C = mulScaledHalfUp(p213C, fgtsRateRaw);
+  const inss13C = divHalfUpBigInt(salC * inssPctAtivoC, 10000n);
+  const picoDezEqC = (p213C + fgtsP2C + inss13C) * BigInt(qtd);
+
+  const reservaMEqC = divHalfUpBigInt(desembFerEquipeC + picoNovEqC + picoDezEqC, 12n);
+
+  const calendario = {
+    dias_gozo_ferias: diasGozo,
+    dias_abono_pecuniario: diasAbono,
+    fracionamento_periodos: fracionamentoPeriodos,
+    regra_fracionamento_resumo: regraFrac,
+    ferias_gozo_com_terco_unitario: centsToFixed(ferGozoTotalC),
+    abono_pecuniario_com_terco_unitario: centsToFixed(abonoTotalC),
+    encargos_ferias_unitario: centsToFixed(encFerUnitC),
+    desembolso_ferias_unitario: centsToFixed(desembFerUnitC),
+    desembolso_ferias_equipe: centsToFixed(desembFerEquipeC),
+    pico_caixa_13_novembro_equipe: centsToFixed(picoNovEqC),
+    pico_caixa_13_dezembro_equipe: centsToFixed(picoDezEqC),
+    reserva_mensal_recomendada_equipe: centsToFixed(reservaMEqC),
+  };
+
+  // Pilar C: 3 Regimes Comparativos
+  const smC = toCents(params.salario_minimo.valor);
+  const ratStr = `${centsToFixed(ratPctC).replace(".", ",")}%`;
+  const regimesSpec = [
+    ["mei", "MEI (Art. 18-C: 3% INSS + 8% FGTS)"],
+    ["me_anexo_1_2_3_5", "ME Simples Anexos I/II/III/V (0% CPP fora + 8% FGTS)"],
+    ["me_anexo_4", `ME Simples Anexo IV (20% CPP + RAT ${ratStr} + 8% FGTS)`],
+  ];
+
+  const compRegimes = [];
+  for (const [rCode, rNome] of regimesSpec) {
+    const rInssPctC = inssPatronalPctForRegime(rCode, ratPctC, params);
+    let eleg = true;
+    let motivo = "";
+    if (rCode === "mei") {
+      const maxEmp = params.mei.max_empregados;
+      eleg = qtd <= maxEmp;
+      if (!eleg) {
+        motivo =
+          `Inelegivel na vigencia ${params.meta.version}: teto art. 18-C e de ` +
+          `${maxEmp} empregado(s) (equipe informada: ${qtd}).`;
+      } else if (salC > smC) {
+        motivo =
+          `Permitido ate ${maxEmp} empregado(s) SOMENTE se ${formatBrlFromCents(salC)} ` +
+          `corresponder ao piso sindical/CCT (caso contrario teto MEI e ` +
+          `${formatBrlFromCents(smC)}).`;
+      } else {
+        motivo =
+          `Elegivel no MEI (ate ${maxEmp} empregado(s) em ` +
+          `${params.meta.version}; 3% INSS + 8% FGTS).`;
+      }
+    } else if (rCode === "me_anexo_1_2_3_5") {
+      motivo = "CPP patronal substituida dentro do DAS; folha ajuda a bater Fator R >= 28%.";
+    } else {
+      motivo =
+        "Anexo IV (obras, limpeza, vigilancia, advocacia): recolhe 20% CPP + RAT " +
+        "em DARF previdenciario fora do DAS.";
+    }
+
+    const inssUC = divHalfUpBigInt(salC * rInssPctC, 10000n);
+    const fgtsUC = mulScaledHalfUp(salC, fgtsRateRaw);
+    const caixaUC = salC + inssUC + fgtsUC;
+
+    const encSomaPctC = rInssPctC + fgtsPctC;
+    const base13C = divHalfUpBigInt(salC, 12n);
+    const prov13C = base13C + divHalfUpBigInt(base13C * encSomaPctC, 10000n);
+    const baseTercoC = divHalfUpBigInt(salC, 36n);
+    const provTercoC = baseTercoC + divHalfUpBigInt(baseTercoC * encSomaPctC, 10000n);
+    const fgtsComProvC = mulScaledHalfUp(salC + base13C + baseTercoC, fgtsRateRaw);
+    const prov40C = mulScaledHalfUp(fgtsComProvC, params.mei.empregado_multa_fgts_rescisao);
+    const provisoesUC = prov13C + provTercoC + prov40C;
+
+    const realUC = caixaUC + provisoesUC;
+    const realMEqC = realUC * BigInt(qtd);
+    const realAEqC = realMEqC * 12n;
+    const multC = divHalfUpBigInt(realUC * 100n, salC);
+
+    compRegimes.push({
+      regime: rCode,
+      nome: rNome,
+      elegivel: eleg,
+      motivo_elegibilidade: motivo,
+      inss_patronal_pct: centsToFixed(rInssPctC),
+      fgts_pct: centsToFixed(fgtsPctC),
+      desembolso_mensal_caixa_unitario: centsToFixed(caixaUC),
+      provisoes_mensais_unitario: centsToFixed(provisoesUC),
+      custo_real_mensal_unitario: centsToFixed(realUC),
+      custo_real_mensal_equipe: centsToFixed(realMEqC),
+      custo_real_anual_equipe: centsToFixed(realAEqC),
+      fator_multiplicador_salario: centsToFixed(multC),
+    });
+  }
+
+  // Fator R gain
+  const salEqC = salC * BigInt(qtd);
+  const fgtsEqC = mulScaledHalfUp(salEqC, fgtsRateRaw);
+  const folhaFrComEqC = salEqC + fgtsEqC + proLabC;
+
+  let frSemC = 0n;
+  let frComC = 0n;
+  let destravaFr = false;
+  let econDasFrC = 0n;
+  if (fatMC > 0n) {
+    frSemC = divHalfUpBigInt(proLabC * 10000n, fatMC);
+    frComC = divHalfUpBigInt(folhaFrComEqC * 10000n, fatMC);
+    destravaFr = ativFatorR && frSemC < 2800n && frComC >= 2800n;
+    if (destravaFr) {
+      const rbt12C = fatMC * 12n;
+      const f5 = selectSimplesBracketIndexed(rbt12C, "anexo_5", params).faixa;
+      const f3 = selectSimplesBracketIndexed(rbt12C, "anexo_3", params).faixa;
+      const dasAnual5RawC = mulScaledHalfUp(rbt12C, f5.aliquota) - toCents(f5.deducao);
+      const dasAnual5C = dasAnual5RawC > 0n ? dasAnual5RawC : 0n;
+      const das5C = divHalfUpBigInt(fatMC * dasAnual5C, rbt12C);
+      const dasAnual3RawC = mulScaledHalfUp(rbt12C, f3.aliquota) - toCents(f3.deducao);
+      const dasAnual3C = dasAnual3RawC > 0n ? dasAnual3RawC : 0n;
+      const das3C = divHalfUpBigInt(fatMC * dasAnual3C, rbt12C);
+      econDasFrC = das5C > das3C ? das5C - das3C : 0n;
+    }
+  }
+
+  const alertas = [];
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela provisoria (${params.meta.version}): limite MEI de ` +
+        `${params.mei.max_empregados} empregado(s) e piso de ` +
+        `${formatBrlFromCents(smC)} seguem LC 238/2026 e PLOA 2027.`,
+    );
+  }
+  if (regime === "mei" && qtd > params.mei.max_empregados) {
+    alertas.push(
+      `EXCEDE LIMITE DE EMPREGADOS MEI: a equipe (${qtd}) ultrapassa o teto de ` +
+        `${params.mei.max_empregados} empregado(s) do art. 18-C na vigencia ` +
+        `${params.meta.version}, exigindo migracao para ME.`,
+    );
+  }
+  if (regime === "mei" && salC > smC) {
+    alertas.push(
+      `ATENCÃO ART. 18-C MEI: salario acima de ${formatBrlFromCents(smC)} ` +
+        `(${formatBrlFromCents(salC)}) so e valido no MEI se previsto como piso salarial em CCT/sindicato.`,
+    );
+  }
+  if (tipoDeslig === "acordo_484a") {
+    alertas.push(
+      "ACORDO TRABALHISTA (CLT art. 484-A): exige mutuo consentimento formal, " +
+        "paga 50% do aviso indenizado + 20% da multa do FGTS e permite saque de 80% do FGTS " +
+        "pelo empregado (sem seguro-desemprego).",
+    );
+  }
+  if (destravaFr && econDasFrC > 0n) {
+    alertas.push(
+      `DESTRAVAMENTO DE FATOR R (Anexo V -> Anexo III): a folha da equipe eleva o ` +
+        `Fator R de ${centsToFixed(frSemC).replace(".", ",")}% para ` +
+        `${centsToFixed(frComC).replace(".", ",")}% (>= 28%), gerando ` +
+        `economia estimada de ${formatBrlFromCents(econDasFrC)}/mes no DAS do Simples.`,
+    );
+  }
+  if (diasAbono > 0) {
+    alertas.push(
+      `ABONO PECUNIARIO (${diasAbono} dias): venda de ate 1/3 das ferias e direito do ` +
+        "empregado se requerida ate 15 dias antes do periodo aquisitivo e nao sofre " +
+        "incidencia de INSS ou FGTS (CLT art. 143 e Lei 8.212 art. 28 par. 9 'e').",
+    );
+  }
+
+  const prazos = [
+    {
+      descricao: "Prazo legal para quitacao integral do TRCT e entrega das guias rescisorias",
+      prazo_quantidade: 10,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "CLT art. 477 par. 6 (contados a partir do termino do contrato)",
+    },
+    {
+      descricao: "Pagamento da 1a parcela do 13o salario (50% sem descontos) ate 30 de nov",
+      prazo_quantidade: 11,
+      unidade: "meses",
+      data_limite: null,
+      base_legal: "Lei nº 4.090/1962 e Lei nº 4.749/1965 art. 2 (ate dia 30/11)",
+    },
+    {
+      descricao: "Pagamento da 2a parcela do 13o salario e encargos patronais ate 20 de dez",
+      prazo_quantidade: 12,
+      unidade: "meses",
+      data_limite: null,
+      base_legal: "Lei nº 4.749/1965 art. 1 (ate dia 20/12 de cada ano)",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "eSocial & FGTS Digital (.gov.br)",
+      acao:
+        "Lancar evento S-2299 (Desligamento), exame demissional (ASO), calcular guia " +
+        "rescisoria no FGTS Digital e transmitir DAE/DCTFWeb dentro dos 10 dias.",
+      documentos_sugeridos: [
+        "ASO demissional (NR-7)",
+        "TRCT assinado + Termo de Quitacao",
+        "Guia FGTS Digital (GRF) e comprovante de deposito",
+      ],
+      url_oficial: "https://fgtsdigital.sistema.gov.br/",
+    },
+    {
+      ordem: 2,
+      canal: "Sindicato / Contabilidade & Provisionamento",
+      acao:
+        `Provisionar ${formatBrlFromCents(reservaMEqC)}/mes em conta separada para absorver ` +
+        "ferias e 13o da equipe e conferir piso/estabilidade em CCT.",
+      documentos_sugeridos: [
+        "Convencao Coletiva de Trabalho (CCT)",
+        "Controle de periodos aquisitivos de ferias",
+      ],
+      url_oficial: "https://www.gov.br/esocial/",
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "CLT arts. 129-149, 477, 479 e 484-A; Lei nº 12.506/2011",
+      dispositivo: "Ferias (+1/3 e abono), TRCT em 10 dias, acordo 50%/20% e aviso proporcional",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm",
+      resumo:
+        "Define verbas rescisorias por modalidade de desligamento, 3 dias extras por ano " +
+        "no aviso previo (max. 90 dias) e fracionamento de ferias em ate 3 periodos.",
+    },
+    {
+      norma: "Lei nº 4.090/1962 e Lei nº 8.036/1990",
+      dispositivo: "13o salario (nov/dez) e FGTS 8% + multa rescisoria 40%/20%",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/l8036consol.htm",
+      resumo:
+        "Obriga deposito mensal de 8% sobre remuneracoes + 13o e multa rescisoria na " +
+        "dispensa sem justa causa ou acordo trabalhista.",
+    },
+    {
+      norma: "LC nº 123/2006 arts. 13 par. 3, 18 par. 5-C/5-J e 18-C",
+      dispositivo: "Encargos MEI (3% INSS), Anexos I/II/III/V (CPP no DAS) e Anexo IV",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+      resumo:
+        "Dispoe que empresas do Simples nos Anexos I, II, III e V nao pagam 20% CPP " +
+        "na folha (diferente do Anexo IV) e a folha compoe o Fator R >= 28%.",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    regime_empregador: regime,
+    salario_mensal_empregado: centsToFixed(salC),
+    quantidade_empregados_equipe: qtd,
+    trct,
+    calendario_picos: calendario,
+    comparativo_regimes: compRegimes,
+    fator_r_sem_equipe_pct: centsToFixed(frSemC),
+    fator_r_com_equipe_pct: centsToFixed(frComC),
+    destrava_fator_r_anexo_iii: destravaFr,
+    economia_mensal_das_fator_r_estimada: centsToFixed(econDasFrC),
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

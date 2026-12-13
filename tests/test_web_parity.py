@@ -28,6 +28,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_rescisao_equipe,
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
@@ -50,6 +51,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RescisaoEquipeInput,
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
@@ -1193,6 +1195,101 @@ PARITY_CASES: list[dict[str, Any]] = [
             "aliquota_das_me_pct": "10.00",
         },
     },
+    # Tool 22: Rescisao TRCT, Ferias, 13o & Custo de Equipe MEI/ME (6 cases across 2026/2027/2028)
+    {
+        "tool": "rescisao-equipe",
+        "date": "2027-01-15",
+        "input": {
+            "regime_empregador": "me_anexo_1_2_3_5",
+            "salario_mensal_empregado": "2200.00",
+            "quantidade_empregados_equipe": 2,
+            "tipo_desligamento": "sem_justa_causa",
+            "meses_trabalhados_total": 14,
+            "dias_trabalhados_no_mes_rescisao": 15,
+            "meses_13_proporcional_ano": 6,
+            "meses_ferias_proporcionais": 6,
+            "aviso_previo_indenizado": True,
+        },
+    },
+    {
+        "tool": "rescisao-equipe",
+        "date": "2027-01-15",
+        "input": {
+            "regime_empregador": "me_anexo_1_2_3_5",
+            "salario_mensal_empregado": "2200.00",
+            "quantidade_empregados_equipe": 2,
+            "faturamento_mensal_empresa": "25000.00",
+            "pro_labore_mensal_socios": "3000.00",
+            "atividade_sujeita_fator_r": True,
+            "tipo_desligamento": "acordo_484a",
+            "meses_trabalhados_total": 26,
+            "dias_trabalhados_no_mes_rescisao": 20,
+            "meses_13_proporcional_ano": 8,
+            "meses_ferias_proporcionais": 7,
+            "aviso_previo_indenizado": True,
+        },
+    },
+    {
+        "tool": "rescisao-equipe",
+        "date": "2027-01-15",
+        "input": {
+            "regime_empregador": "me_anexo_4",
+            "salario_mensal_empregado": "3000.00",
+            "quantidade_empregados_equipe": 3,
+            "aliquota_rat_anexo4_pct": "3.00",
+            "faturamento_mensal_empresa": "45000.00",
+            "tipo_desligamento": "sem_justa_causa",
+            "meses_trabalhados_total": 36,
+            "dias_abono_pecuniario_ferias": 10,
+            "fracionamento_ferias_periodos": 3,
+        },
+    },
+    {
+        "tool": "rescisao-equipe",
+        "date": "2026-10-25",
+        "input": {
+            "regime_empregador": "mei",
+            "salario_mensal_empregado": "1744.00",
+            "quantidade_empregados_equipe": 1,
+            "tipo_desligamento": "pedido_demissao",
+            "meses_trabalhados_total": 18,
+            "dias_trabalhados_no_mes_rescisao": 12,
+            "meses_13_proporcional_ano": 10,
+            "meses_ferias_proporcionais": 5,
+            "possui_ferias_vencidas": True,
+            "aviso_previo_indenizado": False,
+            "saldo_fgts_informado": "4500.00",
+        },
+    },
+    {
+        "tool": "rescisao-equipe",
+        "date": "2028-01-15",
+        "input": {
+            "regime_empregador": "me_anexo_1_2_3_5",
+            "salario_mensal_empregado": "2500.00",
+            "quantidade_empregados_equipe": 2,
+            "tipo_desligamento": "rescisao_antecipada_experiencia_empregador",
+            "meses_trabalhados_total": 2,
+            "dias_trabalhados_no_mes_rescisao": 15,
+            "meses_13_proporcional_ano": 2,
+            "meses_ferias_proporcionais": 2,
+            "dias_restantes_experiencia": 44,
+        },
+    },
+    {
+        "tool": "rescisao-equipe",
+        "date": "2028-01-15",
+        "input": {
+            "regime_empregador": "mei",
+            "salario_mensal_empregado": "1900.00",
+            "quantidade_empregados_equipe": 1,
+            "tipo_desligamento": "termino_experiencia",
+            "meses_trabalhados_total": 3,
+            "dias_trabalhados_no_mes_rescisao": 30,
+            "meses_13_proporcional_ano": 3,
+            "meses_ferias_proporcionais": 3,
+        },
+    },
 ]
 
 
@@ -1280,6 +1377,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_unit_economics_difal(
             UnitEconomicsDifalInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "rescisao-equipe":
+        return run_rescisao_equipe(
+            RescisaoEquipeInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1288,7 +1389,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 99
+    assert len(PARITY_CASES) >= 105
 
     node_script = """
 import fs from "node:fs";
@@ -1314,6 +1415,7 @@ import {
   evaluateRetiradaSociosMe,
   evaluateParcelamentoDividas,
   evaluateUnitEconomicsDifal,
+  evaluateRescisaoEquipe,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1367,6 +1469,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "unit-economics-difal") {
     return evaluateUnitEconomicsDifal(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "rescisao-equipe") {
+    return evaluateRescisaoEquipe(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

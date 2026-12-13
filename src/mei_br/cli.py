@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_preco_nfse_mei,
     run_previdencia_mei,
     run_reforma_tributaria_me,
+    run_rescisao_equipe,
     run_retirada_socios_me,
     run_segregacao_pgdas,
     run_simples_vs_presumido,
@@ -72,6 +73,8 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RegimeEmpregadorEquipe,
+    RescisaoEquipeInput,
     RetiradaSociosMeInput,
     SegregacaoPgdasInput,
     SexoPrevidencia,
@@ -79,6 +82,7 @@ from mei_br.models import (
     SistemaAmortizacao,
     SituacaoCnpjMei,
     TipoClienteNf,
+    TipoDesligamentoTrct,
     TipoMeiPrevidencia,
     TipoOperacaoNf,
     UfBrasil,
@@ -323,6 +327,18 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    rescisao_res = run_rescisao_equipe(
+        RescisaoEquipeInput(
+            regime_empregador="me_anexo_1_2_3_5",
+            salario_mensal_empregado=Decimal("2200.00"),
+            quantidade_empregados_equipe=2,
+            faturamento_mensal_empresa=Decimal("25000.00"),
+            pro_labore_mensal_socios=Decimal("3000.00"),
+            atividade_sujeita_fator_r=True,
+            tipo_desligamento="acordo_484a",
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -344,6 +360,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "retirada_socios_me": ret_res.model_dump(mode="json"),
         "parcelamento_dividas": parc_res.model_dump(mode="json"),
         "unit_economics_difal": ue_res.model_dump(mode="json"),
+        "rescisao_equipe": rescisao_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -447,6 +464,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"20) Canais & DIFAL ({ue_res.uf_origem}->{ue_res.uf_destino}): "
         f"DIFAL={format_brl(ue_res.difal_aplicado_unitario)}/un., "
         f"melhor={ue_res.melhor_canal_codigo} ({format_brl(ue_res.melhor_margem_unitaria)}/un.)"
+    )
+    click.echo(
+        f"21) Rescisao & Equipe ({rescisao_res.regime_empregador}): "
+        f"TRCT={format_brl(rescisao_res.trct.desembolso_imediato_caixa_total)}, "
+        f"13o Dez={format_brl(rescisao_res.calendario_picos.pico_caixa_13_dezembro_equipe)}, "
+        f"Fator R destravado={rescisao_res.destrava_fator_r_anexo_iii}"
     )
 
 
@@ -1892,6 +1915,121 @@ def canais(
         f"CMV efetivo={format_brl(res.cmv_efetivo_unitario)} | "
         f"Melhor={res.melhor_canal_nome} ({format_brl(res.melhor_margem_unitaria)}/un.) | "
         f"Canais prejuízo={res.quantidade_canais_prejuizo}"
+    )
+
+
+@main.command(
+    name="rescisao",
+    help="Ferramenta 22: Simula TRCT, picos de ferias/13o, custo de equipe MEI/ME e Fator R.",
+)
+@click.option("--regime", default="me_anexo_1_2_3_5", help="mei | me_anexo_1_2_3_5 | me_anexo_4")
+@click.option("--salario", default="2200.00", help="Salario mensal por empregado (R$).")
+@click.option("--qtd", default=2, type=int, help="Quantidade de empregados na equipe (1 a 10).")
+@click.option("--rat", default="2.00", help="Aliquota RAT do Anexo IV (% de 1,00 a 3,00).")
+@click.option("--faturamento", default="25000.00", help="Faturamento mensal da empresa (R$).")
+@click.option("--pro-labore", default="3000.00", help="Pro-labore mensal dos socios (R$).")
+@click.option(
+    "--fator-r/--sem-fator-r",
+    default=False,
+    help="Atividade sujeita ao Fator R (Anexo V para Anexo III).",
+)
+@click.option(
+    "--tipo-desligamento",
+    default="sem_justa_causa",
+    help=(
+        "sem_justa_causa | pedido_demissao | acordo_484a | "
+        "termino_experiencia | rescisao_antecipada_experiencia_empregador"
+    ),
+)
+@click.option("--meses-total", default=14, type=int, help="Meses trabalhados no contrato.")
+@click.option("--dias-mes", default=15, type=int, help="Dias trabalhados no mes da rescisao.")
+@click.option("--meses-13", default=6, type=int, help="Avos proporcionais de 13o no ano.")
+@click.option("--meses-ferias", default=6, type=int, help="Avos proporcionais de ferias.")
+@click.option(
+    "--ferias-vencidas/--sem-ferias-vencidas",
+    default=False,
+    help="Inclui 1 periodo de ferias vencidas com terco.",
+)
+@click.option(
+    "--aviso-indenizado/--aviso-trabalhado",
+    default=True,
+    help="Define se o aviso previo e indenizado ou trabalhado.",
+)
+@click.option("--dias-exp", default=30, type=int, help="Dias restantes do contrato experiencia.")
+@click.option("--saldo-fgts", default=None, help="Saldo acumulado informado de FGTS (R$).")
+@click.option("--abono-dias", default=0, type=int, help="Dias vendidos de ferias (0 a 10).")
+@click.option("--fracionamento", default=1, type=int, help="Parcelas de ferias (1 a 3).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saida em JSON.")
+def rescisao(
+    regime: str,
+    salario: str,
+    qtd: int,
+    rat: str,
+    faturamento: str,
+    pro_labore: str,
+    fator_r: bool,
+    tipo_desligamento: str,
+    meses_total: int,
+    dias_mes: int,
+    meses_13: int,
+    meses_ferias: int,
+    ferias_vencidas: bool,
+    aviso_indenizado: bool,
+    dias_exp: int,
+    saldo_fgts: str | None,
+    abono_dias: int,
+    fracionamento: int,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    if regime not in {"mei", "me_anexo_1_2_3_5", "me_anexo_4"}:
+        raise click.BadParameter(f"Regime invalido: {regime}")
+    valid_tipos = {
+        "sem_justa_causa",
+        "pedido_demissao",
+        "acordo_484a",
+        "termino_experiencia",
+        "rescisao_antecipada_experiencia_empregador",
+    }
+    if tipo_desligamento not in valid_tipos:
+        raise click.BadParameter(f"Tipo de desligamento invalido: {tipo_desligamento}")
+    parsed_regime: RegimeEmpregadorEquipe = regime  # type: ignore[assignment]
+    parsed_tipo: TipoDesligamentoTrct = tipo_desligamento  # type: ignore[assignment]
+    res = run_rescisao_equipe(
+        RescisaoEquipeInput(
+            regime_empregador=parsed_regime,
+            salario_mensal_empregado=_parse_decimal(salario, "salario"),
+            quantidade_empregados_equipe=qtd,
+            aliquota_rat_anexo4_pct=_parse_decimal(rat, "rat"),
+            faturamento_mensal_empresa=_parse_decimal(faturamento, "faturamento"),
+            pro_labore_mensal_socios=_parse_decimal(pro_labore, "pro_labore"),
+            atividade_sujeita_fator_r=fator_r,
+            tipo_desligamento=parsed_tipo,
+            meses_trabalhados_total=meses_total,
+            dias_trabalhados_no_mes_rescisao=dias_mes,
+            meses_13_proporcional_ano=meses_13,
+            meses_ferias_proporcionais=meses_ferias,
+            possui_ferias_vencidas=ferias_vencidas,
+            aviso_previo_indenizado=aviso_indenizado,
+            dias_restantes_experiencia=dias_exp,
+            saldo_fgts_informado=(
+                _parse_decimal(saldo_fgts, "saldo_fgts") if saldo_fgts is not None else None
+            ),
+            dias_abono_pecuniario_ferias=abono_dias,
+            fracionamento_ferias_periodos=fracionamento,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"TRCT ({res.trct.tipo_desligamento})="
+        f"{format_brl(res.trct.desembolso_imediato_caixa_total)} | "
+        f"Ferias eq.={format_brl(res.calendario_picos.desembolso_ferias_equipe)} | "
+        f"13o Dez eq.={format_brl(res.calendario_picos.pico_caixa_13_dezembro_equipe)} | "
+        f"Reserva/mes={format_brl(res.calendario_picos.reserva_mensal_recomendada_equipe)}"
     )
 
 

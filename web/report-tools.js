@@ -562,6 +562,16 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito conferência das guias de DIFAL/antecipação tributária na compra interestadual e validação dos custos líquidos por marketplace e maquininha.",
       };
+    case "rescisao-equipe":
+      return {
+        destino: "Contabilidade Trabalhista / eSocial & FGTS Digital",
+        destinatarioPlaceholder: "Ao(À) Departamento Pessoal / Contador(a) — [NOME DO ESCRITÓRIO]",
+        assuntoPadrao: "Memória de Cálculo TRCT, Férias/13º Sazonais, Custo de Equipe ME e Fator R",
+        referenciaLegal:
+          "CLT arts. 129-149, 477, 479 e 484-A; Lei nº 12.506/2011; Lei nº 4.090/1962; Lei nº 8.036/1990; LC nº 123/2006 arts. 13 § 3º, 18 §§ 5º-C/5º-J e 18-C",
+        pedidoObjetivo:
+          "Solicito conferência dos eventos eSocial (S-2299 / folha mensal), guias do FGTS Digital dentro do prazo legal de 10 dias corridos e apuração do Fator R no PGDAS-D.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -634,6 +644,10 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`DIFAL (${res.uf_origem} -> ${res.uf_destino}, ${res.base_difal_tipo}): ${fmtBrl(res.difal_aplicado_unitario)}/un. | CMV efetivo: ${fmtBrl(res.cmv_efetivo_unitario)}`);
     rows.push(`Melhor canal: ${res.melhor_canal_nome} (${fmtBrl(res.melhor_margem_unitaria)}/un.) | Pior canal: ${res.pior_canal_nome} (${fmtBrl(res.pior_margem_unitaria)}/un.)`);
     rows.push(`Trava 80% MEI: ${res.trava_80_compras_violada ? "VIOLADA" : "OK"} (${String(res.razao_compras_faturamento_pct || "0").replace(".", ",")}% compras/receita)`);
+  } else if (toolId === "rescisao-equipe") {
+    rows.push(`Desembolso TRCT (${res.trct?.tipo_desligamento}, prazo ${res.trct?.prazo_pagamento_dias_corridos}d): ${fmtBrl(res.trct?.desembolso_imediato_caixa_total)} | Impacto além provisão: ${fmtBrl(res.trct?.impacto_liquido_alem_provisao)}`);
+    rows.push(`Picos 13º (Nov/Dez equipe): ${fmtBrl(res.calendario_picos?.pico_caixa_13_novembro_equipe)} / ${fmtBrl(res.calendario_picos?.pico_caixa_13_dezembro_equipe)} | Férias equipe: ${fmtBrl(res.calendario_picos?.desembolso_ferias_equipe)}`);
+    rows.push(`Reserva mensal equipe: ${fmtBrl(res.calendario_picos?.reserva_mensal_recomendada_equipe)}/mês | Fator R c/ equipe: ${String(res.fator_r_com_equipe_pct || "0").replace(".", ",")}% (Destrava Anexo III: ${res.destrava_fator_r_anexo_iii ? "SIM" : "Não"})`);
   }
   return rows;
 }

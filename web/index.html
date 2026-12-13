@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (21 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (22 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -100,13 +100,14 @@
           <button type="button" class="btn btn-sm" data-preset="retirada-trava-50k">Retirada ME: Trava 10% R$ 50k/mês &amp; SLU</button>
           <button type="button" class="btn btn-sm" data-preset="parcelamento-pgfn-exclusao">Dívida DAS + PGFN &amp; Termo Exclusão</button>
           <button type="button" class="btn btn-sm" data-preset="unit-econ-ecommerce-difal">Canais (iFood/ML/Shopee) + DIFAL SP→BA</button>
+          <button type="button" class="btn btn-sm" data-preset="rescisao-trct-acordo">Rescisão TRCT (Acordo 484-A) &amp; Equipe</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (21)</button>
-        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (8)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (22)</button>
+        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (9)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (7)</button>
       </div>
@@ -216,6 +217,11 @@
           <span class="hub-tab-num">21 • CANAIS &amp; DIFAL</span>
           <span class="hub-tab-title">Margem por Canal + DIFAL</span>
           <span class="hub-tab-sub">iFood, Shopee, ML, Maquininha &amp; 80% MEI</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-rescisao-equipe" data-tool="rescisao-equipe" data-group="dia_a_dia" aria-selected="false">
+          <span class="hub-tab-num">22 • EQUIPE &amp; TRCT</span>
+          <span class="hub-tab-title">Rescisão, Férias &amp; 13º</span>
+          <span class="hub-tab-sub">TRCT, picos nov/dez, Anexo IV &amp; Fator R</span>
         </button>
       </nav>
 
@@ -1535,6 +1541,104 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="unit-econ-ecommerce-difal">Exemplo: MEI E-commerce SP→BA (Base Simples)</button>
               <button type="button" class="btn btn-sm" data-preset="unit-econ-ifood-prejuizo">Exemplo: Ticket Baixo R$ 40 (Prejuízo no App + 80%)</button>
+            </div>
+          </div>
+
+          <!-- FORM 22: RESCISÃO TRCT, FÉRIAS, 13º & CUSTO EQUIPE MEI/ME -->
+          <div id="form-panel-rescisao-equipe" class="tool-form" hidden>
+            <h2 class="card-title">22. Rescisão (TRCT), Férias, 13º &amp; Custo de Equipe MEI/ME</h2>
+            <p class="card-desc">Calcule o desembolso imediato do TRCT (10 dias corridos), picos sazonais de caixa em Férias/13º (nov/dez), comparativo MEI × ME (Anexos I/II/III/V × Anexo IV 20% CPP) e o destrave do Fator R ≥ 28%.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="re-regime">Regime do empregador</label>
+                <select id="re-regime">
+                  <option value="mei">MEI (3% INSS patronal; máx. 1 empregado)</option>
+                  <option value="me_anexo_1_2_3_5" selected>ME Simples — Anexos I, II, III ou V (CPP no DAS)</option>
+                  <option value="me_anexo_4">ME Simples — Anexo IV (20% CPP + RAT fora do DAS)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="re-salario">Salário mensal por empregado (R$)</label>
+                <input id="re-salario" type="number" step="0.01" min="1" max="50000" value="2200" />
+              </div>
+              <div class="field">
+                <label for="re-qtd">Quantidade de empregados na equipe</label>
+                <input id="re-qtd" type="number" min="1" max="10" value="2" />
+              </div>
+              <div class="field">
+                <label for="re-rat">Alíquota RAT no Anexo IV (%)</label>
+                <input id="re-rat" type="number" step="0.5" min="1" max="3" value="2.00" />
+              </div>
+              <div class="field">
+                <label for="re-faturamento">Faturamento mensal da empresa (R$)</label>
+                <input id="re-faturamento" type="number" step="0.01" min="0" max="400000" value="25000" />
+              </div>
+              <div class="field">
+                <label for="re-pro-labore">Pró-labore mensal dos sócios (R$)</label>
+                <input id="re-pro-labore" type="number" step="0.01" min="0" max="200000" value="3000" />
+              </div>
+              <div class="field">
+                <label for="re-tipo-deslig">Modalidade de desligamento (TRCT)</label>
+                <select id="re-tipo-deslig">
+                  <option value="sem_justa_causa" selected>Dispensa sem justa causa (multa 40% FGTS)</option>
+                  <option value="acordo_484a">Acordo trabalhista CLT art. 484-A (50% aviso / 20% multa)</option>
+                  <option value="pedido_demissao">Pedido de demissão pelo empregado</option>
+                  <option value="termino_experiencia">Término normal do contrato de experiência</option>
+                  <option value="rescisao_antecipada_experiencia_empregador">Rescisão antecipada de experiência (art. 479 CLT)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="re-meses-total">Meses trabalhados no contrato</label>
+                <input id="re-meses-total" type="number" min="1" max="360" value="14" />
+              </div>
+              <div class="field">
+                <label for="re-dias-mes">Dias trabalhados no mês da rescisão</label>
+                <input id="re-dias-mes" type="number" min="0" max="30" value="15" />
+              </div>
+              <div class="field">
+                <label for="re-meses-13">Avos proporcionais de 13º no ano (0 a 12)</label>
+                <input id="re-meses-13" type="number" min="0" max="12" value="6" />
+              </div>
+              <div class="field">
+                <label for="re-meses-ferias">Avos proporcionais de férias (0 a 11)</label>
+                <input id="re-meses-ferias" type="number" min="0" max="11" value="6" />
+              </div>
+              <div class="field">
+                <label for="re-dias-exp">Dias restantes na experiência (se art. 479)</label>
+                <input id="re-dias-exp" type="number" min="0" max="89" value="30" />
+              </div>
+              <div class="field">
+                <label for="re-saldo-fgts">Saldo acumulado FGTS informado (R$, opcional)</label>
+                <input id="re-saldo-fgts" type="number" step="0.01" min="0" max="500000" value="" placeholder="Auto: 8% x meses" />
+              </div>
+              <div class="field">
+                <label for="re-abono-dias">Dias vendidos de férias — Abono (0 a 10)</label>
+                <input id="re-abono-dias" type="number" min="0" max="10" value="0" />
+              </div>
+              <div class="field">
+                <label for="re-fracionamento">Parcelas de férias (CLT art. 134 § 1º)</label>
+                <select id="re-fracionamento">
+                  <option value="1" selected>1 período único (30 dias)</option>
+                  <option value="2">2 períodos (mín. 14d + restante)</option>
+                  <option value="3">3 períodos (mín. 14d + 2x ≥ 5d)</option>
+                </select>
+              </div>
+              <label class="check-row">
+                <input id="re-fator-r" type="checkbox" />
+                <span>Atividade sujeita ao Fator R ≥ 28% (Anexo V → Anexo III)</span>
+              </label>
+              <label class="check-row">
+                <input id="re-ferias-venc" type="checkbox" />
+                <span>Possui 1 período de férias vencidas (não gozadas) + 1/3</span>
+              </label>
+              <label class="check-row">
+                <input id="re-aviso-ind" type="checkbox" checked />
+                <span>Aviso prévio indenizado (projeta +1 avo se cabível)</span>
+              </label>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="rescisao-trct-acordo">Exemplo: Acordo 484-A + Fator R Destravado</button>
+              <button type="button" class="btn btn-sm" data-preset="equipe-me-fator-r-anexo4">Exemplo: Equipe 3 Empr. Anexo IV + Abono 10d</button>
             </div>
           </div>
         </section>

@@ -216,6 +216,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Mercado Livre e Amazon com cálculo de DIFAL interestadual e trava 80% do MEI."
         ),
     ),
+    ToolPageSpec(
+        slug="rescisao-equipe-mei-me",
+        tool_id="rescisao-equipe",
+        title="Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME - mei-br",
+        description=(
+            "Simule TRCT completo (sem justa causa, pedido, acordo art. 484-A e experiência), "
+            "picos de Férias/13º e comparativo MEI vs. ME (Anexos I/II/III/V vs. Anexo IV)."
+        ),
+    ),
 )
 
 

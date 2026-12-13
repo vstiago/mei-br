@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (21)",
-    description: "Visão completa das 21 ferramentas MEI & ME",
+    label: "Todas (22)",
+    description: "Visão completa das 22 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -35,12 +35,13 @@ export const HUB_GROUPS = [
       "retirada-socios-me",
       "parcelamento-dividas",
       "unit-economics-difal",
+      "rescisao-equipe",
     ],
   },
   {
     id: "dia_a_dia",
-    label: "Dia a Dia MEI (8)",
-    description: "Operação cotidiana: CNAE, Notas, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe, Governo & INSS",
+    label: "Dia a Dia MEI (9)",
+    description: "Operação cotidiana: CNAE, Notas, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe/TRCT, Governo & INSS",
     tools: [
       "cnae",
       "preco-nfse",
@@ -48,6 +49,7 @@ export const HUB_GROUPS = [
       "livro-caixa",
       "guia-mei",
       "funcionario",
+      "rescisao-equipe",
       "compras-publicas",
       "previdencia-mei",
     ],
@@ -288,6 +290,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "retirada-socios-me",
         refDate: "2027-01-15",
         hint: "Evita IRRF de 10% em distribuições > R$ 50 mil/mês, compara DRE vs. presunção e EI × SLU × LTDA.",
+      },
+      {
+        id: "jame-equipe-rescisao",
+        label: "Simular Rescisão (TRCT), Picos 13º/Férias & Custo de Equipe ME",
+        toolId: "rescisao-equipe",
+        refDate: "2027-01-15",
+        hint: "Calcula TRCT (demissão ou acordo 484-A), reserva mensal anti-sufoco, INSS 20% Anexo IV e destrave do Fator R.",
       },
     ],
   },
@@ -594,6 +603,44 @@ export function extractComparableMetrics(toolId, result) {
           "lower",
         ),
       ];
+    case "rescisao-equipe":
+      return [
+        makeMetric(
+          "desembolso_imediato_caixa_total",
+          "Desembolso imediato TRCT",
+          result.trct?.desembolso_imediato_caixa_total,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "desembolso_ferias_equipe",
+          "Desembolso férias equipe",
+          result.calendario_picos?.desembolso_ferias_equipe,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "pico_caixa_13_dezembro_equipe",
+          "Pico 13º em Dezembro",
+          result.calendario_picos?.pico_caixa_13_dezembro_equipe,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "reserva_mensal_recomendada_equipe",
+          "Reserva mensal férias/13º",
+          result.calendario_picos?.reserva_mensal_recomendada_equipe,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "economia_mensal_das_fator_r_estimada",
+          "Economia mensal DAS (Fator R)",
+          result.economia_mensal_das_fator_r_estimada,
+          "money",
+          "higher",
+        ),
+      ];
     default:
       return [];
   }
@@ -724,6 +771,7 @@ const COMPANION_BY_TOOL = {
   "retirada-socios-me": ["irpf-anual", "salario-liquido", "inss"],
   "parcelamento-dividas": ["mei", "acredita", "inss"],
   "unit-economics-difal": ["mei", "irpf-anual"],
+  "rescisao-equipe": ["rescisao", "salario-liquido", "inss", "mei"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

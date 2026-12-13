@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 20 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 22 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -19,6 +19,7 @@ import {
   evaluatePrecoNfseMei,
   evaluatePrevidenciaMei,
   evaluateReformaTributariaMe,
+  evaluateRescisaoEquipe,
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
@@ -575,6 +576,52 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateUnitEconomicsDifal(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_rescisao_equipe_mei_me",
+      description:
+        "Calcula TRCT rescisório, picos de caixa em Férias/13º, comparativo MEI vs. ME (Anexo IV) e destrave do Fator R.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          regime_empregador: {
+            type: "string",
+            enum: ["mei", "me_anexo_1_2_3_5", "me_anexo_4"],
+          },
+          salario_mensal_empregado: { type: "number", exclusiveMinimum: 0, maximum: 50000 },
+          quantidade_empregados_equipe: { type: "integer", minimum: 1, maximum: 10 },
+          aliquota_rat_anexo4_pct: { type: "number", minimum: 1, maximum: 3 },
+          faturamento_mensal_empresa: { type: "number", minimum: 0, maximum: 400000 },
+          pro_labore_mensal_socios: { type: "number", minimum: 0, maximum: 200000 },
+          atividade_sujeita_fator_r: { type: "boolean" },
+          tipo_desligamento: {
+            type: "string",
+            enum: [
+              "sem_justa_causa",
+              "pedido_demissao",
+              "acordo_484a",
+              "termino_experiencia",
+              "rescisao_antecipada_experiencia_empregador",
+            ],
+          },
+          meses_trabalhados_total: { type: "integer", minimum: 1, maximum: 360 },
+          dias_trabalhados_no_mes_rescisao: { type: "integer", minimum: 0, maximum: 30 },
+          meses_13_proporcional_ano: { type: "integer", minimum: 0, maximum: 12 },
+          meses_ferias_proporcionais: { type: "integer", minimum: 0, maximum: 11 },
+          possui_ferias_vencidas: { type: "boolean" },
+          aviso_previo_indenizado: { type: "boolean" },
+          dias_restantes_experiencia: { type: "integer", minimum: 0, maximum: 89 },
+          saldo_fgts_informado: { type: ["number", "null"], minimum: 0, maximum: 500000 },
+          dias_abono_pecuniario_ferias: { type: "integer", minimum: 0, maximum: 10 },
+          fracionamento_ferias_periodos: { type: "integer", minimum: 1, maximum: 3 },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateRescisaoEquipe(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

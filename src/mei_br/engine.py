@@ -37,6 +37,8 @@ from mei_br.models import (
     PrevidenciaMeiResult,
     ReformaTributariaMeInput,
     ReformaTributariaMeResult,
+    RescisaoEquipeInput,
+    RescisaoEquipeResult,
     RetiradaSociosMeInput,
     RetiradaSociosMeResult,
     SegregacaoPgdasInput,
@@ -63,6 +65,7 @@ from mei_br.rules.perdao_dividas import evaluate_perdao_dividas_mei
 from mei_br.rules.preco_nfse import evaluate_preco_nfse_mei
 from mei_br.rules.previdencia_mei import evaluate_previdencia_mei
 from mei_br.rules.reforma_tributaria import evaluate_reforma_tributaria_me
+from mei_br.rules.rescisao_equipe import evaluate_rescisao_equipe
 from mei_br.rules.retirada_socios import evaluate_retirada_socios_me
 from mei_br.rules.segregacao_pgdas import evaluate_segregacao_pgdas
 from mei_br.rules.simples_vs_presumido import evaluate_simples_vs_presumido
@@ -251,6 +254,15 @@ def run_unit_economics_difal(
     return evaluate_unit_economics_difal(inp, params)
 
 
+def run_rescisao_equipe(
+    inp: RescisaoEquipeInput,
+    reference_date: date | None = None,
+) -> RescisaoEquipeResult:
+    """Simula TRCT, picos de ferias/13o, custo de equipe MEI vs. ME e Fator R."""
+    params = load_params(reference_date)
+    return evaluate_rescisao_equipe(inp, params)
+
+
 __all__ = [
     "run_cnae_mei",
     "run_compras_publicas_mei",
@@ -268,6 +280,7 @@ __all__ = [
     "run_preco_nfse_mei",
     "run_previdencia_mei",
     "run_reforma_tributaria_me",
+    "run_rescisao_equipe",
     "run_retirada_socios_me",
     "run_segregacao_pgdas",
     "run_simples_vs_presumido",

@@ -46,6 +46,7 @@ def test_cli_commands_and_json_output() -> None:
         "retirada_socios_me",
         "parcelamento_dividas",
         "unit_economics_difal",
+        "rescisao_equipe",
     }
 
     for args in (
@@ -193,6 +194,29 @@ def test_cli_commands_and_json_output() -> None:
             "SP",
             "--uf-destino",
             "BA",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "rescisao",
+            "--regime",
+            "me_anexo_1_2_3_5",
+            "--salario",
+            "2200",
+            "--qtd",
+            "2",
+            "--faturamento",
+            "25000",
+            "--pro-labore",
+            "3000",
+            "--fator-r",
+            "--tipo-desligamento",
+            "acordo_484a",
+            "--abono-dias",
+            "10",
+            "--fracionamento",
+            "2",
             "--date",
             "2027-01-15",
             "--json",
@@ -418,7 +442,20 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res16 is not None
-        assert len(names) == 20
+        res17 = await server.call_tool(
+            "simular_rescisao_equipe_mei_me",
+            {
+                "entrada": {
+                    "regime_empregador": "me_anexo_1_2_3_5",
+                    "salario_mensal_empregado": "2200.00",
+                    "quantidade_empregados_equipe": 2,
+                    "tipo_desligamento": "acordo_484a",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res17 is not None
+        assert len(names) == 21
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -439,6 +476,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert r_disc.json()["endpoints"]["retirada_socios_me"] == "/api/v1/retirada-socios-me"
         assert r_disc.json()["endpoints"]["parcelamento_dividas"] == "/api/v1/parcelamento-dividas"
         assert r_disc.json()["endpoints"]["unit_economics_difal"] == "/api/v1/unit-economics-difal"
+        assert r_disc.json()["endpoints"]["rescisao_equipe"] == "/api/v1/rescisao-equipe"
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -464,6 +502,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/retirada-socios-me" in r_openapi.json()["paths"]
         assert "/api/v1/parcelamento-dividas" in r_openapi.json()["paths"]
         assert "/api/v1/unit-economics-difal" in r_openapi.json()["paths"]
+        assert "/api/v1/rescisao-equipe" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -571,6 +610,18 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "frete_compra_unitario": "4.00",
                     "uf_origem": "SP",
                     "uf_destino": "BA",
+                },
+            ),
+            (
+                "/api/v1/rescisao-equipe",
+                {
+                    "regime_empregador": "me_anexo_1_2_3_5",
+                    "salario_mensal_empregado": "2200.00",
+                    "quantidade_empregados_equipe": 2,
+                    "faturamento_mensal_empresa": "25000.00",
+                    "pro_labore_mensal_socios": "3000.00",
+                    "atividade_sujeita_fator_r": True,
+                    "tipo_desligamento": "acordo_484a",
                 },
             ),
         ]

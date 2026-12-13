@@ -323,7 +323,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 21);
+assert.equal(allGroup.tools.length, 22);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -335,8 +335,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 21);
-assert.equal(new Set(seen).size, 21);
+assert.equal(seen.length, 22);
+assert.equal(new Set(seen).size, 22);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -351,7 +351,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 22);
+assert.ok(totalNeeds >= 23);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -383,6 +383,7 @@ import {
   evaluateParcelamentoDividas,
   evaluatePerdaoDividasMei,
   evaluatePrevidenciaMei,
+  evaluateRescisaoEquipe,
   evaluateRetiradaSociosMe,
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
@@ -564,6 +565,20 @@ const scenarios = [
     ),
     mustContain: ["DIFAL", "CMV efetivo", "Melhor canal", "Trava 80% MEI"],
   },
+  {
+    toolId: "rescisao-equipe",
+    res: evaluateRescisaoEquipe(
+      {
+        regime_empregador: "me_anexo_1_2_3_5",
+        salario_mensal_empregado: "2200.00",
+        quantidade_empregados_equipe: 2,
+        tipo_desligamento: "acordo_484a",
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Desembolso TRCT", "Picos 13º", "Reserva mensal equipe"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -673,7 +688,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 21);
+assert.equal(allTools.length, 22);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);
