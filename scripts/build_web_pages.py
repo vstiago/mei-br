@@ -225,6 +225,17 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "picos de Férias/13º e comparativo MEI vs. ME (Anexos I/II/III/V vs. Anexo IV)."
         ),
     ),
+    ToolPageSpec(
+        slug="calendario-obrigacoes",
+        tool_id="calendario-obrigacoes",
+        title=(
+            "Calendário Fiscal & Trabalhista MEI/ME (.ics) — DAS, DEFIS, DET & NFS-e 2027 - mei-br"
+        ),
+        description=(
+            "Gere seu calendário anual zero-PII (.ics) com DAS, DASN-SIMEI, DEFIS, DET, "
+            "NFS-e Padrão Nacional, janelas IBS/CBS e FGTS Digital."
+        ),
+    ),
 )
 
 

@@ -1,5 +1,6 @@
 import {
   DEFAULT_CANAIS_VENDA,
+  evaluateCalendarioObrigacoes,
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
@@ -97,6 +98,7 @@ const TOOL_IDS = [
   "parcelamento-dividas",
   "unit-economics-difal",
   "rescisao-equipe",
+  "calendario-obrigacoes",
 ];
 
 const TOOL_TITLES = {
@@ -122,6 +124,7 @@ const TOOL_TITLES = {
   "parcelamento-dividas": "20. Parcelamento de Dívidas MEI/ME (PGFN vs. 60x) & Exclusão Simples",
   "unit-economics-difal": "21. Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS",
   "rescisao-equipe": "22. Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME",
+  "calendario-obrigacoes": "23. Calendário Fiscal & Trabalhista Personalizado (.ics) — DET & NFS-e",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -755,26 +758,41 @@ function readToolInput(toolId) {
       canais: customCanais,
     };
   }
-  const reSaldoFgtsRaw = document.getElementById("re-saldo-fgts").value.trim();
+  if (toolId === "rescisao-equipe") {
+    const reSaldoFgtsRaw = document.getElementById("re-saldo-fgts").value.trim();
+    return {
+      regime_empregador: document.getElementById("re-regime").value,
+      salario_mensal_empregado: document.getElementById("re-salario").value || "2200",
+      quantidade_empregados_equipe: Number(document.getElementById("re-qtd").value || 1),
+      aliquota_rat_anexo4_pct: document.getElementById("re-rat").value || "2.00",
+      faturamento_mensal_empresa: document.getElementById("re-faturamento").value || "0",
+      pro_labore_mensal_socios: document.getElementById("re-pro-labore").value || "0",
+      atividade_sujeita_fator_r: Boolean(document.getElementById("re-fator-r").checked),
+      tipo_desligamento: document.getElementById("re-tipo-deslig").value,
+      meses_trabalhados_total: Number(document.getElementById("re-meses-total").value || 1),
+      dias_trabalhados_no_mes_rescisao: Number(document.getElementById("re-dias-mes").value || 0),
+      meses_13_proporcional_ano: Number(document.getElementById("re-meses-13").value || 0),
+      meses_ferias_proporcionais: Number(document.getElementById("re-meses-ferias").value || 0),
+      possui_ferias_vencidas: Boolean(document.getElementById("re-ferias-venc").checked),
+      aviso_previo_indenizado: Boolean(document.getElementById("re-aviso-ind").checked),
+      dias_restantes_experiencia: Number(document.getElementById("re-dias-exp").value || 0),
+      saldo_fgts_informado: reSaldoFgtsRaw !== "" ? reSaldoFgtsRaw : null,
+      dias_abono_pecuniario_ferias: Number(document.getElementById("re-abono-dias").value || 0),
+      fracionamento_ferias_periodos: Number(document.getElementById("re-fracionamento").value || 1),
+    };
+  }
   return {
-    regime_empregador: document.getElementById("re-regime").value,
-    salario_mensal_empregado: document.getElementById("re-salario").value || "2200",
-    quantidade_empregados_equipe: Number(document.getElementById("re-qtd").value || 1),
-    aliquota_rat_anexo4_pct: document.getElementById("re-rat").value || "2.00",
-    faturamento_mensal_empresa: document.getElementById("re-faturamento").value || "0",
-    pro_labore_mensal_socios: document.getElementById("re-pro-labore").value || "0",
-    atividade_sujeita_fator_r: Boolean(document.getElementById("re-fator-r").checked),
-    tipo_desligamento: document.getElementById("re-tipo-deslig").value,
-    meses_trabalhados_total: Number(document.getElementById("re-meses-total").value || 1),
-    dias_trabalhados_no_mes_rescisao: Number(document.getElementById("re-dias-mes").value || 0),
-    meses_13_proporcional_ano: Number(document.getElementById("re-meses-13").value || 0),
-    meses_ferias_proporcionais: Number(document.getElementById("re-meses-ferias").value || 0),
-    possui_ferias_vencidas: Boolean(document.getElementById("re-ferias-venc").checked),
-    aviso_previo_indenizado: Boolean(document.getElementById("re-aviso-ind").checked),
-    dias_restantes_experiencia: Number(document.getElementById("re-dias-exp").value || 0),
-    saldo_fgts_informado: reSaldoFgtsRaw !== "" ? reSaldoFgtsRaw : null,
-    dias_abono_pecuniario_ferias: Number(document.getElementById("re-abono-dias").value || 0),
-    fracionamento_ferias_periodos: Number(document.getElementById("re-fracionamento").value || 1),
+    porte_perfil: document.getElementById("cal-porte").value,
+    ano_calendario: Number(document.getElementById("cal-ano").value || 2027),
+    possui_empregado: Boolean(document.getElementById("cal-empregado").checked),
+    atividade_comercio_icms: Boolean(document.getElementById("cal-comercio").checked),
+    atividade_servicos_iss: Boolean(document.getElementById("cal-servicos").checked),
+    optante_hibrido_ibs_cbs: Boolean(document.getElementById("cal-ibs-cbs").checked),
+    vende_para_governo: Boolean(document.getElementById("cal-governo").checked),
+    sujeito_fator_r: Boolean(document.getElementById("cal-fator-r").checked),
+    possui_perdao_lc238: Boolean(document.getElementById("cal-perdao-lc238").checked),
+    dias_antecedencia_alerta: Number(document.getElementById("cal-antecedencia").value || 0),
+    incluir_alerta_vespera: Boolean(document.getElementById("cal-vespera").checked),
   };
 }
 
@@ -1174,6 +1192,18 @@ function applyToolState(toolId, refDate, formState) {
     setVal("re-saldo-fgts", formState.saldo_fgts_informado ?? "");
     setVal("re-abono-dias", formState.dias_abono_pecuniario_ferias ?? 0);
     setVal("re-fracionamento", String(formState.fracionamento_ferias_periodos ?? 1));
+  } else if (toolId === "calendario-obrigacoes") {
+    setVal("cal-porte", formState.porte_perfil ?? "mei_geral");
+    setVal("cal-ano", String(formState.ano_calendario ?? 2027));
+    setVal("cal-antecedencia", formState.dias_antecedencia_alerta ?? 3);
+    setChk("cal-vespera", formState.incluir_alerta_vespera ?? true);
+    setChk("cal-empregado", formState.possui_empregado ?? false);
+    setChk("cal-comercio", formState.atividade_comercio_icms ?? false);
+    setChk("cal-servicos", formState.atividade_servicos_iss ?? true);
+    setChk("cal-ibs-cbs", formState.optante_hibrido_ibs_cbs ?? false);
+    setChk("cal-governo", formState.vende_para_governo ?? false);
+    setChk("cal-fator-r", formState.sujeito_fator_r ?? false);
+    setChk("cal-perdao-lc238", formState.possui_perdao_lc238 ?? false);
   }
   switchTool(toolId);
 }
@@ -2847,6 +2877,154 @@ function renderRescisaoEquipeResults(res) {
   `;
 }
 
+function renderCalendarioObrigacoesResults(res) {
+  const porteLabelMap = {
+    mei_geral: "MEI Geral",
+    mei_caminhoneiro: "MEI Caminhoneiro",
+    me_simples: "Microempresa (Simples Nacional)",
+  };
+  const critBadgeMap = {
+    critica: '<span class="badge badge-red">Crítica</span>',
+    alta: '<span class="badge badge-amber">Alta</span>',
+    media: '<span class="badge badge-blue">Média</span>',
+  };
+  const catLabelMap = {
+    tributaria: "Tributária",
+    trabalhista: "Trabalhista / DET",
+    declaracao: "Declaração",
+    reforma_nfse: "NFS-e / IBS-CBS",
+    governo: "Compras Públicas",
+    perdao_lc238: "Perdão LC 238",
+  };
+  const porteTitle = porteLabelMap[res.porte_perfil] || res.porte_perfil;
+  const fmtIsoToBr = (iso) => {
+    const parts = String(iso || "").split("-");
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+  };
+
+  const renderChecklistRows = (items) =>
+    (items ?? [])
+      .map(
+        (it) => `
+          <tr>
+            <td>
+              <strong>${esc(it.titulo)}</strong>
+              <div style="margin-top:0.2rem;">
+                <span class="badge ${it.obrigatorio_para_perfil ? "badge-green" : "badge-blue"}">
+                  ${it.obrigatorio_para_perfil ? "Obrigatório no perfil" : "Preventivo / Opcional"}
+                </span>
+              </div>
+            </td>
+            <td>${esc(it.prazo_referencia)}</td>
+            <td>${esc(it.acao_pratica)}</td>
+            <td>${esc(it.risco_ou_multa)}</td>
+            <td><a href="${esc(it.url_oficial)}" target="_blank" rel="noopener">Portal .gov.br</a></td>
+          </tr>
+        `,
+      )
+      .join("");
+
+  const eventRows = (res.eventos ?? [])
+    .map(
+      (ev) => `
+        <tr>
+          <td class="mono"><strong>${esc(fmtIsoToBr(ev.data_limite))}</strong><br><small>${esc(ev.competencia)}</small></td>
+          <td>${critBadgeMap[ev.criticidade] || ""}<br><small>${esc(catLabelMap[ev.categoria] || ev.categoria)}</small></td>
+          <td>
+            <strong>${esc(ev.titulo)}</strong>
+            <div><small>${esc(ev.descricao)}</small></div>
+            <div><small><strong>Risco/Multa:</strong> ${esc(ev.multa_atraso_resumo)}</small></div>
+          </td>
+          <td><small>${esc(ev.base_legal)}</small></td>
+          <td><a href="${esc(ev.url_oficial)}" target="_blank" rel="noopener">Acessar</a></td>
+        </tr>
+      `,
+    )
+    .join("");
+
+  return `
+    <h2 class="card-title">Calendário Fiscal &amp; Trabalhista ${esc(res.ano_calendario)} — ${esc(porteTitle)}</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge badge-blue">${esc(porteTitle)}</span>
+      <span class="badge badge-amber">${esc(res.total_eventos)} eventos (${esc(res.eventos_criticos)} críticos)</span>
+      <span class="badge badge-green">Alarme .ics: ${esc(res.dias_antecedencia_alerta)}d${res.incluir_alerta_vespera ? " + véspera" : ""}</span>
+    </div>
+
+    <div class="ledger-toolbar no-print" style="margin-bottom:0.85rem;">
+      <button type="button" class="btn btn-primary" id="btn-download-calendario-ics">
+        Baixar Calendário Personalizado (.ics)
+      </button>
+      <button type="button" class="btn" id="btn-copy-calendario-ics">
+        Copiar .ics
+      </button>
+      <small class="mono">${esc(res.ics_nome_arquivo)}</small>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Total de eventos no ano</span><span class="metric-val">${esc(res.total_eventos)}</span></div>
+      <div class="metric-box"><span class="metric-label">Obrigações críticas</span><span class="metric-val">${esc(res.eventos_criticos)}</span></div>
+      <div class="metric-box"><span class="metric-label">Mensais vs. periódicos</span><span class="metric-val">${esc(res.total_eventos_mensais)} / ${esc(res.total_eventos_anuais_periodicos)}</span></div>
+      <div class="metric-box"><span class="metric-label">DAS-MEI mensal est.</span><span class="metric-val">${res.porte_perfil === "me_simples" ? "PGDAS-D (%)" : money(res.das_mensal_estimado_mei)}</span></div>
+      <div class="metric-box"><span class="metric-label">Multa mínima atraso decl.</span><span class="metric-val">${money(res.multa_minima_declaracao_atraso)}</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Checklist Obrigatório — DET (Domicílio Eletrônico Trabalhista)</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Verificação DET</th>
+            <th>Prazo / Regra</th>
+            <th>Ação Prática (.gov.br)</th>
+            <th>Risco / Multa</th>
+            <th>Canal</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${renderChecklistRows(res.checklist_det)}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Checklist — NFS-e Padrão Nacional 2027 &amp; Documentos Fiscais</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Item Documental</th>
+            <th>Prazo / Vigência</th>
+            <th>Ação Prática</th>
+            <th>Risco / Bloqueio</th>
+            <th>Canal</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${renderChecklistRows(res.checklist_nfse_nacional)}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Cronograma Anual Completo (${esc(res.total_eventos)} Datas em Ordem Cronológica)</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Data-limite</th>
+            <th>Prioridade</th>
+            <th>Obrigação &amp; Risco de Atraso</th>
+            <th>Base Legal</th>
+            <th>Portal</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${eventRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -3236,6 +3414,21 @@ function runActiveTool() {
   } else if (ACTIVE_TOOL === "rescisao-equipe") {
     LAST_RESULT = evaluateRescisaoEquipe(input, PARAMS_PAYLOAD, refDate);
     root.innerHTML = renderRescisaoEquipeResults(LAST_RESULT);
+  } else if (ACTIVE_TOOL === "calendario-obrigacoes") {
+    LAST_RESULT = evaluateCalendarioObrigacoes(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderCalendarioObrigacoesResults(LAST_RESULT);
+    document.getElementById("btn-download-calendario-ics")?.addEventListener("click", () => {
+      triggerIcsDownload(LAST_RESULT.ics_nome_arquivo, LAST_RESULT.ics_conteudo);
+    });
+    document.getElementById("btn-copy-calendario-ics")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(LAST_RESULT.ics_conteudo);
+        const btn = document.getElementById("btn-copy-calendario-ics");
+        if (btn) btn.textContent = "ICS copiado!";
+      } catch {
+        // Clipboard API bloqueado no ambiente atual.
+      }
+    });
   }
 
   refreshPrintDossier();
@@ -3745,6 +3938,40 @@ function wireEvents() {
         saldo_fgts_informado: null,
         dias_abono_pecuniario_ferias: 10,
         fracionamento_ferias_periodos: 3,
+      },
+    ],
+    "calendario-mei-2027-perdao": [
+      "calendario-obrigacoes",
+      "2027-01-15",
+      {
+        porte_perfil: "mei_geral",
+        ano_calendario: 2027,
+        possui_empregado: false,
+        atividade_comercio_icms: false,
+        atividade_servicos_iss: true,
+        optante_hibrido_ibs_cbs: false,
+        vende_para_governo: false,
+        sujeito_fator_r: false,
+        possui_perdao_lc238: true,
+        dias_antecedencia_alerta: 3,
+        incluir_alerta_vespera: true,
+      },
+    ],
+    "calendario-me-2027-completo": [
+      "calendario-obrigacoes",
+      "2027-01-15",
+      {
+        porte_perfil: "me_simples",
+        ano_calendario: 2027,
+        possui_empregado: true,
+        atividade_comercio_icms: true,
+        atividade_servicos_iss: true,
+        optante_hibrido_ibs_cbs: true,
+        vende_para_governo: true,
+        sujeito_fator_r: true,
+        possui_perdao_lc238: false,
+        dias_antecedencia_alerta: 5,
+        incluir_alerta_vespera: true,
       },
     ],
   };

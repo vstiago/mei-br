@@ -1759,6 +1759,88 @@ class RescisaoEquipeResult(BaseModel):
     aviso_legal: str
 
 
+PorteCalendario = Literal["mei_geral", "mei_caminhoneiro", "me_simples"]
+CategoriaObrigacao = Literal[
+    "tributaria",
+    "trabalhista",
+    "declaracao",
+    "reforma_nfse",
+    "governo",
+    "perdao_lc238",
+]
+CriticidadeObrigacao = Literal["critica", "alta", "media"]
+
+
+class CalendarioObrigacoesInput(StrictZeroPIIModel):
+    """Perfil anonimo para geracao de calendario fiscal/trabalhista e .ics."""
+
+    porte_perfil: PorteCalendario = "mei_geral"
+    ano_calendario: int = Field(default=2027, ge=2026, le=2030)
+    possui_empregado: bool = False
+    atividade_comercio_icms: bool = False
+    atividade_servicos_iss: bool = True
+    optante_hibrido_ibs_cbs: bool = False
+    vende_para_governo: bool = False
+    sujeito_fator_r: bool = False
+    possui_perdao_lc238: bool = False
+    dias_antecedencia_alerta: int = Field(default=3, ge=0, le=30)
+    incluir_alerta_vespera: bool = True
+
+
+class ObrigacaoCalendarioItem(BaseModel):
+    """Obrigacao fiscal, trabalhista ou acessoria com data-limite e base legal."""
+
+    codigo: str
+    data_limite: date
+    competencia: str
+    titulo: str
+    categoria: CategoriaObrigacao
+    criticidade: CriticidadeObrigacao
+    descricao: str
+    multa_atraso_resumo: str
+    base_legal: str
+    url_oficial: str
+
+
+class ChecklistObrigacaoItem(BaseModel):
+    """Item de verificacao obrigatoria (DET ou NFS-e Padrao Nacional)."""
+
+    codigo: str
+    titulo: str
+    obrigatorio_para_perfil: bool
+    prazo_referencia: str
+    acao_pratica: str
+    risco_ou_multa: str
+    url_oficial: str
+
+
+class CalendarioObrigacoesResult(BaseModel):
+    """Planejador anual personalizado, checklists DET/NFS-e e exportacao RFC 5545 .ics."""
+
+    versao_tabela: str
+    provisorio: bool
+    porte_perfil: PorteCalendario
+    ano_calendario: int
+    total_eventos: int
+    eventos_criticos: int
+    total_eventos_mensais: int
+    total_eventos_anuais_periodicos: int
+    dias_antecedencia_alerta: int
+    incluir_alerta_vespera: bool
+    das_mensal_estimado_mei: Decimal
+    multa_minima_declaracao_atraso: Decimal
+    eventos: list[ObrigacaoCalendarioItem]
+    checklist_det: list[ChecklistObrigacaoItem]
+    checklist_nfse_nacional: list[ChecklistObrigacaoItem]
+    ics_nome_arquivo: str
+    ics_conteudo: str
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -1768,14 +1850,18 @@ __all__ = [
     "BeneficioCarenciaItem",
     "BoletoSuspeitoTipo",
     "CalendarioFeriasDecimoTerceiro",
+    "CalendarioObrigacoesInput",
+    "CalendarioObrigacoesResult",
     "CanalVendaInput",
     "CanalVendaResultado",
     "CapagPgfn",
     "CategoriaMei",
+    "CategoriaObrigacao",
     "CenarioFatorR",
     "CenarioNanoMeiMe",
     "CenarioReformaMe",
     "ChecklistHabilitacaoItem",
+    "ChecklistObrigacaoItem",
     "CnaeLookupInput",
     "CnaeLookupResult",
     "CnaeMatchItem",
@@ -1793,6 +1879,7 @@ __all__ = [
     "ConflitosMeiResult",
     "CreditoOficialInput",
     "CreditoOficialResult",
+    "CriticidadeObrigacao",
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
@@ -1817,6 +1904,7 @@ __all__ = [
     "NanoempreendedorResult",
     "NaturezaJuridicaMe",
     "ObjetoLicitacao",
+    "ObrigacaoCalendarioItem",
     "OcupacaoVedadaMatch",
     "OperacaoGuiaMei",
     "ParcelaResumo",
@@ -1827,6 +1915,7 @@ __all__ = [
     "PerdaoDividasResult",
     "PeriodicidadeDistribuicao",
     "PlanoInssAutonomo",
+    "PorteCalendario",
     "PorteCredito",
     "PorteExportacao",
     "PorteParcelamento",

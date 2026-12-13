@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from mei_br import __version__
 from mei_br.engine import (
+    run_calendario_obrigacoes,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -37,6 +38,7 @@ from mei_br.engine import (
     run_unit_economics_difal,
 )
 from mei_br.models import (
+    CalendarioObrigacoesInput,
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
@@ -92,6 +94,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_parcelamento_dividas",
     "simular_unit_economics_difal",
     "simular_rescisao_equipe_mei_me",
+    "gerar_calendario_obrigacoes_ics",
 )
 
 _INSTRUCTIONS = (
@@ -457,6 +460,23 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_rescisao_equipe(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Calendario Fiscal e Trabalhista Personalizado (.ics), DET e NFS-e",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def gerar_calendario_obrigacoes_ics(
+        entrada: CalendarioObrigacoesInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Gera agenda anual DAS/DEFIS/DET/NFS-e/FGTS/13o e arquivo RFC 5545 .ics."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_calendario_obrigacoes(entrada, reference_date=ref_date).model_dump(
+                mode="json"
+            )
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

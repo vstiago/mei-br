@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from mei_br.engine import (
+    run_calendario_obrigacoes,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -35,6 +36,7 @@ from mei_br.engine import (
     run_unit_economics_difal,
 )
 from mei_br.models import (
+    CalendarioObrigacoesInput,
     CnaeLookupInput,
     ComprasPublicasInput,
     ConflitosMeiInput,
@@ -1290,6 +1292,81 @@ PARITY_CASES: list[dict[str, Any]] = [
             "meses_ferias_proporcionais": 3,
         },
     },
+    # Tool 23: Calendario Fiscal & Trabalhista Personalizado (.ics) (6 cases across 2026/2027/2028)
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2027,
+            "possui_empregado": False,
+            "atividade_comercio_icms": False,
+            "atividade_servicos_iss": True,
+            "possui_perdao_lc238": True,
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "mei_caminhoneiro",
+            "ano_calendario": 2027,
+            "possui_empregado": True,
+            "atividade_comercio_icms": True,
+            "atividade_servicos_iss": True,
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "me_simples",
+            "ano_calendario": 2027,
+            "possui_empregado": True,
+            "atividade_comercio_icms": True,
+            "atividade_servicos_iss": True,
+            "optante_hibrido_ibs_cbs": True,
+            "vende_para_governo": True,
+            "sujeito_fator_r": True,
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2026-10-25",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2026,
+            "possui_perdao_lc238": True,
+            "sujeito_fator_r": True,
+            "dias_antecedencia_alerta": 5,
+            "incluir_alerta_vespera": False,
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2028-01-15",
+        "input": {
+            "porte_perfil": "me_simples",
+            "ano_calendario": 2028,
+            "possui_empregado": True,
+            "optante_hibrido_ibs_cbs": True,
+            "possui_perdao_lc238": True,
+            "dias_antecedencia_alerta": 7,
+            "incluir_alerta_vespera": True,
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2028-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2028,
+            "atividade_comercio_icms": True,
+            "atividade_servicos_iss": False,
+            "dias_antecedencia_alerta": 0,
+            "incluir_alerta_vespera": False,
+        },
+    },
 ]
 
 
@@ -1381,6 +1458,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_rescisao_equipe(
             RescisaoEquipeInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "calendario-obrigacoes":
+        return run_calendario_obrigacoes(
+            CalendarioObrigacoesInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1389,7 +1470,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 105
+    assert len(PARITY_CASES) >= 111
 
     node_script = """
 import fs from "node:fs";
@@ -1416,6 +1497,7 @@ import {
   evaluateParcelamentoDividas,
   evaluateUnitEconomicsDifal,
   evaluateRescisaoEquipe,
+  evaluateCalendarioObrigacoes,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1472,6 +1554,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "rescisao-equipe") {
     return evaluateRescisaoEquipe(c.input, paramsPayload, c.date);
+  }
+  if (c.tool === "calendario-obrigacoes") {
+    return evaluateCalendarioObrigacoes(c.input, paramsPayload, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

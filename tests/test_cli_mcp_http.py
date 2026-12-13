@@ -47,6 +47,7 @@ def test_cli_commands_and_json_output() -> None:
         "parcelamento_dividas",
         "unit_economics_difal",
         "rescisao_equipe",
+        "calendario_obrigacoes",
     }
 
     for args in (
@@ -221,10 +222,29 @@ def test_cli_commands_and_json_output() -> None:
             "2027-01-15",
             "--json",
         ],
+        [
+            "calendario",
+            "--porte",
+            "mei_geral",
+            "--ano",
+            "2027",
+            "--perdao-lc238",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
     ):
         res = runner.invoke(cli_main, args)
         assert res.exit_code == 0, res.output
         assert isinstance(json.loads(res.output), dict)
+
+    ics_res = runner.invoke(
+        cli_main,
+        ["calendario", "--porte", "me_simples", "--empregado", "--ics"],
+    )
+    assert ics_res.exit_code == 0, ics_res.output
+    assert "BEGIN:VCALENDAR" in ics_res.output
+    assert "END:VCALENDAR" in ics_res.output
 
 
 def test_mcp_server_v2_tools_and_resources() -> None:
@@ -455,7 +475,19 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res17 is not None
-        assert len(names) == 21
+        res18 = await server.call_tool(
+            "gerar_calendario_obrigacoes_ics",
+            {
+                "entrada": {
+                    "porte_perfil": "mei_geral",
+                    "ano_calendario": 2027,
+                    "possui_perdao_lc238": True,
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res18 is not None
+        assert len(names) == 22
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -477,6 +509,9 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert r_disc.json()["endpoints"]["parcelamento_dividas"] == "/api/v1/parcelamento-dividas"
         assert r_disc.json()["endpoints"]["unit_economics_difal"] == "/api/v1/unit-economics-difal"
         assert r_disc.json()["endpoints"]["rescisao_equipe"] == "/api/v1/rescisao-equipe"
+        assert (
+            r_disc.json()["endpoints"]["calendario_obrigacoes"] == "/api/v1/calendario-obrigacoes"
+        )
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -503,6 +538,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/parcelamento-dividas" in r_openapi.json()["paths"]
         assert "/api/v1/unit-economics-difal" in r_openapi.json()["paths"]
         assert "/api/v1/rescisao-equipe" in r_openapi.json()["paths"]
+        assert "/api/v1/calendario-obrigacoes" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -622,6 +658,15 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "pro_labore_mensal_socios": "3000.00",
                     "atividade_sujeita_fator_r": True,
                     "tipo_desligamento": "acordo_484a",
+                },
+            ),
+            (
+                "/api/v1/calendario-obrigacoes",
+                {
+                    "porte_perfil": "mei_geral",
+                    "ano_calendario": 2027,
+                    "possui_perdao_lc238": True,
+                    "atividade_servicos_iss": True,
                 },
             ),
         ]

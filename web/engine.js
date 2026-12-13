@@ -7242,3 +7242,817 @@ export function evaluateRescisaoEquipe(rawInput, paramsPayload, referenceDate = 
     aviso_legal: AVISO_LEGAL_MEI,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Ferramenta 23: Calendario Fiscal & Trabalhista Personalizado (.ics)
+// ---------------------------------------------------------------------------
+const CAL_DTSTAMP_FIXO = "20261212T120000Z";
+const CAL_URL_PGMEI =
+  "https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/pgmei.app/Identificacao";
+const CAL_URL_DASN =
+  "https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/dasnsimei.app/Identificacao";
+const CAL_URL_SIMPLES = "https://www8.receita.fazenda.gov.br/SimplesNacional/";
+const CAL_URL_DET = "https://det.sit.trabalho.gov.br/";
+const CAL_URL_NFSE = "https://www.nfse.gov.br/EmissorNacional";
+const CAL_URL_FGTS_DIGITAL = "https://fgtsdigital.sistema.gov.br/";
+const CAL_URL_ESOCIAL = "https://www.gov.br/esocial/";
+const CAL_URL_RECEITA_IRPF = "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda";
+const CAL_URL_CONTRATA = "https://www.gov.br/compras/pt-br/contratamaisbrasil";
+const CAL_URL_PORTAL_MEI = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor";
+
+function prevBusinessDayWeekendOnlyUtc(year, month1Based, day) {
+  const dt = new Date(Date.UTC(year, month1Based - 1, day));
+  const wd = dt.getUTCDay();
+  if (wd === 6) {
+    dt.setUTCDate(dt.getUTCDate() - 1);
+  } else if (wd === 0) {
+    dt.setUTCDate(dt.getUTCDate() - 2);
+  }
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dt.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function lastBusinessDayOfMonthUtc(year, month1Based) {
+  const lastDay = new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+  return prevBusinessDayWeekendOnlyUtc(year, month1Based, lastDay);
+}
+
+function formatUtcIsoDate(year, month1Based, day) {
+  const m = String(month1Based).padStart(2, "0");
+  const d = String(day).padStart(2, "0");
+  return `${year}-${m}-${d}`;
+}
+
+function addOneDayCompactUtc(isoDate) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}${mm}${dd}`;
+}
+
+function escapeIcsTextEngine(text) {
+  return String(text ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function buildCalendarioIcsContent(porteLabel, ano, eventos, diasAntecedencia, incluirVespera) {
+  const alarmDays = [];
+  if (diasAntecedencia > 0) {
+    alarmDays.push(diasAntecedencia);
+  }
+  if (incluirVespera && !alarmDays.includes(1)) {
+    alarmDays.push(1);
+  }
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//mei-br//Calendario Fiscal e Trabalhista Zero-PII//PT-BR",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeIcsTextEngine(`mei-br ${porteLabel} ${ano} (Zero-PII)`)}`,
+  ];
+
+  for (const ev of eventos) {
+    const startCompact = ev.data_limite.replace(/-/g, "");
+    const endCompact = addOneDayCompactUtc(ev.data_limite);
+    const descFull =
+      `${ev.descricao} | Competencia: ${ev.competencia} | ` +
+      `Multa/Risco: ${ev.multa_atraso_resumo} | Base legal: ${ev.base_legal} | ` +
+      `Canal oficial: ${ev.url_oficial}`;
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:mei-br-${ev.codigo}@vstiago.github.io`,
+      `DTSTAMP:${CAL_DTSTAMP_FIXO}`,
+      `DTSTART;VALUE=DATE:${startCompact}`,
+      `DTEND;VALUE=DATE:${endCompact}`,
+      `SUMMARY:${escapeIcsTextEngine(ev.titulo)}`,
+      `DESCRIPTION:${escapeIcsTextEngine(descFull)}`,
+      `CATEGORIES:${ev.categoria.toUpperCase()}`,
+      `URL:${ev.url_oficial}`,
+    );
+    for (const d of alarmDays) {
+      lines.push(
+        "BEGIN:VALARM",
+        `TRIGGER:-P${d}D`,
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${escapeIcsTextEngine(ev.titulo)}`,
+        "END:VALARM",
+      );
+    }
+    lines.push("END:VEVENT");
+  }
+
+  lines.push("END:VCALENDAR", "");
+  return lines.join("\r\n");
+}
+
+export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceDate = null) {
+  const params = selectParams(paramsPayload, referenceDate);
+  const inp = rawInput || {};
+  const porte = inp.porte_perfil ?? "mei_geral";
+  if (!["mei_geral", "mei_caminhoneiro", "me_simples"].includes(porte)) {
+    throw new Error(`Porte de calendario invalido: '${porte}'`);
+  }
+  const ano = clampInt(inp.ano_calendario, 2027, 2026, 2030);
+  const possuiEmpregado = Boolean(inp.possui_empregado ?? false);
+  const comercio = Boolean(inp.atividade_comercio_icms ?? false);
+  const servicos = inp.atividade_servicos_iss !== undefined ? Boolean(inp.atividade_servicos_iss) : true;
+  const optHibrido = Boolean(inp.optante_hibrido_ibs_cbs ?? false);
+  const vendeGoverno = Boolean(inp.vende_para_governo ?? false);
+  const sujeitoFatorR = Boolean(inp.sujeito_fator_r ?? false);
+  const possuiPerdao = Boolean(inp.possui_perdao_lc238 ?? false);
+  const diasAntec = clampInt(inp.dias_antecedencia_alerta, 3, 0, 30);
+  const incluirVespera = inp.incluir_alerta_vespera !== undefined ? Boolean(inp.incluir_alerta_vespera) : true;
+
+  const isMei = porte === "mei_geral" || porte === "mei_caminhoneiro";
+  let dasMeiC = 0n;
+  if (isMei) {
+    const smC = toCents(params.salario_minimo.valor);
+    const inssAliq =
+      porte === "mei_caminhoneiro" ? params.mei.inss_aliquota_caminhoneiro : params.mei.inss_aliquota_geral;
+    const dasInssC = mulScaledHalfUp(smC, inssAliq);
+    dasMeiC =
+      dasInssC +
+      (comercio ? toCents(params.mei.icms_fixo) : 0n) +
+      (servicos ? toCents(params.mei.iss_fixo) : 0n);
+  }
+
+  const maedMinC = toCents(params.mei.maed_minimo);
+  const maedEspC = mulScaledHalfUp(maedMinC, params.mei.maed_reducao_espontanea);
+  const dasStr = formatBrlFromCents(dasMeiC);
+  const maedMinStr = formatBrlFromCents(maedMinC);
+  const maedEspStr = formatBrlFromCents(maedEspC);
+
+  const eventos = [];
+  let mensaisCount = 0;
+
+  // A. 12 vencimentos mensais (DAS-MEI ou PGDAS-D/DAS ME)
+  for (let m = 1; m <= 12; m += 1) {
+    const dueDt = nextBusinessDayWeekendOnlyUtc(ano, m, 20);
+    const compM = m === 1 ? 12 : m - 1;
+    const compY = m === 1 ? ano - 1 : ano;
+    const compMPad = String(compM).padStart(2, "0");
+    const mPad = String(m).padStart(2, "0");
+    const compStr = `${compY}-${compMPad}`;
+    const isPerdaoMonth =
+      isMei && possuiPerdao && compY === 2027 && compM >= 1 && compM <= params.perdao_lc238.meses_adimplencia_obrigatoria;
+
+    if (isMei && isPerdaoMonth) {
+      eventos.push({
+        codigo: `das-perdao-lc238-${ano}-${mPad}`,
+        data_limite: dueDt,
+        competencia: compStr,
+        titulo: `DAS-MEI ${compMPad}/${compY} (PERDAO LC 238 ${compM}/6) + Relatorio Mensal`,
+        categoria: "perdao_lc238",
+        criticidade: "critica",
+        descricao:
+          `Pagamento IMPRESCINDIVEL em dia (${dasStr} estimado) no PGMEI oficial ` +
+          "e atualizacao do Relatorio Mensal Anexo X ate dia 20 do mes seguinte.",
+        multa_atraso_resumo:
+          "PERDA INTEGRAL DO PERDAO LC 238/2026 + multa 0,33%/dia (max. 20%) + Selic",
+        base_legal: "LC no 238/2026 art. 5 par. 4; Portaria Conjunta RFB/PGFN no 740/2026",
+        url_oficial: CAL_URL_PGMEI,
+      });
+    } else if (isMei) {
+      eventos.push({
+        codigo: `das-mei-${ano}-${mPad}`,
+        data_limite: dueDt,
+        competencia: compStr,
+        titulo: `Vencimento DAS-MEI (${compMPad}/${compY}) + Relatorio Mensal`,
+        categoria: "tributaria",
+        criticidade: "alta",
+        descricao:
+          `Emitir guia oficial no PGMEI (${dasStr} estimado; sem taxas extras) e ` +
+          "preencher Relatorio Mensal de Receitas Brutas (Anexo X).",
+        multa_atraso_resumo: "Multa de 0,33%/dia (teto 20%) + Selic e risco de exclusao do SIMEI",
+        base_legal: "Res. CGSN no 140/2018 arts. 40 e 106 par. 1",
+        url_oficial: CAL_URL_PGMEI,
+      });
+    } else {
+      eventos.push({
+        codigo: `pgdas-das-me-${ano}-${mPad}`,
+        data_limite: dueDt,
+        competencia: compStr,
+        titulo: `PGDAS-D e Vencimento DAS Simples (${compMPad}/${compY})`,
+        categoria: "tributaria",
+        criticidade: "alta",
+        descricao:
+          "Transmitir apuracao mensal no PGDAS-D (segregando monofasicos/ST/ISS " +
+          "retido) e quitar DAS dentro do prazo legal.",
+        multa_atraso_resumo: "Multa mora 0,33%/dia (teto 20%) + Selic; MAED na omissao do PGDAS-D",
+        base_legal: "LC no 123/2006 art. 21 III; Res. CGSN no 140/2018 arts. 38 e 40",
+        url_oficial: CAL_URL_SIMPLES,
+      });
+    }
+    mensaisCount += 1;
+  }
+
+  // B. Declaracoes anuais e janela de opcao
+  eventos.push({
+    codigo: `janela-opcao-simples-simei-${ano}`,
+    data_limite: lastBusinessDayOfMonthUtc(ano, 1),
+    competencia: `Exercicio ${ano}`,
+    titulo: `Fim da janela de opcao/reingresso Simples & SIMEI (${ano})`,
+    categoria: "declaracao",
+    criticidade: "critica",
+    descricao:
+      "Ultimo dia util de janeiro para solicitar opcao ou regularizar pendencias " +
+      "fiscais e evitar permanencia no Lucro Presumido durante todo o ano.",
+    multa_atraso_resumo: "Exclusao durante todo o ano-calendario e salto tributario ao Presumido",
+    base_legal: "LC no 123/2006 art. 16 par. 2; Res. CGSN no 140/2018 arts. 6 e 102",
+    url_oficial: CAL_URL_SIMPLES,
+  });
+
+  if (isMei) {
+    eventos.push({
+      codigo: `dasn-simei-${ano}`,
+      data_limite: formatUtcIsoDate(ano, 5, 31),
+      competencia: `Ano-base ${ano - 1}`,
+      titulo: `Entrega da DASN-SIMEI anual (ano-calendario ${ano - 1})`,
+      categoria: "declaracao",
+      criticidade: "critica",
+      descricao:
+        "Declarar gratuitamente o faturamento bruto total (comercio e servicos) " +
+        "em gov.br/mei e informar se houve empregado no ano anterior.",
+      multa_atraso_resumo:
+        `MAED 2%/mes (teto 20%), minimo ${maedMinStr} ` +
+        `(${maedEspStr} se entrega espontanea) + inaptidao do CNPJ`,
+      base_legal: "Res. CGSN no 140/2018 arts. 107 e 109 (MAED)",
+      url_oficial: CAL_URL_DASN,
+    });
+  } else {
+    eventos.push({
+      codigo: `informes-rendimentos-me-${ano}`,
+      data_limite: lastBusinessDayOfMonthUtc(ano, 2),
+      competencia: `Ano-base ${ano - 1}`,
+      titulo: "Fechamento eSocial/EFD-Reinf e Informes de Rendimentos (Socios/Empregados)",
+      categoria: "declaracao",
+      criticidade: "alta",
+      descricao:
+        "Disponibilizar comprovantes anuais de pro-labore, lucros distribuidos " +
+        "(atencao a trava de R$ 50 mil/mes da Lei 15.270/2025) e salarios.",
+      multa_atraso_resumo: "Multa por falta de entrega do informe e divergencia na malha IRPF",
+      base_legal: "IN RFB no 2.060/2021; Lei no 15.270/2025",
+      url_oficial: CAL_URL_ESOCIAL,
+    });
+    eventos.push({
+      codigo: `defis-me-${ano}`,
+      data_limite: formatUtcIsoDate(ano, 3, 31),
+      competencia: `Ano-base ${ano - 1}`,
+      titulo: `Entrega da DEFIS — Simples Nacional (ano-base ${ano - 1})`,
+      categoria: "declaracao",
+      criticidade: "critica",
+      descricao:
+        "Transmitir no Portal do Simples Nacional os dados economicos, estoque, " +
+        "despesas e lucros distribuidos isentos aos socios no ano anterior.",
+      multa_atraso_resumo: "Bloqueio da apuracao PGDAS-D a partir de marco ate transmissao da DEFIS",
+      base_legal: "LC no 123/2006 art. 25; Res. CGSN no 140/2018 art. 72",
+      url_oficial: CAL_URL_SIMPLES,
+    });
+  }
+
+  eventos.push({
+    codigo: `dirpf-titular-${ano}`,
+    data_limite: lastBusinessDayOfMonthUtc(ano, 5),
+    competencia: `Ano-base ${ano - 1}`,
+    titulo: `Prazo DIRPF Pessoa Fisica (Titular MEI/Socios ME - ${ano})`,
+    categoria: "declaracao",
+    criticidade: "alta",
+    descricao:
+      "Verificar obrigatoriedade pelos rendimentos tributaveis e isentos " +
+      "(regra 8%/16%/32% no MEI ou lucro contabil/DRE) do ano anterior.",
+    multa_atraso_resumo: "Multa 1%/mes sobre imposto devido (minimo R$ 165,74, teto 20%)",
+    base_legal: "Lei no 9.249/1995 art. 15; Lei no 15.270/2025",
+    url_oficial: CAL_URL_RECEITA_IRPF,
+  });
+
+  // C. DET
+  eventos.push({
+    codigo: `det-verificacao-sem1-${ano}`,
+    data_limite: prevBusinessDayWeekendOnlyUtc(ano, 2, 10),
+    competencia: `1o Semestre ${ano}`,
+    titulo: "Conferencia Obrigatoria DET (Domicilio Eletronico Trabalhista) - Sem. 1",
+    categoria: "trabalhista",
+    criticidade: "critica",
+    descricao:
+      "Acessar caixa postal no DET com Gov.br prata/ouro e checar e-mail de alerta " +
+      "(obrigatorio inclusive para MEI sem empregados).",
+    multa_atraso_resumo: "Ciencia tacita automatica em 15 dias + risco de auto de infracao MTE",
+    base_legal: "Decreto no 11.905/2024; Portaria MTE no 3.869/2023",
+    url_oficial: CAL_URL_DET,
+  });
+  eventos.push({
+    codigo: `det-verificacao-sem2-${ano}`,
+    data_limite: prevBusinessDayWeekendOnlyUtc(ano, 8, 10),
+    competencia: `2o Semestre ${ano}`,
+    titulo: "Conferencia Obrigatoria DET (Domicilio Eletronico Trabalhista) - Sem. 2",
+    categoria: "trabalhista",
+    criticidade: "alta",
+    descricao:
+      "Validar contatos atualizados, procuracoes e eventuais notificacoes da " +
+      "Inspecao do Trabalho na plataforma DET.",
+    multa_atraso_resumo: "Ciencia tacita automatica apos 15 dias corridos do envio no portal DET",
+    base_legal: "Decreto no 11.905/2024; Portaria MTE no 3.869/2023",
+    url_oficial: CAL_URL_DET,
+  });
+
+  // D. NFS-e Padrao Nacional & NF PF 2027
+  if (servicos || isMei) {
+    const pfVigente = ano >= 2027 || Boolean(params.nf_regras.obriga_nf_pf);
+    const tituloNfse = pfVigente
+      ? `Revisao NFS-e Padrao Nacional & Regra NF Pessoa Fisica (${ano})`
+      : `Adequacao Emissor Nacional NFS-e (${ano} -> pre-2027)`;
+    const descNfse = pfVigente
+      ? "Conferir cadastro gov.br no Emissor Nacional NFS-e, codigos NBS/tributacao " +
+        "IBS/CBS e politica para vendas a Pessoa Fisica (CGSN 190/195/196)."
+      : "Testar cadastro no Emissor Nacional NFS-e e preparar rotinas antes de 2027.";
+    eventos.push({
+      codigo: `nfse-padrao-nacional-check-${ano}`,
+      data_limite: nextBusinessDayWeekendOnlyUtc(ano, 1, 15),
+      competencia: `Exercicio ${ano}`,
+      titulo: tituloNfse,
+      categoria: "reforma_nfse",
+      criticidade: "alta",
+      descricao: descNfse,
+      multa_atraso_resumo: "Bloqueio de faturamento PJ/prefeitura e perda de competitividade em licitacoes",
+      base_legal: "Res. CGSN no 140/2018 arts. 106 e 106-C (CGSN 190/195/196/2026)",
+      url_oficial: CAL_URL_NFSE,
+    });
+  }
+
+  // E. Janelas semestrais IBS/CBS
+  if (optHibrido) {
+    eventos.push({
+      codigo: `janela-ibs-cbs-marco-${ano}`,
+      data_limite: lastBusinessDayOfMonthUtc(ano, 3),
+      competencia: `1a Janela ${ano}`,
+      titulo: "Janela Semestral IBS/CBS Fora do DAS - Marco (efeitos Julho)",
+      categoria: "reforma_nfse",
+      criticidade: "critica",
+      descricao:
+        "Ultimo dia util de marco para optar ou desistir da apuracao hibrida de " +
+        "IBS/CBS fora do DAS com efeito a partir de 01/07.",
+      multa_atraso_resumo: "Perda da janela vincula a empresa ao regime atual por todo o 2o semestre",
+      base_legal: "LC no 214/2025 art. 41 par. 3; Res. CGSN no 190/2026 art. 40-D",
+      url_oficial: CAL_URL_SIMPLES,
+    });
+    eventos.push({
+      codigo: `janela-ibs-cbs-setembro-${ano}`,
+      data_limite: lastBusinessDayOfMonthUtc(ano, 9),
+      competencia: `2a Janela ${ano}`,
+      titulo: `Janela Semestral IBS/CBS Fora do DAS - Setembro (efeitos Jan/${ano + 1})`,
+      categoria: "reforma_nfse",
+      criticidade: "critica",
+      descricao:
+        `Ultimo dia util de setembro para definir apuracao hibrida de IBS/CBS ` +
+        `para o inicio do ano-calendario de ${ano + 1}.`,
+      multa_atraso_resumo: "Perda da janela vincula a empresa ao regime atual no semestre seguinte",
+      base_legal: "LC no 214/2025 art. 41 par. 3; Res. CGSN no 190/2026 art. 40-D",
+      url_oficial: CAL_URL_SIMPLES,
+    });
+  }
+
+  // F. Pre-check 2026 Perdao LC 238
+  if (isMei && possuiPerdao && ano === 2026) {
+    eventos.push({
+      codigo: "perdao-lc238-precheck-2026",
+      data_limite: prevBusinessDayWeekendOnlyUtc(2026, 12, 18),
+      competencia: "2026-12",
+      titulo: "Pre-check Perdao LC 238: Apurar PGMEI/DASN antes de 01/01/2027",
+      categoria: "perdao_lc238",
+      criticidade: "critica",
+      descricao:
+        "Conferir e apurar meses nao apurados no PGMEI e DASN-SIMEI pendentes para " +
+        "habilitar a baixa automatica dos debitos ate 13/10/2026 em 01/01/2027.",
+      multa_atraso_resumo: "Sem apuracao previa no PGMEI, a baixa automatica fica pendente na Receita",
+      base_legal: "LC no 238/2026 arts. 5 e 6; Portaria Conjunta RFB/PGFN no 740/2026",
+      url_oficial: CAL_URL_PGMEI,
+    });
+  }
+
+  // G. Empregado CLT
+  if (possuiEmpregado) {
+    for (let m = 1; m <= 12; m += 1) {
+      const dueFgts = prevBusinessDayWeekendOnlyUtc(ano, m, 20);
+      const compM = m === 1 ? 12 : m - 1;
+      const compY = m === 1 ? ano - 1 : ano;
+      const compMPad = String(compM).padStart(2, "0");
+      const mPad = String(m).padStart(2, "0");
+      const compStr = `${compY}-${compMPad}`;
+      if (isMei) {
+        eventos.push({
+          codigo: `esocial-dae-mei-${ano}-${mPad}`,
+          data_limite: dueFgts,
+          competencia: compStr,
+          titulo: `eSocial + FGTS Digital + DAE MEI (${compMPad}/${compY})`,
+          categoria: "trabalhista",
+          criticidade: "critica",
+          descricao:
+            "Fechar folha no eSocial Simplificado, emitir DAE (8% FGTS + 3% INSS " +
+            "patronal + INSS retido) e pagar ate dia 20 (antecipa se fds).",
+          multa_atraso_resumo: "Encargos FGTS Digital + multa administrativa CLT / art. 47 eSocial",
+          base_legal: "Lei no 14.438/2022; LC no 123/2006 art. 18-C; Manual eSocial",
+          url_oficial: CAL_URL_FGTS_DIGITAL,
+        });
+      } else {
+        eventos.push({
+          codigo: `esocial-fgts-dctfweb-me-${ano}-${mPad}`,
+          data_limite: dueFgts,
+          competencia: compStr,
+          titulo: `eSocial, FGTS Digital & DCTFWeb (${compMPad}/${compY})`,
+          categoria: "trabalhista",
+          criticidade: "critica",
+          descricao:
+            "Transmitir eventos de folha no eSocial/EFD-Reinf, pagar guia GFD " +
+            "(FGTS Digital, antecipa para sexta se fds) e quitar DCTFWeb.",
+          multa_atraso_resumo: "Multa DCTFWeb minima R$ 200/R$ 500 + juros Selic no FGTS Digital",
+          base_legal: "Lei no 8.036/1990 art. 15 (Lei 14.438/2022); IN RFB 2.005/2021",
+          url_oficial: CAL_URL_FGTS_DIGITAL,
+        });
+      }
+      mensaisCount += 1;
+    }
+
+    eventos.push({
+      codigo: `decimo-terceiro-1p-${ano}`,
+      data_limite: prevBusinessDayWeekendOnlyUtc(ano, 11, 30),
+      competencia: `${ano}-11`,
+      titulo: `Pagamento 1a Parcela do 13o Salario da Equipe (${ano})`,
+      categoria: "trabalhista",
+      criticidade: "critica",
+      descricao:
+        "Pagar 50% do salario bruto ao(s) empregado(s) sem descontos de INSS/IRRF " +
+        "ate 30 de novembro (antecipado para ultimo dia util se fim de semana).",
+      multa_atraso_resumo: "Multa administrativa MTE por empregado prejudicado",
+      base_legal: "Lei no 4.090/1962; Lei no 4.749/1965 art. 2",
+      url_oficial: CAL_URL_ESOCIAL,
+    });
+    eventos.push({
+      codigo: `decimo-terceiro-2p-${ano}`,
+      data_limite: prevBusinessDayWeekendOnlyUtc(ano, 12, 20),
+      competencia: `${ano}-12`,
+      titulo: `Pagamento 2a Parcela do 13o Salario & eSocial 13o (${ano})`,
+      categoria: "trabalhista",
+      criticidade: "critica",
+      descricao:
+        "Pagar 2a parcela do 13o salario com descontos de INSS/IRRF ate 20/12 " +
+        "e fechar folha anual S-1299 de 13o no eSocial + FGTS Digital.",
+      multa_atraso_resumo: "Multa MTE + juros FGTS/INSS por atraso na guia do 13o",
+      base_legal: "Lei no 4.749/1965 art. 1; Portaria MTP no 671/2021",
+      url_oficial: CAL_URL_FGTS_DIGITAL,
+    });
+  }
+
+  // H. Comercio / ICMS
+  if (comercio) {
+    const descCom = isMei
+      ? "Conferir razao compras/faturamento (trava 80% do art. 18-A) e recolhimento de DIFAL / antecipacao ICMS interestadual."
+      : "Conferir inventario de estoque, segregacao PGDAS-D (monofasicos/ICMS-ST) e guias de DIFAL interestadual.";
+    eventos.push({
+      codigo: `comercio-icms-sem1-${ano}`,
+      data_limite: lastBusinessDayOfMonthUtc(ano, 6),
+      competencia: `1o Semestre ${ano}`,
+      titulo: "Auditoria Semestral Comercio: Trava 80% MEI, ST/Monofasico & DIFAL",
+      categoria: "tributaria",
+      criticidade: "media",
+      descricao: descCom,
+      multa_atraso_resumo: "Desenquadramento retroativo MEI ou pagamento a maior no Simples",
+      base_legal: "LC no 123/2006 art. 18-A par. 4 III e art. 13 par. 1 XIII",
+      url_oficial: isMei ? CAL_URL_PORTAL_MEI : CAL_URL_SIMPLES,
+    });
+    eventos.push({
+      codigo: `comercio-icms-sem2-${ano}`,
+      data_limite: prevBusinessDayWeekendOnlyUtc(ano, 12, 15),
+      competencia: `Fechamento ${ano}`,
+      titulo: "Fechamento Anual Comercio: Estoque, Notas Entrada & DIFAL",
+      categoria: "tributaria",
+      criticidade: "media",
+      descricao: descCom,
+      multa_atraso_resumo: "Risco de desenquadramento na trava 80% ou omissao no inventario da DEFIS",
+      base_legal: "Res. CGSN no 140/2018 arts. 72 e 115",
+      url_oficial: isMei ? CAL_URL_PORTAL_MEI : CAL_URL_SIMPLES,
+    });
+  }
+
+  // I. Fator R (ME)
+  if (sujeitoFatorR && !isMei) {
+    for (const [q, month] of [
+      [1, 3],
+      [2, 6],
+      [3, 9],
+      [4, 11],
+    ]) {
+      eventos.push({
+        codigo: `fator-r-revisao-q${q}-${ano}`,
+        data_limite: lastBusinessDayOfMonthUtc(ano, month),
+        competencia: `T${q}/${ano}`,
+        titulo: `Revisao Trimestral Fator R >= 28% (Q${q}/${ano})`,
+        categoria: "tributaria",
+        criticidade: "alta",
+        descricao:
+          "Conferir folha + pro-labore dos ultimos 12 meses (FS12/RBT12 >= 28%) " +
+          "antes do fechamento do PGDAS-D para tributar no Anexo III (6%) em vez do Anexo V (15,5%).",
+        multa_atraso_resumo: "Cair no Anexo V eleva a aliquota inicial de 6% para 15,5% (+9,5 p.p.)",
+        base_legal: "LC no 123/2006 art. 18 par. 5-J e par. 5-M",
+        url_oficial: CAL_URL_SIMPLES,
+      });
+    }
+  }
+
+  // J. Vendas ao Governo
+  if (vendeGoverno) {
+    for (const [q, month] of [
+      [1, 3],
+      [2, 6],
+      [3, 9],
+      [4, 12],
+    ]) {
+      eventos.push({
+        codigo: `governo-cnd-sicaf-q${q}-${ano}`,
+        data_limite: prevBusinessDayWeekendOnlyUtc(ano, month, 15),
+        competencia: `T${q}/${ano}`,
+        titulo: `Renovacao CNDs, FGTS & SICAF / Contrata+Brasil (T${q}/${ano})`,
+        categoria: "governo",
+        criticidade: "media",
+        descricao:
+          "Verificar regularidade de CND Federal/PGFN, CRF-FGTS, CNDT e baliza " +
+          "do art. 48 LC 123 para manter habilitacao no Contrata+Brasil e PNCP.",
+        multa_atraso_resumo: "Inabilitacao em dispensas eletronicas e retencao de pagamento publico",
+        base_legal: "Lei no 14.133/2021 art. 68; LC no 238/2026 art. 8",
+        url_oficial: CAL_URL_CONTRATA,
+      });
+    }
+  }
+
+  eventos.sort((a, b) => {
+    if (a.data_limite !== b.data_limite) {
+      return a.data_limite < b.data_limite ? -1 : 1;
+    }
+    if (a.codigo !== b.codigo) {
+      return a.codigo < b.codigo ? -1 : 1;
+    }
+    return 0;
+  });
+
+  const totalEventos = eventos.length;
+  const eventosCriticos = eventos.filter((e) => e.criticidade === "critica").length;
+  const anuaisCount = totalEventos - mensaisCount;
+
+  const checklistDet = [
+    {
+      codigo: "det-acesso-govbr",
+      titulo: "Primeiro acesso e atualizacao cadastral no DET (.gov.br)",
+      obrigatorio_para_perfil: true,
+      prazo_referencia: "Obrigatorio para 100% dos CNPJs (inclusive MEI sem empregado)",
+      acao_pratica:
+        "Entrar em det.sit.trabalho.gov.br com conta Gov.br nivel Prata ou Ouro, " +
+        "cadastrar palavra-chave e ate 3 e-mails de notificacao ativos.",
+      risco_ou_multa: "Sem e-mail valido, intimacoes correm sem aviso em sua caixa postal",
+      url_oficial: CAL_URL_DET,
+    },
+    {
+      codigo: "det-procuracao-spe",
+      titulo: "Procuracao eletronica no SPE para contador ou responsavel",
+      obrigatorio_para_perfil: !isMei || possuiEmpregado,
+      prazo_referencia: "Imediato ao contratar ou constituir ME",
+      acao_pratica:
+        "Cadastrar procuracao especifica no Sistema de Procuracoes Eletronicas (SPE) " +
+        "para monitoramento continuo de alertas trabalhistas.",
+      risco_ou_multa: "Perda de prazo de defesa administrativa perante a Auditoria Fiscal",
+      url_oficial: CAL_URL_DET,
+    },
+    {
+      codigo: "det-rotina-15d",
+      titulo: "Rotina quinzenal/semestral da caixa postal DET",
+      obrigatorio_para_perfil: true,
+      prazo_referencia: "Ciencia tacita ocorre em 15 dias corridos apos postagem",
+      acao_pratica:
+        "Checar a caixa postal no DET sempre que houver disparo de e-mail ou nas datas semestrais do calendario.",
+      risco_ou_multa: "Decisao definitiva por revelia e multa trabalhista (CLT art. 630 par. 6)",
+      url_oficial: CAL_URL_DET,
+    },
+    {
+      codigo: "det-esocial-fgts",
+      titulo: "Integracao DET + FGTS Digital + eSocial (empregador)",
+      obrigatorio_para_perfil: possuiEmpregado,
+      prazo_referencia: "Mensal ate dia 20 (antecipado se sabado/domingo)",
+      acao_pratica:
+        "Manter cadastro de empregados e eventos S-2200/S-1200 consistentes com guias do FGTS Digital e DAE.",
+      risco_ou_multa: "Bloqueio de CRF-FGTS e notificacao direta via caixa postal DET",
+      url_oficial: CAL_URL_FGTS_DIGITAL,
+    },
+  ];
+
+  const checklistNfse = [
+    {
+      codigo: "nfse-credenciamento",
+      titulo: "Habilitacao no Emissor Nacional NFS-e (.gov.br)",
+      obrigatorio_para_perfil: servicos || isMei,
+      prazo_referencia: "Continuo (obrigatorio nacionalmente para prestadores MEI/ME)",
+      acao_pratica:
+        "Acessar nfse.gov.br/EmissorNacional com Gov.br ou certificado, configurar servico favorito e serie padrao (zero taxa).",
+      risco_ou_multa: "Impossibilidade de faturar tomadores PJ ou orgaos publicos",
+      url_oficial: CAL_URL_NFSE,
+    },
+    {
+      codigo: "nfse-regra-pf-2027",
+      titulo: "Regra de emissao para Pessoa Fisica (Res. CGSN 190/195/196)",
+      obrigatorio_para_perfil: isMei,
+      prazo_referencia: "Obrigatorio a partir de 2027 (aceita nota consolidada/DASN PF)",
+      acao_pratica:
+        "Para clientes PF a partir de 2027, emitir NFS-e por operacao, nota " +
+        "consolidada mensal ou utilizar a DASN-SIMEI conforme regra da atividade.",
+      risco_ou_multa: "Autuacao por falta de documento fiscal em fiscalizacao 2027+",
+      url_oficial: CAL_URL_NFSE,
+    },
+    {
+      codigo: "nfse-padrao-nbs-ibs",
+      titulo: "Adequacao do layout NFS-e ao NBS e tags IBS/CBS (LC 214/2025)",
+      obrigatorio_para_perfil: !isMei && servicos,
+      prazo_referencia: "Transicao 2026-2027 (obrigatorio para MEs em servicos)",
+      acao_pratica:
+        "Conferir com o ERP/contador o mapeamento do codigo NBS e campos informativos " +
+        "de IBS/CBS na NFS-e padrao nacional ou padrao convenio.",
+      risco_ou_multa: "Rejeicao de notas por prefeituras integradas ao ADN em 2027+",
+      url_oficial: CAL_URL_NFSE,
+    },
+    {
+      codigo: "nfse-comercio-nfe-nfce",
+      titulo: "NF-e / NFC-e estadual para vendas de mercadorias (Comercio)",
+      obrigatorio_para_perfil: comercio,
+      prazo_referencia: "Por operacao para PJ, interestadual ou quando exigido pela UF",
+      acao_pratica:
+        "Validar credenciamento na SEFAZ estadual (NF-e / NFC-e / NFA-e) e uso " +
+        "correto de CSOSN 102/500 para nao destacar ICMS indevido.",
+      risco_ou_multa: "Apreensao de mercadoria em transito e perda de enquadramento",
+      url_oficial: isMei ? CAL_URL_PORTAL_MEI : CAL_URL_SIMPLES,
+    },
+  ];
+
+  const porteSlug = porte.replace(/_/g, "-");
+  const porteTituloMap = {
+    mei_geral: "MEI Geral",
+    mei_caminhoneiro: "MEI Caminhoneiro",
+    me_simples: "ME Simples Nacional",
+  };
+  const porteTitulo = porteTituloMap[porte];
+  const icsNome = `calendario-${porteSlug}-${ano}.ics`;
+  const icsConteudo = buildCalendarioIcsContent(
+    porteTitulo,
+    ano,
+    eventos,
+    diasAntec,
+    incluirVespera,
+  );
+
+  const alertas = [
+    "DET OBRIGATORIO INCLUSIVE PARA MEI SEM EMPREGADO (Decreto 11.905/2024): " +
+      "todos os CNPJs devem manter e-mail ativo em det.sit.trabalho.gov.br; " +
+      "intimacoes tem ciencia tacita em 15 dias corridos mesmo sem abertura.",
+  ];
+  if (isMei && possuiPerdao && ano === 2027) {
+    alertas.push(
+      "PERDAO LC 238/2026 (ALERTA MAXIMO 01-06/2027): atraso de 1 unico dia em qualquer " +
+        "dos 6 DAS de janeiro a junho de 2027 cancela integralmente a remissao federal.",
+    );
+  }
+  if (!isMei && possuiPerdao) {
+    alertas.push(
+      "OBSERVACAO LC 238/2026: o perdao de 6 meses aplica-se a debitos do SIMEI (MEI) " +
+        "vencidos ate 13/10/2026; empresas no Simples Nacional (ME) seguem PGFN/60x.",
+    );
+  }
+  if (isMei && sujeitoFatorR) {
+    alertas.push(
+      "OBSERVACAO FATOR R: o Fator R (28%) aplica-se a ME no Simples Nacional; enquanto " +
+        "enquadrado no MEI o valor do DAS mensal permanece fixo.",
+    );
+  }
+  if (possuiEmpregado) {
+    alertas.push(
+      "REGRA DE FIM DE SEMANA OPOSTA (Lei 14.438/2022 vs. CGSN 140): quando dia 20 cai " +
+        "no sabado/domingo, o FGTS Digital / DAE ANTECIPA para sexta-feira, enquanto o " +
+        "DAS-MEI / DAS Simples PRORROGA para segunda-feira.",
+    );
+  }
+  if (optHibrido) {
+    alertas.push(
+      "JANELAS IBS/CBS (Res. CGSN 190/2026): a escolha pelo regime hibrido fora do DAS " +
+        "e irretratavel para o semestre seguinte, com prazo rigoroso em marco e setembro.",
+    );
+  }
+  if (params.meta.provisional) {
+    alertas.push(
+      `Tabela ${params.meta.version} [PROVISORIO]: confira confirmacao de decreto do ` +
+        "Salario Minimo e feriados locais (datas acima ajustam apenas sabados e domingos).",
+    );
+  }
+
+  const prazos = [
+    {
+      descricao: "Vencimento mensal DAS-MEI e PGDAS-D (dia 20, prorroga se fds)",
+      prazo_quantidade: 20,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "Res. CGSN no 140/2018 art. 40 par. 3",
+    },
+    {
+      descricao: "Prazo anual DEFIS (ME em 31/03) e DASN-SIMEI (MEI em 31/05)",
+      prazo_quantidade: !isMei ? 3 : 5,
+      unidade: "meses",
+      data_limite: !isMei ? formatUtcIsoDate(ano, 3, 31) : formatUtcIsoDate(ano, 5, 31),
+      base_legal: "Res. CGSN no 140/2018 arts. 72 e 107",
+    },
+    {
+      descricao: "Ciencia tacita de notificacoes no DET (Domicilio Eletronico Trabalhista)",
+      prazo_quantidade: 15,
+      unidade: "dias_corridos",
+      data_limite: null,
+      base_legal: "Decreto no 11.905/2024; Portaria MTE no 3.869/2023",
+    },
+  ];
+
+  const passos = [
+    {
+      ordem: 1,
+      canal: "Agenda Google / Apple / Outlook (.ics)",
+      acao:
+        `Baixar o arquivo \`${icsNome}\` com ${totalEventos} eventos personalizados e ` +
+        "importar em sua agenda principal com lembretes automaticos.",
+      documentos_sugeridos: [`Arquivo \`${icsNome}\` gerado localmente (100% Zero-PII)`],
+      url_oficial: isMei ? CAL_URL_PORTAL_MEI : CAL_URL_SIMPLES,
+    },
+    {
+      ordem: 2,
+      canal: "DET & Emissor Nacional NFS-e (.gov.br)",
+      acao:
+        "Validar e-mail de alerta ativo no DET e credenciamento gratuito no Emissor " +
+        "Nacional NFS-e antes de iniciar faturamento ou contratacao.",
+      documentos_sugeridos: [
+        "Conta Gov.br nivel Prata ou Ouro",
+        "E-mails ativos de notificacao para caixa postal DET",
+      ],
+      url_oficial: CAL_URL_DET,
+    },
+  ];
+
+  const fundamento = [
+    {
+      norma: "Resolucao CGSN no 140/2018 (arts. 38, 40, 72, 102, 106-109)",
+      dispositivo: "Vencimento DAS dia 20, janela janeiro, DEFIS 31/03 e DASN 31/05",
+      url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor",
+      resumo:
+        "Estabelece prazos mensais do PGMEI/PGDAS-D com prorrogacao no fim de semana " +
+        "e penalidades MAED de 2%/mes (minimo R$ 50,00) na DASN-SIMEI em atraso.",
+    },
+    {
+      norma: "Decreto no 11.905/2024 e Portaria MTE no 3.869/2023",
+      dispositivo: "Domicilio Eletronico Trabalhista (DET) e ciencia tacita em 15 dias",
+      url_oficial: "https://det.sit.trabalho.gov.br/",
+      resumo:
+        "Obriga MEI (com ou sem empregado) e demais empresas a acompanhar notificacoes " +
+        "eletronicas da Inspecao do Trabalho, com ciencia presumida em 15 dias corridos.",
+    },
+    {
+      norma: "Res. CGSN no 190/195/196/2026; LC no 238/2026; Lei no 14.438/2022",
+      dispositivo: "Janelas IBS/CBS mar/set, NFS-e PF 2027, Perdao LC 238 e FGTS dia 20",
+      url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/lcp238.htm",
+      resumo:
+        "Regula a transicao da NFS-e 2027, opcoes semestrais do regime hibrido, os 6 " +
+        "meses em dia do perdao federal e a antecipacao do FGTS no fim de semana.",
+    },
+  ];
+
+  return {
+    versao_tabela: params.meta.version,
+    provisorio: Boolean(params.meta.provisional),
+    porte_perfil: porte,
+    ano_calendario: ano,
+    total_eventos: totalEventos,
+    eventos_criticos: eventosCriticos,
+    total_eventos_mensais: mensaisCount,
+    total_eventos_anuais_periodicos: anuaisCount,
+    dias_antecedencia_alerta: diasAntec,
+    incluir_alerta_vespera: incluirVespera,
+    das_mensal_estimado_mei: centsToFixed(dasMeiC),
+    multa_minima_declaracao_atraso: centsToFixed(maedMinC),
+    eventos,
+    checklist_det: checklistDet,
+    checklist_nfse_nacional: checklistNfse,
+    ics_nome_arquivo: icsNome,
+    ics_conteudo: icsConteudo,
+    alertas,
+    prazos,
+    passos_praticos: passos,
+    fundamento_legal: fundamento,
+    aviso_legal: AVISO_LEGAL_MEI,
+  };
+}

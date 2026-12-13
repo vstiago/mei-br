@@ -572,6 +572,16 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito conferência dos eventos eSocial (S-2299 / folha mensal), guias do FGTS Digital dentro do prazo legal de 10 dias corridos e apuração do Fator R no PGDAS-D.",
       };
+    case "calendario-obrigacoes":
+      return {
+        destino: "Contabilidade / Controle DET, PGDAS-D & Emissor Nacional NFS-e",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Gestão Fiscal — [NOME DO ESCRITÓRIO]",
+        assuntoPadrao: "Calendário Anual de Obrigações Fiscais, DET (.gov.br) e NFS-e Padrão Nacional",
+        referenciaLegal:
+          "Res. CGSN nº 140/2018; Decreto nº 11.905/2024 e Portaria MTE nº 3.869/2023 (DET); Res. CGSN nº 190/195/196/2026; LC nº 238/2026; Lei nº 14.438/2022",
+        pedidoObjetivo:
+          "Solicito conferência da caixa postal no DET (Gov.br), validação do Emissor Nacional NFS-e e acompanhamento dos vencimentos mensais/anuais do calendário.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -648,6 +658,10 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Desembolso TRCT (${res.trct?.tipo_desligamento}, prazo ${res.trct?.prazo_pagamento_dias_corridos}d): ${fmtBrl(res.trct?.desembolso_imediato_caixa_total)} | Impacto além provisão: ${fmtBrl(res.trct?.impacto_liquido_alem_provisao)}`);
     rows.push(`Picos 13º (Nov/Dez equipe): ${fmtBrl(res.calendario_picos?.pico_caixa_13_novembro_equipe)} / ${fmtBrl(res.calendario_picos?.pico_caixa_13_dezembro_equipe)} | Férias equipe: ${fmtBrl(res.calendario_picos?.desembolso_ferias_equipe)}`);
     rows.push(`Reserva mensal equipe: ${fmtBrl(res.calendario_picos?.reserva_mensal_recomendada_equipe)}/mês | Fator R c/ equipe: ${String(res.fator_r_com_equipe_pct || "0").replace(".", ",")}% (Destrava Anexo III: ${res.destrava_fator_r_anexo_iii ? "SIM" : "Não"})`);
+  } else if (toolId === "calendario-obrigacoes") {
+    rows.push(`Calendário ${res.ano_calendario} (${res.porte_perfil}): ${res.total_eventos} obrigações (${res.eventos_criticos} críticas)`);
+    rows.push(`Arquivo .ics: ${res.ics_nome_arquivo} | Alarme: ${res.dias_antecedencia_alerta}d${res.incluir_alerta_vespera ? " + véspera" : ""}`);
+    rows.push(`Checklists incluídos: DET (${(res.checklist_det || []).length} itens) + NFS-e Padrão Nacional (${(res.checklist_nfse_nacional || []).length} itens)`);
   }
   return rows;
 }

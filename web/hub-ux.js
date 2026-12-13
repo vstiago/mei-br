@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (22)",
-    description: "Visão completa das 22 ferramentas MEI & ME",
+    label: "Todas (23)",
+    description: "Visão completa das 23 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -36,14 +36,17 @@ export const HUB_GROUPS = [
       "parcelamento-dividas",
       "unit-economics-difal",
       "rescisao-equipe",
+      "calendario-obrigacoes",
     ],
   },
   {
     id: "dia_a_dia",
-    label: "Dia a Dia MEI (9)",
-    description: "Operação cotidiana: CNAE, Notas, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe/TRCT, Governo & INSS",
+    label: "Dia a Dia MEI (10)",
+    description:
+      "Operação cotidiana: CNAE, Calendário .ics, Notas, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe/TRCT, Governo & INSS",
     tools: [
       "cnae",
+      "calendario-obrigacoes",
       "preco-nfse",
       "unit-economics-difal",
       "livro-caixa",
@@ -191,6 +194,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "irpf-mei",
         refDate: "2027-01-15",
         hint: "Lucro isento (8%/16%/32%), isenção de R$ 5 mil/mês e ponto de equilíbrio contábil.",
+      },
+      {
+        id: "operando-calendario-ics",
+        label: "Baixar Calendário Anual (.ics), DET & NFS-e 2027",
+        toolId: "calendario-obrigacoes",
+        refDate: "2027-01-15",
+        hint: "Agenda anual personalizada (DAS, DASN/DEFIS, DET obrigatório, NFS-e e FGTS) para Google/Apple/Outlook.",
       },
     ],
   },
@@ -641,6 +651,25 @@ export function extractComparableMetrics(toolId, result) {
           "higher",
         ),
       ];
+    case "calendario-obrigacoes":
+      return [
+        makeMetric("total_eventos", "Total de obrigações no ano", result.total_eventos, "int", "neutral"),
+        makeMetric("eventos_criticos", "Obrigações críticas", result.eventos_criticos, "int", "neutral"),
+        makeMetric(
+          "das_mensal_estimado_mei",
+          "DAS-MEI mensal estimado",
+          result.das_mensal_estimado_mei,
+          "money",
+          "lower",
+        ),
+        makeMetric(
+          "multa_minima_declaracao_atraso",
+          "Multa mínima MAED atraso",
+          result.multa_minima_declaracao_atraso,
+          "money",
+          "lower",
+        ),
+      ];
     default:
       return [];
   }
@@ -772,6 +801,7 @@ const COMPANION_BY_TOOL = {
   "parcelamento-dividas": ["mei", "acredita", "inss"],
   "unit-economics-difal": ["mei", "irpf-anual"],
   "rescisao-equipe": ["rescisao", "salario-liquido", "inss", "mei"],
+  "calendario-obrigacoes": ["mei", "inss", "irpf-anual"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

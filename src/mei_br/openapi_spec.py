@@ -7,8 +7,11 @@ from typing import Any
 
 from mei_br.models import (
     CalendarioFeriasDecimoTerceiro,
+    CalendarioObrigacoesInput,
+    CalendarioObrigacoesResult,
     CanalVendaInput,
     CanalVendaResultado,
+    ChecklistObrigacaoItem,
     CnaeLookupInput,
     CnaeLookupResult,
     ComparativoRegimeEquipe,
@@ -32,6 +35,7 @@ from mei_br.models import (
     IrpfMeiResult,
     NanoempreendedorInput,
     NanoempreendedorResult,
+    ObrigacaoCalendarioItem,
     ParcelamentoDividasInput,
     ParcelamentoDividasResult,
     PerdaoDividasInput,
@@ -106,6 +110,10 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ComparativoRegimeEquipe,
         RescisaoEquipeInput,
         RescisaoEquipeResult,
+        ObrigacaoCalendarioItem,
+        ChecklistObrigacaoItem,
+        CalendarioObrigacoesInput,
+        CalendarioObrigacoesResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -325,6 +333,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "RescisaoEquipeResult",
                 )
             },
+            "/api/v1/calendario-obrigacoes": {
+                "post": _post_op(
+                    "Calendario Fiscal e Trabalhista Personalizado (.ics), DET e NFS-e",
+                    "CalendarioObrigacoesInput",
+                    "CalendarioObrigacoesResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -398,6 +413,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/rescisao-equipe</code> — Rescisão TRCT, Férias, 13º
         &amp; Custo de Equipe MEI/ME
+      </li>
+      <li>
+        <code>POST /api/v1/calendario-obrigacoes</code> — Calendário Fiscal &amp; Trabalhista
+        (.ics), DET e NFS-e 2027
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

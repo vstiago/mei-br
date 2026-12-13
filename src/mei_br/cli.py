@@ -13,6 +13,7 @@ import click
 from mei_br import __version__
 from mei_br.core.money import format_brl
 from mei_br.engine import (
+    run_calendario_obrigacoes,
     run_cnae_mei,
     run_compras_publicas_mei,
     run_conflitos_mei,
@@ -43,6 +44,7 @@ from mei_br.models import (
     AtividadeSimplesVsPresumido,
     BaseDifalTipo,
     BoletoSuspeitoTipo,
+    CalendarioObrigacoesInput,
     CapagPgfn,
     CategoriaMei,
     CnaeLookupInput,
@@ -66,6 +68,7 @@ from mei_br.models import (
     PerdaoDividasInput,
     PeriodicidadeDistribuicao,
     PlanoInssAutonomo,
+    PorteCalendario,
     PorteCredito,
     PorteExportacao,
     PorteParcelamento,
@@ -339,6 +342,15 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    cal_res = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2027,
+            possui_perdao_lc238=True,
+            atividade_servicos_iss=True,
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -361,6 +373,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "parcelamento_dividas": parc_res.model_dump(mode="json"),
         "unit_economics_difal": ue_res.model_dump(mode="json"),
         "rescisao_equipe": rescisao_res.model_dump(mode="json"),
+        "calendario_obrigacoes": cal_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -470,6 +483,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"TRCT={format_brl(rescisao_res.trct.desembolso_imediato_caixa_total)}, "
         f"13o Dez={format_brl(rescisao_res.calendario_picos.pico_caixa_13_dezembro_equipe)}, "
         f"Fator R destravado={rescisao_res.destrava_fator_r_anexo_iii}"
+    )
+    click.echo(
+        f"22) Calendario .ics ({cal_res.porte_perfil} {cal_res.ano_calendario}): "
+        f"eventos={cal_res.total_eventos} ({cal_res.eventos_criticos} criticos), "
+        f"arquivo={cal_res.ics_nome_arquivo}"
     )
 
 
@@ -2030,6 +2048,80 @@ def rescisao(
         f"Ferias eq.={format_brl(res.calendario_picos.desembolso_ferias_equipe)} | "
         f"13o Dez eq.={format_brl(res.calendario_picos.pico_caixa_13_dezembro_equipe)} | "
         f"Reserva/mes={format_brl(res.calendario_picos.reserva_mensal_recomendada_equipe)}"
+    )
+
+
+@main.command(
+    name="calendario",
+    help="Ferramenta 23: Gera calendario anual fiscal/trabalhista, checklists DET/NFS-e e .ics.",
+)
+@click.option("--porte", default="mei_geral", help="mei_geral | mei_caminhoneiro | me_simples")
+@click.option("--ano", default=2027, type=int, help="Ano-calendario (2026 a 2030).")
+@click.option("--empregado/--sem-empregado", default=False, help="Possui empregado CLT registrado.")
+@click.option("--comercio/--sem-comercio", default=False, help="Exerce atividade de comercio/ICMS.")
+@click.option("--servicos/--sem-servicos", default=True, help="Exerce prestacao de servicos/ISS.")
+@click.option("--ibs-cbs/--sem-ibs-cbs", default=False, help="Optante hibrido IBS/CBS fora DAS.")
+@click.option("--governo/--sem-governo", default=False, help="Participa de vendas ao governo.")
+@click.option("--fator-r/--sem-fator-r", default=False, help="Sujeito ao Fator R >= 28% (ME).")
+@click.option(
+    "--perdao-lc238/--sem-perdao-lc238",
+    default=False,
+    help="Possui perdao LC 238/2026 (6 DAS 01-06/2027).",
+)
+@click.option("--antecedencia", default=3, type=int, help="Dias de antecedencia do alarme (0-30).")
+@click.option(
+    "--vespera/--sem-vespera",
+    default=True,
+    help="Inclui lembrete adicional na vespera (1 dia antes).",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saida estruturada em JSON.")
+@click.option("--ics", "as_ics", is_flag=True, help="Emite apenas o conteudo bruto .ics RFC 5545.")
+def calendario(
+    porte: str,
+    ano: int,
+    empregado: bool,
+    comercio: bool,
+    servicos: bool,
+    ibs_cbs: bool,
+    governo: bool,
+    fator_r: bool,
+    perdao_lc238: bool,
+    antecedencia: int,
+    vespera: bool,
+    ref_date_str: str | None,
+    as_json: bool,
+    as_ics: bool,
+) -> None:
+    if porte not in {"mei_geral", "mei_caminhoneiro", "me_simples"}:
+        raise click.BadParameter(f"Porte invalido: {porte}")
+    parsed_porte: PorteCalendario = porte  # type: ignore[assignment]
+    res = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil=parsed_porte,
+            ano_calendario=ano,
+            possui_empregado=empregado,
+            atividade_comercio_icms=comercio,
+            atividade_servicos_iss=servicos,
+            optante_hibrido_ibs_cbs=ibs_cbs,
+            vende_para_governo=governo,
+            sujeito_fator_r=fator_r,
+            possui_perdao_lc238=perdao_lc238,
+            dias_antecedencia_alerta=antecedencia,
+            incluir_alerta_vespera=vespera,
+        ),
+        reference_date=_parse_date(ref_date_str),
+    )
+    if as_ics:
+        click.echo(res.ics_conteudo, nl=False)
+        return
+    if as_json:
+        _print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Calendario {res.porte_perfil} ({res.ano_calendario}): "
+        f"{res.total_eventos} eventos ({res.eventos_criticos} criticos) | "
+        f"Arquivo={res.ics_nome_arquivo}"
     )
 
 

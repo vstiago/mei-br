@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 
 from mei_br.models import (
+    CalendarioObrigacoesInput,
+    CalendarioObrigacoesResult,
     CnaeLookupInput,
     CnaeLookupResult,
     ComprasPublicasInput,
@@ -49,6 +51,7 @@ from mei_br.models import (
     UnitEconomicsDifalResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
+from mei_br.rules.calendario_obrigacoes import evaluate_calendario_obrigacoes
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
 from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.conflitos_mei import evaluate_conflitos_mei
@@ -263,7 +266,17 @@ def run_rescisao_equipe(
     return evaluate_rescisao_equipe(inp, params)
 
 
+def run_calendario_obrigacoes(
+    inp: CalendarioObrigacoesInput,
+    reference_date: date | None = None,
+) -> CalendarioObrigacoesResult:
+    """Gera calendario anual de obrigacoes fiscais/trabalhistas, DET, NFS-e e .ics."""
+    params = load_params(reference_date)
+    return evaluate_calendario_obrigacoes(inp, params)
+
+
 __all__ = [
+    "run_calendario_obrigacoes",
     "run_cnae_mei",
     "run_compras_publicas_mei",
     "run_conflitos_mei",

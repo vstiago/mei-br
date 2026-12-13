@@ -35,11 +35,22 @@ def next_business_day_weekend_only(dt: date) -> date:
     return dt
 
 
+def prev_business_day_weekend_only(dt: date) -> date:
+    """Antecipa sábado ou domingo para a sexta-feira anterior (FGTS Digital / eSocial / DET)."""
+    wd = dt.weekday()  # Monday=0 ... Saturday=5, Sunday=6
+    if wd == 5:
+        return dt - timedelta(days=1)
+    if wd == 6:
+        return dt - timedelta(days=2)
+    return dt
+
+
 __all__ = [
     "CEM",
     "CENTAVOS",
     "ZERO",
     "format_brl",
     "next_business_day_weekend_only",
+    "prev_business_day_weekend_only",
     "quantize_brl",
 ]

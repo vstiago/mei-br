@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (22 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (23 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -101,13 +101,14 @@
           <button type="button" class="btn btn-sm" data-preset="parcelamento-pgfn-exclusao">Dívida DAS + PGFN &amp; Termo Exclusão</button>
           <button type="button" class="btn btn-sm" data-preset="unit-econ-ecommerce-difal">Canais (iFood/ML/Shopee) + DIFAL SP→BA</button>
           <button type="button" class="btn btn-sm" data-preset="rescisao-trct-acordo">Rescisão TRCT (Acordo 484-A) &amp; Equipe</button>
+          <button type="button" class="btn btn-sm" data-preset="calendario-mei-2027-perdao">Calendário .ics 2027 (Perdão LC 238 + DET)</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (22)</button>
-        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (9)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (23)</button>
+        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (10)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (7)</button>
       </div>
@@ -222,6 +223,11 @@
           <span class="hub-tab-num">22 • EQUIPE &amp; TRCT</span>
           <span class="hub-tab-title">Rescisão, Férias &amp; 13º</span>
           <span class="hub-tab-sub">TRCT, picos nov/dez, Anexo IV &amp; Fator R</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-calendario-obrigacoes" data-tool="calendario-obrigacoes" data-group="dia_a_dia" aria-selected="false">
+          <span class="hub-tab-num">23 • CALENDÁRIO .ICS</span>
+          <span class="hub-tab-title">Calendário &amp; DET (.ics)</span>
+          <span class="hub-tab-sub">DAS, DEFIS, DET, NFS-e &amp; Janelas 2027</span>
         </button>
       </nav>
 
@@ -1639,6 +1645,72 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="rescisao-trct-acordo">Exemplo: Acordo 484-A + Fator R Destravado</button>
               <button type="button" class="btn btn-sm" data-preset="equipe-me-fator-r-anexo4">Exemplo: Equipe 3 Empr. Anexo IV + Abono 10d</button>
+            </div>
+          </div>
+
+          <!-- FORM 23: CALENDÁRIO FISCAL & TRABALHISTA PERSONALIZADO (.ICS) -->
+          <div id="form-panel-calendario-obrigacoes" class="tool-form" hidden>
+            <h2 class="card-title">23. Calendário Fiscal &amp; Trabalhista Personalizado (.ics)</h2>
+            <p class="card-desc">Gere sua agenda anual 100% zero-PII (.ics) com DAS, DASN-SIMEI, DEFIS, DET (obrigatório até sem empregado), NFS-e Padrão Nacional 2027, janelas IBS/CBS e FGTS Digital.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cal-porte">Enquadramento do negócio</label>
+                <select id="cal-porte">
+                  <option value="mei_geral" selected>MEI Geral (5% INSS + ICMS/ISS fixo)</option>
+                  <option value="mei_caminhoneiro">MEI Caminhoneiro (12% INSS)</option>
+                  <option value="me_simples">Microempresa — Simples Nacional</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cal-ano">Ano-calendário da agenda</label>
+                <select id="cal-ano">
+                  <option value="2026">2026</option>
+                  <option value="2027" selected>2027</option>
+                  <option value="2028">2028</option>
+                  <option value="2029">2029</option>
+                  <option value="2030">2030</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cal-antecedencia">Antecedência do alarme .ics (dias antes)</label>
+                <input id="cal-antecedencia" type="number" min="0" max="30" value="3" />
+              </div>
+              <label class="check-row">
+                <input id="cal-vespera" type="checkbox" checked />
+                <span>Incluir lembrete adicional na véspera (-1 dia)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-empregado" type="checkbox" />
+                <span>Possui empregado CLT (eSocial, DAE/FGTS Digital &amp; 13º)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-comercio" type="checkbox" />
+                <span>Atua no Comércio / ICMS (trava 80% MEI, ST/DIFAL &amp; estoque)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-servicos" type="checkbox" checked />
+                <span>Presta Serviços / ISS (Emissor Nacional NFS-e &amp; regra PF 2027)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-ibs-cbs" type="checkbox" />
+                <span>Optante híbrido IBS/CBS (janelas semestrais março/setembro)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-governo" type="checkbox" />
+                <span>Vende para o Governo (CNDs trimestrais &amp; Contrata+Brasil)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-fator-r" type="checkbox" />
+                <span>Sujeito ao Fator R ≥ 28% (revisão trimestral Anexo V → III)</span>
+              </label>
+              <label class="check-row">
+                <input id="cal-perdao-lc238" type="checkbox" />
+                <span>Adimplência do Perdão LC 238/2026 (6 DAS críticos jan–jun/2027)</span>
+              </label>
+            </div>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="calendario-mei-2027-perdao">Exemplo: MEI Serviços 2027 + Perdão LC 238</button>
+              <button type="button" class="btn btn-sm" data-preset="calendario-me-2027-completo">Exemplo: ME Completo (Empr. + Comércio + IBS/CBS + Governo)</button>
             </div>
           </div>
         </section>

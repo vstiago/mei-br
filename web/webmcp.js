@@ -3,6 +3,7 @@
  */
 
 import {
+  evaluateCalendarioObrigacoes,
   evaluateCnaeMei,
   evaluateComprasPublicasMei,
   evaluateConflitosMei,
@@ -622,6 +623,36 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateRescisaoEquipe(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "gerar_calendario_obrigacoes_ics",
+      description:
+        "Gera calendário anual de obrigações fiscais/trabalhistas (DAS, DEFIS, DET, NFS-e, IBS/CBS e FGTS) com arquivo .ics RFC 5545.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          porte_perfil: {
+            type: "string",
+            enum: ["mei_geral", "mei_caminhoneiro", "me_simples"],
+          },
+          ano_calendario: { type: "integer", minimum: 2026, maximum: 2030 },
+          possui_empregado: { type: "boolean" },
+          atividade_comercio_icms: { type: "boolean" },
+          atividade_servicos_iss: { type: "boolean" },
+          optante_hibrido_ibs_cbs: { type: "boolean" },
+          vende_para_governo: { type: "boolean" },
+          sujeito_fator_r: { type: "boolean" },
+          possui_perdao_lc238: { type: "boolean" },
+          dias_antecedencia_alerta: { type: "integer", minimum: 0, maximum: 30 },
+          incluir_alerta_vespera: { type: "boolean" },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateCalendarioObrigacoes(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];
