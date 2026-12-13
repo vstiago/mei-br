@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 23 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 24 ferramentas zero-PII no navegador.
  */
 
 import {
@@ -26,6 +26,7 @@ import {
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
   evaluateUnitEconomicsDifal,
+  evaluateValidadorXml,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
 
@@ -692,6 +693,69 @@ export function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateCapitalGiroSplit(args, paramsPayload, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "auditar_resumo_xml_fiscal",
+      description:
+        "Audita resumo estruturado e zero-PII de XML NF-e, NFC-e ou NFS-e Padrão Nacional 2027 (CRT, CSOSN x CFOP, cTribNac/NBS, monofásicos/ST e IBS/CBS).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          tipo_documento: {
+            type: "string",
+            enum: ["nfe", "nfce", "nfse_nacional"],
+          },
+          regime_emitente: {
+            type: "string",
+            enum: [
+              "mei_das_fixo",
+              "me_simples_unificado",
+              "me_simples_hibrido",
+              "regime_normal",
+            ],
+          },
+          tipo_destinatario: {
+            type: "string",
+            enum: ["pf_consumidor", "pj_b2b", "orgao_publico", "exterior"],
+          },
+          ano_competencia: { type: "integer", minimum: 2025, maximum: 2033 },
+          crt_informado: { type: ["integer", "null"], minimum: 1, maximum: 4 },
+          op_simp_nac: { type: ["integer", "null"], minimum: 1, maximum: 3 },
+          valor_total_documento: { type: ["string", "null"] },
+          c_trib_nac: { type: ["string", "null"] },
+          nbs: { type: ["string", "null"] },
+          iss_retido: { type: "boolean" },
+          exportacao_servico: { type: "boolean" },
+          possui_bloco_ibs_cbs: { type: "boolean" },
+          cst_ibs_cbs: { type: ["string", "null"] },
+          cclass_trib: { type: ["string", "null"] },
+          itens: {
+            type: "array",
+            maxItems: 50,
+            items: {
+              type: "object",
+              properties: {
+                numero_item: { type: "integer", minimum: 1, maximum: 990 },
+                ncm: { type: "string" },
+                cfop: { type: "string" },
+                csosn: { type: ["string", "null"] },
+                cst_icms: { type: ["string", "null"] },
+                cst_pis_cofins: { type: ["string", "null"] },
+                valor_item: { type: "string" },
+                possui_icms_st: { type: "boolean" },
+                possui_grupo_ibs_cbs: { type: "boolean" },
+              },
+              additionalProperties: false,
+            },
+          },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        return evaluateValidadorXml(args, paramsPayload, args?.data_referencia ?? null);
       },
     },
   ];

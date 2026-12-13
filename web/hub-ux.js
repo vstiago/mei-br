@@ -11,8 +11,8 @@ import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./en
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (24)",
-    description: "Visão completa das 24 ferramentas MEI & ME",
+    label: "Todas (25)",
+    description: "Visão completa das 25 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -38,17 +38,19 @@ export const HUB_GROUPS = [
       "rescisao-equipe",
       "calendario-obrigacoes",
       "capital-de-giro-split",
+      "validador-xml",
     ],
   },
   {
     id: "dia_a_dia",
-    label: "Dia a Dia MEI (10)",
+    label: "Dia a Dia MEI (11)",
     description:
-      "Operação cotidiana: CNAE, Calendário .ics, Notas, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe/TRCT, Governo & INSS",
+      "Operação cotidiana: CNAE, Calendário .ics, Notas/XML 2027, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe/TRCT, Governo & INSS",
     tools: [
       "cnae",
       "calendario-obrigacoes",
       "preco-nfse",
+      "validador-xml",
       "unit-economics-difal",
       "livro-caixa",
       "guia-mei",
@@ -316,6 +318,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "capital-de-giro-split",
         refDate: "2027-01-15",
         hint: "Calcula PME/PMR/PMP, NCG antes e após retenção de IBS/CBS na maquininha/Pix e alerta se precisar de ProCred 360.",
+      },
+      {
+        id: "jame-validador-xml",
+        label: "Auditar XML NF-e / NFS-e 2027 (CRT, CSOSN & IBS/CBS)",
+        toolId: "validador-xml",
+        refDate: "2027-01-15",
+        hint: "Expurga PII localmente em memória e verifica CRT=4 MEI, CSOSN x CFOP, NBS, monofásicos/ST e grupo IBS/CBS.",
       },
     ],
   },
@@ -687,6 +696,14 @@ export function extractComparableMetrics(toolId, result) {
         makeMetric("ncg_apos_split", "NCG após Split Payment", result.ncg_apos_split, "money", "lower"),
         makeMetric("deficit_capital_giro", "Déficit de capital de giro", result.deficit_capital_giro, "money", "lower"),
       ];
+    case "validador-xml":
+      return [
+        makeMetric("valor_total_documento", "Valor total do documento", result.valor_total_documento, "money", "neutral"),
+        makeMetric("total_erros", "Erros críticos no XML", result.total_erros, "int", "lower"),
+        makeMetric("total_alertas", "Alertas de revisão/PGDAS-D", result.total_alertas, "int", "lower"),
+        makeMetric("receita_monofasica_identificada", "Parcela Monofásica PIS/COFINS", result.receita_monofasica_identificada, "money", "higher"),
+        makeMetric("receita_icms_st_identificada", "Parcela ICMS-ST", result.receita_icms_st_identificada, "money", "higher"),
+      ];
     default:
       return [];
   }
@@ -820,6 +837,7 @@ const COMPANION_BY_TOOL = {
   "rescisao-equipe": ["rescisao", "salario-liquido", "inss", "mei"],
   "calendario-obrigacoes": ["mei", "inss", "irpf-anual"],
   "capital-de-giro-split": ["acredita", "mei", "irpf-anual"],
+  "validador-xml": ["mei", "irpf-anual"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

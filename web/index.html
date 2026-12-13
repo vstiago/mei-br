@@ -76,7 +76,7 @@
       </section>
 
       <details class="presets-disclosure no-print">
-        <summary>Cenários prontos (24 exemplos rápidos pré-preenchidos)</summary>
+        <summary>Cenários prontos (25 exemplos rápidos pré-preenchidos)</summary>
         <div class="preset-bar" aria-label="Cenários rápidos">
           <span class="preset-label">Cenários prontos:</span>
           <button type="button" class="btn btn-sm" data-preset="eletricista-18b">Eletricista Art. 18-B</button>
@@ -103,13 +103,14 @@
           <button type="button" class="btn btn-sm" data-preset="rescisao-trct-acordo">Rescisão TRCT (Acordo 484-A) &amp; Equipe</button>
           <button type="button" class="btn btn-sm" data-preset="calendario-mei-2027-perdao">Calendário .ics 2027 (Perdão LC 238 + DET)</button>
           <button type="button" class="btn btn-sm" data-preset="capital-giro-split-2033">Giro &amp; Split Payment 2033 (Déficit + ProCred)</button>
+          <button type="button" class="btn btn-sm" data-preset="validador-xml-nfe-st-erro">Validador XML: NF-e ST + Monofásico</button>
         </div>
       </details>
 
       <div id="hub-group-filter" class="group-filter-bar no-print" role="group" aria-label="Filtrar ferramentas por estágio">
         <span class="preset-label">Jornada:</span>
-        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (24)</button>
-        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (10)</button>
+        <button type="button" class="group-pill" data-group-filter="all" aria-pressed="true">Todas (25)</button>
+        <button type="button" class="group-pill" data-group-filter="dia_a_dia" aria-pressed="false">Dia a Dia MEI (11)</button>
         <button type="button" class="group-pill" data-group-filter="transicao" aria-pressed="false">Transição, Dívidas &amp; Conflitos (6)</button>
         <button type="button" class="group-pill" data-group-filter="estrategia_me" aria-pressed="false">Estratégia ME &amp; Crédito (8)</button>
       </div>
@@ -234,6 +235,11 @@
           <span class="hub-tab-num">24 • GIRO &amp; SPLIT</span>
           <span class="hub-tab-title">Capital de Giro &amp; Split</span>
           <span class="hub-tab-sub">PME/PMR/PMP, NCG &amp; LC 214/2025</span>
+        </button>
+        <button type="button" class="hub-tab" role="tab" id="tab-validador-xml" data-tool="validador-xml" data-group="dia_a_dia" aria-selected="false">
+          <span class="hub-tab-num">25 • XML 2027</span>
+          <span class="hub-tab-title">Validador Offline XML</span>
+          <span class="hub-tab-sub">NFS-e, NF-e, CSOSN &amp; IBS/CBS</span>
         </button>
       </nav>
 
@@ -1881,6 +1887,126 @@
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
               <button type="button" class="btn btn-sm" data-preset="capital-giro-split-2033">Exemplo: ME Híbrida 2033 (Aperto Split + ProCred 360)</button>
               <button type="button" class="btn btn-sm" data-preset="capital-giro-unificado-folgado">Exemplo: Simples Unificado c/ Ciclo Negativo (-15d)</button>
+            </div>
+          </div>
+
+          <!-- FORM 25: VALIDADOR OFFLINE DE XML (NFS-e NACIONAL & NF-e 2027) -->
+          <div id="form-panel-validador-xml" class="tool-form" hidden>
+            <h2 class="card-title">25. Validador Offline de XML (NFS-e Nacional &amp; NF-e 2027)</h2>
+            <p class="card-desc">
+              Inspecione localmente seu arquivo XML em memória (zero bytes enviados): o sanitizador remove CNPJ/CPF, nomes, endereços, chaves e texto livre antes de auditar CRT, CSOSN × CFOP, cTribNac/NBS, monofásicos/ST e tags IBS/CBS.
+            </p>
+            <div class="ledger-toolbar" style="margin-bottom:0.55rem;">
+              <input id="xml-file-input" type="file" accept=".xml,text/xml,application/xml" hidden />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-xml-load-file">Carregar XML Local (.xml)</button>
+              <button type="button" class="btn btn-sm" id="btn-xml-sample-mei">XML Fictício: NF-e MEI (CRT errado)</button>
+              <button type="button" class="btn btn-sm" id="btn-xml-sample-me-st">XML Fictício: ME ST + Monofásico</button>
+              <button type="button" class="btn btn-sm" id="btn-xml-sample-nfse">XML Fictício: NFS-e ISS Retido</button>
+            </div>
+            <div id="xml-sanitize-badge" class="alert-box blue" style="margin-bottom:0.75rem;">
+              Modo zero-PII ativo: carregue um XML local ou preencha apenas os códigos fiscais anônimos abaixo.
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="xml-tipo">Tipo de Documento</label>
+                <select id="xml-tipo">
+                  <option value="nfe" selected>NF-e (mod. 55)</option>
+                  <option value="nfce">NFC-e (mod. 65)</option>
+                  <option value="nfse_nacional">NFS-e Padrão Nacional (DPS/NFSe)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="xml-regime">Regime Real do Emitente</label>
+                <select id="xml-regime">
+                  <option value="mei_das_fixo" selected>MEI (SIMEI — DAS Fixo)</option>
+                  <option value="me_simples_unificado">ME Simples Nacional (DAS Unificado)</option>
+                  <option value="me_simples_hibrido">ME Simples Híbrido (IBS/CBS por fora)</option>
+                  <option value="regime_normal">Regime Normal (Presumido / Real)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="xml-destinatario">Perfil do Destinatário / Tomador</label>
+                <select id="xml-destinatario">
+                  <option value="pj_b2b" selected>Pessoa Jurídica (B2B)</option>
+                  <option value="pf_consumidor">Pessoa Física / Consumidor Final</option>
+                  <option value="orgao_publico">Órgão Público</option>
+                  <option value="exterior">Exterior (Exportação)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="xml-ano">Ano de Competência</label>
+                <input id="xml-ano" type="number" min="2025" max="2033" value="2027" />
+              </div>
+              <div class="field">
+                <label for="xml-crt">Tag &lt;CRT&gt; (NF-e / NFC-e)</label>
+                <select id="xml-crt">
+                  <option value="4" selected>4 — MEI (obrigatório NT 2024.001)</option>
+                  <option value="1">1 — Simples Nacional</option>
+                  <option value="2">2 — Simples Excesso Sublimite</option>
+                  <option value="3">3 — Regime Normal</option>
+                  <option value="">Ausente / N/A (NFS-e)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="xml-op-simp-nac">Tag &lt;opSimpNac&gt; (NFS-e Nacional)</label>
+                <select id="xml-op-simp-nac">
+                  <option value="" selected>N/A ou não informado</option>
+                  <option value="2">2 — Optante SIMEI (MEI)</option>
+                  <option value="3">3 — Optante Simples Nacional (ME/EPP)</option>
+                  <option value="1">1 — Não Optante (Regime Normal)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="xml-valor-total">Valor Total do Documento (R$)</label>
+                <input id="xml-valor-total" type="number" min="0" max="10000000" step="0.01" value="1000" />
+              </div>
+              <div class="field">
+                <label for="xml-ctribnac">cTribNac (NFS-e, 6 dígitos)</label>
+                <input id="xml-ctribnac" type="text" maxlength="6" placeholder="Ex.: 010701" value="" />
+              </div>
+              <div class="field">
+                <label for="xml-nbs">cNBS (NFS-e, 9 dígitos)</label>
+                <input id="xml-nbs" type="text" maxlength="9" placeholder="Ex.: 115022000" value="" />
+              </div>
+              <div class="field">
+                <label for="xml-item-ncm">Item 1 — NCM (NF-e/NFC-e)</label>
+                <input id="xml-item-ncm" type="text" maxlength="8" placeholder="Ex.: 22021000" value="61091000" />
+              </div>
+              <div class="field">
+                <label for="xml-item-cfop">Item 1 — CFOP (4 dígitos)</label>
+                <input id="xml-item-cfop" type="text" maxlength="4" value="5102" />
+              </div>
+              <div class="field">
+                <label for="xml-item-csosn">Item 1 — CSOSN (3 dígitos)</label>
+                <input id="xml-item-csosn" type="text" maxlength="3" placeholder="102, 500..." value="102" />
+              </div>
+              <div class="field">
+                <label for="xml-item-cst-icms">Item 1 — CST ICMS (Regime Normal)</label>
+                <input id="xml-item-cst-icms" type="text" maxlength="2" placeholder="00, 60..." value="" />
+              </div>
+              <div class="field">
+                <label for="xml-item-cst-pis">Item 1 — CST PIS/COFINS (2 dígitos)</label>
+                <input id="xml-item-cst-pis" type="text" maxlength="2" placeholder="04=Monofásico" value="49" />
+              </div>
+              <div class="field">
+                <label for="xml-cst-ibs">IBS/CBS — CST (3 dígitos)</label>
+                <input id="xml-cst-ibs" type="text" maxlength="3" placeholder="Ex.: 000" value="" />
+              </div>
+              <div class="field">
+                <label for="xml-cclass-trib">IBS/CBS — cClassTrib (6 dígitos)</label>
+                <input id="xml-cclass-trib" type="text" maxlength="6" placeholder="Ex.: 000001" value="" />
+              </div>
+            </div>
+            <div class="checkbox-row" style="margin-top:0.5rem;">
+              <label><input id="xml-item-st" type="checkbox" /> Item possui retenção ICMS-ST</label>
+              <label><input id="xml-iss-retido" type="checkbox" /> ISS Retido na fonte (NFS-e)</label>
+              <label><input id="xml-exportacao" type="checkbox" /> Exportação (exterior)</label>
+              <label><input id="xml-bloco-ibs" type="checkbox" /> Grupo &lt;IBSCBS&gt; presente</label>
+            </div>
+            <p id="xml-multi-item-note" class="hint" hidden></p>
+            <div class="ledger-toolbar" style="margin-top:0.65rem;">
+              <button type="button" class="btn btn-sm" data-preset="validador-xml-nfe-st-erro">Exemplo: ME Simples c/ Monofásico CST 01 + ST</button>
+              <button type="button" class="btn btn-sm" data-preset="validador-xml-nfse-mei-iss">Exemplo: NFS-e Nacional 2027 (MEI c/ ISS Retido)</button>
             </div>
           </div>
         </section>

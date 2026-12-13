@@ -247,6 +247,18 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "projeção de 3 meses na virada, reserva mínima e necessidade de ProCred 360/Pronampe."
         ),
     ),
+    ToolPageSpec(
+        slug="validador-xml",
+        tool_id="validador-xml",
+        title=(
+            "Validador Offline XML (NFS-e Padrão Nacional & NF-e 2027) — "
+            "CSOSN, CFOP, NBS & IBS/CBS - mei-br"
+        ),
+        description=(
+            "Inspecione localmente XMLs de NF-e, NFC-e e NFS-e Padrão Nacional em modo zero-PII: "
+            "audita CRT=4 MEI, CSOSN x CFOP, cTribNac/NBS, monofásicos/ST e bloco IBS/CBS 2027."
+        ),
+    ),
 )
 
 

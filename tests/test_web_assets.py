@@ -327,7 +327,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 24);
+assert.equal(allGroup.tools.length, 25);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 3);
@@ -339,8 +339,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 24);
-assert.equal(new Set(seen).size, 24);
+assert.equal(seen.length, 25);
+assert.equal(new Set(seen).size, 25);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -355,7 +355,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 25);
+assert.ok(totalNeeds >= 26);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -394,6 +394,7 @@ import {
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
   evaluateUnitEconomicsDifal,
+  evaluateValidadorXml,
 } from "./engine.js";
 import { computeLivroCaixaSummary, createExampleLivroCaixaState } from "./livro-caixa.js";
 import { buildProtocolText, detectMeiProtocolChannel } from "./report-tools.js";
@@ -613,6 +614,29 @@ const scenarios = [
     ),
     mustContain: ["Ciclo financeiro", "NCG", "Split Payment"],
   },
+  {
+    toolId: "validador-xml",
+    res: evaluateValidadorXml(
+      {
+        tipo_documento: "nfe",
+        regime_emitente: "me_simples_unificado",
+        crt_informado: 1,
+        itens: [
+          {
+            numero_item: 1,
+            ncm: "22021000",
+            cfop: "5405",
+            csosn: "102",
+            cst_pis_cofins: "01",
+            valor_item: "5000.00",
+          },
+        ],
+      },
+      paramsPayload,
+      "2027-01-15",
+    ),
+    mustContain: ["Diagnóstico:", "PGDAS-D", "Monofásico"],
+  },
 ];
 
 for (const item of scenarios) {
@@ -722,7 +746,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 24);
+assert.equal(allTools.length, 25);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);
@@ -1344,3 +1368,27 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_validador_xml_web_assets_and_sw_precache() -> None:
+    assert (WEB_DIR / "xml-sanitizer.js").is_file()
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert '"./xml-sanitizer.js"' in sw_js
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert "btn-secondary" not in index_html
+    for token in (
+        "Todas (25)",
+        "Dia a Dia MEI (11)",
+        "25 exemplos rápidos pré-preenchidos",
+        'id="tab-validador-xml"',
+        'id="form-panel-validador-xml"',
+        'id="xml-file-input"',
+        'id="btn-xml-load-file"',
+        'id="btn-xml-sample-mei"',
+        'id="xml-sanitize-badge"',
+    ):
+        assert token in index_html, f"Missing '{token}' in web/index.html"
+
+    webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
+    assert "auditar_resumo_xml_fiscal" in webmcp_js

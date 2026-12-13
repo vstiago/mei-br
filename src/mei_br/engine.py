@@ -51,6 +51,8 @@ from mei_br.models import (
     SimplesVsPresumidoResult,
     UnitEconomicsDifalInput,
     UnitEconomicsDifalResult,
+    ValidadorXmlInput,
+    ValidadorXmlResult,
 )
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.calendario_obrigacoes import evaluate_calendario_obrigacoes
@@ -76,6 +78,7 @@ from mei_br.rules.retirada_socios import evaluate_retirada_socios_me
 from mei_br.rules.segregacao_pgdas import evaluate_segregacao_pgdas
 from mei_br.rules.simples_vs_presumido import evaluate_simples_vs_presumido
 from mei_br.rules.unit_economics import evaluate_unit_economics_difal
+from mei_br.rules.validador_xml import evaluate_validador_xml
 
 
 def run_cnae_mei(
@@ -287,6 +290,15 @@ def run_capital_giro_split(
     return evaluate_capital_giro_split(inp, params)
 
 
+def run_validador_xml(
+    inp: ValidadorXmlInput,
+    reference_date: date | None = None,
+) -> ValidadorXmlResult:
+    """Audita resumo estruturado e zero-PII de XML NF-e, NFC-e ou NFS-e Padrao Nacional."""
+    params = load_params(reference_date)
+    return evaluate_validador_xml(inp, params)
+
+
 __all__ = [
     "run_calendario_obrigacoes",
     "run_capital_giro_split",
@@ -311,4 +323,5 @@ __all__ = [
     "run_segregacao_pgdas",
     "run_simples_vs_presumido",
     "run_unit_economics_difal",
+    "run_validador_xml",
 ]

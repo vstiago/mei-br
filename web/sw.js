@@ -1,4 +1,4 @@
-const CACHE_NAME = "mei-br-v0.7.0";
+const CACHE_NAME = "mei-br-v0.8.0";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const PRECACHE_URLS = [
   "./report-tools.js",
   "./livro-caixa.js",
   "./bank-import.js",
+  "./xml-sanitizer.js",
   "./xlsx-mini.js",
   "./hub-ux.js",
   "./pncp-radar.js",

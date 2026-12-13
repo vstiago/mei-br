@@ -11,6 +11,12 @@ from typing import Any
 
 import pytest
 
+from mei_br.core.xml_sanitizer import (
+    SAMPLE_XML_NFE_ME_BITRIBUTACAO,
+    SAMPLE_XML_NFE_MEI_2027,
+    SAMPLE_XML_NFSE_NACIONAL_2027,
+    sanitize_fiscal_xml,
+)
 from mei_br.engine import (
     run_calendario_obrigacoes,
     run_capital_giro_split,
@@ -35,6 +41,7 @@ from mei_br.engine import (
     run_segregacao_pgdas,
     run_simples_vs_presumido,
     run_unit_economics_difal,
+    run_validador_xml,
 )
 from mei_br.models import (
     CalendarioObrigacoesInput,
@@ -60,6 +67,7 @@ from mei_br.models import (
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
     UnitEconomicsDifalInput,
+    ValidadorXmlInput,
 )
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -1488,6 +1496,145 @@ PARITY_CASES: list[dict[str, Any]] = [
             "caixa_atual_disponivel": "5000.00",
         },
     },
+    # Tool 25: Validador Offline de XML (6 cases across 2026/2027/2028)
+    {
+        "tool": "validador-xml",
+        "date": "2026-10-25",
+        "input": {
+            "tipo_documento": "nfe",
+            "regime_emitente": "mei_das_fixo",
+            "tipo_destinatario": "pj_b2b",
+            "ano_competencia": 2026,
+            "crt_informado": 1,
+            "itens": [
+                {
+                    "numero_item": 1,
+                    "ncm": "22021000",
+                    "cfop": "5405",
+                    "csosn": "102",
+                    "cst_pis_cofins": "49",
+                    "valor_item": "1800.00",
+                    "possui_icms_st": True,
+                }
+            ],
+        },
+    },
+    {
+        "tool": "validador-xml",
+        "date": "2027-01-15",
+        "input": {
+            "tipo_documento": "nfe",
+            "regime_emitente": "me_simples_unificado",
+            "tipo_destinatario": "pj_b2b",
+            "ano_competencia": 2027,
+            "crt_informado": 1,
+            "valor_total_documento": "4000.00",
+            "possui_bloco_ibs_cbs": True,
+            "itens": [
+                {
+                    "numero_item": 1,
+                    "ncm": "22021000",
+                    "cfop": "5102",
+                    "csosn": "102",
+                    "cst_pis_cofins": "01",
+                    "valor_item": "2500.00",
+                },
+                {
+                    "numero_item": 2,
+                    "ncm": "87089990",
+                    "cfop": "5405",
+                    "csosn": "500",
+                    "cst_pis_cofins": "04",
+                    "valor_item": "1500.00",
+                    "possui_icms_st": True,
+                },
+            ],
+        },
+    },
+    {
+        "tool": "validador-xml",
+        "date": "2027-01-15",
+        "input": {
+            "tipo_documento": "nfce",
+            "regime_emitente": "mei_das_fixo",
+            "tipo_destinatario": "pf_consumidor",
+            "ano_competencia": 2027,
+            "crt_informado": 4,
+            "itens": [
+                {
+                    "numero_item": 1,
+                    "ncm": "61091000",
+                    "cfop": "6102",
+                    "csosn": "101",
+                    "cst_pis_cofins": "49",
+                    "valor_item": "500.00",
+                }
+            ],
+        },
+    },
+    {
+        "tool": "validador-xml",
+        "date": "2027-01-15",
+        "input": {
+            "tipo_documento": "nfse_nacional",
+            "regime_emitente": "mei_das_fixo",
+            "tipo_destinatario": "pj_b2b",
+            "ano_competencia": 2027,
+            "crt_informado": None,
+            "op_simp_nac": 2,
+            "valor_total_documento": "3200.00",
+            "c_trib_nac": "010701",
+            "nbs": "115022000",
+            "iss_retido": True,
+            "possui_bloco_ibs_cbs": True,
+            "cst_ibs_cbs": "000",
+            "cclass_trib": "000001",
+            "itens": [],
+        },
+    },
+    {
+        "tool": "validador-xml",
+        "date": "2028-01-15",
+        "input": {
+            "tipo_documento": "nfse_nacional",
+            "regime_emitente": "me_simples_hibrido",
+            "tipo_destinatario": "pj_b2b",
+            "ano_competencia": 2028,
+            "crt_informado": None,
+            "op_simp_nac": 3,
+            "valor_total_documento": "12500.00",
+            "c_trib_nac": "010701",
+            "nbs": "115022000",
+            "iss_retido": True,
+            "possui_bloco_ibs_cbs": True,
+            "cst_ibs_cbs": "000",
+            "cclass_trib": "000001",
+            "itens": [],
+        },
+    },
+    {
+        "tool": "validador-xml",
+        "date": "2028-01-15",
+        "input": {
+            "tipo_documento": "nfe",
+            "regime_emitente": "regime_normal",
+            "tipo_destinatario": "pj_b2b",
+            "ano_competencia": 2028,
+            "crt_informado": 1,
+            "possui_bloco_ibs_cbs": False,
+            "itens": [
+                {
+                    "numero_item": 1,
+                    "ncm": "61091000",
+                    "cfop": "5102",
+                    "csosn": "102",
+                    "cst_icms": None,
+                    "cst_pis_cofins": "01",
+                    "valor_item": "8000.00",
+                }
+            ],
+        },
+    },
 ]
 
 
@@ -1587,6 +1734,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_capital_giro_split(
             CapitalGiroSplitInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "validador-xml":
+        return run_validador_xml(
+            ValidadorXmlInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1595,7 +1746,7 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 117
+    assert len(PARITY_CASES) >= 123
 
     node_script = """
 import fs from "node:fs";
@@ -1624,6 +1775,7 @@ import {
   evaluateRescisaoEquipe,
   evaluateCalendarioObrigacoes,
   evaluateCapitalGiroSplit,
+  evaluateValidadorXml,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -1687,6 +1839,9 @@ const outputs = cases.map((c) => {
   if (c.tool === "capital-de-giro-split") {
     return evaluateCapitalGiroSplit(c.input, paramsPayload, c.date);
   }
+  if (c.tool === "validador-xml") {
+    return evaluateValidadorXml(c.input, paramsPayload, c.date);
+  }
   throw new Error("Unknown tool: " + c.tool);
 });
 process.stdout.write(JSON.stringify(outputs));
@@ -1707,4 +1862,48 @@ process.stdout.write(JSON.stringify(outputs));
         py_res = _run_python_case(case)
         assert js_res == py_res, (
             f"Divergência de paridade no cenário {idx} ({case['tool']} / {case['date']})"
+        )
+
+
+def test_python_and_js_xml_sanitizer_exact_parity() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação de paridade JS.")
+
+    samples = [
+        SAMPLE_XML_NFE_MEI_2027,
+        SAMPLE_XML_NFE_ME_BITRIBUTACAO,
+        SAMPLE_XML_NFSE_NACIONAL_2027,
+    ]
+    node_script = """
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { sanitizeFiscalXml } from "./xml-sanitizer.js";
+
+const xmlList = JSON.parse(fs.readFileSync(0, "utf8"));
+const results = xmlList.map((raw) => sanitizeFiscalXml(raw));
+assert.throws(
+  () => sanitizeFiscalXml('<?xml version="1.0"?><!DOCTYPE foo><NFe/>'),
+  /DOCTYPE|ENTITY|XXE/i,
+);
+process.stdout.write(JSON.stringify(results));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", node_script],
+        input=json.dumps(samples),
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    js_envelopes: list[dict[str, Any]] = json.loads(proc.stdout)
+    assert len(js_envelopes) == len(samples)
+
+    for idx, (xml_raw, js_env) in enumerate(zip(samples, js_envelopes, strict=True)):
+        py_env = sanitize_fiscal_xml(xml_raw)
+        assert js_env["entrada"] == py_env.entrada.model_dump(mode="json"), (
+            f"Divergência de sanitização XML (entrada) na fixture {idx}"
+        )
+        assert js_env["resumo_sanitizacao"] == py_env.resumo_sanitizacao.to_dict(), (
+            f"Divergência de contagem PII na fixture {idx}"
         )

@@ -1939,6 +1939,149 @@ class CapitalGiroSplitResult(BaseModel):
     aviso_legal: str
 
 
+# ---------------------------------------------------------------------------
+# Tool 25: Validador Offline de XML (NFS-e Padrao Nacional & NF-e 2027)
+# ---------------------------------------------------------------------------
+TipoDocumentoXml = Literal["nfe", "nfce", "nfse_nacional"]
+RegimeEmitenteXml = Literal[
+    "mei_das_fixo",
+    "me_simples_unificado",
+    "me_simples_hibrido",
+    "regime_normal",
+]
+TipoDestinatarioXml = Literal["pf_consumidor", "pj_b2b", "orgao_publico", "exterior"]
+SeveridadeDiagnosticoXml = Literal["erro", "alerta", "ok"]
+CategoriaDiagnosticoXml = Literal[
+    "regime_crt",
+    "csosn_cfop",
+    "iss_nfse",
+    "bitributacao_st_mono",
+    "ibs_cbs_2027",
+]
+StatusGeralXml = Literal[
+    "aprovado_sem_erros",
+    "atencao_pendencias",
+    "inconsistente_risco_rejeicao",
+]
+
+
+def _normalize_optional_code(v: object) -> object:
+    if isinstance(v, str):
+        cleaned = v.strip()
+        return cleaned if cleaned != "" else None
+    return v
+
+
+class ItemXmlNfeResumo(StrictZeroPIIModel):
+    """Resumo anonimizado de um item <det> de NF-e/NFC-e sem descricao ou PII."""
+
+    numero_item: int = Field(default=1, ge=1, le=990)
+    ncm: str = Field(default="61091000", pattern=r"^(\d{8}|\d{4}|\d{2})?$")
+    cfop: str = Field(default="5102", pattern=r"^\d{4}$")
+    csosn: str | None = Field(default="102", pattern=r"^(\d{3})?$")
+    cst_icms: str | None = Field(default=None, pattern=r"^(\d{2})?$")
+    cst_pis_cofins: str | None = Field(default="49", pattern=r"^(\d{2})?$")
+    valor_item: Decimal = Field(default=Decimal("1000.00"), ge=0, le=Decimal("5000000.00"))
+    possui_icms_st: bool = False
+    possui_grupo_ibs_cbs: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clean_blank_codes(cls, data: object) -> object:
+        if isinstance(data, dict):
+            out = dict(data)
+            for key in ("csosn", "cst_icms", "cst_pis_cofins"):
+                if key in out:
+                    out[key] = _normalize_optional_code(out[key])
+            if "ncm" in out and isinstance(out["ncm"], str):
+                out["ncm"] = out["ncm"].strip()
+            return out
+        return data
+
+
+class ValidadorXmlInput(StrictZeroPIIModel):
+    """Entrada anonima e zero-PII para auditoria de XML NF-e/NFC-e/NFS-e Padrao Nacional."""
+
+    tipo_documento: TipoDocumentoXml = "nfe"
+    regime_emitente: RegimeEmitenteXml = "mei_das_fixo"
+    tipo_destinatario: TipoDestinatarioXml = "pj_b2b"
+    ano_competencia: int = Field(default=2027, ge=2025, le=2033)
+    crt_informado: int | None = Field(default=4, ge=1, le=4)
+    op_simp_nac: int | None = Field(default=None, ge=1, le=3)
+    valor_total_documento: Decimal | None = Field(default=None, ge=0, le=Decimal("10000000.00"))
+    c_trib_nac: str | None = Field(default=None, pattern=r"^(\d{6})?$")
+    nbs: str | None = Field(default=None, pattern=r"^(\d{9})?$")
+    iss_retido: bool = False
+    exportacao_servico: bool = False
+    possui_bloco_ibs_cbs: bool = False
+    cst_ibs_cbs: str | None = Field(default=None, pattern=r"^(\d{3})?$")
+    cclass_trib: str | None = Field(default=None, pattern=r"^(\d{6})?$")
+    itens: list[ItemXmlNfeResumo] = Field(
+        default_factory=lambda: [ItemXmlNfeResumo()],
+        max_length=50,
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clean_blank_fields(cls, data: object) -> object:
+        if isinstance(data, dict):
+            out = dict(data)
+            for key in ("c_trib_nac", "nbs", "cst_ibs_cbs", "cclass_trib"):
+                if key in out:
+                    out[key] = _normalize_optional_code(out[key])
+            if "valor_total_documento" in out and out["valor_total_documento"] == "":
+                out["valor_total_documento"] = None
+            return out
+        return data
+
+
+class DiagnosticoXmlItem(BaseModel):
+    """Achado deterministico de conformidade fiscal do documento XML."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    codigo: str
+    categoria: CategoriaDiagnosticoXml
+    severidade: SeveridadeDiagnosticoXml
+    item_referencia: int | None = None
+    titulo: str
+    detalhe: str
+    recomendacao: str
+    base_legal: str
+
+
+class ValidadorXmlResult(BaseModel):
+    """Resultado completo e zero-PII do Validador Offline de XML (Ferramenta 25)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    tipo_documento: TipoDocumentoXml
+    regime_emitente: RegimeEmitenteXml
+    tipo_destinatario: TipoDestinatarioXml
+    ano_competencia: int
+    valor_total_documento: Decimal
+    total_itens_analisados: int
+    total_erros: int
+    total_alertas: int
+    total_ok: int
+    status_geral: StatusGeralXml
+    possui_bloco_ibs_cbs: bool
+    alerta_bitributacao_pgdas_tool16: bool
+    receita_monofasica_identificada: Decimal
+    receita_icms_st_identificada: Decimal
+    receita_monofasico_e_st_identificada: Decimal
+    receita_iss_retido_identificada: Decimal
+    receita_tributacao_normal_estimada: Decimal
+    diagnosticos: list[DiagnosticoXmlItem]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
 __all__ = [
     "AnexoSimplesMe",
     "AnexoSimplesTodos",
@@ -1955,6 +2098,7 @@ __all__ = [
     "CapagPgfn",
     "CapitalGiroSplitInput",
     "CapitalGiroSplitResult",
+    "CategoriaDiagnosticoXml",
     "CategoriaMei",
     "CategoriaObrigacao",
     "CenarioFatorR",
@@ -1983,6 +2127,7 @@ __all__ = [
     "CronogramaAdimplenciaItem",
     "DesenquadramentoInput",
     "DesenquadramentoResult",
+    "DiagnosticoXmlItem",
     "EnquadramentoNanoMeiMe",
     "ExportacaoServicosInput",
     "ExportacaoServicosResult",
@@ -1996,6 +2141,7 @@ __all__ = [
     "IrpfAtividadeMei",
     "IrpfMeiInput",
     "IrpfMeiResult",
+    "ItemXmlNfeResumo",
     "LinhaCreditoResumo",
     "ModalidadeLicitacao",
     "ModalidadeParcelamento",
@@ -2028,6 +2174,7 @@ __all__ = [
     "RecomendacaoReformaMe",
     "ReformaTributariaMeInput",
     "ReformaTributariaMeResult",
+    "RegimeEmitenteXml",
     "RegimeEmpregadorEquipe",
     "RegimeRecomendadoSp",
     "RegimeSplitPayment",
@@ -2042,6 +2189,7 @@ __all__ = [
     "RetiradaSociosMeResult",
     "SegregacaoPgdasInput",
     "SegregacaoPgdasResult",
+    "SeveridadeDiagnosticoXml",
     "SexoPrevidencia",
     "SimplesVsPresumidoInput",
     "SimplesVsPresumidoResult",
@@ -2051,13 +2199,18 @@ __all__ = [
     "StatusBolsaFamiliaMei",
     "StatusConflitoItem",
     "StatusGeralConflitos",
+    "StatusGeralXml",
     "StatusQualidadeSegurado",
     "StatusSeguroDesempregoMei",
     "TipoClienteNf",
     "TipoDesligamentoTrct",
+    "TipoDestinatarioXml",
+    "TipoDocumentoXml",
     "TipoMeiPrevidencia",
     "TipoOperacaoNf",
     "UfBrasil",
     "UnitEconomicsDifalInput",
     "UnitEconomicsDifalResult",
+    "ValidadorXmlInput",
+    "ValidadorXmlResult",
 ]

@@ -37,6 +37,7 @@ from mei_br.engine import (
     run_segregacao_pgdas,
     run_simples_vs_presumido,
     run_unit_economics_difal,
+    run_validador_xml,
 )
 from mei_br.models import (
     CalendarioObrigacoesInput,
@@ -62,6 +63,7 @@ from mei_br.models import (
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
     UnitEconomicsDifalInput,
+    ValidadorXmlInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -98,6 +100,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_rescisao_equipe_mei_me",
     "gerar_calendario_obrigacoes_ics",
     "simular_capital_de_giro_split",
+    "auditar_resumo_xml_fiscal",
 )
 
 _INSTRUCTIONS = (
@@ -495,6 +498,21 @@ def create_mcp_server() -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_capital_giro_split(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Auditoria Zero-PII de Resumo XML (NF-e / NFC-e / NFS-e 2027)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def auditar_resumo_xml_fiscal(
+        entrada: ValidadorXmlInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Audita CRT, CSOSN x CFOP, cTribNac/NBS, monofasicos/ST e tags IBS/CBS (sem PII)."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_validador_xml(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

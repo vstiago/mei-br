@@ -4,14 +4,14 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
-## 24 Ferramentas Integradas (`v0.7.0`)
+## 25 Ferramentas Integradas (`v0.8.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
 3. **Perdão de Dívidas MEI (LC 238/2026 art. 5º) & Anti-Golpe:** Elegibilidade até 13/10/2026, pendências de PGMEI (`Apurado = Não`) e DASN-SIMEI, calendário dos **6 meses obrigatórios em dia (01/2027–06/2027)** com `.ics` e detector de golpes (`/perdao-dividas/`).
 4. **Custo Real de 1 ou 2 Funcionários (LC 238/2026 art. 18-C):** Teto de 1 empregado em 2026 e até 2 em 2027, validação salarial (1 SM ou piso), 3% INSS + 8% FGTS, provisões de 13º, 1/3 de férias e 40% FGTS (`/funcionario-mei/`).
 5. **Formação de Preço, Margem & Nota Fiscal (NFS-e / NF-e / CGSN 195–196):** Preço sugerido exato, ponto de equilíbrio, roteador de emissão fiscal 2026 vs. 2027 (PF vs. PJ/Governo, DASN como documento fiscal e nota consolidada mensal) e multa MAED (`/preco-nota-fiscal/`).
-6. **Vender para o Governo (Compras Públicas) & Radar PNCP:** Rota **Contrata+Brasil**, novo teto **MEI-exclusivo 2027 (LC 123 art. 48, IV)**, novo teto **ME/EPP-exclusivo (art. 48, I → art. 75, I Lei 14.133)**, impacto no teto anual, **art. 18-B (+20% comparativo)**, segregação CGSN 196/2026, checklist SICAF e **Radar de Editais Abertos do PNCP (atualizado a cada 6h via shards por UF + Feed RSS 2.0)** (`/vender-governo/`).
+6. **Vender para o Governo (Compras Públicas) & Radar PNCP v2:** Rota **Contrata+Brasil**, novo teto **MEI-exclusivo 2027 (LC 123 art. 48, IV)**, novo teto **ME/EPP-exclusivo (art. 48, I → art. 75, I Lei 14.133)**, impacto no teto anual, **art. 18-B (+20% comparativo)**, segregação CGSN 196/2026, checklist SICAF e **Radar de Editais Abertos do PNCP v2 com match automático por CNAE/setor (10 grupos + ligação direta Ferramenta 1) e pré-preenchimento de margem & preço em 1 clique** (shards por UF a cada 6h + Feed RSS 2.0) (`/vender-governo/`).
 7. **MEI no IRPF (Lucro Isento 8%/16%/32% vs. Tributável + Lei 15.270/2025):** Apura parcela isenta vs. tributável do lucro no CPF, checa obrigatoriedade da DIRPF (IN RFB nº 2.312/2026), aplica a faixa de isenção de R\$ 5 mil/mês (Lei 15.270) e ponto de equilíbrio da contabilidade formal (`/mei-irpf/`).
 8. **Otimizador Fator R & Pró-Labore para ME (Anexo V → Anexo III):** Calcula o pró-labore mínimo exato para atingir Fator R >= 28%, identifica gap na folha 12m e compara carga total mensal/anual (`/fator-r/`).
 9. **Previdência do MEI, Carências & Complementação GPS 1910:** Verifica qualidade de segurado (12/24m), matriz de benefícios (Salário-Maternidade 1 mês pela IN PRES/INSS nº 188/2025), aposentadoria EC 103 e custo/anti-mito da GPS 1910 (`/previdencia-mei/`).
@@ -19,7 +19,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 11. **Exportação de Serviços MEI & ME (USD/EUR/GBP & IOF 0%):** Segregação PGDAS-D zerando ISS, PIS, COFINS e IBS/CBS (LC 116/2003, LC 123 art. 18 § 14, LC 214 art. 79), IOF 0% (Decreto 6.306 art. 15-B I), spread/tarifa cambial e verificação de vedação Anexo XI (`/exportacao-servicos/`).
 12. **Conflitos do MEI (CLT, INSS, Seguro-Desemprego & Bolsa Família):** Soma salário CLT + MEI contra teto INSS (Portaria MPS/MF nº 13/2026), checa suspensão do Seguro-Desemprego com recurso administrativo (120 dias), Bolsa Família (R$ 218 vs. Regra de Proteção R$ 706), vínculo BPC/servidor/sócio (`/conflitos-mei/`).
 13. **Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Mercado):** Compara ProCred 360 (Lei 14.995/2024; teto 30% ou 50% liderança feminina) vs. Pronampe (Lei 13.999/2020) vs. capital de giro comum com amortização Price/SAC, carência, IOF, CET e checklist seguro no Portal e-CAC (`/credito-mei/`).
-14. **Livro-Caixa Interativo Zero-PII, Excel (`.xlsx`) & Google Sheets (`/livro-caixa/`):** Grade inteligente de 12 meses adaptada ao Enquadramento MEI (com modo simplificado, atalhos de teclado e repetição `↓`), exportação/importação bidirecional **`.xlsx` (fórmulas + aba Espelho DASN-SIMEI)**, **`.csv`/TSV** e **colagem direta (`Ctrl+V`) do Google Sheets/Excel**, backup `.json` local e integração com Ferramentas 2 e 7.
+14. **Livro-Caixa Interativo v2 Zero-PII, `.ofx`/`.csv` & Excel (`.xlsx`) (`/livro-caixa/`):** Grade inteligente de 12 meses adaptada ao Enquadramento MEI (com modo simplificado, atalhos e repetição `↓`), **importação 100% client-side de extratos bancários `.ofx` (SGML/XML) e `.csv` (Nubank, Inter, Itaú, BB, Cora e genérico) com expurgo imediato de PII em memória**, exportação/importação **`.xlsx`**, `.csv`/TSV/`Ctrl+V`, backup `.json` e integração com Ferramentas 2 e 7.
 15. **Guia Oficial `.gov.br` Anti-Golpe (Abrir, Alterar, Migrar ou Baixar):** Passos gratuitos 100% `.gov.br`, detecção de cobranças abusivas de terceiros, prazos da DASN Especial de Extinção e retenção documental de 5 anos (`/guia-mei/`).
 16. **Auditoria & Segregação PGDAS-D (Monofásicos PIS/COFINS, ICMS-ST & ISS Retido):** Apura quanto você paga a mais no DAS ao não segregar receitas monofásicas, com ST ou ISS retido, e estima a recuperação retroativa de até 60 meses (CTN art. 168) (`/segregacao-pgdas/`).
 17. **Comparador Simples Nacional (Anexo IV) vs. Lucro Presumido:** Compara Anexos I–V (incluindo Anexo IV com CPP 20% + RAT fora do DAS) contra Lucro Presumido com ponto de equilíbrio da folha e janela de opção de janeiro (`/simples-vs-presumido/`).
@@ -30,8 +30,9 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 22. **Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME:** Simula TRCT completo (sem justa causa, pedido, acordo art. 484-A e experiência), picos mensais de caixa (férias + 13º nov/dez), reserva anti-sufoco e destrave do Fator R ou CPP Anexo IV (`/rescisao-equipe-mei-me/`).
 23. **Calendário Fiscal & Trabalhista Personalizado (.ics):** Gera agenda anual zero-PII RFC 5545 com DAS, DASN-SIMEI, DEFIS, checklists DET e NFS-e Padrão Nacional 2027, janelas IBS/CBS, FGTS Digital e perdão LC 238/2026 (`/calendario-obrigacoes/`).
 24. **Simulador de Capital de Giro (Ciclo Financeiro) & Split Payment (LC 214/2025):** Calcula PME/PMR/PMP, NCG clássica vs. impacto de liquidez da retenção automática de IBS/CBS em Pix/cartões/boletos, projeção de 3 meses e alerta ProCred 360/Pronampe (`/capital-de-giro-split/`).
+25. **Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027):** Sanitiza XMLs localmente em memória (descartando CNPJ/CPF, nomes, endereços, chaves e texto livre sem enviar nenhum byte) e audita **CRT = 4 (MEI)**, **CSOSN × CFOP**, **cTribNac/NBS**, **ISS retido vedado ao MEI**, **bitributação de monofásicos/ICMS-ST (com atalho para Ferramenta 16)** e presença do bloco **IBS/CBS (2026–2027)** (`/validador-xml/`).
 
-## Recursos do Hub & Dossiês (`v0.7.0`)
+## Recursos do Hub & Dossiês (`v0.8.0`)
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
@@ -39,7 +40,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 
 ## Servidor MCP (`uvx`)
 
-O `mei-br` expõe **23 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+O `mei-br` expõe **24 ferramentas MCP somente-leitura e zero-PII** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
 
 ### Claude Desktop (`claude_desktop_config.json`)
 
@@ -100,6 +101,7 @@ uv run mei-br canais --porte mei --preco 100 --custo-nf 50 --uf-origem SP --uf-d
 uv run mei-br rescisao --regime me_anexo_1_2_3_5 --salario 2200 --tipo acordo_484a --date 2027-01-15
 uv run mei-br calendario --porte mei_geral --ano 2027 --perdao-lc238 --date 2027-01-15
 uv run mei-br capital-giro --regime me_simples_hibrido --fase pleno_2033 --faturamento 40000 --json
+uv run mei-br validar-xml --tipo nfe --regime me_simples_unificado --crt 1 --cfop 5405 --csosn 102 --ncm 22021000 --valor 5000 --json
 uv run mei-br-mcp
 ```
 

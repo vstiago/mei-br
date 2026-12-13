@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 
 from click.testing import CliRunner
 from starlette.testclient import TestClient
 
 from mei_br import __version__
 from mei_br.cli import main as cli_main
+from mei_br.core.xml_sanitizer import SAMPLE_XML_NFE_MEI_2027
 from mei_br.http_app import create_http_app
 from mei_br.mcp_server import MCP_TOOL_NAMES, create_mcp_server
 
 
-def test_cli_commands_and_json_output() -> None:
+def test_cli_commands_and_json_output(tmp_path: Path) -> None:
     runner = CliRunner()
 
     r_params = runner.invoke(cli_main, ["params", "--list", "--json"])
@@ -49,6 +51,7 @@ def test_cli_commands_and_json_output() -> None:
         "rescisao_equipe",
         "calendario_obrigacoes",
         "capital_de_giro_split",
+        "validador_xml",
     }
 
     for args in (
@@ -248,10 +251,40 @@ def test_cli_commands_and_json_output() -> None:
             "2027-01-15",
             "--json",
         ],
+        [
+            "validar-xml",
+            "--tipo",
+            "nfe",
+            "--regime",
+            "me_simples_unificado",
+            "--crt",
+            "1",
+            "--cfop",
+            "5405",
+            "--csosn",
+            "102",
+            "--ncm",
+            "22021000",
+            "--valor",
+            "5000",
+            "--json",
+        ],
     ):
         res = runner.invoke(cli_main, args)
         assert res.exit_code == 0, res.output
         assert isinstance(json.loads(res.output), dict)
+
+    sample_xml_file = tmp_path / "nota_mei.xml"
+    sample_xml_file.write_text(SAMPLE_XML_NFE_MEI_2027, encoding="utf-8")
+    xml_cli_res = runner.invoke(
+        cli_main,
+        ["validar-xml", "--xml", str(sample_xml_file), "--json"],
+    )
+    assert xml_cli_res.exit_code == 0, xml_cli_res.output
+    xml_payload = json.loads(xml_cli_res.output)
+    assert xml_payload["resumo_sanitizacao"]["pii_removidos_total"] >= 12
+    assert "11222333000181" not in xml_cli_res.output
+    assert "OFICINA EXEMPLO" not in xml_cli_res.output
 
     ics_res = runner.invoke(
         cli_main,
@@ -515,7 +548,29 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res19 is not None
-        assert len(names) == 23
+        res20 = await server.call_tool(
+            "auditar_resumo_xml_fiscal",
+            {
+                "entrada": {
+                    "tipo_documento": "nfe",
+                    "regime_emitente": "me_simples_unificado",
+                    "crt_informado": 1,
+                    "itens": [
+                        {
+                            "numero_item": 1,
+                            "ncm": "22021000",
+                            "cfop": "5405",
+                            "csosn": "102",
+                            "cst_pis_cofins": "01",
+                            "valor_item": "5000.00",
+                        }
+                    ],
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res20 is not None
+        assert len(names) == 24
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -543,6 +598,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert (
             r_disc.json()["endpoints"]["capital_de_giro_split"] == "/api/v1/capital-de-giro-split"
         )
+        assert r_disc.json()["endpoints"]["validador_xml"] == "/api/v1/validador-xml"
 
     app = create_http_app(serve_web=True)
     with TestClient(app) as client:
@@ -571,6 +627,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/rescisao-equipe" in r_openapi.json()["paths"]
         assert "/api/v1/calendario-obrigacoes" in r_openapi.json()["paths"]
         assert "/api/v1/capital-de-giro-split" in r_openapi.json()["paths"]
+        assert "/api/v1/validador-xml" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
         assert r_docs.status_code == 200
@@ -708,6 +765,24 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "fase_reforma": "pleno_2033",
                     "faturamento_mensal": "40000.00",
                     "caixa_atual_disponivel": "10000.00",
+                },
+            ),
+            (
+                "/api/v1/validador-xml",
+                {
+                    "tipo_documento": "nfe",
+                    "regime_emitente": "me_simples_unificado",
+                    "crt_informado": 1,
+                    "itens": [
+                        {
+                            "numero_item": 1,
+                            "ncm": "22021000",
+                            "cfop": "5405",
+                            "csosn": "102",
+                            "cst_pis_cofins": "01",
+                            "valor_item": "5000.00",
+                        }
+                    ],
                 },
             ),
         ]

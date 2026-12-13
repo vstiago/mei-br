@@ -25,6 +25,7 @@ from mei_br.models import (
     CreditoOficialResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    DiagnosticoXmlItem,
     ExportacaoServicosInput,
     ExportacaoServicosResult,
     FatorRInput,
@@ -35,6 +36,7 @@ from mei_br.models import (
     GuiaOperacaoMeiResult,
     IrpfMeiInput,
     IrpfMeiResult,
+    ItemXmlNfeResumo,
     NanoempreendedorInput,
     NanoempreendedorResult,
     ObrigacaoCalendarioItem,
@@ -60,6 +62,8 @@ from mei_br.models import (
     SimplesVsPresumidoResult,
     UnitEconomicsDifalInput,
     UnitEconomicsDifalResult,
+    ValidadorXmlInput,
+    ValidadorXmlResult,
 )
 
 
@@ -120,6 +124,10 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ProjecaoMesSplit,
         CapitalGiroSplitInput,
         CapitalGiroSplitResult,
+        DiagnosticoXmlItem,
+        ItemXmlNfeResumo,
+        ValidadorXmlInput,
+        ValidadorXmlResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -353,6 +361,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "CapitalGiroSplitResult",
                 )
             },
+            "/api/v1/validador-xml": {
+                "post": _post_op(
+                    "Validador Offline XML (NFS-e Padrao Nacional e NF-e 2027) Zero-PII",
+                    "ValidadorXmlInput",
+                    "ValidadorXmlResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -434,6 +449,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/capital-de-giro-split</code> — Capital de Giro (Ciclo Financeiro)
         &amp; Split Payment LC 214/2025
+      </li>
+      <li>
+        <code>POST /api/v1/validador-xml</code> — Validador Offline XML (NFS-e Padrão Nacional
+        &amp; NF-e 2027) Zero-PII
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

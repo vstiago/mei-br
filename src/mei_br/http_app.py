@@ -49,6 +49,7 @@ from mei_br.engine import (
     run_segregacao_pgdas,
     run_simples_vs_presumido,
     run_unit_economics_difal,
+    run_validador_xml,
 )
 from mei_br.mcp_server import create_mcp_server
 from mei_br.models import (
@@ -75,6 +76,7 @@ from mei_br.models import (
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
     UnitEconomicsDifalInput,
+    ValidadorXmlInput,
 )
 from mei_br.openapi_spec import build_openapi_schema, render_docs_html
 from mei_br.params import list_parameter_versions, load_params
@@ -313,6 +315,7 @@ def create_http_app(
                     "rescisao_equipe": "/api/v1/rescisao-equipe",
                     "calendario_obrigacoes": "/api/v1/calendario-obrigacoes",
                     "capital_de_giro_split": "/api/v1/capital-de-giro-split",
+                    "validador_xml": "/api/v1/validador-xml",
                 },
             }
         )
@@ -435,6 +438,11 @@ def create_http_app(
         Route(
             "/api/v1/capital-de-giro-split",
             endpoint=_make_tool_endpoint(CapitalGiroSplitInput, run_capital_giro_split),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/validador-xml",
+            endpoint=_make_tool_endpoint(ValidadorXmlInput, run_validador_xml),
             methods=["POST"],
         ),
     ]

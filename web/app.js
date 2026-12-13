@@ -23,6 +23,7 @@ import {
   evaluateSegregacaoPgdas,
   evaluateSimplesVsPresumido,
   evaluateUnitEconomicsDifal,
+  evaluateValidadorXml,
   centsToFixed,
   formatBrlFromCents,
   selectParams,
@@ -57,6 +58,13 @@ import {
   parseBankStatementZeroPii,
   summarizeBankBatch,
 } from "./bank-import.js";
+import {
+  SAMPLE_XML_NFE_MEI_2027,
+  SAMPLE_XML_NFE_ME_BITRIBUTACAO,
+  SAMPLE_XML_NFSE_NACIONAL_2027,
+  decodeXmlBytes,
+  sanitizeFiscalXml,
+} from "./xml-sanitizer.js";
 import {
   buildAnnualMeiIcs,
   buildPerdao2027Ics,
@@ -111,6 +119,7 @@ const TOOL_IDS = [
   "rescisao-equipe",
   "calendario-obrigacoes",
   "capital-de-giro-split",
+  "validador-xml",
 ];
 
 const TOOL_TITLES = {
@@ -138,6 +147,7 @@ const TOOL_TITLES = {
   "rescisao-equipe": "22. Rescisão (TRCT), Férias, 13º & Custo de Equipe MEI/ME",
   "calendario-obrigacoes": "23. Calendário Fiscal & Trabalhista Personalizado (.ics) — DET & NFS-e",
   "capital-de-giro-split": "24. Simulador de Capital de Giro (NCG) & Split Payment (LC 214/2025)",
+  "validador-xml": "25. Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027)",
 };
 
 let PARAMS_PAYLOAD = null;
@@ -149,6 +159,7 @@ let LAST_RESULT = null;
 let SEARCH_TIMER = null;
 const PINNED_SCENARIOS = new Map();
 let LIVRO_CAIXA_STATE = createDefaultLivroCaixaState(2027, "servicos");
+let XML_LOADED_ITEMS = null;
 
 const PNCP_UF_CACHE = new Map();
 let PNCP_META = null;
@@ -864,24 +875,67 @@ function readToolInput(toolId) {
       incluir_alerta_vespera: Boolean(document.getElementById("cal-vespera").checked),
     };
   }
-  const cgIvaRaw = document.getElementById("cg-iva-custom").value.trim();
+  if (toolId === "capital-de-giro-split") {
+    const cgIvaRaw = document.getElementById("cg-iva-custom").value.trim();
+    return {
+      regime_tributario: document.getElementById("cg-regime").value,
+      fase_reforma: document.getElementById("cg-fase").value,
+      faturamento_mensal: document.getElementById("cg-faturamento").value || "40000",
+      margem_bruta_pct: document.getElementById("cg-margem").value || "45",
+      despesas_fixas_mensais: document.getElementById("cg-despesas").value || "8000",
+      aliquota_das_atual_pct: document.getElementById("cg-das-pct").value || "6.00",
+      pct_vendas_pix_avista: document.getElementById("cg-pix").value || "0",
+      pct_vendas_cartao_parcelado: document.getElementById("cg-cartao").value || "0",
+      pct_vendas_boleto_prazo: document.getElementById("cg-boleto").value || "0",
+      pme_dias: Number(document.getElementById("cg-pme").value || 0),
+      pmr_dias: Number(document.getElementById("cg-pmr").value || 0),
+      pmp_dias: Number(document.getElementById("cg-pmp").value || 0),
+      pct_insumos_com_credito: document.getElementById("cg-insumos").value || "0",
+      prazo_compensacao_credito_dias: Number(document.getElementById("cg-prazo-cred").value || 0),
+      caixa_atual_disponivel: document.getElementById("cg-caixa").value || "0",
+      aliquota_iva_personalizada_pct: cgIvaRaw !== "" ? cgIvaRaw : null,
+    };
+  }
+  const xmlTipo = document.getElementById("xml-tipo").value;
+  const xmlCrtRaw = document.getElementById("xml-crt").value.trim();
+  const xmlOpRaw = document.getElementById("xml-op-simp-nac").value.trim();
+  const xmlValorRaw = document.getElementById("xml-valor-total").value.trim();
+  const xmlCtribRaw = document.getElementById("xml-ctribnac").value.trim();
+  const xmlNbsRaw = document.getElementById("xml-nbs").value.trim();
+  const xmlCstIbsRaw = document.getElementById("xml-cst-ibs").value.trim();
+  const xmlCclassRaw = document.getElementById("xml-cclass-trib").value.trim();
+  const xmlBlocoIbs = Boolean(document.getElementById("xml-bloco-ibs").checked);
+  const manualItem = {
+    numero_item: 1,
+    ncm: document.getElementById("xml-item-ncm").value.trim(),
+    cfop: document.getElementById("xml-item-cfop").value.trim() || "5102",
+    csosn: document.getElementById("xml-item-csosn").value.trim() || null,
+    cst_icms: document.getElementById("xml-item-cst-icms").value.trim() || null,
+    cst_pis_cofins: document.getElementById("xml-item-cst-pis").value.trim() || null,
+    valor_item: xmlValorRaw !== "" ? xmlValorRaw : "1000.00",
+    possui_icms_st: Boolean(document.getElementById("xml-item-st").checked),
+    possui_grupo_ibs_cbs: xmlBlocoIbs,
+  };
+  let xmlItens = [];
+  if (xmlTipo === "nfe" || xmlTipo === "nfce") {
+    xmlItens = XML_LOADED_ITEMS && XML_LOADED_ITEMS.length > 0 ? XML_LOADED_ITEMS : [manualItem];
+  }
   return {
-    regime_tributario: document.getElementById("cg-regime").value,
-    fase_reforma: document.getElementById("cg-fase").value,
-    faturamento_mensal: document.getElementById("cg-faturamento").value || "40000",
-    margem_bruta_pct: document.getElementById("cg-margem").value || "45",
-    despesas_fixas_mensais: document.getElementById("cg-despesas").value || "8000",
-    aliquota_das_atual_pct: document.getElementById("cg-das-pct").value || "6.00",
-    pct_vendas_pix_avista: document.getElementById("cg-pix").value || "0",
-    pct_vendas_cartao_parcelado: document.getElementById("cg-cartao").value || "0",
-    pct_vendas_boleto_prazo: document.getElementById("cg-boleto").value || "0",
-    pme_dias: Number(document.getElementById("cg-pme").value || 0),
-    pmr_dias: Number(document.getElementById("cg-pmr").value || 0),
-    pmp_dias: Number(document.getElementById("cg-pmp").value || 0),
-    pct_insumos_com_credito: document.getElementById("cg-insumos").value || "0",
-    prazo_compensacao_credito_dias: Number(document.getElementById("cg-prazo-cred").value || 0),
-    caixa_atual_disponivel: document.getElementById("cg-caixa").value || "0",
-    aliquota_iva_personalizada_pct: cgIvaRaw !== "" ? cgIvaRaw : null,
+    tipo_documento: xmlTipo,
+    regime_emitente: document.getElementById("xml-regime").value,
+    tipo_destinatario: document.getElementById("xml-destinatario").value,
+    ano_competencia: Number(document.getElementById("xml-ano").value || 2027),
+    crt_informado: xmlCrtRaw !== "" ? Number(xmlCrtRaw) : null,
+    op_simp_nac: xmlOpRaw !== "" ? Number(xmlOpRaw) : null,
+    valor_total_documento: xmlValorRaw !== "" ? xmlValorRaw : null,
+    c_trib_nac: xmlCtribRaw !== "" ? xmlCtribRaw : null,
+    nbs: xmlNbsRaw !== "" ? xmlNbsRaw : null,
+    iss_retido: Boolean(document.getElementById("xml-iss-retido").checked),
+    exportacao_servico: Boolean(document.getElementById("xml-exportacao").checked),
+    possui_bloco_ibs_cbs: xmlBlocoIbs,
+    cst_ibs_cbs: xmlCstIbsRaw !== "" ? xmlCstIbsRaw : null,
+    cclass_trib: xmlCclassRaw !== "" ? xmlCclassRaw : null,
+    itens: xmlItens,
   };
 }
 
@@ -1310,6 +1364,43 @@ function applyToolState(toolId, refDate, formState) {
     setVal("cg-prazo-cred", formState.prazo_compensacao_credito_dias ?? 15);
     setVal("cg-caixa", formState.caixa_atual_disponivel ?? "15000");
     setVal("cg-iva-custom", formState.aliquota_iva_personalizada_pct ?? "");
+  } else if (toolId === "validador-xml") {
+    const tipo = formState.tipo_documento ?? "nfe";
+    setVal("xml-tipo", tipo);
+    setVal("xml-regime", formState.regime_emitente ?? "mei_das_fixo");
+    setVal("xml-destinatario", formState.tipo_destinatario ?? "pj_b2b");
+    setVal("xml-ano", formState.ano_competencia ?? 2027);
+    setVal("xml-crt", formState.crt_informado ?? (tipo === "nfse_nacional" ? "" : "4"));
+    setVal("xml-op-simp-nac", formState.op_simp_nac ?? "");
+    setVal("xml-valor-total", formState.valor_total_documento ?? "");
+    setVal("xml-ctribnac", formState.c_trib_nac ?? "");
+    setVal("xml-nbs", formState.nbs ?? "");
+    setChk("xml-iss-retido", formState.iss_retido ?? false);
+    setChk("xml-exportacao", formState.exportacao_servico ?? false);
+    setChk("xml-bloco-ibs", formState.possui_bloco_ibs_cbs ?? false);
+    setVal("xml-cst-ibs", formState.cst_ibs_cbs ?? "");
+    setVal("xml-cclass-trib", formState.cclass_trib ?? "");
+    const rawItems = Array.isArray(formState.itens) ? formState.itens : [];
+    const first = rawItems[0] ?? {};
+    setVal("xml-item-ncm", first.ncm ?? "");
+    setVal("xml-item-cfop", first.cfop ?? "5102");
+    setVal("xml-item-csosn", first.csosn ?? "");
+    setVal("xml-item-cst-icms", first.cst_icms ?? "");
+    setVal("xml-item-cst-pis", first.cst_pis_cofins ?? "");
+    setChk("xml-item-st", first.possui_icms_st ?? false);
+    const noteEl = document.getElementById("xml-multi-item-note");
+    if (rawItems.length > 1) {
+      XML_LOADED_ITEMS = rawItems.slice(0, 50);
+      if (noteEl) {
+        noteEl.textContent =
+          `${XML_LOADED_ITEMS.length} itens <det> carregados do XML em memória (sem PII). ` +
+          "Editar os campos 'Item 1' substitui a lista por um item manual.";
+        noteEl.hidden = false;
+      }
+    } else {
+      XML_LOADED_ITEMS = null;
+      if (noteEl) noteEl.hidden = true;
+    }
   }
   switchTool(toolId);
 }
@@ -3242,6 +3333,111 @@ function renderCapitalGiroSplitResults(res) {
   `;
 }
 
+function renderValidadorXmlResults(res) {
+  const statusMap = {
+    aprovado_sem_erros: { label: "Aprovado sem Erros Estruturais", cls: "badge-green" },
+    atencao_pendencias: { label: "Atenção — Há Alertas / Segregação", cls: "badge-amber" },
+    inconsistente_risco_rejeicao: {
+      label: "Inconsistente — Risco de Rejeição / Glosa",
+      cls: "badge-red",
+    },
+  };
+  const stInfo = statusMap[res.status_geral] || { label: res.status_geral, cls: "badge-blue" };
+  const docLabels = {
+    nfe: "NF-e (mod. 55)",
+    nfce: "NFC-e (mod. 65)",
+    nfse_nacional: "NFS-e Padrão Nacional",
+  };
+
+  const diagRows = (res.diagnosticos ?? [])
+    .map((d) => {
+      const sevCls =
+        d.severidade === "erro"
+          ? "badge-red"
+          : d.severidade === "alerta"
+            ? "badge-amber"
+            : "badge-green";
+      const sevTxt =
+        d.severidade === "erro" ? "ERRO" : d.severidade === "alerta" ? "ALERTA" : "OK";
+      const refTxt = d.item_referencia !== null && d.item_referencia !== undefined
+        ? `Item ${d.item_referencia}`
+        : "Documento";
+      return `
+        <tr>
+          <td><span class="badge ${sevCls}">${sevTxt}</span></td>
+          <td class="mono">${esc(refTxt)}<br /><small>${esc(d.categoria)}</small></td>
+          <td>
+            <strong>${esc(d.titulo)}</strong><br />
+            <small>${esc(d.detalhe)}</small>
+          </td>
+          <td>
+            <small>${esc(d.recomendacao)}</small><br />
+            <small style="color:var(--muted);"><em>${esc(d.base_legal)}</em></small>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const segC =
+    toCents(res.receita_monofasica_identificada || "0.00") +
+    toCents(res.receita_icms_st_identificada || "0.00") +
+    toCents(res.receita_monofasico_e_st_identificada || "0.00") +
+    toCents(res.receita_iss_retido_identificada || "0.00");
+
+  const ctaBox =
+    res.alerta_bitributacao_pgdas_tool16 || segC > 0n
+      ? `<div class="alert-box amber" style="margin:0.75rem 0;">
+          <strong>Segregação PGDAS-D identificada (${money(centsToFixed(segC))}):</strong> Monofásicos PIS/COFINS, ICMS-ST ou ISS retido presentes neste XML permitem reduzir o DAS (e recuperar últimos 60 meses).
+          <div style="margin-top:0.45rem;">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-xml-goto-pgdas">
+              Simular Economia no PGDAS-D (Ferramenta 16) →
+            </button>
+          </div>
+        </div>`
+      : "";
+
+  return `
+    <h2 class="card-title">Diagnóstico Offline do XML — ${esc(docLabels[res.tipo_documento] || res.tipo_documento)}</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+      <span class="badge ${stInfo.cls}">${esc(stInfo.label)}</span>
+      <span class="badge badge-blue">Competência: ${esc(res.ano_competencia)}</span>
+      <span class="badge ${res.possui_bloco_ibs_cbs ? "badge-green" : "badge-amber"}">
+        Bloco &lt;IBSCBS&gt;: ${res.possui_bloco_ibs_cbs ? "Presente" : "Ausente"}
+      </span>
+      <span class="badge badge-green">Zero-PII em Memória</span>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Valor Auditado</span><span class="metric-val">${money(res.valor_total_documento)}</span></div>
+      <div class="metric-box"><span class="metric-label">Erros / Alertas / OK</span><span class="metric-val">${esc(res.total_erros)} / ${esc(res.total_alertas)} / ${esc(res.total_ok)}</span></div>
+      <div class="metric-box"><span class="metric-label">Monofásico PIS/COFINS</span><span class="metric-val">${money(res.receita_monofasica_identificada)}</span></div>
+      <div class="metric-box"><span class="metric-label">ICMS-ST / Ambos</span><span class="metric-val">${money(res.receita_icms_st_identificada)} / ${money(res.receita_monofasico_e_st_identificada)}</span></div>
+      <div class="metric-box"><span class="metric-label">ISS Retido / Normal</span><span class="metric-val">${money(res.receita_iss_retido_identificada)} / ${money(res.receita_tributacao_normal_estimada)}</span></div>
+    </div>
+
+    ${ctaBox}
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Regras Auditadas (CRT, CSOSN × CFOP, NFS-e, Monofásicos/ST &amp; IBS/CBS)</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Escopo</th>
+            <th>Diagnóstico</th>
+            <th>Ação Recomendada &amp; Base Legal</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${diagRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+
 function buildCurrentShareUrl() {
   const rawInput = readToolInput(ACTIVE_TOOL);
   const payload = ACTIVE_TOOL === "livro-caixa" ? compactLivroCaixaForShare(rawInput) : rawInput;
@@ -3689,6 +3885,32 @@ function runActiveTool() {
         pedido_taxa_antecipada_intermediario: false,
       });
     });
+  } else if (ACTIVE_TOOL === "validador-xml") {
+    LAST_RESULT = evaluateValidadorXml(input, PARAMS_PAYLOAD, refDate);
+    root.innerHTML = renderValidadorXmlResults(LAST_RESULT);
+    document.getElementById("btn-xml-goto-pgdas")?.addEventListener("click", () => {
+      const r = LAST_RESULT;
+      if (!r) return;
+      const isServ = r.tipo_documento === "nfse_nacional";
+      const recNormC = toCents(r.receita_tributacao_normal_estimada || "0.00");
+      const recMonoC = toCents(r.receita_monofasica_identificada || "0.00");
+      const recStC = toCents(r.receita_icms_st_identificada || "0.00");
+      const recAmbC = toCents(r.receita_monofasico_e_st_identificada || "0.00");
+      const recIssC = toCents(r.receita_iss_retido_identificada || "0.00");
+      const somaC = recNormC + recMonoC + recStC + recAmbC + recIssC;
+      const rbt12C = (somaC > 0n ? somaC : toCents("10000.00")) * 12n;
+      applyToolState("segregacao-pgdas", getRefDate(), {
+        anexo: isServ ? "anexo_3" : "anexo_1",
+        receita_tributacao_normal_mensal: centsToFixed(recNormC),
+        receita_monofasico_pis_cofins_mensal: centsToFixed(recMonoC),
+        receita_icms_st_mensal: centsToFixed(recStC),
+        receita_monofasico_e_icms_st_mensal: centsToFixed(recAmbC),
+        receita_iss_retido_mensal: centsToFixed(recIssC),
+        rbt12_atual: centsToFixed(rbt12C),
+        meses_retroativos_recuperacao: 24,
+        honorarios_recuperacao_pct: "0",
+      });
+    });
   }
 
   refreshPrintDossier();
@@ -3704,6 +3926,11 @@ function wireEvents() {
     const formPanel = document.getElementById(`form-panel-${id}`);
     formPanel.addEventListener("input", (evt) => {
       if (evt.target?.closest?.("#pncp-radar-panel")) return;
+      if (id === "validador-xml" && String(evt.target?.id || "").startsWith("xml-item-")) {
+        XML_LOADED_ITEMS = null;
+        const noteEl = document.getElementById("xml-multi-item-note");
+        if (noteEl) noteEl.hidden = true;
+      }
       if (id === "cnae") {
         clearTimeout(SEARCH_TIMER);
         SEARCH_TIMER = setTimeout(runActiveTool, 90);
@@ -3716,6 +3943,12 @@ function wireEvents() {
     });
     formPanel.addEventListener("change", (evt) => {
       if (evt.target?.closest?.("#pncp-radar-panel")) return;
+      if (evt.target?.id === "xml-file-input") return;
+      if (id === "validador-xml" && String(evt.target?.id || "").startsWith("xml-item-")) {
+        XML_LOADED_ITEMS = null;
+        const noteEl = document.getElementById("xml-multi-item-note");
+        if (noteEl) noteEl.hidden = true;
+      }
       if (id === "livro-caixa") {
         const tgt = evt.target;
         if (tgt?.id === "lc-ano") runActiveTool();
@@ -4293,6 +4526,60 @@ function wireEvents() {
         aliquota_iva_personalizada_pct: null,
       },
     ],
+    "validador-xml-nfe-st-erro": [
+      "validador-xml",
+      "2027-01-15",
+      {
+        tipo_documento: "nfe",
+        regime_emitente: "me_simples_unificado",
+        tipo_destinatario: "pj_b2b",
+        ano_competencia: 2027,
+        crt_informado: 1,
+        op_simp_nac: null,
+        valor_total_documento: "5000.00",
+        c_trib_nac: null,
+        nbs: null,
+        iss_retido: false,
+        exportacao_servico: false,
+        possui_bloco_ibs_cbs: false,
+        cst_ibs_cbs: null,
+        cclass_trib: null,
+        itens: [
+          {
+            numero_item: 1,
+            ncm: "22021000",
+            cfop: "5405",
+            csosn: "102",
+            cst_icms: null,
+            cst_pis_cofins: "01",
+            valor_item: "5000.00",
+            possui_icms_st: true,
+            possui_grupo_ibs_cbs: false,
+          },
+        ],
+      },
+    ],
+    "validador-xml-nfse-mei-iss": [
+      "validador-xml",
+      "2027-01-15",
+      {
+        tipo_documento: "nfse_nacional",
+        regime_emitente: "mei_das_fixo",
+        tipo_destinatario: "pj_b2b",
+        ano_competencia: 2027,
+        crt_informado: null,
+        op_simp_nac: 2,
+        valor_total_documento: "3200.00",
+        c_trib_nac: "010701",
+        nbs: "115022000",
+        iss_retido: true,
+        exportacao_servico: false,
+        possui_bloco_ibs_cbs: true,
+        cst_ibs_cbs: "000",
+        cclass_trib: "000001",
+        itens: [],
+      },
+    ],
   };
 
   for (const btn of document.querySelectorAll("[data-preset]")) {
@@ -4846,6 +5133,55 @@ function wireEvents() {
   document.getElementById("btn-ue-reset-canais")?.addEventListener("click", () => {
     renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
     runActiveTool();
+  });
+
+  const applyLoadedXmlText = (rawInput, label) => {
+    const badge = document.getElementById("xml-sanitize-badge");
+    try {
+      const { entrada, resumo_sanitizacao } = sanitizeFiscalXml(rawInput);
+      const removed = resumo_sanitizacao.pii_removidos_total;
+      if (badge) {
+        badge.className = "alert-box green";
+        badge.innerHTML =
+          `<strong>${esc(label)} sanitizado em memória local (Zero-PII):</strong> ` +
+          `${removed} tag(s)/atributo(s) sensíveis descartados ` +
+          `(ID=${resumo_sanitizacao.tags_identificacao_removidas}, ` +
+          `End=${resumo_sanitizacao.tags_endereco_removidas}, ` +
+          `Chaves/Núm=${resumo_sanitizacao.tags_chaves_numeros_removidas}, ` +
+          `Texto/Assin=${resumo_sanitizacao.tags_texto_livre_removidas}).`;
+      }
+      applyToolState("validador-xml", getRefDate(), entrada);
+      runActiveTool();
+    } catch (err) {
+      if (badge) {
+        badge.className = "alert-box red";
+        badge.textContent = `Falha ao ler XML: ${err?.message ?? err}`;
+      }
+    }
+  };
+
+  const xmlFileInput = document.getElementById("xml-file-input");
+  document.getElementById("btn-xml-load-file")?.addEventListener("click", () => {
+    if (xmlFileInput) {
+      xmlFileInput.value = "";
+      xmlFileInput.click();
+    }
+  });
+  xmlFileInput?.addEventListener("change", async (evt) => {
+    const file = evt.target?.files?.[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    const xmlStr = decodeXmlBytes(buf);
+    applyLoadedXmlText(xmlStr, "Arquivo XML local");
+  });
+  document.getElementById("btn-xml-sample-mei")?.addEventListener("click", () => {
+    applyLoadedXmlText(SAMPLE_XML_NFE_MEI_2027, "NF-e Fictícia MEI 2027");
+  });
+  document.getElementById("btn-xml-sample-me-st")?.addEventListener("click", () => {
+    applyLoadedXmlText(SAMPLE_XML_NFE_ME_BITRIBUTACAO, "NF-e Fictícia ME ST/Mono");
+  });
+  document.getElementById("btn-xml-sample-nfse")?.addEventListener("click", () => {
+    applyLoadedXmlText(SAMPLE_XML_NFSE_NACIONAL_2027, "NFS-e Nacional Fictícia 2027");
   });
 }
 

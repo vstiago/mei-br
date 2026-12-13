@@ -6,12 +6,14 @@ import json
 import sys
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Any
 
 import click
 
 from mei_br import __version__
 from mei_br.core.money import format_brl
+from mei_br.core.xml_sanitizer import sanitize_fiscal_xml
 from mei_br.engine import (
     run_calendario_obrigacoes,
     run_capital_giro_split,
@@ -36,6 +38,7 @@ from mei_br.engine import (
     run_segregacao_pgdas,
     run_simples_vs_presumido,
     run_unit_economics_difal,
+    run_validador_xml,
 )
 from mei_br.mcp_server import run_stdio
 from mei_br.models import (
@@ -61,6 +64,7 @@ from mei_br.models import (
     GuiaOperacaoMeiInput,
     IrpfAtividadeMei,
     IrpfMeiInput,
+    ItemXmlNfeResumo,
     ModalidadeLicitacao,
     MoedaExportacao,
     NanoempreendedorInput,
@@ -78,6 +82,7 @@ from mei_br.models import (
     PrecoNfseInput,
     PrevidenciaMeiInput,
     ReformaTributariaMeInput,
+    RegimeEmitenteXml,
     RegimeEmpregadorEquipe,
     RegimeSplitPayment,
     RescisaoEquipeInput,
@@ -89,10 +94,13 @@ from mei_br.models import (
     SituacaoCnpjMei,
     TipoClienteNf,
     TipoDesligamentoTrct,
+    TipoDestinatarioXml,
+    TipoDocumentoXml,
     TipoMeiPrevidencia,
     TipoOperacaoNf,
     UfBrasil,
     UnitEconomicsDifalInput,
+    ValidadorXmlInput,
 )
 from mei_br.params import list_parameter_versions, load_params
 
@@ -362,6 +370,24 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    xml_res = run_validador_xml(
+        ValidadorXmlInput(
+            tipo_documento="nfe",
+            regime_emitente="me_simples_unificado",
+            crt_informado=1,
+            itens=[
+                ItemXmlNfeResumo(
+                    numero_item=1,
+                    ncm="22021000",
+                    cfop="5405",
+                    csosn="102",
+                    cst_pis_cofins="01",
+                    valor_item=Decimal("5000.00"),
+                )
+            ],
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -386,6 +412,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "rescisao_equipe": rescisao_res.model_dump(mode="json"),
         "calendario_obrigacoes": cal_res.model_dump(mode="json"),
         "capital_de_giro_split": capital_res.model_dump(mode="json"),
+        "validador_xml": xml_res.model_dump(mode="json"),
     }
     if as_json:
         _print_json(payload)
@@ -506,6 +533,11 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"ciclo={capital_res.ciclo_financeiro_dias}d, "
         f"NCG={format_brl(capital_res.ncg_apos_split)} "
         f"(+{format_brl(capital_res.impacto_split_na_ncg)} Split)"
+    )
+    click.echo(
+        f"24) Validador XML Offline ({xml_res.tipo_documento}): "
+        f"status={xml_res.status_geral}, "
+        f"erros={xml_res.total_erros}, alertas={xml_res.total_alertas}"
     )
 
 
@@ -2239,6 +2271,156 @@ def capital_giro(
         f"Split (+NCG)={format_brl(res.impacto_split_na_ncg)} | "
         f"NCG Apos={format_brl(res.ncg_apos_split)} | "
         f"Deficit={format_brl(res.deficit_capital_giro)}"
+    )
+
+
+@main.command(
+    "validar-xml",
+    help="Ferramenta 25: Audita XML local (NFS-e Nacional/NF-e 2027) com sanitizacao zero-PII.",
+)
+@click.option(
+    "--xml",
+    "xml_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help="Arquivo XML local (sanitizado em memoria; nenhuma PII sai do disco).",
+)
+@click.option("--tipo", default="nfe", help="nfe | nfce | nfse_nacional")
+@click.option(
+    "--regime",
+    default=None,
+    help="mei_das_fixo | me_simples_unificado | me_simples_hibrido | regime_normal",
+)
+@click.option(
+    "--destinatario",
+    default=None,
+    help="pf_consumidor | pj_b2b | orgao_publico | exterior",
+)
+@click.option("--ano", default=2027, type=int, help="Ano de competencia (2025-2033).")
+@click.option("--crt", default=4, type=int, help="CRT NF-e/NFC-e (1, 2, 3 ou 4=MEI).")
+@click.option("--op-simp-nac", default=None, type=int, help="opSimpNac NFS-e (1, 2=MEI, 3=ME).")
+@click.option("--ncm", default="61091000", help="NCM do item (2, 4 ou 8 digitos).")
+@click.option("--cfop", default="5102", help="CFOP de 4 digitos.")
+@click.option("--csosn", default="102", help="CSOSN de 3 digitos (Simples/MEI).")
+@click.option("--cst-icms", default=None, help="CST ICMS de 2 digitos (Regime Normal).")
+@click.option("--cst-pis", default="49", help="CST PIS/COFINS de 2 digitos (04=monofasico).")
+@click.option("--valor", default="1000.00", help="Valor do item/documento (R$).")
+@click.option("--c-trib-nac", default=None, help="Codigo cTribNac (6 digitos, NFS-e).")
+@click.option("--nbs", default=None, help="Codigo cNBS (9 digitos, NFS-e).")
+@click.option("--iss-retido", is_flag=True, help="ISS retido na fonte pelo tomador.")
+@click.option("--exportacao", is_flag=True, help="Exportacao de servicos/mercadorias.")
+@click.option("--bloco-ibs-cbs", is_flag=True, help="Presenca do grupo <IBSCBS>.")
+@click.option("--cst-ibs", default=None, help="CST IBS/CBS (3 digitos).")
+@click.option("--cclass-trib", default=None, help="Codigo cClassTrib IBS/CBS (6 digitos).")
+@click.option("--date", "ref_date_str", default=None, help="Data de referencia (YYYY-MM-DD).")
+@click.option("--json", "as_json", is_flag=True, help="Saida estruturada em JSON.")
+def validar_xml(
+    xml_path: Path | None,
+    tipo: str,
+    regime: str | None,
+    destinatario: str | None,
+    ano: int,
+    crt: int,
+    op_simp_nac: int | None,
+    ncm: str,
+    cfop: str,
+    csosn: str | None,
+    cst_icms: str | None,
+    cst_pis: str | None,
+    valor: str,
+    c_trib_nac: str | None,
+    nbs: str | None,
+    iss_retido: bool,
+    exportacao: bool,
+    bloco_ibs_cbs: bool,
+    cst_ibs: str | None,
+    cclass_trib: str | None,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    valid_regimes = {
+        "mei_das_fixo",
+        "me_simples_unificado",
+        "me_simples_hibrido",
+        "regime_normal",
+    }
+    valid_dest = {"pf_consumidor", "pj_b2b", "orgao_publico", "exterior"}
+    if regime is not None and regime not in valid_regimes:
+        raise click.BadParameter(f"Regime invalido: {regime}")
+    if destinatario is not None and destinatario not in valid_dest:
+        raise click.BadParameter(f"Destinatario invalido: {destinatario}")
+
+    san_stats: dict[str, int] | None = None
+    if xml_path is not None:
+        try:
+            env = sanitize_fiscal_xml(xml_path.read_bytes())
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        san_stats = env.resumo_sanitizacao.to_dict()
+        updates: dict[str, Any] = {}
+        if regime is not None:
+            updates["regime_emitente"] = regime
+        if destinatario is not None:
+            updates["tipo_destinatario"] = destinatario
+        inp = env.entrada.model_copy(update=updates) if updates else env.entrada
+    else:
+        if tipo not in {"nfe", "nfce", "nfse_nacional"}:
+            raise click.BadParameter(f"Tipo invalido: {tipo}")
+        parsed_tipo: TipoDocumentoXml = tipo  # type: ignore[assignment]
+        eff_regime = regime if regime is not None else "mei_das_fixo"
+        eff_dest = destinatario if destinatario is not None else "pj_b2b"
+        parsed_regime: RegimeEmitenteXml = eff_regime  # type: ignore[assignment]
+        parsed_dest: TipoDestinatarioXml = eff_dest  # type: ignore[assignment]
+        val_dec = _parse_decimal(valor, "valor")
+        itens = (
+            [
+                ItemXmlNfeResumo(
+                    numero_item=1,
+                    ncm=ncm,
+                    cfop=cfop,
+                    csosn=csosn,
+                    cst_icms=cst_icms,
+                    cst_pis_cofins=cst_pis,
+                    valor_item=val_dec,
+                    possui_icms_st=(csosn in {"201", "202", "203", "500"}),
+                    possui_grupo_ibs_cbs=bloco_ibs_cbs,
+                )
+            ]
+            if parsed_tipo in ("nfe", "nfce")
+            else []
+        )
+        inp = ValidadorXmlInput(
+            tipo_documento=parsed_tipo,
+            regime_emitente=parsed_regime,
+            tipo_destinatario=parsed_dest,
+            ano_competencia=ano,
+            crt_informado=(crt if parsed_tipo in ("nfe", "nfce") else None),
+            op_simp_nac=op_simp_nac,
+            valor_total_documento=val_dec,
+            c_trib_nac=c_trib_nac,
+            nbs=nbs,
+            iss_retido=iss_retido,
+            exportacao_servico=exportacao,
+            possui_bloco_ibs_cbs=bloco_ibs_cbs,
+            cst_ibs_cbs=cst_ibs,
+            cclass_trib=cclass_trib,
+            itens=itens,
+        )
+
+    res = run_validador_xml(inp, reference_date=_parse_date(ref_date_str))
+    if as_json:
+        payload = res.model_dump(mode="json")
+        if san_stats is not None:
+            payload["resumo_sanitizacao"] = san_stats
+        _print_json(payload)
+        return
+    san_msg = (
+        f" | PII descartados={san_stats['pii_removidos_total']}" if san_stats is not None else ""
+    )
+    click.echo(
+        f"XML ({res.tipo_documento}, {res.regime_emitente}): status={res.status_geral} | "
+        f"Erros={res.total_erros} | Alertas={res.total_alertas} | OK={res.total_ok}"
+        f"{san_msg}"
     )
 
 

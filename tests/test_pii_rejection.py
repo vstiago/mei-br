@@ -18,6 +18,7 @@ from mei_br.models import (
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
     IrpfMeiInput,
+    ItemXmlNfeResumo,
     NanoempreendedorInput,
     ParcelamentoDividasInput,
     PerdaoDividasInput,
@@ -29,6 +30,7 @@ from mei_br.models import (
     SegregacaoPgdasInput,
     SimplesVsPresumidoInput,
     UnitEconomicsDifalInput,
+    ValidadorXmlInput,
 )
 
 
@@ -76,6 +78,8 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (RescisaoEquipeInput, {"salario_mensal_empregado": "2200", pii_key: pii_value}),
         (CalendarioObrigacoesInput, {"ano_calendario": 2027, pii_key: pii_value}),
         (CapitalGiroSplitInput, {"faturamento_mensal": "40000", pii_key: pii_value}),
+        (ItemXmlNfeResumo, {"ncm": "61091000", pii_key: pii_value}),
+        (ValidadorXmlInput, {"tipo_documento": "nfe", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
         with pytest.raises(ValidationError, match="zero-PII"):
