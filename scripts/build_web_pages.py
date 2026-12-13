@@ -324,8 +324,7 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
     out = out.replace('src="./', 'src="../')
     out = out.replace('href="./', 'href="../')
     out = out.replace('href="llms.txt"', 'href="../llms.txt"')
-    boot_script = f'<script>window.__MEI_BR_INITIAL_TOOL__ = "{spec.tool_id}";</script>\n  </head>'
-    out = out.replace("</head>", boot_script, 1)
+    out = out.replace("<body>", f'<body data-initial-tool="{spec.tool_id}">', 1)
     return out
 
 

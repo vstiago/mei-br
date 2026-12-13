@@ -179,8 +179,12 @@ const PNCP_TAG_LABELS = {
   srp: "SRP",
 };
 
+function getInitialToolId() {
+  return document.body?.dataset?.initialTool || window.__MEI_BR_INITIAL_TOOL__ || "";
+}
+
 function getPncpAssetPrefix() {
-  return window.__MEI_BR_INITIAL_TOOL__ ? "../" : "./";
+  return getInitialToolId() ? "../" : "./";
 }
 
 function formatPncpDateShort(isoStr) {
@@ -5552,7 +5556,8 @@ function wireEvents() {
 }
 
 async function init() {
-  const basePrefix = window.__MEI_BR_INITIAL_TOOL__ ? "../data/" : "./data/";
+  const initialToolId = getInitialToolId();
+  const basePrefix = initialToolId ? "../data/" : "./data/";
   const [paramsResp, anexoResp] = await Promise.all([
     fetch(`${basePrefix}params.json`),
     fetch(`${basePrefix}anexo_xi.json`),
@@ -5569,13 +5574,13 @@ async function init() {
   const shared = parseShareFragment(window.location.hash);
   if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
     applyToolState(shared.toolId, shared.refDate, shared.formState);
-  } else if (window.__MEI_BR_INITIAL_TOOL__ && TOOL_IDS.includes(window.__MEI_BR_INITIAL_TOOL__)) {
-    switchTool(window.__MEI_BR_INITIAL_TOOL__);
+  } else if (initialToolId && TOOL_IDS.includes(initialToolId)) {
+    switchTool(initialToolId);
   } else {
     runActiveTool();
   }
 
-  if ("serviceWorker" in navigator && !window.__MEI_BR_INITIAL_TOOL__) {
+  if ("serviceWorker" in navigator && !initialToolId) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 }

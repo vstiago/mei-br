@@ -66,3 +66,21 @@ def test_release_workflow_contains_oidc_pypi_and_mcp_registry() -> None:
         "d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c",
     ):
         assert token in wf, f"Missing '{token}' in release.yml"
+
+
+def test_github_workflows_pin_commit_shas() -> None:
+    import re
+
+    workflows_dir = ROOT_DIR / ".github" / "workflows"
+    workflow_files = sorted(workflows_dir.glob("*.yml"))
+    assert len(workflow_files) >= 3
+    uses_pattern = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)")
+    sha_pattern = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+    for wf_path in workflow_files:
+        text = wf_path.read_text(encoding="utf-8")
+        matches = [m.group(1) for line in text.splitlines() if (m := uses_pattern.match(line))]
+        assert matches, f"No uses entries found in {wf_path.name}"
+        for action_ref in matches:
+            assert sha_pattern.match(action_ref), (
+                f"Action '{action_ref}' in {wf_path.name} must pin a 40-char commit SHA"
+            )

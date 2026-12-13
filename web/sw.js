@@ -1,4 +1,5 @@
 const CACHE_NAME = "mei-br-v0.9.0";
+const PNCP_CACHE_NAME = "mei-br-pncp-runtime";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -20,6 +21,10 @@ const PRECACHE_URLS = [
   "./data/params.json",
   "./data/anexo_xi.json",
 ];
+
+function isPncpDynamicRequest(url) {
+  return url.pathname.includes("/data/pncp/") || url.pathname.endsWith("/pncp-mei.xml");
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -46,7 +51,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== PNCP_CACHE_NAME)
+            .map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -56,15 +65,16 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  const targetCache = isPncpDynamicRequest(url) ? PNCP_CACHE_NAME : CACHE_NAME;
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
         if (resp && resp.ok) {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          caches.open(targetCache).then((cache) => cache.put(event.request, clone));
         }
         return resp;
       })
-      .catch(() => caches.match(event.request)),
+      .catch(() => caches.open(targetCache).then((cache) => cache.match(event.request))),
   );
 });

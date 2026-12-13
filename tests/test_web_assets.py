@@ -31,7 +31,8 @@ def test_sitemap_and_subroute_build(tmp_path: Path) -> None:
         page_file = tmp_path / spec.slug / "index.html"
         assert page_file.is_file()
         html_text = page_file.read_text(encoding="utf-8")
-        assert f'window.__MEI_BR_INITIAL_TOOL__ = "{spec.tool_id}"' in html_text
+        assert f'data-initial-tool="{spec.tool_id}"' in html_text
+        assert "<script>" not in html_text
         assert "../styles.css" in html_text
         assert "../app.js" in html_text
 
@@ -1022,7 +1023,10 @@ def test_pncp_radar_assets_and_sw_rules() -> None:
 
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
     assert '"./pncp-radar.js"' in sw_js
-    assert "data/pncp" not in sw_js
+    assert "PNCP_CACHE_NAME" in sw_js
+    assert "isPncpDynamicRequest" in sw_js
+    precache_block = sw_js.split("const PRECACHE_URLS = [", 1)[1].split("];", 1)[0]
+    assert "data/pncp" not in precache_block
 
 
 def test_pncp_radar_filter_and_zero_pii_mapping_in_node() -> None:
@@ -1442,6 +1446,90 @@ for (const sample of [
 for (const safe of ["4321-5/00", "22021000", "115022000", "2027-01-15"]) {
   assert.equal(containsPiiInInput(safe), null, `False positive on ${safe}`);
 }
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_strict_offline_privacy_csp_and_parser_caps() -> None:
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    http_app_py = (ROOT_DIR / "src" / "mei_br" / "http_app.py").read_text(encoding="utf-8")
+
+    for forbidden in ("fonts.googleapis.com", "fonts.gstatic.com"):
+        assert forbidden not in index_html
+        assert forbidden not in styles_css
+        assert forbidden not in http_app_py
+
+    assert 'http-equiv="Content-Security-Policy"' in index_html
+    assert "script-src 'self'" in index_html
+    assert "frame-ancestors" not in index_html
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação de limites dos parsers.")
+
+    script = r"""
+import assert from "node:assert/strict";
+import zlib from "node:zlib";
+import {
+  inflateRawBytes,
+  unzipEntries,
+  zipStoreEntries,
+  MAX_ENTRY_BYTES,
+  MAX_TOTAL_UNCOMPRESSED_BYTES,
+} from "./xlsx-mini.js";
+import {
+  parseOfxZeroPii,
+  parseBankCsvZeroPii,
+  parseBankStatementZeroPii,
+  MAX_BANK_FILE_CHARS,
+  MAX_BANK_TRANSACTIONS,
+} from "./bank-import.js";
+
+assert.equal(MAX_ENTRY_BYTES, 10 * 1024 * 1024);
+assert.equal(MAX_TOTAL_UNCOMPRESSED_BYTES, 20 * 1024 * 1024);
+assert.equal(MAX_BANK_FILE_CHARS, 5 * 1024 * 1024);
+assert.equal(MAX_BANK_TRANSACTIONS, 20000);
+
+// Streaming inflate cap aborts before buffering entire stream
+const zeros = new Uint8Array(64 * 1024);
+const deflated = zlib.deflateRawSync(zeros);
+await assert.rejects(inflateRawBytes(deflated, 4096), /limite máximo de segurança/);
+
+// Crafted ZIP bomb whose header lies about uncompressedSize (declares 10, inflates >10 MB)
+const bombPayload = new Uint8Array(MAX_ENTRY_BYTES + 4096);
+const bombDeflated = zlib.deflateRawSync(bombPayload);
+const storedZip = zipStoreEntries([{ name: "bomb.xml", data: bombDeflated }]);
+const dv = new DataView(storedZip.buffer);
+dv.setUint16(8, 8, true); // local header compression = deflate
+dv.setUint32(22, 10, true); // lie uncompressedSize in local header
+const cdOff = dv.getUint32(storedZip.byteLength - 6, true);
+dv.setUint16(cdOff + 10, 8, true); // central dir compression = deflate
+dv.setUint32(cdOff + 24, 10, true); // lie uncompressedSize in central directory
+await assert.rejects(unzipEntries(storedZip), /limite máximo de segurança/);
+
+// Bank parser caps: oversize raw input and oversize row counts
+const bigStr = "A".repeat(MAX_BANK_FILE_CHARS + 1);
+assert.throws(() => parseOfxZeroPii(bigStr), /limite máximo de segurança/);
+assert.throws(() => parseBankCsvZeroPii(bigStr), /limite máximo de segurança/);
+assert.throws(() => parseBankStatementZeroPii(bigStr), /limite máximo de segurança/);
+
+const trn = "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20270110<TRNAMT>10.00<MEMO>pix</STMTTRN>";
+const manyTxns = `<OFX><BANKTRANLIST>${trn.repeat(MAX_BANK_TRANSACTIONS + 1)}</BANKTRANLIST></OFX>`;
+assert.throws(() => parseOfxZeroPii(manyTxns), /limite de segurança/);
+
+const csvRow = "2027-01-10;Venda pix;10,00\n";
+const manyCsvRows = "Data;Descricao;Valor\n" + csvRow.repeat(MAX_BANK_TRANSACTIONS + 1);
+assert.throws(() => parseBankCsvZeroPii(manyCsvRows), /limite de segurança/);
+
 console.log(JSON.stringify({ ok: true }));
 """
     proc = subprocess.run(

@@ -8,6 +8,9 @@ import { centsToFixed, toCents } from "./engine.js";
 import { normalizeLivroCaixaState, parseDelimitedText } from "./livro-caixa.js";
 import { containsPiiInInput } from "./share-state.js";
 
+export const MAX_BANK_FILE_CHARS = 5 * 1024 * 1024;
+export const MAX_BANK_TRANSACTIONS = 20_000;
+
 export const BANK_CSV_PRESETS = [
   { id: "auto", label: "Detecção automática (Nubank, Inter, Itaú, BB, Cora, OFX)" },
   { id: "nubank", label: "Nubank (Data, Valor, Identificador, Descrição)" },
@@ -268,6 +271,11 @@ function finalizeBatchResult(items, meta) {
 export function parseOfxZeroPii(rawText, options = {}) {
   const defaultRevCat = options.defaultRevenueCategory || "receita_servicos";
   const text = String(rawText ?? "");
+  if (text.length > MAX_BANK_FILE_CHARS) {
+    throw new Error(
+      `Extrato OFX excede o limite máximo de segurança (${MAX_BANK_FILE_CHARS} caracteres).`,
+    );
+  }
   let headersPiiDescartados = 0;
   for (const headerTag of ["ACCTID", "BANKID", "BRANCHID", "ORG", "FID", "USERID", "ACCTKEY"]) {
     const matches = text.match(new RegExp(`<${headerTag}>`, "gi"));
@@ -288,6 +296,12 @@ export function parseOfxZeroPii(rawText, options = {}) {
     const ym = parseDateYearMonth(dtStr);
     const signedC = parseSignedMoneyCents(amtStr);
     if (!ym || signedC === null || signedC === 0n) continue;
+
+    if (idx >= MAX_BANK_TRANSACTIONS) {
+      throw new Error(
+        `Extrato OFX excede o limite de segurança de ${MAX_BANK_TRANSACTIONS} lançamentos.`,
+      );
+    }
 
     if (/<FITID>/i.test(block)) idsTransacaoDescartados += 1;
     if (/<CHECKNUM>/i.test(block)) idsTransacaoDescartados += 1;
@@ -382,10 +396,21 @@ function findColIdx(headerNorm, candidates) {
 }
 
 export function parseBankCsvZeroPii(rawText, options = {}) {
+  const text = String(rawText ?? "");
+  if (text.length > MAX_BANK_FILE_CHARS) {
+    throw new Error(
+      `Extrato CSV excede o limite máximo de segurança (${MAX_BANK_FILE_CHARS} caracteres).`,
+    );
+  }
   const defaultRevCat = options.defaultRevenueCategory || "receita_servicos";
-  const rows = parseDelimitedText(rawText);
+  const rows = parseDelimitedText(text);
   if (rows.length === 0) {
     throw new Error("Arquivo CSV vazio ou sem linhas válidas.");
+  }
+  if (rows.length > MAX_BANK_TRANSACTIONS + 25) {
+    throw new Error(
+      `Extrato CSV excede o limite de segurança de ${MAX_BANK_TRANSACTIONS} lançamentos.`,
+    );
   }
 
   const headerIdx = findCsvHeaderRow(rows);
@@ -483,6 +508,12 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
 
     if (signedC === null || signedC === 0n) continue;
 
+    if (idx >= MAX_BANK_TRANSACTIONS) {
+      throw new Error(
+        `Extrato CSV excede o limite de segurança de ${MAX_BANK_TRANSACTIONS} lançamentos.`,
+      );
+    }
+
     const tipoHint = colTipo >= 0 ? String(row[colTipo] || "") : "";
     inlinePiiDescartados += countPiiMatches(`${rawDesc} ${tipoHint}`);
     const cls = classifyBankMovement(signedC, `${tipoHint} ${rawDesc}`, defaultRevCat);
@@ -515,7 +546,13 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
 }
 
 export function parseBankStatementZeroPii(rawText, options = {}) {
-  const clean = String(rawText ?? "").replace(/^\uFEFF/, "").trim();
+  const raw = String(rawText ?? "");
+  if (raw.length > MAX_BANK_FILE_CHARS) {
+    throw new Error(
+      `Extrato excede o limite máximo de segurança (${MAX_BANK_FILE_CHARS} caracteres).`,
+    );
+  }
+  const clean = raw.replace(/^\uFEFF/, "").trim();
   if (!clean) {
     throw new Error("Arquivo de extrato vazio.");
   }

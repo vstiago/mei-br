@@ -828,7 +828,12 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             assert "default-src 'none'" in resp.headers.get("content-security-policy", "")
             assert "geolocation=()" in resp.headers.get("permissions-policy", "")
 
-        assert "default-src 'self'" in r_docs.headers.get("content-security-policy", "")
+        docs_csp = r_docs.headers.get("content-security-policy", "")
+        assert "default-src 'self'" in docs_csp
+        assert "script-src 'self'" in docs_csp
+        assert "font-src 'self'" in docs_csp
+        assert "fonts.googleapis.com" not in docs_csp
+        assert "fonts.gstatic.com" not in docs_csp
 
         # Garante rejeição zero-PII com status 422 e sem vazar o CNPJ na resposta
         secret_cnpj = "12.345.678/0001-95"

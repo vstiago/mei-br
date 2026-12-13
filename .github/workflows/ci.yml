@@ -14,16 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv and Python 3.12
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           python-version: "3.12"
           enable-cache: true
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -49,7 +49,7 @@ jobs:
         run: uv run mypy --strict src tests scripts
 
       - name: Check JS syntax with Node
-        run: node --check web/engine.js web/app.js web/share-state.js web/report-tools.js web/livro-caixa.js web/xlsx-mini.js web/hub-ux.js web/pncp-radar.js web/qrcode.js web/webmcp.js web/sw.js
+        run: find web -name '*.js' -print0 | xargs -0 -n1 node --check
 
       - name: Pytest suite (unit, CLI, HTTP, JS parity, and MCP integration)
         run: uv run pytest -v

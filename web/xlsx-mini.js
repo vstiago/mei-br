@@ -8,7 +8,8 @@ const textDecoder = new TextDecoder("utf-8");
 
 const MAX_ZIP_INPUT_BYTES = 5 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 200;
-const MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+export const MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+export const MAX_TOTAL_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
 
 const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -172,18 +173,53 @@ export function zipStoreEntries(files) {
   return out;
 }
 
-async function inflateRawBytes(compressedBytes) {
+export async function inflateRawBytes(compressedBytes, maxBytes = MAX_ENTRY_BYTES) {
   if (typeof DecompressionStream === "undefined") {
     throw new Error("Navegador/ambiente sem suporte a DecompressionStream ('deflate-raw').");
   }
-  const stream = new Blob([compressedBytes])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate-raw"));
-  const inflatedBuffer = await new Response(stream).arrayBuffer();
-  if (inflatedBuffer.byteLength > MAX_ENTRY_BYTES) {
-    throw new Error("Entrada compactada excede limite máximo de segurança (10 MB).");
+  const ds = new DecompressionStream("deflate-raw");
+  const writer = ds.writable.getWriter();
+  const reader = ds.readable.getReader();
+
+  const payload =
+    compressedBytes instanceof Uint8Array
+      ? compressedBytes
+      : new Uint8Array(compressedBytes);
+
+  const writePromise = (async () => {
+    await writer.write(payload);
+    await writer.close();
+  })().catch(() => {});
+
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      if (total + value.byteLength > maxBytes) {
+        await reader.cancel("ZIP_BOMB_LIMIT").catch(() => {});
+        await writer.abort("ZIP_BOMB_LIMIT").catch(() => {});
+        throw new Error(
+          `Entrada compactada excede limite máximo de segurança (${maxBytes} bytes).`,
+        );
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
   }
-  return new Uint8Array(inflatedBuffer);
+  await writePromise;
+
+  const out = new Uint8Array(total);
+  let cursor = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, cursor);
+    cursor += chunk.byteLength;
+  }
+  return out;
 }
 
 export async function unzipEntries(input) {
@@ -226,6 +262,7 @@ export async function unzipEntries(input) {
 
   const result = new Map();
   let cursor = cdOffset;
+  let cumulativeBytes = 0;
   for (let idx = 0; idx < totalEntries; idx++) {
     if (cursor + 46 > bytes.byteLength || view.getUint32(cursor, true) !== 0x02014b50) {
       throw new Error("Arquivo .xlsx corrompido no diretório central.");
@@ -246,6 +283,9 @@ export async function unzipEntries(input) {
     if (uncompressedSize > MAX_ENTRY_BYTES) {
       throw new Error(`Entrada '${entryName}' excede limite de 10 MB.`);
     }
+    if (cumulativeBytes + uncompressedSize > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new Error("Arquivo .xlsx excede o limite total descompactado de segurança (20 MB).");
+    }
     if (
       localHeaderOffset + 30 > bytes.byteLength ||
       view.getUint32(localHeaderOffset, true) !== 0x04034b50
@@ -262,13 +302,21 @@ export async function unzipEntries(input) {
     }
 
     const slice = bytes.subarray(dataStart, dataEnd);
+    const remainingTotal = MAX_TOTAL_UNCOMPRESSED_BYTES - cumulativeBytes;
+    const allowedBytes = Math.min(MAX_ENTRY_BYTES, remainingTotal);
+    let entryBytes;
     if (method === 0) {
-      result.set(entryName, new Uint8Array(slice));
+      if (slice.byteLength > allowedBytes) {
+        throw new Error(`Entrada '${entryName}' excede limite de segurança.`);
+      }
+      entryBytes = new Uint8Array(slice);
     } else if (method === 8) {
-      result.set(entryName, await inflateRawBytes(slice));
+      entryBytes = await inflateRawBytes(slice, allowedBytes);
     } else {
       throw new Error(`Método de compressão ZIP não suportado (${method}) em '${entryName}'.`);
     }
+    cumulativeBytes += entryBytes.byteLength;
+    result.set(entryName, entryBytes);
   }
   return result;
 }
