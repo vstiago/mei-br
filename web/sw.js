@@ -1,4 +1,4 @@
-const CACHE_NAME = "mei-br-v0.10.1";
+const CACHE_NAME = "mei-br-v0.11.0";
 const PNCP_CACHE_NAME = "mei-br-pncp-runtime";
 const PRECACHE_URLS = [
   "./",
