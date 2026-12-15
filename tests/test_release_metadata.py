@@ -29,7 +29,12 @@ def test_readme_ownership_proof_uvx_snippets_and_ecosystem() -> None:
     assert "<!-- mcp-name: io.github.vstiago/mei-br -->" in lines
     for client_token in ("Claude Desktop", "Cursor", "Claude Code", "VS Code", '"uvx"'):
         assert client_token in readme
-    for repo_ref in ("vstiago/direitos-br", "vstiago/atlas-risco-br", "vstiago/mei-br"):
+    for repo_ref in (
+        "vstiago/direitos-br",
+        "vstiago/estudante-br",
+        "vstiago/atlas-risco-br",
+        "vstiago/mei-br",
+    ):
         assert repo_ref in readme
 
 

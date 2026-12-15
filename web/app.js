@@ -9,7 +9,7 @@ import {
   TRIAGE_MOMENTS,
   comparePinnedScenario,
   extractComparableMetrics,
-  getCompanionDireitosBrLinks,
+  getCompanionEcosystemLinks,
   getGroupForTool,
   resolveTriageRecommendation,
 } from "./hub-ux.js";
@@ -352,15 +352,19 @@ function renderComparePanel() {
 function renderCompanionLinks(toolId) {
   const slot = document.getElementById("companion-links-slot");
   if (!slot) return;
-  const links = getCompanionDireitosBrLinks(toolId);
+  const links = getCompanionEcosystemLinks(toolId);
   if (!links.length) {
     slot.innerHTML = "";
     slot.hidden = true;
     return;
   }
+  const hasEstudante = links.some((l) => l.url.includes("/estudante-br/"));
+  const stripTitle = hasEstudante
+    ? "Simuladores Complementares nos Portais Irmãos (direitos-br & estudante-br — zero-PII):"
+    : "Simuladores Complementares no Portal Irmão (direitos-br — zero-PII):";
   slot.hidden = false;
   slot.innerHTML = `
-    <div class="companion-strip-title">Simuladores Complementares no Portal Irmão (direitos-br — zero-PII):</div>
+    <div class="companion-strip-title">${esc(stripTitle)}</div>
     <div class="companion-grid">
       ${links
         .map((l) => {

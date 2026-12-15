@@ -712,11 +712,15 @@ import {
 } from "./engine.js";
 import {
   DIREITOS_BR_BASE_URL,
+  ESTUDANTE_BR_BASE_URL,
   HUB_GROUPS,
   VERIFIED_DIREITOS_BR_SLUGS,
+  VERIFIED_ESTUDANTE_BR_SLUGS,
   comparePinnedScenario,
   extractComparableMetrics,
   getCompanionDireitosBrLinks,
+  getCompanionEcosystemLinks,
+  getCompanionEstudanteBrLinks,
 } from "./hub-ux.js";
 
 const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
@@ -773,6 +777,7 @@ for (const row of cmpFator.rows) {
 assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
+assert.equal(VERIFIED_ESTUDANTE_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
 assert.equal(allTools.length, 26);
 for (const toolId of allTools) {
@@ -784,6 +789,22 @@ for (const toolId of allTools) {
     assert.ok(!lnk.url.includes("?") && !lnk.url.includes("#"));
     assert.ok(lnk.title.length > 0 && lnk.subtitle.length > 0);
   }
+  const estLinks = getCompanionEstudanteBrLinks(toolId);
+  assert.ok(Array.isArray(estLinks));
+  for (const lnk of estLinks) {
+    assert.ok(VERIFIED_ESTUDANTE_BR_SLUGS.includes(lnk.slug), `Invalid estudante slug ${lnk.slug}`);
+    assert.equal(lnk.url, `${ESTUDANTE_BR_BASE_URL}/${lnk.slug}/`);
+    assert.ok(!lnk.url.includes("?") && !lnk.url.includes("#"));
+    assert.ok(lnk.title.length > 0 && lnk.subtitle.length > 0);
+  }
+  const ecoLinks = getCompanionEcosystemLinks(toolId);
+  assert.equal(ecoLinks.length, links.length + estLinks.length);
+}
+for (const requiredTool of ["cnae", "funcionario", "rescisao-equipe", "conflitos-mei", "raio-x"]) {
+  assert.ok(
+    getCompanionEstudanteBrLinks(requiredTool).length >= 1,
+    `Expected estudante-br companion links for ${requiredTool}`,
+  );
 }
 
 console.log(JSON.stringify({ ok: true }));
@@ -1805,9 +1826,11 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
         'type="application/rss+xml" href="./pncp-mei.xml"',
         'rel="icon" href="./icons/favicon-48.png"',
         'rel="apple-touch-icon" href="./icons/apple-touch-icon.png"',
+        "https://vstiago.github.io/estudante-br/",
         "https://github.com/vstiago/atlas-risco-br",
     ):
         assert token in index_html, f"Missing token in index.html: {token}"
+    assert index_html.count("https://vstiago.github.io/estudante-br/") >= 2
 
     ld_m = _re.search(
         r'<script id="structured-data" type="application/ld\+json">(.*?)</script>',

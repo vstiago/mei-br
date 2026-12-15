@@ -37,7 +37,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 
 - **Triagem Guiada (2 cliques) & Jornada MEI / Transição / ME:** Roteamento instantâneo por momento empreendedor preservando todas as rotas estáticas (`/<slug>/`) e links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
-- **Comparador Lado a Lado (`Cenário A vs. B`) + Links Complementares:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para o portal [`direitos-br`](https://vstiago.github.io/direitos-br/).
+- **Comparador Lado a Lado (`Cenário A vs. B`) + Links Complementares:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para os portais irmãos [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`estudante-br`](https://vstiago.github.io/estudante-br/).
 
 ## Servidor MCP v2 (`uvx`)
 
@@ -125,4 +125,5 @@ O pacote inclui por padrão `starlette` e `uvicorn` (dependências transitivas j
 
 - [**vstiago/mei-br**](https://github.com/vstiago/mei-br) ([Web App](https://vstiago.github.io/mei-br/)) — Regras operacionais, tributárias, previdenciárias e compras públicas para MEI e transição para ME.
 - [**vstiago/direitos-br**](https://github.com/vstiago/direitos-br) ([Web App](https://vstiago.github.io/direitos-br/)) — Direitos sociais federais, CPF, CLT × PJ, benefícios e cálculos trabalhistas.
+- [**vstiago/estudante-br**](https://github.com/vstiago/estudante-br) ([Web App](https://vstiago.github.io/estudante-br/)) — Plataforma offline zero-PII para estudantes brasileiros: SISU 2027 Multi-ENEM, Cotas, FIES, PNAES, Estágio e Jovem Aprendiz.
 - [**vstiago/atlas-risco-br**](https://github.com/vstiago/atlas-risco-br) — Motor aberto local-first de risco climático e de desastres no Brasil (GeoParquet / DuckDB / MCP v2).

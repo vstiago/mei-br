@@ -863,9 +863,88 @@ export function getCompanionDireitosBrLinks(toolId) {
     .filter((slug) => VERIFIED_DIREITOS_BR_SLUGS.includes(slug))
     .map((slug) => ({
       slug,
+      portal: "direitos-br",
       title: DIREITOS_BR_CATALOG[slug].title,
       subtitle: DIREITOS_BR_CATALOG[slug].subtitle,
       url: `${DIREITOS_BR_BASE_URL}/${slug}/`,
     }));
 }
 
+export const ESTUDANTE_BR_BASE_URL = "https://vstiago.github.io/estudante-br";
+
+export const VERIFIED_ESTUDANTE_BR_SLUGS = [
+  "estagio",
+  "aprendiz",
+  "bolsas",
+  "tecnico",
+  "catalogo-tecnico",
+  "fies",
+  "cotas",
+  "sisu",
+];
+
+const ESTUDANTE_BR_CATALOG = {
+  estagio: {
+    title: "Estágio (Lei 11.788/2008) (estudante-br)",
+    subtitle: "Bolsa-auxílio, recesso remunerado, carga horária e ausência de vínculo CLT",
+  },
+  aprendiz: {
+    title: "Jovem Aprendiz (CLT art. 428) (estudante-br)",
+    subtitle: "FGTS reduzido de 2%, jornada e regras do contrato de aprendizagem",
+  },
+  bolsas: {
+    title: "Bolsas PNAES, ProUni & Permanência (estudante-br)",
+    subtitle: "Critérios de renda familiar per capita e compatibilidade com atividade MEI",
+  },
+  tecnico: {
+    title: "Ensino Técnico & Qualificação (estudante-br)",
+    subtitle: "Trilhas de formação técnica e oportunidades para atuação autônoma/MEI",
+  },
+  "catalogo-tecnico": {
+    title: "Catálogo Nacional de Cursos Técnicos (estudante-br)",
+    subtitle: "Habilitações técnicas CNCT para cruzar com ocupações do Anexo XI",
+  },
+  fies: {
+    title: "FIES & Financiamento Estudantil (estudante-br)",
+    subtitle: "Simulador de renda per capita, juros e amortização do FIES/P-FIES",
+  },
+  cotas: {
+    title: "Lei de Cotas & Renda Familiar (estudante-br)",
+    subtitle: "Cálculo de renda bruta per capita familiar incluindo rendimentos de MEI",
+  },
+  sisu: {
+    title: "SISU 2027 Multi-ENEM (estudante-br)",
+    subtitle: "Simulador de notas, pesos e modalidades do SISU 100% offline",
+  },
+};
+
+const ESTUDANTE_COMPANION_BY_TOOL = {
+  cnae: ["catalogo-tecnico", "tecnico"],
+  funcionario: ["estagio", "aprendiz"],
+  "rescisao-equipe": ["estagio", "aprendiz"],
+  "conflitos-mei": ["bolsas", "cotas", "estagio"],
+  "irpf-mei": ["cotas", "bolsas"],
+  "credito-mei": ["fies"],
+  nanoempreendedor: ["estagio", "bolsas"],
+  "fator-r": ["estagio", "aprendiz"],
+  "simples-vs-presumido": ["estagio", "aprendiz"],
+  "guia-mei": ["catalogo-tecnico", "estagio"],
+  "raio-x": ["estagio", "aprendiz", "bolsas"],
+};
+
+export function getCompanionEstudanteBrLinks(toolId) {
+  const slugs = ESTUDANTE_COMPANION_BY_TOOL[toolId] || [];
+  return slugs
+    .filter((slug) => VERIFIED_ESTUDANTE_BR_SLUGS.includes(slug))
+    .map((slug) => ({
+      slug,
+      portal: "estudante-br",
+      title: ESTUDANTE_BR_CATALOG[slug].title,
+      subtitle: ESTUDANTE_BR_CATALOG[slug].subtitle,
+      url: `${ESTUDANTE_BR_BASE_URL}/${slug}/`,
+    }));
+}
+
+export function getCompanionEcosystemLinks(toolId) {
+  return [...getCompanionDireitosBrLinks(toolId), ...getCompanionEstudanteBrLinks(toolId)];
+}
