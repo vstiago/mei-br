@@ -56,6 +56,39 @@ export const TOOL_TITLES = {
   "raio-x": "26. Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias)",
 };
 
+export const TOOL_SLUGS = {
+  cnae: "cnae-mei",
+  desenquadramento: "desenquadramento",
+  perdao: "perdao-dividas",
+  funcionario: "funcionario-mei",
+  "preco-nfse": "preco-nota-fiscal",
+  "compras-publicas": "vender-governo",
+  "irpf-mei": "mei-irpf",
+  "fator-r": "fator-r",
+  "previdencia-mei": "previdencia-mei",
+  "reforma-tributaria": "reforma-tributaria-me",
+  "exportacao-servicos": "exportacao-servicos",
+  "conflitos-mei": "conflitos-mei",
+  "credito-mei": "credito-mei",
+  "livro-caixa": "livro-caixa",
+  "guia-mei": "guia-mei",
+  "segregacao-pgdas": "segregacao-pgdas",
+  "simples-vs-presumido": "simples-vs-presumido",
+  nanoempreendedor: "nanoempreendedor-mei-me",
+  "retirada-socios-me": "retirada-socios-me",
+  "parcelamento-dividas": "parcelamento-dividas",
+  "unit-economics-difal": "unit-economics-difal",
+  "rescisao-equipe": "rescisao-equipe-mei-me",
+  "calendario-obrigacoes": "calendario-obrigacoes",
+  "capital-de-giro-split": "capital-de-giro-split",
+  "validador-xml": "validador-xml",
+  "raio-x": "raio-x",
+};
+
+const SLUG_TO_TOOL_ID = Object.fromEntries(
+  Object.entries(TOOL_SLUGS).map(([toolId, slug]) => [slug, toolId]),
+);
+
 export const PNCP_TAG_LABELS = {
   contratamais: "Contrata+Brasil",
   excl_mei_2027: "Excl. MEI 2027",
@@ -67,6 +100,7 @@ export const PNCP_TAG_LABELS = {
 export const appState = {
   paramsPayload: null,
   anexoCatalog: null,
+  viewMode: "hub",
   activeTool: "cnae",
   activeGroup: "all",
   lastResult: null,
@@ -85,6 +119,15 @@ export const appState = {
   lcWired: false,
   runSeq: 0,
 };
+
+export function getToolIdFromSlugOrId(rawValue) {
+  const cleaned = String(rawValue || "")
+    .trim()
+    .replace(/^#/, "");
+  if (!cleaned) return "";
+  if (TOOL_IDS.includes(cleaned)) return cleaned;
+  return SLUG_TO_TOOL_ID[cleaned] || "";
+}
 
 export function getInitialToolId() {
   return (

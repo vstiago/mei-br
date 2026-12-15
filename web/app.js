@@ -6,6 +6,7 @@ import {
 } from "./engine/core.js";
 import { parseShareFragment, serializeShareFragment } from "./share-state.js";
 import {
+  HUB_GROUP_LABELS,
   TRIAGE_MOMENTS,
   comparePinnedScenario,
   extractComparableMetrics,
@@ -15,11 +16,13 @@ import {
 } from "./hub-ux.js";
 import {
   TOOL_IDS,
+  TOOL_SLUGS,
   TOOL_TITLES,
   appState,
   getAssetPrefix,
   getInitialToolId,
   getRefDate,
+  getToolIdFromSlugOrId,
 } from "./app/state.js";
 import { esc, money, safeHttpsUrl } from "./app/dom.js";
 import {
@@ -39,6 +42,9 @@ import {
   loadXmlSanitizer,
   needsAnexoCatalog,
 } from "./app/loaders.js";
+
+const HOME_DOCUMENT_TITLE =
+  typeof document !== "undefined" ? document.title : "mei-br";
 
 let lcModule = null;
 let pncpModule = null;
@@ -96,33 +102,132 @@ function updateVersionBadge() {
   badge.className = `badge ${active.meta.provisional ? "badge-amber" : "badge-green"}`;
 }
 
+function normalizeSearchText(raw) {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function filterHubCards() {
+  const hubView = document.getElementById("hub-view");
+  if (!hubView) return;
+  const searchInput = document.getElementById("hub-search");
+  const clearBtn = document.getElementById("btn-clear-search");
+  const statusEl = document.getElementById("hub-search-status");
+  const emptyEl = document.getElementById("hub-empty");
+
+  const query = normalizeSearchText(searchInput?.value || "");
+  const activeGroup = appState.activeGroup || "all";
+  if (clearBtn) clearBtn.hidden = query.length === 0;
+
+  let visibleCount = 0;
+  for (const groupEl of hubView.querySelectorAll(".hub-group[data-group-section]")) {
+    const groupId = groupEl.getAttribute("data-group-section") || "";
+    const groupAllowed = activeGroup === "all" || activeGroup === groupId;
+    let groupVisible = 0;
+
+    for (const card of groupEl.querySelectorAll(".hub-card[data-tool]")) {
+      const cardText = normalizeSearchText(
+        `${card.getAttribute("data-keywords") || ""} ${card.textContent || ""}`,
+      );
+      const matches = groupAllowed && (!query || cardText.includes(query));
+      card.hidden = !matches;
+      if (matches) {
+        groupVisible += 1;
+        visibleCount += 1;
+      }
+    }
+    groupEl.hidden = groupVisible === 0;
+  }
+
+  if (emptyEl) emptyEl.hidden = visibleCount > 0;
+  if (statusEl) {
+    if (!query && activeGroup === "all") {
+      statusEl.textContent = "26 calculadoras disponíveis em 5 áreas temáticas";
+    } else {
+      const noun = visibleCount === 1 ? "calculadora exibida" : "calculadoras exibidas";
+      statusEl.textContent = `${visibleCount} ${noun} de 26`;
+    }
+  }
+}
+
 function applyHubGroupFilter(groupId) {
   const nextGroup = groupId || "all";
   appState.activeGroup = nextGroup;
   for (const pill of document.querySelectorAll("[data-group-filter]")) {
     const val = pill.getAttribute("data-group-filter");
-    pill.setAttribute("aria-pressed", val === nextGroup ? "true" : "false");
+    const active = val === nextGroup;
+    pill.classList.toggle("is-active", active);
+    pill.setAttribute("aria-pressed", active ? "true" : "false");
   }
-  const visibleTabs = [];
-  for (const tab of document.querySelectorAll(".hub-tab[data-tool]")) {
-    const tGroup = tab.getAttribute("data-group") || getGroupForTool(tab.getAttribute("data-tool"));
-    const isHidden = nextGroup !== "all" && tGroup !== nextGroup;
-    tab.hidden = isHidden;
-    if (!isHidden) visibleTabs.push(tab);
+  filterHubCards();
+}
+
+function navigateToToolPage(toolId, frag = "") {
+  const base = getAssetPrefix();
+  const slug = TOOL_SLUGS[toolId] || toolId;
+  const suffix = frag || `#${toolId}`;
+  const targetUrl =
+    typeof navigator !== "undefined" && navigator.onLine === false
+      ? `${base}${suffix}`
+      : `${base}${slug}/${frag}`;
+  if (typeof window !== "undefined" && window.location) {
+    window.location.href = targetUrl;
   }
-  const activeTab = document.getElementById(`tab-${appState.activeTool}`);
-  if (activeTab && activeTab.hidden && visibleTabs.length > 0) {
-    for (const tab of visibleTabs) {
-      tab.tabIndex = tab === visibleTabs[0] ? 0 : -1;
+}
+
+function showHub({ updateHash = true, scrollTop = true } = {}) {
+  const hubView = document.getElementById("hub-view");
+  if (!hubView) {
+    if (typeof window !== "undefined" && window.location) {
+      window.location.href = getAssetPrefix();
     }
-  } else {
-    for (const tab of visibleTabs) {
-      tab.tabIndex = tab.getAttribute("data-tool") === appState.activeTool ? 0 : -1;
-    }
+    return;
+  }
+
+  appState.viewMode = "hub";
+  hubView.hidden = false;
+  const activeBar = document.getElementById("active-calc-bar");
+  const workspace = document.getElementById("workspace-view");
+  const hero = document.getElementById("home-raiox-hero");
+  const sharePanel = document.getElementById("share-panel");
+  const protoPanel = document.getElementById("protocol-panel");
+
+  if (activeBar) activeBar.hidden = true;
+  if (workspace) workspace.hidden = true;
+  if (hero) hero.hidden = false;
+  if (sharePanel) sharePanel.hidden = true;
+  if (protoPanel) protoPanel.hidden = true;
+  for (const id of TOOL_IDS) {
+    const panel = document.getElementById(`form-panel-${id}`);
+    if (panel) panel.hidden = true;
+  }
+
+  if (typeof document !== "undefined") {
+    document.title = HOME_DOCUMENT_TITLE;
+  }
+  if (updateHash && typeof window !== "undefined" && window.location?.hash) {
+    window.history?.replaceState?.(null, "", window.location.pathname);
+  }
+  if (scrollTop && typeof window !== "undefined") {
+    window.scrollTo?.({ top: 0, behavior: "smooth" });
   }
 }
 
 function applyToolState(toolId, refDate, formState) {
+  if (!TOOL_IDS.includes(toolId)) return;
+  if (!document.getElementById(`form-panel-${toolId}`)) {
+    let frag = `#${toolId}`;
+    try {
+      frag = serializeShareFragment(toolId, refDate || getRefDate(), formState || {});
+    } catch {
+      frag = `#${toolId}`;
+    }
+    navigateToToolPage(toolId, frag);
+    return;
+  }
   return applyToolStateBase(toolId, refDate, formState, {
     updateVersionBadge,
     switchTool,
@@ -130,28 +235,58 @@ function applyToolState(toolId, refDate, formState) {
   });
 }
 
-function switchTool(toolId, { preserveTitle = false } = {}) {
+function switchTool(toolId, { preserveTitle = false, updateHash = false, scrollTop = true } = {}) {
   if (!TOOL_IDS.includes(toolId)) return;
-  if (appState.activeGroup !== "all" && getGroupForTool(toolId) !== appState.activeGroup) {
-    applyHubGroupFilter(getGroupForTool(toolId));
+  const targetPanel = document.getElementById(`form-panel-${toolId}`);
+  if (!targetPanel) {
+    navigateToToolPage(toolId);
+    return;
   }
+
+  const wasInHub = appState.viewMode === "hub";
+  appState.viewMode = "tool";
   appState.activeTool = toolId;
-  for (const id of TOOL_IDS) {
-    const tab = document.getElementById(`tab-${id}`);
-    const panel = document.getElementById(`form-panel-${id}`);
-    const selected = id === toolId;
-    if (tab) {
-      tab.setAttribute("aria-selected", selected ? "true" : "false");
-      tab.tabIndex = selected ? 0 : -1;
-    }
-    if (panel) panel.hidden = !selected;
-  }
+
+  const hubView = document.getElementById("hub-view");
+  const activeBar = document.getElementById("active-calc-bar");
+  const workspace = document.getElementById("workspace-view");
   const hero = document.getElementById("home-raiox-hero");
-  if (hero) hero.hidden = toolId === "raio-x";
+
+  if (hubView) hubView.hidden = true;
+  if (activeBar) activeBar.hidden = false;
+  if (workspace) workspace.hidden = false;
+  if (hero) hero.hidden = true;
+
+  for (const id of TOOL_IDS) {
+    const panel = document.getElementById(`form-panel-${id}`);
+    if (panel) panel.hidden = id !== toolId;
+  }
+
+  const cleanTitle = (TOOL_TITLES[toolId] || toolId).replace(/^\d+\.\s*/, "");
+  const crumb = document.getElementById("active-calc-breadcrumb");
+  if (crumb) {
+    const groupLabel = HUB_GROUP_LABELS[getGroupForTool(toolId)] || "Calculadoras";
+    crumb.textContent = `${groupLabel} › ${cleanTitle}`;
+  }
+  const quickSel = document.getElementById("quick-calc-select");
+  if (quickSel) quickSel.value = toolId;
 
   if (!preserveTitle && typeof document !== "undefined" && TOOL_TITLES[toolId]) {
-    const cleanTitle = TOOL_TITLES[toolId].replace(/^\d+\.\s*/, "");
     document.title = `${cleanTitle} — mei-br`;
+  }
+
+  if (
+    updateHash &&
+    !getInitialToolId() &&
+    typeof window !== "undefined" &&
+    !String(window.location?.hash || "").startsWith("#s=")
+  ) {
+    const nextHash = `#${toolId}`;
+    if (wasInHub) {
+      window.history?.pushState?.(null, "", nextHash);
+    } else {
+      window.history?.replaceState?.(null, "", nextHash);
+    }
   }
 
   const sharePanel = document.getElementById("share-panel");
@@ -162,6 +297,10 @@ function switchTool(toolId, { preserveTitle = false } = {}) {
     void ensurePncpUi().then((mod) => mod.ensurePncpLoaded());
   }
   void runActiveTool();
+
+  if (scrollTop && typeof window !== "undefined") {
+    window.scrollTo?.({ top: 0, behavior: "smooth" });
+  }
 }
 
 function buildCurrentShareUrl() {
@@ -738,45 +877,75 @@ async function runActiveToolInner(root, seq) {
 
 function wireEvents() {
   document.getElementById("btn-hero-open-raiox")?.addEventListener("click", () => {
-    switchTool("raio-x");
-    const panel = document.getElementById("form-panel-raio-x");
-    panel?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    switchTool("raio-x", { updateHash: true });
     document.getElementById("rx-enquadramento")?.focus?.({ preventScroll: true });
   });
 
-  const tablist = document.querySelector(".hub-nav[role='tablist']");
-  tablist?.addEventListener("keydown", (evt) => {
-    const targetTab = evt.target?.closest?.(".hub-tab[role='tab']");
-    if (!targetTab) return;
-    const visibleTabs = [...tablist.querySelectorAll(".hub-tab[role='tab']")].filter(
-      (t) => !t.hidden,
+  const handleBackToHub = (evt) => {
+    if (!getInitialToolId() && document.getElementById("hub-view")) {
+      evt.preventDefault();
+      showHub({ updateHash: true, scrollTop: true });
+    }
+  };
+  document.getElementById("btn-back-hub")?.addEventListener("click", handleBackToHub);
+  document.getElementById("btn-brand-home")?.addEventListener("click", handleBackToHub);
+
+  document.getElementById("btn-jump-result")?.addEventListener("click", () => {
+    document.getElementById("results-root")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  });
+
+  const quickSel = document.getElementById("quick-calc-select");
+  quickSel?.addEventListener("change", () => {
+    const chosen = quickSel.value;
+    if (chosen && TOOL_IDS.includes(chosen)) {
+      switchTool(chosen, { updateHash: !getInitialToolId() });
+    }
+  });
+
+  const searchInput = document.getElementById("hub-search");
+  searchInput?.addEventListener("input", () => filterHubCards());
+  const clearHubFilters = () => {
+    if (searchInput) searchInput.value = "";
+    applyHubGroupFilter("all");
+    searchInput?.focus?.({ preventScroll: true });
+  };
+  document.getElementById("btn-clear-search")?.addEventListener("click", () => {
+    if (searchInput) searchInput.value = "";
+    filterHubCards();
+    searchInput?.focus?.({ preventScroll: true });
+  });
+  document.getElementById("btn-reset-search")?.addEventListener("click", clearHubFilters);
+
+  const hubView = document.getElementById("hub-view");
+  hubView?.addEventListener("keydown", (evt) => {
+    const targetCard = evt.target?.closest?.(".hub-card[data-tool]");
+    if (!targetCard) return;
+    const visibleCards = [...hubView.querySelectorAll(".hub-card[data-tool]")].filter(
+      (c) => !c.hidden && !c.closest(".hub-group")?.hidden,
     );
-    const curIdx = visibleTabs.indexOf(targetTab);
-    if (curIdx < 0 || visibleTabs.length === 0) return;
+    const curIdx = visibleCards.indexOf(targetCard);
+    if (curIdx < 0 || visibleCards.length === 0) return;
 
     let nextIdx = -1;
     if (evt.key === "ArrowRight" || evt.key === "ArrowDown") {
-      nextIdx = (curIdx + 1) % visibleTabs.length;
+      nextIdx = (curIdx + 1) % visibleCards.length;
     } else if (evt.key === "ArrowLeft" || evt.key === "ArrowUp") {
-      nextIdx = (curIdx - 1 + visibleTabs.length) % visibleTabs.length;
+      nextIdx = (curIdx - 1 + visibleCards.length) % visibleCards.length;
     } else if (evt.key === "Home") {
       nextIdx = 0;
     } else if (evt.key === "End") {
-      nextIdx = visibleTabs.length - 1;
+      nextIdx = visibleCards.length - 1;
     }
     if (nextIdx < 0) return;
 
     evt.preventDefault();
-    const nextTab = visibleTabs[nextIdx];
-    const nextTool = nextTab?.getAttribute("data-tool");
-    if (nextTool) {
-      switchTool(nextTool);
-      nextTab.focus();
-    }
+    visibleCards[nextIdx]?.focus?.();
   });
 
   for (const id of TOOL_IDS) {
-    document.getElementById(`tab-${id}`)?.addEventListener("click", () => switchTool(id));
+    document.getElementById(`tab-${id}`)?.addEventListener("click", () => {
+      switchTool(id, { updateHash: true });
+    });
     const formPanel = document.getElementById(`form-panel-${id}`);
     if (!formPanel) continue;
     formPanel.addEventListener("input", (evt) => {
@@ -854,9 +1023,13 @@ function wireEvents() {
     const shared = parseShareFragment(window.location.hash);
     if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
       applyToolState(shared.toolId, shared.refDate, shared.formState);
-      document
-        .querySelector(".workspace")
-        ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+    const hashTool = getToolIdFromSlugOrId(window.location.hash);
+    if (hashTool) {
+      switchTool(hashTool, { updateHash: false, scrollTop: true });
+    } else if (!window.location.hash && !getInitialToolId()) {
+      showHub({ updateHash: false, scrollTop: true });
     }
   });
 
@@ -1032,9 +1205,8 @@ function wireEvents() {
       if (rec.formState) {
         applyToolState(rec.toolId, rec.refDate || getRefDate(), rec.formState);
       } else {
-        switchTool(rec.toolId);
+        switchTool(rec.toolId, { updateHash: !getInitialToolId(), scrollTop: true });
       }
-      document.querySelector(".workspace")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
     });
   }
 
@@ -1157,15 +1329,15 @@ async function init() {
   }
 
   const shared = parseShareFragment(window.location.hash);
+  const hashTool = getToolIdFromSlugOrId(window.location.hash);
   if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
     applyToolState(shared.toolId, shared.refDate, shared.formState);
-    document
-      .querySelector(".workspace")
-      ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   } else if (initialToolId && TOOL_IDS.includes(initialToolId)) {
-    switchTool(initialToolId, { preserveTitle: true });
+    switchTool(initialToolId, { preserveTitle: true, scrollTop: false });
+  } else if (hashTool) {
+    switchTool(hashTool, { updateHash: false, scrollTop: false });
   } else {
-    void runActiveTool();
+    showHub({ updateHash: false, scrollTop: false });
   }
 
   if ("serviceWorker" in navigator) {

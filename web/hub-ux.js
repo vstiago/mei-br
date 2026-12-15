@@ -8,6 +8,14 @@
 
 import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./engine/core.js";
 
+export const HUB_GROUP_LABELS = {
+  rotina_mei: "Abertura, CNAE & Rotina MEI",
+  vendas_notas: "Preços, Notas, Canais & Governo",
+  equipe_dividas: "Equipe, IRPF, Dívidas & Conflitos",
+  transicao_me: "Diagnóstico & Transição MEI → ME",
+  estrategia_me: "Estratégia Tributária & Caixa ME",
+};
+
 export const HUB_GROUPS = [
   {
     id: "all",
@@ -43,52 +51,57 @@ export const HUB_GROUPS = [
     ],
   },
   {
-    id: "dia_a_dia",
-    label: "Dia a Dia MEI (11)",
+    id: "rotina_mei",
+    label: "Abertura, CNAE & Rotina MEI (5)",
     description:
-      "Operação cotidiana: CNAE, Calendário .ics, Notas/XML 2027, Canais/DIFAL, Livro-Caixa, Guia .gov.br, Equipe/TRCT, Governo & INSS",
+      "CNAE permitido no Anexo XI, guia gratuito .gov.br, calendário .ics (DAS/DET), Livro-Caixa Anexo X e previdência INSS",
+    tools: ["cnae", "guia-mei", "calendario-obrigacoes", "livro-caixa", "previdencia-mei"],
+  },
+  {
+    id: "vendas_notas",
+    label: "Preços, Notas, Canais & Governo (5)",
+    description:
+      "Formação de preço/NFS-e 2027, auditor XML offline Zero-PII, margem por canal + DIFAL, Radar PNCP e exportação em USD/EUR",
     tools: [
-      "cnae",
-      "calendario-obrigacoes",
       "preco-nfse",
       "validador-xml",
       "unit-economics-difal",
-      "livro-caixa",
-      "guia-mei",
-      "funcionario",
-      "rescisao-equipe",
       "compras-publicas",
-      "previdencia-mei",
+      "exportacao-servicos",
     ],
   },
   {
-    id: "transicao",
-    label: "Transição, Dívidas & Conflitos (7)",
+    id: "equipe_dividas",
+    label: "Equipe, IRPF, Dívidas & Conflitos (6)",
     description:
-      "Raio-X 60s, Nanoempreendedor × MEI × ME, risco de estouro, perdão LC 238, parcelamento PGFN/60x, IRPF e conflitos CLT",
+      "1 ou 2 empregados, rescisão TRCT/férias/13º, MEI no IRPF (Lei 15.270), conflitos CLT/Benefícios, perdão LC 238 e parcelamento PGFN/60x",
     tools: [
-      "raio-x",
-      "desenquadramento",
-      "perdao",
+      "funcionario",
+      "rescisao-equipe",
       "irpf-mei",
       "conflitos-mei",
-      "nanoempreendedor",
+      "perdao",
       "parcelamento-dividas",
     ],
   },
   {
-    id: "estrategia_me",
-    label: "Estratégia ME & Crédito (8)",
+    id: "transicao_me",
+    label: "Diagnóstico & Transição MEI → ME (4)",
     description:
-      "Fator R 28%, Retiradas Sócios & SLU, Segregação PGDAS-D, Simples × Presumido, Reforma 2027+, Capital de Giro & Split, Exportação & Crédito",
+      "Raio-X Completo em 60s, estouro de teto e trava de 80%, Nanoempreendedor LC 214 vs. MEI/ME e crédito oficial ProCred/Pronampe",
+    tools: ["raio-x", "desenquadramento", "nanoempreendedor", "credito-mei"],
+  },
+  {
+    id: "estrategia_me",
+    label: "Estratégia Tributária & Caixa ME (6)",
+    description:
+      "Otimizador Fator R (28%), segregação PGDAS-D, Simples × Presumido, retirada de sócios (trava 50k), Reforma IBS/CBS e Capital de Giro + Split",
     tools: [
       "fator-r",
-      "reforma-tributaria",
-      "exportacao-servicos",
-      "credito-mei",
       "segregacao-pgdas",
       "simples-vs-presumido",
       "retirada-socios-me",
+      "reforma-tributaria",
       "capital-de-giro-split",
     ],
   },
@@ -100,7 +113,7 @@ export function getGroupForTool(toolId) {
       return grp.id;
     }
   }
-  return "dia_a_dia";
+  return "rotina_mei";
 }
 
 export const TRIAGE_MOMENTS = [

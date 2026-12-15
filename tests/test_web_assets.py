@@ -332,6 +332,7 @@ def test_hub_ux_triage_and_groups_coverage() -> None:
 import assert from "node:assert/strict";
 import {
   HUB_GROUPS,
+  HUB_GROUP_LABELS,
   TRIAGE_MOMENTS,
   getGroupForTool,
   resolveTriageRecommendation,
@@ -342,9 +343,10 @@ assert.ok(allGroup);
 assert.equal(allGroup.tools.length, 26);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
-assert.equal(stageGroups.length, 3);
+assert.equal(stageGroups.length, 5);
 const seen = [];
 for (const grp of stageGroups) {
+  assert.ok(typeof HUB_GROUP_LABELS[grp.id] === "string" && HUB_GROUP_LABELS[grp.id].length > 5);
   for (const tid of grp.tools) {
     assert.ok(allGroup.tools.includes(tid), `Unknown tool ${tid}`);
     assert.equal(getGroupForTool(tid), grp.id);
@@ -1431,8 +1433,9 @@ def test_validador_xml_web_assets_and_sw_precache() -> None:
     assert "btn-secondary" not in index_html
     for token in (
         "Todas (26)",
-        "Dia a Dia MEI (11)",
-        "Transição, Dívidas &amp; Conflitos (7)",
+        "Abertura, CNAE &amp; Rotina (5)",
+        "Diagnóstico &amp; Transição (4)",
+        "Estratégia &amp; Caixa ME (6)",
         "26 exemplos rápidos pré-preenchidos",
         'id="tab-validador-xml"',
         'id="form-panel-validador-xml"',
@@ -1669,14 +1672,23 @@ console.log(JSON.stringify({ ok: true }));
 
 
 def test_accessibility_raiox_hero_and_lazy_loaders() -> None:
-    """Garante hero Raio-X, WAI-ARIA tabs/tabpanels, zero btn-secondary e lazy import()."""
+    """Garante Hub-First agrupado, ARIA regions/cards, zero btn-secondary e lazy import()."""
     import re as _re
     import shutil as _shutil
     from html.parser import HTMLParser as _HTMLParser
 
     html_text = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'id="home-raiox-hero"' in html_text
-    assert 'id="btn-hero-open-raiox"' in html_text
+    for req_id in (
+        "hub-view",
+        "home-raiox-hero",
+        "btn-hero-open-raiox",
+        "active-calc-bar",
+        "btn-back-hub",
+        "quick-calc-select",
+        "hub-search",
+        "workspace-view",
+    ):
+        assert f'id="{req_id}"' in html_text, req_id
     assert "btn-secondary" not in html_text
 
     for js_file in sorted(WEB_DIR.rglob("*.js")):
@@ -1685,36 +1697,38 @@ def test_accessibility_raiox_hero_and_lazy_loaders() -> None:
     class _AriaIndexParser(_HTMLParser):
         def __init__(self) -> None:
             super().__init__()
-            self.tabs: list[dict[str, str | None]] = []
+            self.groups: list[dict[str, str | None]] = []
+            self.cards: list[dict[str, str | None]] = []
             self.panels: list[dict[str, str | None]] = []
 
         def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
             attr_map = dict(attrs)
             classes = (attr_map.get("class") or "").split()
             el_id = attr_map.get("id") or ""
-            if tag == "button" and "hub-tab" in classes:
-                self.tabs.append(attr_map)
+            if "hub-group" in classes:
+                self.groups.append(attr_map)
+            if tag == "button" and "hub-card" in classes:
+                self.cards.append(attr_map)
             elif el_id.startswith("form-panel-"):
                 self.panels.append(attr_map)
 
     parser = _AriaIndexParser()
     parser.feed(html_text)
 
-    assert len(parser.tabs) == 26
+    assert len(parser.groups) == 5
+    assert len(parser.cards) == 26
     assert len(parser.panels) == 26
 
-    for tab in parser.tabs:
-        tab_id = tab.get("id") or ""
-        assert tab_id.startswith("tab-"), tab
+    for card in parser.cards:
+        tab_id = card.get("id") or ""
+        assert tab_id.startswith("tab-"), card
         suffix = tab_id.removeprefix("tab-")
-        assert tab.get("aria-controls") == f"form-panel-{suffix}", tab
-        expected_tabindex = "0" if tab_id == "tab-cnae" else "-1"
-        assert tab.get("tabindex") == expected_tabindex, tab
+        assert card.get("aria-controls") == f"form-panel-{suffix}", card
 
     for panel in parser.panels:
         panel_id = panel.get("id") or ""
         suffix = panel_id.removeprefix("form-panel-")
-        assert panel.get("role") == "tabpanel", panel
+        assert panel.get("role") == "region", panel
         assert panel.get("aria-labelledby") == f"tab-{suffix}", panel
 
     app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
@@ -1753,8 +1767,22 @@ def test_accessibility_raiox_hero_and_lazy_loaders() -> None:
 
     node = _shutil.which("node")
     assert node is not None
-    script = """
-import { loadToolBundle } from './app/loaders.js';
+    expected_slugs = json.dumps(
+        {spec.tool_id: spec.slug for spec in TOOL_SPECS}, ensure_ascii=False
+    )
+    expected_groups = json.dumps(
+        {spec.tool_id: spec.ui_group for spec in TOOL_SPECS}, ensure_ascii=False
+    )
+    script = f"""
+import assert from "node:assert/strict";
+import {{ loadToolBundle }} from './app/loaders.js';
+import {{ TOOL_SLUGS }} from './app/state.js';
+import {{ getGroupForTool }} from './hub-ux.js';
+assert.deepEqual(TOOL_SLUGS, {expected_slugs});
+const expectedGroups = {expected_groups};
+for (const [tid, grp] of Object.entries(expectedGroups)) {{
+  assert.equal(getGroupForTool(tid), grp);
+}}
 const cnae = await loadToolBundle('cnae');
 const raiox = await loadToolBundle('raio-x');
 const ok = (
@@ -1763,7 +1791,7 @@ const ok = (
   typeof raiox?.engine?.evaluateRaioX === 'function' &&
   typeof raiox?.render?.renderRaioXResults === 'function'
 );
-console.log(JSON.stringify({ ok }));
+console.log(JSON.stringify({{ ok }}));
 if (!ok) process.exit(1);
 """
     proc = subprocess.run(
@@ -1836,6 +1864,8 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     assert len(_html.unescape(desc_m.group(1))) <= 160
 
     for token in (
+        'name="robots" content="index,follow,max-image-preview:large"',
+        '<h1 class="brand-title">mei-br — 26 Calculadoras Gratuitas para MEI e ME</h1>',
         'property="og:image" content="https://vstiago.github.io/mei-br/og/home.png"',
         'name="twitter:card" content="summary_large_image"',
         'rel="sitemap" type="application/xml" title="Sitemap" href="./sitemap.xml"',
@@ -1861,11 +1891,17 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     assert home_ld["@graph"][0]["@type"] == "WebSite"
     assert home_ld["@graph"][1]["@type"] == "WebApplication"
     assert home_ld["@graph"][1]["softwareVersion"] == __version__
+    assert home_ld["@graph"][2]["@type"] == "FAQPage"
+    assert len(home_ld["@graph"][2]["mainEntity"]) == 4
 
+    all_slugs = {s.slug for s in TOOL_SPECS}
     for spec in TOOL_SPECS:
-        assert len(spec.title) <= 65, f"{spec.slug} title too long: {spec.title}"
+        assert len(spec.title) <= 60, f"{spec.slug} title too long: {spec.title}"
         assert spec.title.endswith(" — mei-br")
         assert len(spec.description) <= 160, f"{spec.slug} desc too long: {spec.description}"
+        assert len(spec.faqs) == 3, spec.slug
+        assert len(spec.related_slugs) >= 3, spec.slug
+        assert all(rel in all_slugs and rel != spec.slug for rel in spec.related_slugs), spec.slug
         assert f'href="./{spec.slug}/"' in index_html
 
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
@@ -1896,10 +1932,38 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     assert "navigator.serviceWorker.register(`${swPrefix}sw.js`" in app_js
     assert "!initialToolId" not in app_js
 
+    from html.parser import HTMLParser as _HTMLParser
+
+    class _TagBalanceParser(_HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.depth = {"div": 0, "section": 0}
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            if tag in self.depth:
+                self.depth[tag] += 1
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag in self.depth:
+                self.depth[tag] -= 1
+
+    def _word_set(raw_html: str) -> set[str]:
+        stripped = _re.sub(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", " ", raw_html, flags=_re.S)
+        return set(_re.findall(r"\w+", stripped.lower()))
+
+    def _main_word_set(raw_html: str) -> set[str]:
+        match = _re.search(r"<main\b[^>]*>(.*?)</main>", raw_html, flags=_re.S | _re.I)
+        return _word_set(match.group(1) if match else raw_html)
+
+    subroute_main_words: dict[str, set[str]] = {}
+
     build_site(tmp_path)
     assert (tmp_path / "favicon.ico").is_file()
     with Image.open(tmp_path / "og" / "home.png") as im:
         assert im.size == (1200, 630)
+
+    home_words = _word_set(index_html)
+    subroute_words: dict[str, set[str]] = {}
 
     for spec in TOOL_SPECS:
         og_path = tmp_path / "og" / f"{spec.slug}.png"
@@ -1908,12 +1972,31 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
             assert im.size == (1200, 630)
 
         sub_html = (tmp_path / spec.slug / "index.html").read_text(encoding="utf-8")
+        assert len(sub_html.encode("utf-8")) < 65_000, f"Subroute too large: {spec.slug}"
+
+        bal = _TagBalanceParser()
+        bal.feed(sub_html)
+        assert bal.depth == {"div": 0, "section": 0}, f"Unbalanced HTML in {spec.slug}: {bal.depth}"
+
+        assert 'name="robots" content="index,follow,max-image-preview:large"' in sub_html
         assert f"https://vstiago.github.io/mei-br/{spec.slug}/" in sub_html
         assert f"https://vstiago.github.io/mei-br/og/{spec.slug}.png" in sub_html
         assert 'href="../favicon.ico"' in sub_html
         assert 'href="../sitemap.xml"' in sub_html
         assert 'class="brand-title brand-title-subroute"' in sub_html
+        assert 'id="subroute-heading"' in sub_html
         assert 'href="../raio-x/"' in sub_html
+        assert 'id="home-raiox-hero"' not in sub_html
+        assert 'id="hub-view"' not in sub_html
+        assert '<div id="active-calc-bar" class="active-calc-bar no-print">' in sub_html
+        assert 'id="btn-back-hub" class="btn btn-primary btn-sm" href="../"' in sub_html
+        assert '<div id="workspace-view" class="workspace">' in sub_html
+        assert "Carregando tabelas normativas e catálogo oficial…" not in sub_html
+        assert 'class="static-tool-preview"' in sub_html
+        assert 'id="route-seo-guide"' in sub_html
+        assert sub_html.count('class="faq-item"') == 3
+        for rel_slug in spec.related_slugs:
+            assert f'href="../{rel_slug}/"' in sub_html
 
         sub_ld_m = _re.search(
             r'<script id="structured-data" type="application/ld\+json">(.*?)</script>',
@@ -1925,20 +2008,33 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
         assert sub_ld["@graph"][0]["@type"] == "SoftwareApplication"
         assert sub_ld["@graph"][0]["softwareVersion"] == __version__
         assert sub_ld["@graph"][1]["@type"] == "BreadcrumbList"
+        assert len(sub_ld["@graph"][1]["itemListElement"]) == 3
+        assert sub_ld["@graph"][2]["@type"] == "FAQPage"
+        assert len(sub_ld["@graph"][2]["mainEntity"]) == 3
 
-        if spec.tool_id != "cnae":
-            tab_m = _re.search(
-                rf'<button[^>]*id="tab-{_re.escape(spec.tool_id)}"[^>]*>',
-                sub_html,
-            )
-            assert tab_m is not None
-            assert 'aria-selected="true"' in tab_m.group(0)
-            assert 'tabindex="0"' in tab_m.group(0)
-            assert '<div id="form-panel-cnae" class="tool-form" hidden role="tabpanel"' in sub_html
-            assert (
-                f'<div id="form-panel-{spec.tool_id}" class="tool-form" role="tabpanel"' in sub_html
-            )
-        if spec.tool_id == "raio-x":
-            assert (
-                '<section id="home-raiox-hero" class="raiox-hero-cta no-print" hidden' in sub_html
-            )
+        assert (
+            f'<div id="form-panel-{spec.tool_id}" class="tool-form" '
+            'role="region" aria-labelledby="subroute-heading"' in sub_html
+        )
+        for other in TOOL_SPECS:
+            if other.tool_id != spec.tool_id:
+                assert f'id="form-panel-{other.tool_id}"' not in sub_html
+
+        sub_words = _word_set(sub_html)
+        subroute_words[spec.slug] = sub_words
+        subroute_main_words[spec.slug] = _main_word_set(sub_html)
+        jaccard_home = len(home_words & sub_words) / len(home_words | sub_words)
+        assert jaccard_home < 0.40, f"Home vs {spec.slug} similarity too high: {jaccard_home:.3f}"
+
+    slugs = sorted(subroute_words)
+    for idx, slug_a in enumerate(slugs):
+        for slug_b in slugs[idx + 1 :]:
+            words_a = subroute_words[slug_a]
+            words_b = subroute_words[slug_b]
+            jac = len(words_a & words_b) / len(words_a | words_b)
+            assert jac < 0.68, f"{slug_a} vs {slug_b} full similarity too high: {jac:.3f}"
+
+            main_a = subroute_main_words[slug_a]
+            main_b = subroute_main_words[slug_b]
+            jac_main = len(main_a & main_b) / len(main_a | main_b)
+            assert jac_main < 0.50, f"{slug_a} vs {slug_b} main similarity too high: {jac_main:.3f}"
