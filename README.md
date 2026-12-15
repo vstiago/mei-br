@@ -4,6 +4,8 @@
 
 Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nome), com **paridade exata em centavos (`Decimal` Python ↔ `BigInt` JavaScript)** para regras operacionais e tributárias do Microempreendedor Individual (**MEI**) e transição para Microempresa (**ME**) no Brasil — atualizado com a **LC nº 238/2026**, **Resolução CGSN nº 198/2026**, **Portaria Conjunta RFB/PGFN nº 740/2026** e **Resoluções CGSN nº 190/195/196/2026**.
 
+> **Web App gratuito & offline:** [vstiago.github.io/mei-br](https://vstiago.github.io/mei-br/) · **Ecossistema Aberto BR:** [Portal Central](https://vstiago.github.io/) · [Hub Dev / MCP](https://vstiago.github.io/dev/)
+
 ## 26 Ferramentas Integradas (`v0.10.1`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
@@ -123,7 +125,9 @@ O pacote inclui por padrão `starlette` e `uvicorn` (dependências transitivas j
 
 ## Ecossistema Aberto BR
 
+Faça parte do [**Ecossistema Aberto BR**](https://vstiago.github.io/) ([Hub Dev / MCP](https://vstiago.github.io/dev/)) — suíte brasileira de ferramentas cívicas determinísticas, offline e zero-PII:
+
 - [**vstiago/mei-br**](https://github.com/vstiago/mei-br) ([Web App](https://vstiago.github.io/mei-br/)) — Regras operacionais, tributárias, previdenciárias e compras públicas para MEI e transição para ME.
 - [**vstiago/direitos-br**](https://github.com/vstiago/direitos-br) ([Web App](https://vstiago.github.io/direitos-br/)) — Direitos sociais federais, CPF, CLT × PJ, benefícios e cálculos trabalhistas.
 - [**vstiago/estudante-br**](https://github.com/vstiago/estudante-br) ([Web App](https://vstiago.github.io/estudante-br/)) — Plataforma offline zero-PII para estudantes brasileiros: SISU 2027 Multi-ENEM, Cotas, FIES, PNAES, Estágio e Jovem Aprendiz.
-- [**vstiago/atlas-risco-br**](https://github.com/vstiago/atlas-risco-br) — Motor aberto local-first de risco climático e de desastres no Brasil (GeoParquet / DuckDB / MCP v2).
+- [**vstiago/atlas-risco-br**](https://github.com/vstiago/atlas-risco-br) ([Web App](https://vstiago.github.io/atlas-risco-br/)) — Motor aberto local-first de risco climático e de desastres no Brasil (GeoParquet / DuckDB / MCP v2).

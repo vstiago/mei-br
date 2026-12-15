@@ -20,6 +20,7 @@ from scripts.web_graphics import (  # noqa: E402
     HOME_OG_SPEC,
     GroupKind,
     OgCardSpec,
+    generate_favicon_ico,
     generate_og_images,
 )
 
@@ -633,6 +634,8 @@ def build_site(output_dir: Path) -> None:
         subdir = output_dir / spec.slug
         subdir.mkdir(parents=True, exist_ok=True)
         (subdir / "index.html").write_text(_rewrite_for_subroute(base_html, spec), encoding="utf-8")
+    if not (output_dir / "favicon.ico").is_file():
+        generate_favicon_ico(output_dir / "favicon.ico")
     generate_og_images(output_dir / "og", build_og_specs())
 
 

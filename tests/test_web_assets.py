@@ -1799,6 +1799,12 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
             assert im.format == "PNG"
             assert im.size == expected_size
 
+    favicon_ico = WEB_DIR / "favicon.ico"
+    assert favicon_ico.is_file()
+    with Image.open(favicon_ico) as im:
+        assert im.format == "ICO"
+        assert im.info.get("sizes") == {(16, 16), (32, 32), (48, 48)}
+
     home_og = WEB_DIR / "og" / "home.png"
     assert home_og.is_file()
     with Image.open(home_og) as im:
@@ -1823,11 +1829,15 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     for token in (
         'property="og:image" content="https://vstiago.github.io/mei-br/og/home.png"',
         'name="twitter:card" content="summary_large_image"',
+        'rel="sitemap" type="application/xml" title="Sitemap" href="./sitemap.xml"',
         'type="application/rss+xml" href="./pncp-mei.xml"',
+        'rel="icon" href="./favicon.ico" sizes="any"',
         'rel="icon" href="./icons/favicon-48.png"',
         'rel="apple-touch-icon" href="./icons/apple-touch-icon.png"',
+        'href="https://vstiago.github.io/"',
+        'href="https://vstiago.github.io/dev/"',
         "https://vstiago.github.io/estudante-br/",
-        "https://github.com/vstiago/atlas-risco-br",
+        "https://vstiago.github.io/atlas-risco-br/",
     ):
         assert token in index_html, f"Missing token in index.html: {token}"
     assert index_html.count("https://vstiago.github.io/estudante-br/") >= 2
@@ -1852,11 +1862,22 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
     assert "<script" not in page_404.lower()
     assert 'name="robots" content="noindex"' in page_404
+    assert 'href="/mei-br/favicon.ico"' in page_404
     assert 'href="/mei-br/"' in page_404
     for spec in TOOL_SPECS:
         assert f'href="/mei-br/{spec.slug}/"' in page_404
 
+    llms_txt = (WEB_DIR / "llms.txt").read_text(encoding="utf-8")
+    for eco_url in (
+        "https://vstiago.github.io/",
+        "https://vstiago.github.io/dev/",
+        "https://vstiago.github.io/atlas-risco-br/",
+        "https://vstiago.github.io/atlas-risco-br/llms.txt",
+    ):
+        assert eco_url in llms_txt, f"Missing {eco_url} in llms.txt"
+
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert '"./favicon.ico"' in sw_js
     assert '"./icons/icon-192.png"' in sw_js
     assert '"./icons/favicon-48.png"' in sw_js
     assert "/og/" not in sw_js and '"./og/' not in sw_js
@@ -1867,6 +1888,7 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     assert "!initialToolId" not in app_js
 
     build_site(tmp_path)
+    assert (tmp_path / "favicon.ico").is_file()
     with Image.open(tmp_path / "og" / "home.png") as im:
         assert im.size == (1200, 630)
 
@@ -1879,6 +1901,8 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
         sub_html = (tmp_path / spec.slug / "index.html").read_text(encoding="utf-8")
         assert f"https://vstiago.github.io/mei-br/{spec.slug}/" in sub_html
         assert f"https://vstiago.github.io/mei-br/og/{spec.slug}.png" in sub_html
+        assert 'href="../favicon.ico"' in sub_html
+        assert 'href="../sitemap.xml"' in sub_html
         assert 'class="brand-title brand-title-subroute"' in sub_html
         assert 'href="../raio-x/"' in sub_html
 

@@ -5,8 +5,11 @@
 ## Overview
 
 - **Live Web App (100% browser-side, zero PII):** https://vstiago.github.io/mei-br/
+- **Ecossistema Aberto BR (Portal Central):** https://vstiago.github.io/
+- **Hub Dev / MCP (Catálogo & Integrações):** https://vstiago.github.io/dev/
 - **Companion Citizen/Worker Hub:** https://vstiago.github.io/direitos-br/ (CPF social benefits, CLT payroll, CLT vs PJ comparators, INSS)
 - **Companion Student & Youth Hub:** https://vstiago.github.io/estudante-br/ (SISU 2027 Multi-ENEM, Cotas, FIES, PNAES, Estágio, Jovem Aprendiz, Catálogo Técnico)
+- **Companion Climate Risk Hub (`atlas-risco-br`):** https://vstiago.github.io/atlas-risco-br/ (LLMs guide: https://vstiago.github.io/atlas-risco-br/llms.txt)
 - **Official Source Repository:** https://github.com/vstiago/mei-br
 - **License:** MIT
 - **Parity Guarantee:** Identical cent-for-cent results between Python (`Decimal`, `ROUND_HALF_UP`) and client-side JavaScript (`BigInt`) verified on every commit via Node.js parity tests.

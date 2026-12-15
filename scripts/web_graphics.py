@@ -198,6 +198,14 @@ def generate_app_icons(icons_dir: Path) -> list[Path]:
     return outputs
 
 
+def generate_favicon_ico(dest: Path) -> Path:
+    """Gera `favicon.ico` multi-resolução (16x16, 32x32 e 48x48)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    master = _render_icon_rgba(256, maskable=False, full_bleed=False)
+    master.save(dest, format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
+    return dest
+
+
 def _wrap_text(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -442,8 +450,11 @@ def main() -> int:
 
     if args.write_static:
         icons = generate_app_icons(WEB_DIR / "icons")
+        fav = generate_favicon_ico(WEB_DIR / "favicon.ico")
         og = generate_og_images(WEB_DIR / "og", (HOME_OG_SPEC,))
-        print(f"OK: gerados {len(icons)} ícones e {len(og)} cartão OG estático em web/.")
+        print(
+            f"OK: gerados {len(icons)} ícones, {fav.name} e {len(og)} cartão OG estático em web/."
+        )
     return 0
 
 

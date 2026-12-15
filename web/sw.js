@@ -36,6 +36,7 @@ const PRECACHE_URLS = [
   "./pncp-radar.js",
   "./webmcp.js",
   "./manifest.webmanifest",
+  "./favicon.ico",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/favicon-48.png",

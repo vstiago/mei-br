@@ -21,6 +21,11 @@ def test_pyproject_pep639_and_mcp_entrypoints() -> None:
     scripts = project["scripts"]
     assert scripts["mei-br"] == "mei_br.cli:main"
     assert scripts["mei-br-mcp"] == "mei_br.mcp_server:run_stdio_cli"
+    urls = project["urls"]
+    assert urls["Homepage"] == "https://vstiago.github.io/mei-br/"
+    assert urls["Repository"] == "https://github.com/vstiago/mei-br"
+    assert urls["Documentation"] == "https://vstiago.github.io/mei-br/"
+    assert urls["Issues"] == "https://github.com/vstiago/mei-br/issues"
 
 
 def test_readme_ownership_proof_uvx_snippets_and_ecosystem() -> None:

@@ -58,7 +58,7 @@ mei-br-mcp = "mei_br.mcp_server:run_stdio_cli"
 mei-br-http = "mei_br.http_app:run_http_cli"
 
 [project.urls]
-Homepage = "https://github.com/vstiago/mei-br"
+Homepage = "https://vstiago.github.io/mei-br/"
 Repository = "https://github.com/vstiago/mei-br"
 Documentation = "https://vstiago.github.io/mei-br/"
 Issues = "https://github.com/vstiago/mei-br/issues"
