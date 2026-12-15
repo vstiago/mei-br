@@ -1753,3 +1753,136 @@ if (!ok) process.exit(1);
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
+    """Valida ícones PNG, OG cards por ferramenta, JSON-LD, diretórios SEO, SW e 404."""
+    import html as _html
+    import re as _re
+
+    from PIL import Image
+
+    from mei_br import __version__
+
+    icon_expectations = {
+        "favicon-48.png": (48, 48),
+        "apple-touch-icon.png": (180, 180),
+        "icon-192.png": (192, 192),
+        "icon-512.png": (512, 512),
+        "icon-maskable-512.png": (512, 512),
+    }
+    for name, expected_size in icon_expectations.items():
+        path = WEB_DIR / "icons" / name
+        assert path.is_file(), f"Missing icon: {path}"
+        with Image.open(path) as im:
+            assert im.format == "PNG"
+            assert im.size == expected_size
+
+    home_og = WEB_DIR / "og" / "home.png"
+    assert home_og.is_file()
+    with Image.open(home_og) as im:
+        assert im.format == "PNG"
+        assert im.size == (1200, 630)
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    icon_srcs = {entry["src"] for entry in manifest["icons"]}
+    assert "./icons/icon-192.png" in icon_srcs
+    assert "./icons/icon-512.png" in icon_srcs
+    assert "./icons/icon-maskable-512.png" in icon_srcs
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    title_m = _re.search(r"<title>(.*?)</title>", index_html)
+    assert title_m is not None
+    assert len(title_m.group(1)) <= 65
+
+    desc_m = _re.search(r'<meta\s+name="description"\s+content="([^"]*)"', index_html)
+    assert desc_m is not None
+    assert len(_html.unescape(desc_m.group(1))) <= 160
+
+    for token in (
+        'property="og:image" content="https://vstiago.github.io/mei-br/og/home.png"',
+        'name="twitter:card" content="summary_large_image"',
+        'type="application/rss+xml" href="./pncp-mei.xml"',
+        'rel="icon" href="./icons/favicon-48.png"',
+        'rel="apple-touch-icon" href="./icons/apple-touch-icon.png"',
+        "https://github.com/vstiago/atlas-risco-br",
+    ):
+        assert token in index_html, f"Missing token in index.html: {token}"
+
+    ld_m = _re.search(
+        r'<script id="structured-data" type="application/ld\+json">(.*?)</script>',
+        index_html,
+        flags=_re.DOTALL,
+    )
+    assert ld_m is not None
+    home_ld = json.loads(ld_m.group(1))
+    assert home_ld["@graph"][0]["@type"] == "WebSite"
+    assert home_ld["@graph"][1]["@type"] == "WebApplication"
+    assert home_ld["@graph"][1]["softwareVersion"] == __version__
+
+    for spec in TOOL_SPECS:
+        assert len(spec.title) <= 65, f"{spec.slug} title too long: {spec.title}"
+        assert spec.title.endswith(" — mei-br")
+        assert len(spec.description) <= 160, f"{spec.slug} desc too long: {spec.description}"
+        assert f'href="./{spec.slug}/"' in index_html
+
+    page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
+    assert "<script" not in page_404.lower()
+    assert 'name="robots" content="noindex"' in page_404
+    assert 'href="/mei-br/"' in page_404
+    for spec in TOOL_SPECS:
+        assert f'href="/mei-br/{spec.slug}/"' in page_404
+
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert '"./icons/icon-192.png"' in sw_js
+    assert '"./icons/favicon-48.png"' in sw_js
+    assert "/og/" not in sw_js and '"./og/' not in sw_js
+
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert "document.title =" in app_js
+    assert "navigator.serviceWorker.register(`${swPrefix}sw.js`" in app_js
+    assert "!initialToolId" not in app_js
+
+    build_site(tmp_path)
+    with Image.open(tmp_path / "og" / "home.png") as im:
+        assert im.size == (1200, 630)
+
+    for spec in TOOL_SPECS:
+        og_path = tmp_path / "og" / f"{spec.slug}.png"
+        assert og_path.is_file(), f"Missing OG image for {spec.slug}"
+        with Image.open(og_path) as im:
+            assert im.size == (1200, 630)
+
+        sub_html = (tmp_path / spec.slug / "index.html").read_text(encoding="utf-8")
+        assert f"https://vstiago.github.io/mei-br/{spec.slug}/" in sub_html
+        assert f"https://vstiago.github.io/mei-br/og/{spec.slug}.png" in sub_html
+        assert 'class="brand-title brand-title-subroute"' in sub_html
+        assert 'href="../raio-x/"' in sub_html
+
+        sub_ld_m = _re.search(
+            r'<script id="structured-data" type="application/ld\+json">(.*?)</script>',
+            sub_html,
+            flags=_re.DOTALL,
+        )
+        assert sub_ld_m is not None
+        sub_ld = json.loads(sub_ld_m.group(1).replace("<\\/", "</"))
+        assert sub_ld["@graph"][0]["@type"] == "SoftwareApplication"
+        assert sub_ld["@graph"][0]["softwareVersion"] == __version__
+        assert sub_ld["@graph"][1]["@type"] == "BreadcrumbList"
+
+        if spec.tool_id != "cnae":
+            tab_m = _re.search(
+                rf'<button[^>]*id="tab-{_re.escape(spec.tool_id)}"[^>]*>',
+                sub_html,
+            )
+            assert tab_m is not None
+            assert 'aria-selected="true"' in tab_m.group(0)
+            assert 'tabindex="0"' in tab_m.group(0)
+            assert '<div id="form-panel-cnae" class="tool-form" hidden role="tabpanel"' in sub_html
+            assert (
+                f'<div id="form-panel-{spec.tool_id}" class="tool-form" role="tabpanel"' in sub_html
+            )
+        if spec.tool_id == "raio-x":
+            assert (
+                '<section id="home-raiox-hero" class="raiox-hero-cta no-print" hidden' in sub_html
+            )

@@ -130,7 +130,7 @@ function applyToolState(toolId, refDate, formState) {
   });
 }
 
-function switchTool(toolId) {
+function switchTool(toolId, { preserveTitle = false } = {}) {
   if (!TOOL_IDS.includes(toolId)) return;
   if (appState.activeGroup !== "all" && getGroupForTool(toolId) !== appState.activeGroup) {
     applyHubGroupFilter(getGroupForTool(toolId));
@@ -148,6 +148,11 @@ function switchTool(toolId) {
   }
   const hero = document.getElementById("home-raiox-hero");
   if (hero) hero.hidden = toolId === "raio-x";
+
+  if (!preserveTitle && typeof document !== "undefined" && TOOL_TITLES[toolId]) {
+    const cleanTitle = TOOL_TITLES[toolId].replace(/^\d+\.\s*/, "");
+    document.title = `${cleanTitle} — mei-br`;
+  }
 
   const sharePanel = document.getElementById("share-panel");
   if (sharePanel) sharePanel.hidden = true;
@@ -1154,13 +1159,14 @@ async function init() {
       .querySelector(".workspace")
       ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   } else if (initialToolId && TOOL_IDS.includes(initialToolId)) {
-    switchTool(initialToolId);
+    switchTool(initialToolId, { preserveTitle: true });
   } else {
     void runActiveTool();
   }
 
-  if ("serviceWorker" in navigator && !initialToolId) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    const swPrefix = getAssetPrefix();
+    navigator.serviceWorker.register(`${swPrefix}sw.js`, { scope: swPrefix }).catch(() => {});
   }
 }
 

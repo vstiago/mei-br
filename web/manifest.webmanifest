@@ -1,7 +1,7 @@
 {
-  "name": "mei-br — Radar e Calculadoras Zero-PII para MEI e ME",
+  "name": "mei-br — Hub e Calculadoras Zero-PII para MEI e ME",
   "short_name": "mei-br",
-  "description": "Hub gratuito, offline e zero-PII para CNAE/Anexo XI, teto LC 238/2026, perdão de dívidas, 2 funcionários, precificação/NFS-e e compras públicas.",
+  "description": "Hub gratuito, 100% offline e zero-PII com 26 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D e Radar PNCP.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -13,7 +13,25 @@
       "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
