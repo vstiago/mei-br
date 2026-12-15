@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,8 @@ from typing import Literal
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 WEB_DIR = ROOT_DIR / "web"
 
 OG_WIDTH = 1200
@@ -58,6 +61,10 @@ class OgCardSpec:
     group: GroupKind
     path_label: str
     highlights: tuple[str, str, str]
+    stat_eyebrow: str
+    stat_value: str
+    stat_caption: str
+    stat_subnote: str
 
 
 HOME_OG_SPEC = OgCardSpec(
@@ -70,7 +77,11 @@ HOME_OG_SPEC = OgCardSpec(
     badge="26 FERRAMENTAS · 2026-2028",
     group="home",
     path_label="vstiago.github.io/mei-br/",
-    highlights=("Zero-PII (Sem CNPJ/CPF)", "100% Offline no Navegador", "Paridade Centavo Exato"),
+    highlights=("Zero-PII (Sem CNPJ/CPF)", "100% Offline", "Paridade Centavo Exato"),
+    stat_eyebrow="HUB COMPLETO",
+    stat_value="26",
+    stat_caption="Calculadoras MEI & ME",
+    stat_subnote="LC 238/2026 + CGSN 198",
 )
 
 
@@ -292,24 +303,44 @@ def render_og_card(spec: OgCardSpec) -> Image.Image:
 
     accent_rgb, badge_text_rgb = _GROUP_PALETTES[spec.group]
 
-    # Top bar: badge + brand mark + path breadcrumb
+    # Top left bar accent & right category pill
     odraw.rounded_rectangle(
-        (68, 154, 148, 160),
+        (68, 148, 146, 154),
         radius=3,
         fill=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 255),
     )
 
-    badge_font = _load_font("sans_bold", 19)
+    badge_font = _load_font("sans_bold", 18)
     badge_text = spec.badge.upper()
-    badge_w = odraw.textlength(badge_text, font=badge_font) + 34
+    badge_w = odraw.textlength(badge_text, font=badge_font) + 32
     badge_x2 = 1132
     badge_x1 = badge_x2 - badge_w
     odraw.rounded_rectangle(
-        (badge_x1, 66, badge_x2, 108),
-        radius=21,
+        (badge_x1, 64, badge_x2, 104),
+        radius=20,
         fill=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 32),
         outline=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 145),
         width=2,
+    )
+
+    # Right KPI showcase card background
+    panel_x1, panel_y1, panel_x2, panel_y2 = 796, 148, 1132, 502
+    odraw.rounded_rectangle(
+        (panel_x1, panel_y1, panel_x2, panel_y2),
+        radius=22,
+        fill=(7, 36, 23, 165),
+        outline=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 135),
+        width=2,
+    )
+    odraw.rounded_rectangle(
+        (panel_x1 + 24, panel_y1 + 18, panel_x2 - 24, panel_y1 + 24),
+        radius=3,
+        fill=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 255),
+    )
+    odraw.line(
+        (panel_x1 + 36, 396, panel_x2 - 36, 396),
+        fill=(240, 211, 157, 68),
+        width=1,
     )
 
     # Footer divider
@@ -317,27 +348,27 @@ def render_og_card(spec: OgCardSpec) -> Image.Image:
 
     img = Image.alpha_composite(base, overlay)
     mini_icon = _render_icon_rgba(56, maskable=False, full_bleed=False)
-    img.paste(mini_icon, (68, 58), mini_icon)
+    img.paste(mini_icon, (68, 56), mini_icon)
 
     draw = ImageDraw.Draw(img)
 
     brand_font = _load_font("serif_bold", 30)
-    path_font = _load_font("sans_regular", 19)
-    draw.text((138, 56), "mei-br", font=brand_font, fill=(255, 255, 255, 255))
-    draw.text((138, 92), spec.path_label, font=path_font, fill=(176, 224, 198, 255))
+    path_font = _load_font("sans_regular", 18)
+    draw.text((138, 54), "mei-br", font=brand_font, fill=(255, 255, 255, 255))
+    draw.text((138, 91), spec.path_label, font=path_font, fill=(176, 224, 198, 255))
 
     _draw_spaced_centered_text(
         draw,
         (badge_x1 + badge_x2) / 2.0,
-        87,
+        84,
         badge_text,
         badge_font,
         (badge_text_rgb[0], badge_text_rgb[1], badge_text_rgb[2], 255),
     )
 
-    # Headline with adaptive sizing and orphan-word balancing
-    max_text_w = 1056.0
-    head_size = 48
+    # Left column: adaptive headline + description
+    max_text_w = 696.0
+    head_size = 44
     head_font = _load_font("sans_bold", head_size)
     head_lines = _wrap_text(
         draw,
@@ -348,64 +379,124 @@ def render_og_card(spec: OgCardSpec) -> Image.Image:
         balance_two_lines=True,
     )
     if len(head_lines) > 2:
-        head_size = 42
+        head_size = 38
         head_font = _load_font("sans_bold", head_size)
         head_lines = _wrap_text(
             draw,
             spec.headline,
             head_font,
             max_text_w,
-            max_lines=2,
+            max_lines=3,
             balance_two_lines=True,
         )
 
-    cursor_y = 182.0
-    head_line_h = round(head_size * 1.2)
+    cursor_y = 172.0
+    head_line_h = round(head_size * 1.18)
     for line in head_lines:
         draw.text((68, cursor_y), line, font=head_font, fill=(255, 255, 255, 255))
         cursor_y += head_line_h
 
-    # Description body
-    desc_font = _load_font("sans_regular", 25)
+    desc_font = _load_font("sans_regular", 22)
     desc_lines = _wrap_text(draw, spec.description, desc_font, max_text_w, max_lines=3)
-    cursor_y += 22.0
+    cursor_y += 18.0
     for line in desc_lines:
         draw.text((68, cursor_y), line, font=desc_font, fill=(217, 237, 226, 255))
-        cursor_y += 36.0
+        cursor_y += 32.0
 
-    # Highlight chips
-    chip_font = _load_font("sans_bold", 19)
-    chip_x = 68.0
-    chip_y1 = 462.0
-    chip_y2 = 502.0
+    # Left column bottom: highlight pills bounded cleanly inside x <= 772
     chip_layer = Image.new("RGBA", (OG_WIDTH, OG_HEIGHT), (0, 0, 0, 0))
     cdraw = ImageDraw.Draw(chip_layer)
-    chip_positions: list[tuple[float, float, str]] = []
+    chip_positions: list[tuple[float, float, str, FontObject]] = []
+    chip_y1 = 462.0
+    chip_y2 = 500.0
+    chosen_font: FontObject = _load_font("sans_bold", 16)
+    for font_sz in (16, 15, 14):
+        cand_font = _load_font("sans_bold", font_sz)
+        pad = 24.0 if font_sz >= 15 else 20.0
+        total = 68.0
+        for label in spec.highlights:
+            total += cdraw.textlength(label, font=cand_font) + pad + 10.0
+        if total - 10.0 <= 772.0:
+            chosen_font = cand_font
+            break
+    chip_x = 68.0
+    chip_pad = 24.0
     for label in spec.highlights:
-        w = cdraw.textlength(label, font=chip_font) + 32.0
-        if chip_x + w > 1132.0:
+        w = cdraw.textlength(label, font=chosen_font) + chip_pad
+        if chip_x + w > 772.0:
             break
         cdraw.rounded_rectangle(
             (chip_x, chip_y1, chip_x + w, chip_y2),
-            radius=20,
+            radius=19,
             fill=(255, 255, 255, 20),
             outline=(240, 211, 157, 92),
             width=1,
         )
-        chip_positions.append((chip_x, chip_x + w, label))
-        chip_x += w + 14.0
+        chip_positions.append((chip_x, chip_x + w, label, chosen_font))
+        chip_x += w + 10.0
 
     img = Image.alpha_composite(img, chip_layer)
     draw = ImageDraw.Draw(img)
-    for x1, x2, label in chip_positions:
+    for x1, x2, label, cfont in chip_positions:
         _draw_spaced_centered_text(
             draw,
             (x1 + x2) / 2.0,
             (chip_y1 + chip_y2) / 2.0,
             label,
-            chip_font,
+            cfont,
             (244, 250, 246, 255),
         )
+
+    # Right showcase KPI content (centered on rx = 964)
+    rx = (panel_x1 + panel_x2) / 2.0
+    eyebrow_font = _load_font("sans_bold", 15)
+    _draw_spaced_centered_text(
+        draw,
+        rx,
+        200.0,
+        spec.stat_eyebrow.upper(),
+        eyebrow_font,
+        (badge_text_rgb[0], badge_text_rgb[1], badge_text_rgb[2], 255),
+    )
+
+    val_font = _load_font("sans_bold", 36)
+    for val_sz in (64, 56, 48, 42, 36):
+        cand = _load_font("sans_bold", val_sz)
+        if draw.textlength(spec.stat_value, font=cand) <= 290.0:
+            val_font = cand
+            break
+    _draw_spaced_centered_text(
+        draw,
+        rx,
+        266.0,
+        spec.stat_value,
+        val_font,
+        (accent_rgb[0], accent_rgb[1], accent_rgb[2], 255),
+    )
+
+    cap_font = _load_font("sans_bold", 21)
+    cap_lines = _wrap_text(draw, spec.stat_caption, cap_font, 290.0, max_lines=2)
+    cap_y = 332.0 if len(cap_lines) == 1 else 322.0
+    for line in cap_lines:
+        _draw_spaced_centered_text(draw, rx, cap_y, line, cap_font, (255, 255, 255, 255))
+        cap_y += 28.0
+
+    sub_font = _load_font("sans_regular", 16)
+    sub_lines = _wrap_text(draw, spec.stat_subnote, sub_font, 288.0, max_lines=2)
+    sub_y = 420.0 if len(sub_lines) == 1 else 414.0
+    for line in sub_lines:
+        _draw_spaced_centered_text(draw, rx, sub_y, line, sub_font, (198, 232, 214, 255))
+        sub_y += 22.0
+
+    micro_font = _load_font("sans_bold", 13)
+    _draw_spaced_centered_text(
+        draw,
+        rx,
+        476.0,
+        "ZERO-PII · 100% OFFLINE",
+        micro_font,
+        (166, 214, 189, 255),
+    )
 
     # Footer row
     footer_left_font = _load_font("sans_regular", 19)
@@ -440,21 +531,23 @@ def generate_og_images(og_dir: Path, specs: Sequence[OgCardSpec]) -> list[Path]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Gera ícones PNG e cartão OG estático da home.")
+    parser = argparse.ArgumentParser(
+        description="Gera ícones PNG, favicon.ico e todos os 27 cartões OG em web/."
+    )
     parser.add_argument(
         "--write-static",
         action="store_true",
-        help="Escreve os ícones em web/icons/ e web/og/home.png.",
+        help="Escreve os ícones em web/icons/, web/favicon.ico e os 27 OG cards em web/og/.",
     )
     args = parser.parse_args()
 
     if args.write_static:
+        from scripts.build_web_pages import build_og_specs
+
         icons = generate_app_icons(WEB_DIR / "icons")
         fav = generate_favicon_ico(WEB_DIR / "favicon.ico")
-        og = generate_og_images(WEB_DIR / "og", (HOME_OG_SPEC,))
-        print(
-            f"OK: gerados {len(icons)} ícones, {fav.name} e {len(og)} cartão OG estático em web/."
-        )
+        og = generate_og_images(WEB_DIR / "og", build_og_specs())
+        print(f"OK: gerados {len(icons)} ícones, {fav.name} e {len(og)} cartões OG em web/.")
     return 0
 
 

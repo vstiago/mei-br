@@ -1805,11 +1805,20 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
         assert im.format == "ICO"
         assert im.info.get("sizes") == {(16, 16), (32, 32), (48, 48)}
 
-    home_og = WEB_DIR / "og" / "home.png"
-    assert home_og.is_file()
-    with Image.open(home_og) as im:
-        assert im.format == "PNG"
-        assert im.size == (1200, 630)
+    expected_og_names = {"home.png", *(f"{spec.slug}.png" for spec in TOOL_SPECS)}
+    actual_og_names = {p.name for p in (WEB_DIR / "og").glob("*.png")}
+    assert actual_og_names == expected_og_names
+
+    og_digests: set[bytes] = set()
+    for name in sorted(expected_og_names):
+        og_path = WEB_DIR / "og" / name
+        assert og_path.is_file(), f"Missing committed OG card: {og_path}"
+        with Image.open(og_path) as im:
+            assert im.format == "PNG"
+            assert im.size == (1200, 630)
+            assert im.mode == "RGB"
+            og_digests.add(og_path.read_bytes())
+    assert len(og_digests) == 27
 
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     icon_srcs = {entry["src"] for entry in manifest["icons"]}

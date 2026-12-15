@@ -42,6 +42,10 @@ class ToolPageSpec:
     title: str
     description: str
     og_highlights: tuple[str, str, str]
+    og_stat_eyebrow: str
+    og_stat_value: str
+    og_stat_caption: str
+    og_stat_subnote: str
 
 
 TOOL_SPECS: tuple[ToolPageSpec, ...] = (
@@ -58,6 +62,10 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "teto Caminhoneiro e alerta do art. 18-B (20% INSS)."
         ),
         og_highlights=("471 Ocupações Anexo XI", "Valor Exato do DAS", "Trava Art. 18-B (20%)"),
+        og_stat_eyebrow="ANEXO XI",
+        og_stat_value="471",
+        og_stat_caption="Ocupações Permitidas",
+        og_stat_subnote="DAS + Trava Art. 18-B (20%)",
     ),
     ToolPageSpec(
         slug="desenquadramento",
@@ -71,7 +79,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Simule teto proporcional 2026-2028 (LC 238), DAS do excesso, trava de 80% de "
             "compras, art. 144-G (CGSN 198) e líquido MEI vs. ME."
         ),
-        og_highlights=("Teto LC 238 (2026-2028)", "DAS do Excesso <= 20%", "Trava 80% de Compras"),
+        og_highlights=("Teto LC 238 (2026-2028)", "DAS do Excesso <= 20%", "Trava 80% Compras"),
+        og_stat_eyebrow="TETO LC 238",
+        og_stat_value="R$ 140k",
+        og_stat_caption="Escada 2026-2028",
+        og_stat_subnote="Excesso 20% + Compras 80%",
     ),
     ToolPageSpec(
         slug="perdao-dividas",
@@ -86,6 +98,10 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Apurado=Não no PGMEI, 6 DAS de 2027 (.ics) e golpes."
         ),
         og_highlights=("Portaria RFB/PGFN 740", "6 DAS 2027 em .ics", "Detector Anti-Golpe"),
+        og_stat_eyebrow="REMISSÃO FEDERAL",
+        og_stat_value="LC 238",
+        og_stat_caption="Dívidas até 13/10/26",
+        og_stat_subnote="6 DAS 2027 (.ics) + Anti-Golpe",
     ),
     ToolPageSpec(
         slug="funcionario-mei",
@@ -100,6 +116,10 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "além da regra de até 2 empregados em 2027 (LC 238)."
         ),
         og_highlights=("1 ou 2 Empregados 2027", "3% INSS + 8% FGTS", "Provisão 13º & Férias"),
+        og_stat_eyebrow="ART. 18-C",
+        og_stat_value="1 -> 2",
+        og_stat_caption="Empregados em 2027",
+        og_stat_subnote="3% INSS + 8% FGTS + Provisões",
     ),
     ToolPageSpec(
         slug="preco-nota-fiscal",
@@ -113,7 +133,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Defina preço mínimo sem perder para taxas, ponto de equilíbrio, regras de "
             "NFS-e/NF-e para PF em 2026-2027 e multa MAED da DASN-SIMEI."
         ),
-        og_highlights=("Roteador CGSN 195/196", "Ponto de Equilíbrio", "Cálculo Multa MAED"),
+        og_highlights=("Roteador CGSN 195/196", "Ponto de Equilíbrio", "Multa MAED DASN"),
+        og_stat_eyebrow="CGSN 195/196",
+        og_stat_value="NFS-e",
+        og_stat_caption="Preço & Margem Real",
+        og_stat_subnote="Regras PF 2027 + Multa MAED",
     ),
     ToolPageSpec(
         slug="vender-governo",
@@ -127,7 +151,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Analise editais abertos do Radar PNCP por UF e CNAE, cota exclusiva MEI 2027, "
             "impacto no teto anual, art. 18-B (+20%) e checklist SICAF."
         ),
-        og_highlights=("Radar PNCP por UF", "Match CNAE Anexo XI", "Art. 18-B (+20% INSS)"),
+        og_highlights=("Radar PNCP por UF", "Match CNAE Anexo XI", "Art. 18-B (+20%)"),
+        og_stat_eyebrow="RADAR 6H",
+        og_stat_value="PNCP",
+        og_stat_caption="Editais por UF & CNAE",
+        og_stat_subnote="Contrata+Brasil + Art. 18-B",
     ),
     ToolPageSpec(
         slug="mei-irpf",
@@ -142,6 +170,10 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "isenção até R$ 5 mil/mês (Lei 15.270) e contabilidade."
         ),
         og_highlights=("Presunção 8%/16%/32%", "Isenção R$ 5 mil/mês", "Breakeven Contador"),
+        og_stat_eyebrow="LEI 15.270",
+        og_stat_value="R$ 5 mil",
+        og_stat_caption="Faixa Isenta / Mês",
+        og_stat_subnote="Lucro Presumido 8% / 16% / 32%",
     ),
     ToolPageSpec(
         slug="fator-r",
@@ -155,7 +187,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Calcule o pró-labore mínimo para travar Fator R >= 28% (Anexo V para Anexo III), "
             "com 11% de INSS e isenção de IRRF da Lei 15.270/2025."
         ),
-        og_highlights=("Trava Fator R >= 28%", "Anexo V -> Anexo III", "INSS 11% + IRRF Zero"),
+        og_highlights=("Trava Fator R >= 28%", "Anexo V -> Anexo III", "INSS 11% + IRRF 0"),
+        og_stat_eyebrow="ANEXO V -> III",
+        og_stat_value=">= 28%",
+        og_stat_caption="Trava do Fator R",
+        og_stat_subnote="Pró-Labore Mínimo + INSS 11%",
     ),
     ToolPageSpec(
         slug="previdencia-mei",
@@ -171,9 +207,13 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         ),
         og_highlights=(
             "Maternidade 1 Contrib.",
-            "Complementação GPS 1910",
-            "Qualidade de Segurado",
+            "GPS 1910 (15%/8%)",
+            "Qualidade Segurado",
         ),
+        og_stat_eyebrow="INSS / EC 103",
+        og_stat_value="1 mês",
+        og_stat_caption="Salário-Maternidade",
+        og_stat_subnote="Carências + GPS 1910 (15%/8%)",
     ),
     ToolPageSpec(
         slug="reforma-tributaria-me",
@@ -187,7 +227,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Compare Simples Unificado (dentro do DAS) e Regime Híbrido (por fora) na LC "
             "214/2025 com crédito ao cliente B2B e janelas CGSN 190/2026."
         ),
-        og_highlights=("LC 214/2025 IBS/CBS", "DAS vs. Regime Híbrido", "Crédito ao Cliente B2B"),
+        og_highlights=("LC 214/2025 IBS/CBS", "DAS vs. Híbrido", "Crédito B2B"),
+        og_stat_eyebrow="LC 214/2025",
+        og_stat_value="IBS/CBS",
+        og_stat_caption="DAS vs. Híbrido",
+        og_stat_subnote="Crédito B2B + CGSN 190/2026",
     ),
     ToolPageSpec(
         slug="exportacao-servicos",
@@ -201,7 +245,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Simule isenção de ISS, PIS, COFINS e IBS/CBS na exportação de serviços, câmbio "
             "com IOF 0% (Decreto 6.306), Anexo III 3,05% e vedações."
         ),
-        og_highlights=("ISS/PIS/COFINS 0%", "IOF 0% (Dec. 6.306)", "DAS ~3,05% Anexo III"),
+        og_highlights=("ISS/PIS/COFINS 0%", "IOF 0% Dec. 6.306", "DAS 3,05% Anexo III"),
+        og_stat_eyebrow="EXTERIOR",
+        og_stat_value="IOF 0%",
+        og_stat_caption="USD, EUR & GBP",
+        og_stat_subnote="ISS/PIS/COFINS 0% + Anexo III",
     ),
     ToolPageSpec(
         slug="conflitos-mei",
@@ -215,7 +263,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Diagnostique soma CLT + MEI no teto INSS, recurso do Seguro-Desemprego, Regra "
             "de Proteção do Bolsa Família, BPC e vínculo de sócio."
         ),
-        og_highlights=("CLT + MEI Teto INSS", "Recurso Seguro-Desemp.", "Regra Bolsa Família"),
+        og_highlights=("CLT + MEI Teto INSS", "Recurso Seguro-Des.", "Bolsa Família"),
+        og_stat_eyebrow="COMPATIBILIDADE",
+        og_stat_value="CLT+MEI",
+        og_stat_caption="Teto INSS & Benefícios",
+        og_stat_subnote="Seguro-Desemprego + Bolsa",
     ),
     ToolPageSpec(
         slug="credito-mei",
@@ -229,7 +281,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Compare ProCred 360 (Lei 14.995/2024), Pronampe e capital de giro comum com "
             "parcelas Price/SAC, carência, IOF, CET e guia seguro e-CAC."
         ),
-        og_highlights=("ProCred 360 Teto 30%/50%", "Pronampe vs. Mercado", "Simulação Price & SAC"),
+        og_highlights=("ProCred Teto 30%/50%", "Pronampe vs. Mercado", "Price & SAC"),
+        og_stat_eyebrow="ACREDITA",
+        og_stat_value="ProCred",
+        og_stat_caption="Teto 30% ou 50%",
+        og_stat_subnote="Pronampe vs. Mercado (Price/SAC)",
     ),
     ToolPageSpec(
         slug="livro-caixa",
@@ -243,7 +299,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Organize os 12 meses no padrão Anexo X (CGSN 140), importe extratos .ofx/.csv "
             "sem PII em memória, exporte .xlsx e gere espelho DASN-SIMEI."
         ),
-        og_highlights=("Extratos .ofx/.csv Local", "Exportação .xlsx c/ Fórmulas", "Espelho DASN"),
+        og_highlights=("Extratos .ofx/.csv", "Exportação .xlsx", "Espelho DASN"),
+        og_stat_eyebrow="ANEXO X",
+        og_stat_value=".ofx/.xlsx",
+        og_stat_caption="12 Meses + Extratos",
+        og_stat_subnote="Expurgo PII Local + DASN-SIMEI",
     ),
     ToolPageSpec(
         slug="guia-mei",
@@ -257,7 +317,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Passo a passo 100% gratuito no .gov.br para abrir, alterar CNAE, migrar MEI para "
             "ME ou dar baixa sem cair em boletos falsos, com prazos."
         ),
-        og_highlights=("Custo R$ 0 no .gov.br", "Detector Taxa Falsa", "Guarda 5 Anos & DASN"),
+        og_highlights=("Custo R$ 0 no .gov.br", "Detector Taxa Falsa", "Guarda 5 Anos"),
+        og_stat_eyebrow="100% .GOV.BR",
+        og_stat_value="R$ 0,00",
+        og_stat_caption="Sem Taxas de Terceiros",
+        og_stat_subnote="Abrir, Alterar, Migrar e Baixar",
     ),
     ToolPageSpec(
         slug="segregacao-pgdas",
@@ -271,7 +335,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Apure a economia mensal no DAS ao segregar itens monofásicos PIS/COFINS, ICMS-ST "
             "e ISS retido no PGDAS-D e estime recuperação em 5 anos."
         ),
-        og_highlights=("Monofásicos PIS/COFINS", "ICMS-ST & ISS Retido", "Recuperação 60 Meses"),
+        og_highlights=("Monofásicos PIS/COFINS", "ICMS-ST & ISS Retido", "Recuperação 5 Anos"),
+        og_stat_eyebrow="CTN ART. 168",
+        og_stat_value="60 meses",
+        og_stat_caption="Recuperação PGDAS-D",
+        og_stat_subnote="Monofásicos + ICMS-ST + ISS",
     ),
     ToolPageSpec(
         slug="simples-vs-presumido",
@@ -285,7 +353,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Compare Simples Nacional (Anexos I-V e Anexo IV com CPP 20% + RAT fora do DAS) "
             "contra Lucro Presumido e ponto de equilíbrio da folha."
         ),
-        og_highlights=("Anexo IV CPP + RAT", "Presumido IRPJ/CSLL", "Ponto Equilíbrio Folha"),
+        og_highlights=("Anexo IV CPP + RAT", "Presumido IRPJ/CSLL", "Equilíbrio Folha"),
+        og_stat_eyebrow="COMPARADOR ME",
+        og_stat_value="Anexo IV",
+        og_stat_caption="Simples vs. Presumido",
+        og_stat_subnote="CPP 20% + RAT + Breakeven Folha",
     ),
     ToolPageSpec(
         slug="nanoempreendedor-mei-me",
@@ -299,7 +371,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Compare Nanoempreendedor no CPF (isento IBS/CBS, regra 25% apps), MEI e ME "
             "(Simples) considerando INSS, IRPF Lei 15.270 e exigência B2B."
         ),
-        og_highlights=("LC 214 Isenção IBS/CBS", "Regra 25% Motoristas App", "Comparativo Líquido"),
+        og_highlights=("Isenção IBS/CBS", "Regra 25% Apps", "Comparativo Líquido"),
+        og_stat_eyebrow="VIRADA 2027",
+        og_stat_value="LC 214",
+        og_stat_caption="Nano vs. MEI vs. ME",
+        og_stat_subnote="Isento IBS/CBS + Regra 25% Apps",
     ),
     ToolPageSpec(
         slug="retirada-socios-me",
@@ -313,7 +389,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Otimize pró-labore e lucro isento (com ou sem DRE), evite a retenção de 10% "
             "acima de R$ 50 mil/mês (Lei 15.270) e compare EI, SLU e LTDA."
         ),
-        og_highlights=("Trava 10% R$ 50k/mês", "Lucro Isento c/ ou s/ DRE", "EI vs. SLU vs. LTDA"),
+        og_highlights=("Trava 10% R$ 50k", "Lucro Isento c/ DRE", "EI vs. SLU vs. LTDA"),
+        og_stat_eyebrow="LEI 15.270",
+        og_stat_value="R$ 50k",
+        og_stat_caption="Trava IRRF 10% / Mês",
+        og_stat_subnote="Pró-Labore + EI / SLU / LTDA",
     ),
     ToolPageSpec(
         slug="parcelamento-dividas",
@@ -327,7 +407,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Simule DAS atrasado (multa + Selic), compare Ordinário 60x vs. Transação PGFN "
             "(Pequeno Valor e CAPAG) e estime o salto de carga na exclusão."
         ),
-        og_highlights=("PGFN Pequeno Valor 60 SM", "CAPAG vs. Ordinário 60x", "Risco Exclusão"),
+        og_highlights=("PGFN 60 SM (-50%)", "CAPAG vs. 60x", "Risco Exclusão"),
+        og_stat_eyebrow="DÍVIDA ATIVA",
+        og_stat_value="60x / PGFN",
+        og_stat_caption="Ordinário vs. Transação",
+        og_stat_subnote="Pequeno Valor 60 SM + CAPAG",
     ),
     ToolPageSpec(
         slug="unit-economics-difal",
@@ -341,7 +425,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Apure margem líquida real entre Pix, Maquininha, iFood, Shopee, Mercado Livre e "
             "Amazon com DIFAL interestadual (EC 87/2015) e trava 80% MEI."
         ),
-        og_highlights=("Pix, iFood, Shopee & ML", "DIFAL Interestadual EC 87", "Trava 80% do MEI"),
+        og_highlights=("Pix, iFood & ML", "DIFAL EC 87/2015", "Trava 80% do MEI"),
+        og_stat_eyebrow="EC 87/2015",
+        og_stat_value="DIFAL",
+        og_stat_caption="6 Canais + FECP",
+        og_stat_subnote="Pix, iFood, Shopee, ML & Amazon",
     ),
     ToolPageSpec(
         slug="rescisao-equipe-mei-me",
@@ -355,7 +443,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Calcule TRCT completo (sem justa causa, pedido, acordo art. 484-A), picos de "
             "caixa de férias/13º e impacto em Fator R ou CPP Anexo IV."
         ),
-        og_highlights=("TRCT + Acordo Art. 484-A", "Picos Caixa Nov/Dez", "Anexo IV vs. Fator R"),
+        og_highlights=("TRCT Art. 484-A", "Picos Nov/Dez", "Anexo IV vs. Fator R"),
+        og_stat_eyebrow="CLT / EQUIPE",
+        og_stat_value="TRCT",
+        og_stat_caption="Rescisão, Férias & 13º",
+        og_stat_subnote="Acordo 484-A + Picos Nov/Dez",
     ),
     ToolPageSpec(
         slug="calendario-obrigacoes",
@@ -369,7 +461,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Gere sua agenda anual zero-PII (.ics RFC 5545) com DAS, DASN-SIMEI, DEFIS, DET, "
             "NFS-e Padrão Nacional 2027, FGTS Digital e perdão LC 238."
         ),
-        og_highlights=("Exportação RFC 5545 .ics", "DAS, DEFIS, DET & NFS-e", "Janelas 2027"),
+        og_highlights=("RFC 5545 .ics", "DAS, DEFIS & DET", "Janelas 2027"),
+        og_stat_eyebrow="RFC 5545",
+        og_stat_value=".ics",
+        og_stat_caption="Agenda Fiscal 2027",
+        og_stat_subnote="DAS, DEFIS, DET, NFS-e e FGTS",
     ),
     ToolPageSpec(
         slug="capital-de-giro-split",
@@ -383,7 +479,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Calcule PME/PMR/PMP, NCG clássica vs. retenção automática de IBS/CBS em "
             "Pix/cartões, projeção de 3 meses e alerta ProCred 360/Pronampe."
         ),
-        og_highlights=("NCG vs. Split Payment", "Retenção Automática IBS/CBS", "Projeção 3 Meses"),
+        og_highlights=("NCG vs. Split Payment", "Retenção IBS/CBS", "Projeção 3 Meses"),
+        og_stat_eyebrow="LIQUIDEZ",
+        og_stat_value="NCG",
+        og_stat_caption="Split Payment LC 214",
+        og_stat_subnote="PME / PMR / PMP + Projeção 3m",
     ),
     ToolPageSpec(
         slug="validador-xml",
@@ -397,7 +497,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Sanitize XML localmente sem enviar bytes (zero-PII) e audite CRT=4, CSOSN x CFOP, "
             "cTribNac/NBS, monofásicos/ST e tags IBS/CBS 2027."
         ),
-        og_highlights=("Sanitização XML em RAM", "CRT=4 & CSOSN x CFOP", "Bloco IBS/CBS 2027"),
+        og_highlights=("Sanitização em RAM", "CRT=4 & CSOSN x CFOP", "Bloco IBS/CBS"),
+        og_stat_eyebrow="NF-E & NFS-E",
+        og_stat_value="CRT = 4",
+        og_stat_caption="Auditoria XML 2027",
+        og_stat_subnote="CSOSN x CFOP + Bloco IBS/CBS",
     ),
     ToolPageSpec(
         slug="raio-x",
@@ -411,7 +515,11 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             "Diagnóstico unificado zero-PII em 60s: executa até 14 motores (Teto, IRPF, "
             "Fator R, PGDAS-D, Reforma 2027, INSS, Conflitos) com links #s=."
         ),
-        og_highlights=("Até 14 Motores em 60s", "Top 3 Riscos & Economias", "Score 0-100 + Dossiê"),
+        og_highlights=("Até 14 Motores", "Top 3 Riscos & Economias", "Dossiê A4 + Score"),
+        og_stat_eyebrow="DIAGNÓSTICO 60S",
+        og_stat_value="0..100",
+        og_stat_caption="Score + 14 Motores",
+        og_stat_subnote="Top 3 Riscos & Top 3 Economias",
     ),
 )
 
@@ -619,6 +727,10 @@ def build_og_specs() -> tuple[OgCardSpec, ...]:
                 group=spec.group,
                 path_label=f"vstiago.github.io/mei-br/{spec.slug}/",
                 highlights=spec.og_highlights,
+                stat_eyebrow=spec.og_stat_eyebrow,
+                stat_value=spec.og_stat_value,
+                stat_caption=spec.og_stat_caption,
+                stat_subnote=spec.og_stat_subnote,
             )
         )
     return tuple(cards)
