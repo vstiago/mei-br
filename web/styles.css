@@ -151,6 +151,7 @@ a {
   display: inline-flex;
   align-items: flex-start;
   gap: 0.75rem;
+  max-width: 100%;
   color: inherit;
   text-decoration: none;
 }
@@ -229,6 +230,8 @@ a {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.6rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .control-group {
@@ -369,6 +372,13 @@ button:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.quick-switch-wrap {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .quick-calc-select {
@@ -384,8 +394,22 @@ button:focus-visible {
 }
 
 @media (max-width: 768px) {
+  .header-controls,
+  .header-controls .control-group,
+  .header-controls select {
+    width: 100%;
+  }
+
   .active-calc-bar {
     position: static;
+  }
+
+  .active-calc-actions {
+    width: 100%;
+  }
+
+  .quick-switch-wrap {
+    flex: 1 1 200px;
   }
 
   .quick-calc-select {
