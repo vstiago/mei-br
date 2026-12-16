@@ -121,7 +121,12 @@ self.addEventListener("fetch", (event) => {
                     302,
                   );
                 }
-                return cache.match("./index.html").then((idx) => idx || cache.match("./"));
+                return caches
+                  .open(CACHE_NAME)
+                  .then((appCache) =>
+                    appCache.match("./index.html").then((idx) => idx || appCache.match("./")),
+                  )
+                  .then((fallback) => fallback || Response.error());
               }
               return Response.error();
             }),

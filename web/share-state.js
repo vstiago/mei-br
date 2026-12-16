@@ -72,7 +72,7 @@ function decodeBase64UrlUtf8(encoded) {
   for (let i = 0; i < bin.length; i += 1) {
     bytes[i] = bin.charCodeAt(i);
   }
-  return new TextDecoder().decode(bytes);
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
 export function serializeShareFragment(toolId, refDate, formState) {
@@ -95,7 +95,7 @@ export function parseShareFragment(hashString) {
   const rawHash = String(hashString).slice(1);
   const params = new URLSearchParams(rawHash);
   const s = params.get("s");
-  if (!s) {
+  if (!s || s.length > MAX_SHARE_PAYLOAD_CHARS * 6) {
     return null;
   }
   try {
@@ -104,13 +104,14 @@ export function parseShareFragment(hashString) {
       return null;
     }
     const parsed = JSON.parse(decoded);
-    if (!parsed || typeof parsed !== "object" || containsPiiInInput(parsed)) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || containsPiiInInput(parsed)) {
       return null;
     }
     return {
       toolId: typeof parsed.t === "string" ? parsed.t : null,
       refDate: typeof parsed.d === "string" ? parsed.d : null,
-      formState: parsed.f && typeof parsed.f === "object" ? parsed.f : {},
+      formState:
+        parsed.f && typeof parsed.f === "object" && !Array.isArray(parsed.f) ? parsed.f : {},
     };
   } catch {
     return null;
