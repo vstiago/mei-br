@@ -1,10 +1,11 @@
-const CACHE_NAME = "mei-br-v0.11.0";
+importScripts("./vendor/ecobr/sw-runtime.js");
+
+const CACHE_NAME = "mei-br-v0.11.0-eco3r4";
 const PNCP_CACHE_NAME = "mei-br-pncp-runtime";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./styles.css",
-  "./theme-init.js",
   "./app.js",
   "./app/dom.js",
   "./app/forms.js",
@@ -26,6 +27,7 @@ const PRECACHE_URLS = [
   "./engine/raio-x.js",
   "./engine/tributario-base.js",
   "./engine/validador-xml.js",
+  "./shared-state.js",
   "./share-state.js",
   "./qrcode.js",
   "./report-tools.js",
@@ -36,6 +38,22 @@ const PRECACHE_URLS = [
   "./hub-ux.js",
   "./pncp-radar.js",
   "./webmcp.js",
+  "./vendor/ecobr/tokens.css",
+  "./vendor/ecobr/components.css",
+  "./vendor/ecobr/theme-init.js",
+  "./vendor/ecobr/prefs.js",
+  "./vendor/ecobr/eco-shell.js",
+  "./vendor/ecobr/qrcode.js",
+  "./vendor/ecobr/pii-guard.js",
+  "./vendor/ecobr/decimal-math.js",
+  "./vendor/ecobr/share-state-core.js",
+  "./vendor/ecobr/share-card.js",
+  "./vendor/ecobr/report-core.js",
+  "./vendor/ecobr/shared-state-core.js",
+  "./vendor/ecobr/compare-core.js",
+  "./vendor/ecobr/webmcp-core.js",
+  "./vendor/ecobr/sw-runtime.js",
+  "./vendor/ecobr/ecosystem.json",
   "./manifest.webmanifest",
   "./favicon.ico",
   "./icons/icon.svg",
@@ -50,88 +68,16 @@ const PRECACHE_URLS = [
   "./data/cnae-sectors.js",
 ];
 
-function isPncpDynamicRequest(url) {
-  return url.pathname.includes("/data/pncp/") || url.pathname.endsWith("/pncp-mei.xml");
+function isPncpDynamicRequest(urlOrPath) {
+  const pathname = typeof urlOrPath === "string" ? urlOrPath : urlOrPath?.pathname || "";
+  return pathname.includes("/data/pncp/") || pathname.endsWith("/pncp-mei.xml");
 }
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) =>
-        Promise.all(
-          PRECACHE_URLS.map((assetUrl) =>
-            fetch(new Request(assetUrl, { cache: "reload" })).then((res) => {
-              if (!res.ok) {
-                throw new Error(`Falha ao armazenar no cache offline: ${assetUrl} (${res.status})`);
-              }
-              return cache.put(assetUrl, res);
-            }),
-          ),
-        ),
-      )
-      .then(() => self.skipWaiting()),
-  );
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => k.startsWith("mei-br-") && k !== CACHE_NAME && k !== PNCP_CACHE_NAME)
-            .map((k) => caches.delete(k)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-  const targetCache = isPncpDynamicRequest(url) ? PNCP_CACHE_NAME : CACHE_NAME;
-  event.respondWith(
-    fetch(event.request)
-      .then((resp) => {
-        if (resp && resp.ok) {
-          const clone = resp.clone();
-          caches.open(targetCache).then((cache) => cache.put(event.request, clone));
-        }
-        return resp;
-      })
-      .catch(() =>
-        caches.open(targetCache).then((cache) =>
-          cache
-            .match(event.request, { ignoreSearch: true })
-            .then((cached) => cached || caches.match(event.request, { ignoreSearch: true }))
-            .then((cached) => {
-              if (cached) return cached;
-              if (event.request.mode === "navigate") {
-                const scopePath = new URL(self.registration.scope).pathname;
-                const relPath = url.pathname.startsWith(scopePath)
-                  ? url.pathname.slice(scopePath.length)
-                  : "";
-                const cleanSlug = relPath.replace(/\/index\.html$/, "").replace(/^\/+|\/+$/g, "");
-                if (cleanSlug && !cleanSlug.includes("/")) {
-                  return Response.redirect(
-                    new URL(`./#${cleanSlug}`, self.registration.scope).href,
-                    302,
-                  );
-                }
-                return caches
-                  .open(CACHE_NAME)
-                  .then((appCache) =>
-                    appCache.match("./index.html").then((idx) => idx || appCache.match("./")),
-                  )
-                  .then((fallback) => fallback || Response.error());
-              }
-              return Response.error();
-            }),
-        ),
-      ),
-  );
+self.EcoBrSw.registerServiceWorker(self, {
+  cachePrefix: "mei-br-",
+  cacheName: CACHE_NAME,
+  extraKeepCaches: [PNCP_CACHE_NAME],
+  precacheUrls: PRECACHE_URLS,
+  runtimeCaches: [{ cacheName: PNCP_CACHE_NAME, match: isPncpDynamicRequest }],
+  offlineRedirectSingleSlug: true,
 });

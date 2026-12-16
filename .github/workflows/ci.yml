@@ -45,6 +45,9 @@ jobs:
       - name: Verify sitemap.xml matches all calculators
         run: uv run python scripts/build_web_pages.py --check-sitemap
 
+      - name: Verify vendored ecobr-kit assets sync
+        run: uv run ecobr-kit sync-web --dest web/vendor/ecobr --profile core --check
+
       - name: Mypy strict type check
         run: uv run mypy --strict src tests scripts
 

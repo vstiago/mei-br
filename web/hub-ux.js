@@ -6,7 +6,8 @@
  * - Deep-links seguros para módulos complementares do `vstiago/direitos-br`
  */
 
-import { centsToFixed, divHalfUpBigInt, formatBrlFromCents, toCents } from "./engine/core.js";
+import { centsToFixed, formatBrlFromCents, toCents } from "./engine/core.js";
+import { compareScenarios } from "./vendor/ecobr/compare-core.js";
 
 export const HUB_GROUP_LABELS = {
   rotina_mei: "Abertura, CNAE & Rotina MEI",
@@ -777,57 +778,13 @@ export function extractComparableMetrics(toolId, result) {
 }
 
 export function comparePinnedScenario(pinA, currentB) {
-  const mapB = new Map((currentB?.metrics ?? []).map((m) => [m.key, m]));
-  const rows = [];
-  for (const mA of pinA?.metrics ?? []) {
-    const mB = mapB.get(mA.key);
-    if (!mB) continue;
-    const delta = mB.rawCents - mA.rawCents;
-    const absDelta = delta < 0n ? -delta : delta;
-    const sign = delta > 0n ? "+" : delta < 0n ? "-" : "";
-
-    let deltaFormatted = "Sem variação";
-    if (delta !== 0n) {
-      if (mA.kind === "money") {
-        deltaFormatted = `${sign}${formatBrlFromCents(absDelta)}`;
-      } else if (mA.kind === "pct") {
-        deltaFormatted = `${sign}${centsToFixed(absDelta).replace(".", ",")} p.p.`;
-      } else {
-        deltaFormatted = `${sign}${absDelta.toString()}`;
-      }
-    }
-
-    let pctFormatted = delta === 0n ? "0,00%" : "—";
-    if (delta !== 0n && mA.rawCents !== 0n) {
-      const absA = mA.rawCents < 0n ? -mA.rawCents : mA.rawCents;
-      const relPctCents = divHalfUpBigInt(absDelta * 10000n, absA);
-      pctFormatted = `${sign}${centsToFixed(relPctCents).replace(".", ",")}%`;
-    }
-
-    let tone = "neutral";
-    if (delta !== 0n && mA.better === "higher") {
-      tone = delta > 0n ? "good" : "warn";
-    } else if (delta !== 0n && mA.better === "lower") {
-      tone = delta < 0n ? "good" : "warn";
-    }
-
-    rows.push({
-      key: mA.key,
-      label: mA.label,
-      valueAFormatted: mA.formatted,
-      valueBFormatted: mB.formatted,
-      deltaFormatted,
-      pctFormatted,
-      tone,
-    });
-  }
-
+  const diff = compareScenarios(pinA, currentB);
   return {
     labelA: pinA?.label || "Cenário A",
     labelB: currentB?.label || "Cenário B",
     versaoA: pinA?.versao_tabela || "",
     versaoB: currentB?.versao_tabela || "",
-    rows,
+    rows: diff.rows,
   };
 }
 

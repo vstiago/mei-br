@@ -3,6 +3,17 @@
  */
 
 import { createQrSvgElement } from "./qrcode.js";
+import {
+  collectPanelParameters as collectPanelParametersCore,
+  extractResultLines,
+  renderShareQrInto as renderShareQrIntoCore,
+  triggerIcsDownload as triggerIcsDownloadCore,
+} from "./vendor/ecobr/report-core.js";
+import {
+  CARD_PALETTES,
+  buildSafeCardPayload,
+  downloadResultCardPng,
+} from "./vendor/ecobr/share-card.js";
 
 function escapeIcsText(text) {
   return String(text ?? "")
@@ -113,29 +124,7 @@ export function buildAnnualMeiIcs(year = 2027) {
 }
 
 export function triggerIcsDownload(filename, icsContent) {
-  const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function isElementHidden(el, stopAt) {
-  let cur = el;
-  while (cur && cur !== stopAt) {
-    if (typeof cur.hasAttribute === "function" && cur.hasAttribute("hidden")) {
-      return true;
-    }
-    if (cur.style && cur.style.display === "none") {
-      return true;
-    }
-    cur = cur.parentElement || cur.parentNode || null;
-  }
-  return false;
+  return triggerIcsDownloadCore(filename, icsContent);
 }
 
 function cleanText(text) {
@@ -144,121 +133,22 @@ function cleanText(text) {
     .trim();
 }
 
-function resolveControlLabel(control, panelEl) {
-  const id = control.id || "";
-  if (id && panelEl && typeof panelEl.querySelectorAll === "function") {
-    for (const lbl of panelEl.querySelectorAll("label[for]")) {
-      if (typeof lbl.getAttribute === "function" && lbl.getAttribute("for") === id) {
-        return cleanText(lbl.textContent);
-      }
-    }
-  }
-
-  let cur = control.parentElement || null;
-  for (let depth = 0; depth < 3 && cur; depth += 1) {
-    const tag = (cur.tagName || "").toUpperCase();
-    if (tag === "LABEL") {
-      const span =
-        typeof cur.querySelector === "function" ? cur.querySelector("span") : null;
-      if (span) return cleanText(span.textContent);
-      return cleanText(cur.textContent);
-    }
-    if (cur.classList && typeof cur.classList.contains === "function") {
-      if (cur.classList.contains("field")) {
-        const lbl =
-          typeof cur.querySelector === "function" ? cur.querySelector("label") : null;
-        if (lbl) return cleanText(lbl.textContent);
-      }
-    }
-    cur = cur.parentElement || null;
-  }
-
-  return cleanText(control.getAttribute?.("aria-label") || id || "Parâmetro");
-}
-
-function readControlDisplayValue(control) {
-  const tag = (control.tagName || "").toUpperCase();
-  const type = String(control.type || "").toLowerCase();
-
-  if (type === "checkbox" || type === "radio") {
-    return control.checked ? "Sim" : "Não";
-  }
-
-  if (tag === "SELECT") {
-    const options = Array.from(control.options || []);
-    const selected = options.find((opt) => opt.selected || opt.value === control.value);
-    const label = selected ? cleanText(selected.textContent) : "";
-    return label || cleanText(control.value);
-  }
-
-  return cleanText(control.value);
-}
-
 /**
  * Coleta os parâmetros visíveis preenchidos no painel da calculadora ativa.
  */
 export function collectPanelParameters(panelEl) {
-  if (!panelEl || typeof panelEl.querySelectorAll !== "function") {
-    return [];
-  }
-
-  const controls = Array.from(panelEl.querySelectorAll("input, select, textarea"));
-  const seenIds = new Set();
-  const items = [];
-
-  for (const control of controls) {
-    if (!control) continue;
-    const type = String(control.type || "").toLowerCase();
-    if (type === "button" || type === "submit" || type === "reset" || type === "hidden") {
-      continue;
-    }
-    if (typeof control.closest === "function" && control.closest("[data-report-ignore]")) {
-      continue;
-    }
-    if (isElementHidden(control, panelEl)) {
-      continue;
-    }
-
-    const id = control.id || "";
-    if (id && seenIds.has(id)) continue;
-    if (id) seenIds.add(id);
-
-    const value = readControlDisplayValue(control);
-    if (value === "") continue;
-
-    const label = resolveControlLabel(control, panelEl);
-    if (!label) continue;
-
-    items.push({ id, label, value });
-  }
-
-  return items;
+  return collectPanelParametersCore(panelEl, {
+    ignoreContainerSelector: "[data-report-ignore], [data-report-toolbar]",
+  });
 }
 
 export function renderShareQrInto(containerEl, shareUrl, { size = 148 } = {}) {
   if (!containerEl) return false;
-  const doc = containerEl.ownerDocument || document;
-  if (typeof containerEl.replaceChildren === "function") {
-    containerEl.replaceChildren();
-  } else {
-    containerEl.innerHTML = "";
-  }
-
-  try {
-    const qrSvg = createQrSvgElement(doc, shareUrl, {
-      size,
-      label: "QR Code com configuração anônima da simulação mei-br",
-    });
-    containerEl.appendChild(qrSvg);
-    return true;
-  } catch {
-    const fallback = doc.createElement("p");
-    fallback.className = "print-qr-fallback";
-    fallback.textContent =
-      "Configuração longa demais para caber em QR Code único; copie o link ao lado.";
-    containerEl.appendChild(fallback);
-    return false;
-  }
+  containerEl.replaceChildren?.();
+  return renderShareQrIntoCore(containerEl, shareUrl, {
+    size,
+    label: "QR Code com configuração anônima da simulação mei-br",
+  });
 }
 
 /**
@@ -782,3 +672,57 @@ export function buildProtocolText({
   return lines.join("\n");
 }
 
+export function buildMeiShareCardPayload({
+  toolId = "cnae",
+  slug = "",
+  toolTitle = "",
+  category = "Simulador MEI / ME Offline",
+  refDateLabel = "",
+  resultsEl = null,
+  result = null,
+  shareUrl = "",
+} = {}) {
+  const protoLines = extractProtocolHighlights(toolId, result);
+  const domLines = resultsEl ? extractResultLines(resultsEl, { maxLines: 6 }) : [];
+  const seen = new Set(protoLines.map((s) => String(s).trim().toLowerCase()));
+  const highlights = [...protoLines];
+  for (const line of domLines) {
+    const clean = String(line || "").trim();
+    if (!clean || seen.has(clean.toLowerCase())) continue;
+    seen.add(clean.toLowerCase());
+    highlights.push(clean);
+    if (highlights.length >= 6) break;
+  }
+  return buildSafeCardPayload({
+    siteId: "mei",
+    slug: slug || toolId,
+    title: toolTitle || "Simulação MEI / ME",
+    category,
+    competencia: refDateLabel,
+    highlights,
+    legalBasis: result?.aviso_legal || "",
+    shareUrl,
+  });
+}
+
+export function downloadMeiResultCardPng({
+  format = "square",
+  filename = "",
+  doc = null,
+  ...cardOpts
+} = {}) {
+  const res = buildMeiShareCardPayload(cardOpts);
+  if (!res.ok) {
+    throw new Error(res.error || "Não foi possível gerar o cartão PNG.");
+  }
+  const out = downloadResultCardPng(res.payload, {
+    format,
+    filename,
+    palette: CARD_PALETTES.mei,
+    doc,
+  });
+  if (!out?.ok) {
+    throw new Error(out?.error || "Não foi possível gerar o cartão PNG.");
+  }
+  return out;
+}

@@ -17,6 +17,17 @@ if str(ROOT_DIR) not in sys.path:
 
 from typing import Literal  # noqa: E402
 
+from ecobr_kit.web_builder import (  # noqa: E402
+    SitemapEntry,
+    check_balanced_tags,
+    minify_css,
+    minify_html,
+    remove_elements_by_id,
+)
+from ecobr_kit.web_builder import (  # noqa: E402
+    render_sitemap_xml as ecobr_render_sitemap_xml,
+)
+
 from mei_br import __version__  # noqa: E402
 from scripts.web_graphics import (  # noqa: E402
     HOME_OG_SPEC,
@@ -1363,23 +1374,24 @@ SPEC_BY_SLUG: dict[str, ToolPageSpec] = {spec.slug: spec for spec in TOOL_SPECS}
 
 def render_sitemap_xml() -> str:
     """Renderiza `web/sitemap.xml` para a home e as rotas estáticas do hub."""
-    urls = [
-        f"  <url>\n    <loc>{SITE_BASE_URL}/</loc>\n"
-        f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
-        "    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>"
+    entries = [
+        SitemapEntry(
+            loc=f"{SITE_BASE_URL}/",
+            lastmod=SITEMAP_LASTMOD,
+            changefreq="weekly",
+            priority="1.0",
+        ),
+        *[
+            SitemapEntry(
+                loc=f"{SITE_BASE_URL}/{spec.slug}/",
+                lastmod=SITEMAP_LASTMOD,
+                changefreq="monthly",
+                priority="0.8",
+            )
+            for spec in TOOL_SPECS
+        ],
     ]
-    for spec in TOOL_SPECS:
-        urls.append(
-            f"  <url>\n    <loc>{SITE_BASE_URL}/{spec.slug}/</loc>\n"
-            f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
-            "    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>"
-        )
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "\n".join(urls)
-        + "\n</urlset>\n"
-    )
+    return ecobr_render_sitemap_xml(entries, default_lastmod=SITEMAP_LASTMOD)
 
 
 def build_subroute_json_ld(spec: ToolPageSpec) -> str:
@@ -1463,30 +1475,6 @@ def _replace_meta_tag(html_text: str, attr: str, key: str, value: str) -> str:
     pattern = rf'<meta\s+{re.escape(attr)}="{re.escape(key)}"\s+content="[^"]*"\s*/>'
     replacement = f'<meta {attr}="{key}" content="{safe_val}" />'
     return re.sub(pattern, replacement, html_text, count=1)
-
-
-def _strip_element_by_id(html_text: str, tag: str, elem_id: str) -> str:
-    """Remove `<tag id="elem_id">...</tag>` preservando balanceamento com tags aninhadas."""
-    open_re = re.compile(rf'<{re.escape(tag)}\b[^>]*\bid="{re.escape(elem_id)}"[^>]*>')
-    start_m = open_re.search(html_text)
-    if start_m is None:
-        raise ValueError(f"Elemento <{tag} id={elem_id!r}> não encontrado.")
-
-    tag_token_re = re.compile(rf"<(/?){re.escape(tag)}\b[^>]*>", flags=re.IGNORECASE)
-    depth = 1
-    for tok in tag_token_re.finditer(html_text, start_m.end()):
-        is_close = tok.group(1) == "/"
-        is_self = tok.group(0).rstrip().endswith("/>")
-        if is_close:
-            depth -= 1
-            if depth == 0:
-                end_idx = tok.end()
-                if end_idx < len(html_text) and html_text[end_idx] == "\n":
-                    end_idx += 1
-                return html_text[: start_m.start()] + html_text[end_idx:]
-        elif not is_self:
-            depth += 1
-    raise ValueError(f"Fechamento desbalanceado para <{tag} id={elem_id!r}>.")
 
 
 def _render_route_seo_guide(spec: ToolPageSpec) -> str:
@@ -1619,8 +1607,12 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
         1,
     )
 
-    # Remove Hub view (including Raio-X hero H2 and 26-card menu) from subroutes
-    out = _strip_element_by_id(out, "section", "hub-view")
+    # Remove Hub view (including Raio-X hero H2 and 26-card menu) and inactive panels from subroutes
+    prune_ids = (
+        "hub-view",
+        *(f"form-panel-{other.tool_id}" for other in TOOL_SPECS if other.tool_id != spec.tool_id),
+    )
+    out = remove_elements_by_id(out, prune_ids)
 
     # Reveal workspace and keep only this tool's form panel
     if '<div id="workspace-view" class="workspace" hidden>' not in out:
@@ -1630,9 +1622,6 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
         '<div id="workspace-view" class="workspace">',
         1,
     )
-    for other in TOOL_SPECS:
-        if other.tool_id != spec.tool_id:
-            out = _strip_element_by_id(out, "div", f"form-panel-{other.tool_id}")
 
     target_panel_open = (
         f'<div id="form-panel-{spec.tool_id}" class="tool-form" '
@@ -1682,6 +1671,11 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
     out = out.replace(
         "<body>", f'<body class="is-tool-mode" data-initial-tool="{spec.tool_id}">', 1
     )
+    balance_issues = check_balanced_tags(out)
+    if balance_issues:
+        raise ValueError(
+            f"HTML desbalanceado na subrota {spec.slug!r}: {'; '.join(balance_issues)}"
+        )
     return out
 
 
@@ -1713,10 +1707,26 @@ def build_site(output_dir: Path) -> None:
         shutil.rmtree(output_dir)
     shutil.copytree(WEB_DIR, output_dir)
     base_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    (output_dir / "index.html").write_text(minify_html(base_html), encoding="utf-8")
+    if (output_dir / "404.html").is_file():
+        (output_dir / "404.html").write_text(
+            minify_html((output_dir / "404.html").read_text(encoding="utf-8")),
+            encoding="utf-8",
+        )
+    css_paths = [output_dir / "styles.css", *(output_dir / "vendor" / "ecobr").glob("*.css")]
+    for css_path in css_paths:
+        if css_path.is_file():
+            css_path.write_text(
+                minify_css(css_path.read_text(encoding="utf-8")),
+                encoding="utf-8",
+            )
     for spec in TOOL_SPECS:
         subdir = output_dir / spec.slug
         subdir.mkdir(parents=True, exist_ok=True)
-        (subdir / "index.html").write_text(_rewrite_for_subroute(base_html, spec), encoding="utf-8")
+        (subdir / "index.html").write_text(
+            minify_html(_rewrite_for_subroute(base_html, spec)),
+            encoding="utf-8",
+        )
     if not (output_dir / "favicon.ico").is_file():
         generate_favicon_ico(output_dir / "favicon.ico")
     generate_og_images(output_dir / "og", build_og_specs())

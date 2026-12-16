@@ -43,6 +43,9 @@ import {
   loadXmlSanitizer,
   needsAnexoCatalog,
 } from "./app/loaders.js";
+import { createCommandPalette } from "./vendor/ecobr/eco-shell.js";
+import { initEcoPrefs } from "./vendor/ecobr/prefs.js";
+import { applySharedMeiProfile, syncMeiControlToShared } from "./shared-state.js";
 
 const HOME_DOCUMENT_TITLE =
   typeof document !== "undefined" ? document.title : "mei-br";
@@ -111,84 +114,59 @@ function normalizeSearchText(raw) {
     .trim();
 }
 
-const ECO_THEME_KEY = "ecobr:theme";
-const ECO_FONT_KEY = "ecobr:font";
-const ECO_FONT_SCALES = ["sm", "md", "lg", "xl"];
+const TOOL_KEYWORDS = {
+  cnae: "cnae anexo xi ocupacoes eletricista caminhoneiro programador das art 18b 20% inss",
+  "guia-mei": "abrir alterar migrar baixar mei gov.br gratuito golpe taxa ccmei dasn",
+  "calendario-obrigacoes": "calendario fiscal det dasn defis das nfse fgts ics agenda 2027 2028",
+  "livro-caixa": "livro caixa anexo x extrato ofx csv excel xlsx dasn simei relatorio mensal",
+  "previdencia-mei": "inss previdencia carencia maternidade aposentadoria auxilio doenca gps 1910 15% 8%",
+  "preco-nfse": "preco nota fiscal nfse nfe cgsn 195 196 maed dasn pessoa fisica",
+  "validador-xml": "validador xml nfse nfe nfce crt 4 csosn cfop ctribnac nbs ibs cbs",
+  "unit-economics-difal": "unit economics canal ifood shopee mercado livre amazon maquininha pix difal icms",
+  "compras-publicas": "vender governo licitacao pncp radar editais contratamais brasil cota 25 sicaf",
+  "exportacao-servicos": "exportacao exterior usd eur gbp cambio iof 0 iss pis cofins dev ti",
+  funcionario: "funcionario empregado folha 3% inss 8% fgts 13 ferias art 18c 2027",
+  "rescisao-equipe": "rescisao trct demissao acordo 484a ferias 13 equipe multa fgts",
+  "irpf-mei": "irpf dirpf imposto de renda lucro isento 8% 16% 32% 5000 lei 15270 contador",
+  "conflitos-mei": "clt seguro desemprego bolsa familia bpc socio servidor teto inss conflito",
+  perdao: "perdao remissao divida lc 238 2026 das atrasado pgmei portaria 740 golpe",
+  "parcelamento-dividas": "parcelamento divida ativa pgfn 60x capag pequeno valor termo exclusao simples",
+  "raio-x": "raio x diagnostico completo 14 motores top 3 riscos economias score",
+  desenquadramento: "estouro teto 81k 110k 140k lc 238 regra 80% compras cgsn 198 desenquadramento",
+  nanoempreendedor: "nanoempreendedor lc 214 2027 uber ifood app 25% ibs cbs mei me",
+  "credito-mei": "credito emprestimo procred 360 pronampe acredita selic cet price sac",
+  "fator-r": "fator r 28% pro-labore anexo v iii simples nacional inss 11% lei 15270",
+  "segregacao-pgdas": "segregacao pgdas monofasico pis cofins icms st iss retido 5 anos restituicao",
+  "simples-vs-presumido": "simples nacional anexo iv lucro presumido cpp 20% rat inss patronal terceiros",
+  "retirada-socios-me": "retirada socios dividendos lucro isento trava 50k irrf 10% ei slu ltda dre",
+  "reforma-tributaria": "reforma tributaria ibs cbs das hibrido credito b2b lc 214 cgsn 190",
+  "capital-de-giro-split": "capital de giro ncg pme pmr pmp split payment lc 214 pix cartao",
+};
 
-function getPreferredTheme() {
-  const explicit = document?.documentElement?.getAttribute("data-theme");
-  if (explicit === "light" || explicit === "dark") return explicit;
-  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches) {
-    return "dark";
-  }
-  return "light";
-}
-
-function syncThemeToggleUi(theme) {
-  const btn = document.getElementById("btn-theme-toggle");
-  if (!btn) return;
-  const isDark = theme === "dark";
-  btn.setAttribute("aria-pressed", isDark ? "true" : "false");
-  btn.textContent = isDark ? "Tema: Escuro" : "Tema: Claro";
-}
-
-function applyThemePreference(theme, { persist = true } = {}) {
-  const next = theme === "dark" ? "dark" : "light";
-  document?.documentElement?.setAttribute("data-theme", next);
-  if (persist) {
-    try {
-      window.localStorage?.setItem(ECO_THEME_KEY, next);
-    } catch (_err) {
-      // ignore storage failure
-    }
-  }
-  syncThemeToggleUi(next);
-}
-
-function normalizeFontScale(scale) {
-  return ECO_FONT_SCALES.includes(scale) ? scale : "md";
-}
-
-function syncFontScaleUi(scale) {
-  const dec = document.getElementById("btn-font-dec");
-  const inc = document.getElementById("btn-font-inc");
-  const rst = document.getElementById("btn-font-reset");
-  const idx = ECO_FONT_SCALES.indexOf(scale);
-  if (dec) dec.disabled = idx <= 0;
-  if (inc) inc.disabled = idx >= ECO_FONT_SCALES.length - 1;
-  if (rst) rst.setAttribute("aria-pressed", scale === "md" ? "true" : "false");
-}
-
-function applyFontPreference(scale, { persist = true } = {}) {
-  const next = normalizeFontScale(scale);
-  if (document?.documentElement?.dataset) {
-    document.documentElement.dataset.fontScale = next;
-  }
-  if (persist) {
-    try {
-      window.localStorage?.setItem(ECO_FONT_KEY, next);
-    } catch (_err) {
-      // ignore storage failure
-    }
-  }
-  syncFontScaleUi(next);
-}
-
-function syncAccessibilityFromStorage() {
-  try {
-    const savedTheme = window.localStorage?.getItem(ECO_THEME_KEY);
-    if (savedTheme === "light" || savedTheme === "dark") {
-      applyThemePreference(savedTheme, { persist: false });
-    } else {
-      document?.documentElement?.removeAttribute("data-theme");
-      syncThemeToggleUi(getPreferredTheme());
-    }
-    const savedFont = window.localStorage?.getItem(ECO_FONT_KEY);
-    applyFontPreference(savedFont || "md", { persist: false });
-  } catch (_err) {
-    syncThemeToggleUi(getPreferredTheme());
-    syncFontScaleUi("md");
-  }
+function initMeiCommandPalette() {
+  if (typeof document === "undefined") return null;
+  const triggerEl = document.getElementById("btn-cmd-palette");
+  const items = TOOL_IDS.map((id) => {
+    const card = document.querySelector(`.hub-card[data-tool="${id}"]`);
+    const kwRaw = card?.getAttribute("data-keywords") || TOOL_KEYWORDS[id] || "";
+    const groupLabel = HUB_GROUP_LABELS[getGroupForTool(id)] || "Calculadoras";
+    return {
+      id,
+      title: (TOOL_TITLES[id] || id).replace(/^\d+\.\s*/, ""),
+      category: groupLabel,
+      keywords: [id, TOOL_SLUGS[id] || id, groupLabel, ...kwRaw.split(/\s+/)].filter(Boolean),
+    };
+  });
+  return createCommandPalette({
+    items,
+    triggerEl,
+    placeholder: "Buscar calculadora MEI / ME ou imposto...",
+    onSelect: (item) => {
+      if (item?.id) {
+        switchTool(item.id, { updateHash: !getInitialToolId(), scrollTop: true });
+      }
+    },
+  });
 }
 
 function openDialog(el) {
@@ -1116,6 +1094,7 @@ function wireEvents() {
     if (!formPanel) continue;
     formPanel.addEventListener("input", (evt) => {
       if (evt.target?.closest?.("#pncp-radar-panel")) return;
+      syncMeiControlToShared(evt.target, document);
       if (id === "validador-xml" && String(evt.target?.id || "").startsWith("xml-item-")) {
         appState.xmlLoadedItems = null;
         const noteEl = document.getElementById("xml-multi-item-note");
@@ -1136,6 +1115,7 @@ function wireEvents() {
     formPanel.addEventListener("change", (evt) => {
       if (evt.target?.closest?.("#pncp-radar-panel")) return;
       if (evt.target?.id === "xml-file-input") return;
+      syncMeiControlToShared(evt.target, document);
       if (id === "validador-xml" && String(evt.target?.id || "").startsWith("xml-item-")) {
         appState.xmlLoadedItems = null;
         const noteEl = document.getElementById("xml-multi-item-note");
@@ -1305,6 +1285,41 @@ function wireEvents() {
     }, 2200);
   });
 
+  const btnShareCardPng = document.getElementById("btn-share-card-png");
+  btnShareCardPng?.addEventListener("click", async () => {
+    try {
+      const rep = await ensureReportTools();
+      let shareUrl = "";
+      try {
+        shareUrl = buildCurrentShareUrl().fullUrl;
+      } catch {
+        shareUrl = "";
+      }
+      const toolId = appState.activeTool || "cnae";
+      const refSelect = document.getElementById("ref-date-select");
+      const refLabel = refSelect?.selectedOptions?.[0]?.textContent?.trim() || getRefDate();
+      rep.downloadMeiResultCardPng({
+        toolId,
+        slug: TOOL_SLUGS[toolId] || toolId,
+        toolTitle: (TOOL_TITLES[toolId] || "Simulação MEI / ME").replace(/^\d+\.\s*/, ""),
+        category: HUB_GROUP_LABELS[getGroupForTool(toolId)] || "Simulador MEI / ME",
+        refDateLabel: refLabel.split("(")[0].trim(),
+        resultsEl: document.getElementById("results-root"),
+        result: appState.lastResult,
+        shareUrl,
+      });
+      btnShareCardPng.textContent = "Cartão PNG salvo ✓";
+      setTimeout(() => {
+        btnShareCardPng.textContent = "Baixar Cartão (PNG)";
+      }, 2200);
+    } catch {
+      btnShareCardPng.textContent = "Erro ao gerar PNG";
+      setTimeout(() => {
+        btnShareCardPng.textContent = "Baixar Cartão (PNG)";
+      }, 2200);
+    }
+  });
+
   for (const btn of document.querySelectorAll("[data-preset]")) {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-preset");
@@ -1324,24 +1339,6 @@ function wireEvents() {
       applyHubGroupFilter(btn.getAttribute("data-group-filter") || "all");
     });
   }
-
-  document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
-    const next = getPreferredTheme() === "dark" ? "light" : "dark";
-    applyThemePreference(next);
-  });
-  document.getElementById("btn-font-dec")?.addEventListener("click", () => {
-    const cur = normalizeFontScale(document.documentElement?.dataset?.fontScale || "md");
-    const idx = ECO_FONT_SCALES.indexOf(cur);
-    if (idx > 0) applyFontPreference(ECO_FONT_SCALES[idx - 1]);
-  });
-  document.getElementById("btn-font-reset")?.addEventListener("click", () => {
-    applyFontPreference("md");
-  });
-  document.getElementById("btn-font-inc")?.addEventListener("click", () => {
-    const cur = normalizeFontScale(document.documentElement?.dataset?.fontScale || "md");
-    const idx = ECO_FONT_SCALES.indexOf(cur);
-    if (idx >= 0 && idx < ECO_FONT_SCALES.length - 1) applyFontPreference(ECO_FONT_SCALES[idx + 1]);
-  });
 
   const toggleTriageBtn = document.getElementById("btn-toggle-triage");
   const triageBody = document.getElementById("triage-body");
@@ -1518,17 +1515,14 @@ async function init() {
   appState.paramsPayload = await paramsResp.json();
 
   updateVersionBadge();
-  syncAccessibilityFromStorage();
-  if (typeof window !== "undefined") {
-    window.addEventListener("storage", (evt) => {
-      if (evt.key === null || evt.key === ECO_THEME_KEY || evt.key === ECO_FONT_KEY) {
-        syncAccessibilityFromStorage();
-      }
-    });
-    window.addEventListener("pageshow", () => {
-      syncAccessibilityFromStorage();
-    });
-  }
+  initEcoPrefs({
+    cycle: "binary",
+    themeButton: document.getElementById("btn-theme-toggle"),
+    fontDecBtn: document.getElementById("btn-font-dec"),
+    fontResetBtn: document.getElementById("btn-font-reset"),
+    fontIncBtn: document.getElementById("btn-font-inc"),
+  });
+  initMeiCommandPalette();
   renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
   wireEvents();
   filterHubCards();
@@ -1541,6 +1535,9 @@ async function init() {
 
   const shared = parseShareFragment(window.location.hash);
   const hashTool = getToolIdFromSlugOrId(window.location.hash);
+  if (!(shared?.toolId && TOOL_IDS.includes(shared.toolId))) {
+    applySharedMeiProfile(document);
+  }
   if (shared?.toolId && TOOL_IDS.includes(shared.toolId)) {
     applyToolState(shared.toolId, shared.refDate, shared.formState);
   } else if (initialToolId && TOOL_IDS.includes(initialToolId)) {

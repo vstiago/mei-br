@@ -30,6 +30,7 @@ import {
   evaluateValidadorXml,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
+import { registerWebMcpToolsBatchAsync } from "./vendor/ecobr/webmcp-core.js";
 
 function assertZeroPii(args) {
   const reason = containsPiiInInput(args);
@@ -819,15 +820,9 @@ export async function registerWebMcpTools(paramsPayload, catalog) {
     },
   ];
 
-  for (const t of tools) {
-    try {
-      await mc.registerTool({
-        ...t,
-        annotations: { readOnlyHint: true },
-      });
-    } catch {
-      // Ignore individual registration failure
-    }
-  }
-  return true;
+  const res = await registerWebMcpToolsBatchAsync(tools, {
+    modelContext: mc,
+    wrapExecute: false,
+  });
+  return res.supported;
 }
