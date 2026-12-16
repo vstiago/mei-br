@@ -1,5 +1,5 @@
 /**
- * Ferramentas de dossiê imprimível A4, cópia de resumo, QR Code offline e exportação `.ics` (Zero-PII).
+ * Ferramentas de dossiê imprimível A4, cópia de resumo, QR Code offline e exportação `.ics` (sem cadastro).
  */
 
 import { createQrSvgElement } from "./qrcode.js";
@@ -282,7 +282,7 @@ export function populatePrintDossier({
     brandRow.className = "print-brand-row";
 
     const brandTitle = doc.createElement("strong");
-    brandTitle.textContent = "mei-br · Dossiê de Simulação (Zero-PII)";
+    brandTitle.textContent = "mei-br · Dossiê de Simulação";
     const brandVersion = doc.createElement("span");
     brandVersion.textContent = cleanText(versionLabel) || "Simulador Público";
     brandRow.append(brandTitle, brandVersion);
@@ -339,7 +339,7 @@ export function populatePrintDossier({
       "Simulador informativo de caráter educacional. Não substitui protocolo oficial nem orientação contábil ou jurídica individualizada.";
     const privacyP = doc.createElement("p");
     privacyP.textContent =
-      "Garantia Zero-PII: nenhum CNPJ, CPF ou dado pessoal é incluído neste documento ou no QR Code.";
+      "Sem coleta de dados: nenhum CNPJ, CPF ou dado pessoal é incluído neste documento ou no QR Code.";
 
     noteWrap.append(legalP, privacyP);
     nodes.push(noteWrap);
@@ -358,7 +358,7 @@ export function populatePrintDossier({
         capTitle.textContent = "Reabrir esta simulação";
         const capDesc = doc.createElement("span");
         capDesc.textContent =
-          "Escaneie para carregar estes parâmetros sem redigitar (100% no #fragmento offline).";
+          "Escaneie para carregar estes parâmetros sem redigitar (salvo direto no endereço do navegador).";
         caption.append(capTitle, capDesc);
         qrBox.append(svg, caption);
       } catch {
@@ -598,7 +598,7 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         destino: "Contabilidade / Suporte ERP Emissor / SEFAZ & Emissor Nacional NFS-e",
         destinatarioPlaceholder: "Ao(À) Contador(a) / Suporte Emissor Fiscal — [NOME DO ESCRITÓRIO]",
         assuntoPadrao:
-          "Auditoria XML Fiscal Zero-PII (CRT, CSOSN x CFOP, Monofásicos/ST & Leiaute IBS/CBS 2027)",
+          "Auditoria XML Fiscal (CRT, CSOSN x CFOP, Monofásicos/ST & Leiaute IBS/CBS 2027)",
         referenciaLegal:
           "Ajuste SINIEF nº 07/2005 e NT NF-e 2024.001 / 2025.002; Res. CGSN nº 140/2018 art. 103 § 4º; LC nº 214/2025 arts. 26 e 41; LC nº 123/2006 art. 18 § 4º-A",
         pedidoObjetivo:
@@ -619,7 +619,7 @@ export function detectMeiProtocolChannel(toolId, result = null) {
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
         destinatarioPlaceholder: "Ao(À) Contador(a) ou Órgão Oficial — [IDENTIFICAÇÃO DO DESTINATÁRIO]",
-        assuntoPadrao: "Briefing Técnico Zero-PII de Regularidade e Planejamento MEI/ME",
+        assuntoPadrao: "Briefing Técnico de Regularidade e Planejamento MEI/ME",
         referenciaLegal: "LC nº 123/2006; LC nº 238/2026; Resoluções CGSN nº 140/2018, 195/2026, 196/2026 e 198/2026",
         pedidoObjetivo:
           "Solicito análise documental e confirmação das obrigações tributárias, cadastrais e fiscais nos portais oficiais aplicáveis.",
@@ -721,7 +721,7 @@ export function buildProtocolText({
 }) {
   const channel = detectMeiProtocolChannel(toolId, result);
   const lines = [
-    `MINUTA DE BRIEFING CONTÁBIL / PROTOCOLO OFICIAL (ZERO-PII) — ${channel.destino}`,
+    `MINUTA DE BRIEFING CONTÁBIL / PROTOCOLO OFICIAL — ${channel.destino}`,
     `Destinatário: ${channel.destinatarioPlaceholder}`,
     `Assunto: ${channel.assuntoPadrao}`,
     `Módulo utilizado: ${cleanText(toolTitle) || toolId}`,
@@ -776,7 +776,7 @@ export function buildProtocolText({
   lines.push(channel.pedidoObjetivo);
   lines.push("");
   lines.push(
-    "AVISO: Texto gerado localmente pelo mei-br sem coleta de dados pessoais (Zero-PII). Confira os documentos originais antes de protocolar ou enviar.",
+    "AVISO: Texto gerado localmente pelo mei-br sem coleta nem envio de dados pessoais. Confira os documentos originais antes de protocolar ou enviar.",
   );
 
   return lines.join("\n");

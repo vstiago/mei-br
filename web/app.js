@@ -12,6 +12,7 @@ import {
   extractComparableMetrics,
   getCompanionEcosystemLinks,
   getGroupForTool,
+  getProfileForTool,
   resolveTriageRecommendation,
 } from "./hub-ux.js";
 import {
@@ -110,6 +111,118 @@ function normalizeSearchText(raw) {
     .trim();
 }
 
+const ECO_THEME_KEY = "ecobr:theme";
+const ECO_FONT_KEY = "ecobr:font";
+const ECO_FONT_SCALES = ["sm", "md", "lg", "xl"];
+
+function getPreferredTheme() {
+  const explicit = document?.documentElement?.getAttribute("data-theme");
+  if (explicit === "light" || explicit === "dark") return explicit;
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches) {
+    return "dark";
+  }
+  return "light";
+}
+
+function syncThemeToggleUi(theme) {
+  const btn = document.getElementById("btn-theme-toggle");
+  if (!btn) return;
+  const isDark = theme === "dark";
+  btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+  btn.textContent = isDark ? "Tema: Escuro" : "Tema: Claro";
+}
+
+function applyThemePreference(theme, { persist = true } = {}) {
+  const next = theme === "dark" ? "dark" : "light";
+  document?.documentElement?.setAttribute("data-theme", next);
+  if (persist) {
+    try {
+      window.localStorage?.setItem(ECO_THEME_KEY, next);
+    } catch (_err) {
+      // ignore storage failure
+    }
+  }
+  syncThemeToggleUi(next);
+}
+
+function normalizeFontScale(scale) {
+  return ECO_FONT_SCALES.includes(scale) ? scale : "md";
+}
+
+function syncFontScaleUi(scale) {
+  const dec = document.getElementById("btn-font-dec");
+  const inc = document.getElementById("btn-font-inc");
+  const rst = document.getElementById("btn-font-reset");
+  const idx = ECO_FONT_SCALES.indexOf(scale);
+  if (dec) dec.disabled = idx <= 0;
+  if (inc) inc.disabled = idx >= ECO_FONT_SCALES.length - 1;
+  if (rst) rst.setAttribute("aria-pressed", scale === "md" ? "true" : "false");
+}
+
+function applyFontPreference(scale, { persist = true } = {}) {
+  const next = normalizeFontScale(scale);
+  if (document?.documentElement?.dataset) {
+    document.documentElement.dataset.fontScale = next;
+  }
+  if (persist) {
+    try {
+      window.localStorage?.setItem(ECO_FONT_KEY, next);
+    } catch (_err) {
+      // ignore storage failure
+    }
+  }
+  syncFontScaleUi(next);
+}
+
+function syncAccessibilityFromStorage() {
+  try {
+    const savedTheme = window.localStorage?.getItem(ECO_THEME_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") {
+      applyThemePreference(savedTheme, { persist: false });
+    } else {
+      document?.documentElement?.removeAttribute("data-theme");
+      syncThemeToggleUi(getPreferredTheme());
+    }
+    const savedFont = window.localStorage?.getItem(ECO_FONT_KEY);
+    applyFontPreference(savedFont || "md", { persist: false });
+  } catch (_err) {
+    syncThemeToggleUi(getPreferredTheme());
+    syncFontScaleUi("md");
+  }
+}
+
+function openDialog(el) {
+  if (!el) return;
+  if (typeof el.showModal === "function") {
+    if (!el.open) el.showModal();
+  } else {
+    el.setAttribute("open", "");
+  }
+}
+
+function closeDialog(el) {
+  if (!el) return;
+  if (typeof el.close === "function") {
+    if (el.open) el.close();
+  } else {
+    el.removeAttribute("open");
+  }
+}
+
+function isDialogOpen(el) {
+  if (!el) return false;
+  return Boolean(el.open || el.hasAttribute("open"));
+}
+
+function syncProfileTabPills(activeProfile) {
+  for (const pill of document.querySelectorAll("[data-profile-tab]")) {
+    const val = pill.getAttribute("data-profile-tab");
+    const active = val === activeProfile;
+    pill.classList.toggle("is-active", active);
+    pill.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+}
+
 function filterHubCards() {
   const hubView = document.getElementById("hub-view");
   if (!hubView) return;
@@ -120,6 +233,7 @@ function filterHubCards() {
 
   const query = normalizeSearchText(searchInput?.value || "");
   const activeGroup = appState.activeGroup || "all";
+  const activeProfile = appState.activeProfile || "mei";
   if (clearBtn) clearBtn.hidden = query.length === 0;
 
   let visibleCount = 0;
@@ -129,10 +243,13 @@ function filterHubCards() {
     let groupVisible = 0;
 
     for (const card of groupEl.querySelectorAll(".hub-card[data-tool]")) {
+      const toolId = card.getAttribute("data-tool") || "";
+      const cardProfile = card.getAttribute("data-profile") || getProfileForTool(toolId);
+      const profileAllowed = Boolean(query) || activeProfile === "all" || cardProfile === activeProfile;
       const cardText = normalizeSearchText(
         `${card.getAttribute("data-keywords") || ""} ${card.textContent || ""}`,
       );
-      const matches = groupAllowed && (!query || cardText.includes(query));
+      const matches = groupAllowed && profileAllowed && (!query || cardText.includes(query));
       card.hidden = !matches;
       if (matches) {
         groupVisible += 1;
@@ -145,7 +262,13 @@ function filterHubCards() {
   if (emptyEl) emptyEl.hidden = visibleCount > 0;
   if (statusEl) {
     if (!query && activeGroup === "all") {
-      statusEl.textContent = "26 calculadoras disponíveis em 5 áreas temáticas";
+      if (activeProfile === "mei") {
+        statusEl.textContent = "14 ferramentas para MEI em exibição (26 no total)";
+      } else if (activeProfile === "me") {
+        statusEl.textContent = "12 ferramentas para Microempresa (ME) em exibição (26 no total)";
+      } else {
+        statusEl.textContent = "26 calculadoras disponíveis em 5 áreas temáticas";
+      }
     } else {
       const noun = visibleCount === 1 ? "calculadora exibida" : "calculadoras exibidas";
       statusEl.textContent = `${visibleCount} ${noun} de 26`;
@@ -153,9 +276,45 @@ function filterHubCards() {
   }
 }
 
+function applyHubProfileFilter(profileId) {
+  const nextProfile = profileId === "me" || profileId === "all" ? profileId : "mei";
+  appState.activeProfile = nextProfile;
+  if (appState.activeGroup && appState.activeGroup !== "all" && nextProfile !== "all") {
+    const groupCards = Array.from(
+      document.querySelectorAll(`.hub-card[data-group="${appState.activeGroup}"]`),
+    );
+    const hasMatchInProfile = groupCards.some(
+      (c) => (c.getAttribute("data-profile") || getProfileForTool(c.getAttribute("data-tool"))) === nextProfile,
+    );
+    if (!hasMatchInProfile) {
+      appState.activeGroup = "all";
+      for (const pill of document.querySelectorAll("[data-group-filter]")) {
+        const val = pill.getAttribute("data-group-filter");
+        const active = val === "all";
+        pill.classList.toggle("is-active", active);
+        pill.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+    }
+  }
+  syncProfileTabPills(nextProfile);
+  filterHubCards();
+}
+
 function applyHubGroupFilter(groupId) {
   const nextGroup = groupId || "all";
   appState.activeGroup = nextGroup;
+  if (nextGroup !== "all" && appState.activeProfile !== "all") {
+    const groupCards = Array.from(
+      document.querySelectorAll(`.hub-card[data-group="${nextGroup}"]`),
+    );
+    const hasMatchInProfile = groupCards.some(
+      (c) => (c.getAttribute("data-profile") || getProfileForTool(c.getAttribute("data-tool"))) === appState.activeProfile,
+    );
+    if (!hasMatchInProfile) {
+      appState.activeProfile = "all";
+      syncProfileTabPills("all");
+    }
+  }
   for (const pill of document.querySelectorAll("[data-group-filter]")) {
     const val = pill.getAttribute("data-group-filter");
     const active = val === nextGroup;
@@ -188,6 +347,9 @@ function showHub({ updateHash = true, scrollTop = true } = {}) {
   }
 
   appState.viewMode = "hub";
+  if (typeof document !== "undefined") {
+    document.body?.classList?.remove("is-tool-mode");
+  }
   hubView.hidden = false;
   const activeBar = document.getElementById("active-calc-bar");
   const workspace = document.getElementById("workspace-view");
@@ -198,8 +360,8 @@ function showHub({ updateHash = true, scrollTop = true } = {}) {
   if (activeBar) activeBar.hidden = true;
   if (workspace) workspace.hidden = true;
   if (hero) hero.hidden = false;
-  if (sharePanel) sharePanel.hidden = true;
-  if (protoPanel) protoPanel.hidden = true;
+  closeDialog(sharePanel);
+  closeDialog(protoPanel);
   for (const id of TOOL_IDS) {
     const panel = document.getElementById(`form-panel-${id}`);
     if (panel) panel.hidden = true;
@@ -246,6 +408,9 @@ function switchTool(toolId, { preserveTitle = false, updateHash = false, scrollT
   const wasInHub = appState.viewMode === "hub";
   appState.viewMode = "tool";
   appState.activeTool = toolId;
+  if (typeof document !== "undefined") {
+    document.body?.classList?.add("is-tool-mode");
+  }
 
   const hubView = document.getElementById("hub-view");
   const activeBar = document.getElementById("active-calc-bar");
@@ -290,9 +455,9 @@ function switchTool(toolId, { preserveTitle = false, updateHash = false, scrollT
   }
 
   const sharePanel = document.getElementById("share-panel");
-  if (sharePanel) sharePanel.hidden = true;
+  closeDialog(sharePanel);
   const protoPanel = document.getElementById("protocol-panel");
-  if (protoPanel) protoPanel.hidden = true;
+  closeDialog(protoPanel);
   if (toolId === "compras-publicas") {
     void ensurePncpUi().then((mod) => mod.ensurePncpLoaded());
   }
@@ -355,7 +520,7 @@ async function refreshOpenSharePanel() {
   const sharePanel = document.getElementById("share-panel");
   const qrSlot = document.getElementById("share-qr-slot");
   const urlBox = document.getElementById("share-url-text");
-  if (!sharePanel || sharePanel.hidden) return;
+  if (!sharePanel || !isDialogOpen(sharePanel)) return;
 
   const rep = await ensureReportTools();
   try {
@@ -373,7 +538,7 @@ async function refreshOpenSharePanel() {
 async function refreshOpenProtocolPanel() {
   const protocolPanel = document.getElementById("protocol-panel");
   const textarea = document.getElementById("protocol-draft-text");
-  if (!protocolPanel || protocolPanel.hidden || !textarea) return;
+  if (!protocolPanel || !isDialogOpen(protocolPanel) || !textarea) return;
 
   const rep = await ensureReportTools();
   const refSelect = document.getElementById("ref-date-select");
@@ -499,8 +664,8 @@ function renderCompanionLinks(toolId) {
   }
   const hasEstudante = links.some((l) => l.url.includes("/estudante-br/"));
   const stripTitle = hasEstudante
-    ? "Simuladores Complementares nos Portais Irmãos (direitos-br & estudante-br — zero-PII):"
-    : "Simuladores Complementares no Portal Irmão (direitos-br — zero-PII):";
+    ? "Simuladores Complementares nos Portais Irmãos (direitos-br & estudante-br):"
+    : "Simuladores Complementares no Portal Irmão (direitos-br):";
   slot.hidden = false;
   slot.innerHTML = `
     <div class="companion-strip-title">${esc(stripTitle)}</div>
@@ -510,8 +675,8 @@ function renderCompanionLinks(toolId) {
           const safeUrl = safeHttpsUrl(l.url);
           if (!safeUrl) return "";
           return `
-          <a class="companion-link" href="${esc(safeUrl)}" target="_blank" rel="noopener">
-            <strong>${esc(l.title)} ↗</strong>
+          <a class="companion-link" href="${esc(safeUrl)}">
+            <strong>${esc(l.title)} →</strong>
             <span>${esc(l.subtitle)}</span>
           </a>`;
         })
@@ -906,6 +1071,7 @@ function wireEvents() {
   searchInput?.addEventListener("input", () => filterHubCards());
   const clearHubFilters = () => {
     if (searchInput) searchInput.value = "";
+    applyHubProfileFilter("all");
     applyHubGroupFilter("all");
     searchInput?.focus?.({ preventScroll: true });
   };
@@ -1057,12 +1223,12 @@ function wireEvents() {
 
   btnProtocol?.addEventListener("click", async () => {
     if (!protocolPanel) return;
-    const willOpen = protocolPanel.hidden;
-    protocolPanel.hidden = !willOpen;
-    if (willOpen) {
-      await refreshOpenProtocolPanel();
-      protocolPanel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    if (isDialogOpen(protocolPanel)) {
+      closeDialog(protocolPanel);
+      return;
     }
+    openDialog(protocolPanel);
+    await refreshOpenProtocolPanel();
   });
 
   btnCopyProtocol?.addEventListener("click", async () => {
@@ -1076,7 +1242,10 @@ function wireEvents() {
   });
 
   btnCloseProtocol?.addEventListener("click", () => {
-    if (protocolPanel) protocolPanel.hidden = true;
+    closeDialog(protocolPanel);
+  });
+  protocolPanel?.addEventListener("click", (evt) => {
+    if (evt.target === protocolPanel) closeDialog(protocolPanel);
   });
 
   document.getElementById("btn-pin-scenario")?.addEventListener("click", () => {
@@ -1091,8 +1260,16 @@ function wireEvents() {
   });
 
   const btnShare = document.getElementById("btn-share-link");
+  const sharePanel = document.getElementById("share-panel");
+  const btnCloseShare = document.getElementById("btn-close-share");
+  btnCloseShare?.addEventListener("click", () => {
+    closeDialog(sharePanel);
+  });
+  sharePanel?.addEventListener("click", (evt) => {
+    if (evt.target === sharePanel) closeDialog(sharePanel);
+  });
+
   btnShare?.addEventListener("click", async () => {
-    const sharePanel = document.getElementById("share-panel");
     const qrSlot = document.getElementById("share-qr-slot");
     const urlBox = document.getElementById("share-url-text");
     try {
@@ -1101,19 +1278,19 @@ function wireEvents() {
       window.history.replaceState(null, "", frag);
       urlBox.textContent = fullUrl;
       rep.renderShareQrInto(qrSlot, fullUrl, { size: 152 });
-      sharePanel.hidden = false;
+      openDialog(sharePanel);
       await refreshPrintDossier();
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(fullUrl).catch(() => {});
       }
       btnShare.textContent = "Link + QR prontos ✓";
       setTimeout(() => {
-        btnShare.textContent = "Gerar Link # + QR Offline";
+        btnShare.textContent = "Compartilhar Simulação + QR";
       }, 2200);
     } catch (err) {
       qrSlot.replaceChildren();
       urlBox.textContent = err?.message || "Erro ao gerar link/QR anônimo.";
-      sharePanel.hidden = false;
+      openDialog(sharePanel);
     }
   });
 
@@ -1136,11 +1313,35 @@ function wireEvents() {
     });
   }
 
+  for (const btn of document.querySelectorAll("[data-profile-tab]")) {
+    btn.addEventListener("click", () => {
+      applyHubProfileFilter(btn.getAttribute("data-profile-tab") || "mei");
+    });
+  }
+
   for (const btn of document.querySelectorAll("[data-group-filter]")) {
     btn.addEventListener("click", () => {
       applyHubGroupFilter(btn.getAttribute("data-group-filter") || "all");
     });
   }
+
+  document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
+    const next = getPreferredTheme() === "dark" ? "light" : "dark";
+    applyThemePreference(next);
+  });
+  document.getElementById("btn-font-dec")?.addEventListener("click", () => {
+    const cur = normalizeFontScale(document.documentElement?.dataset?.fontScale || "md");
+    const idx = ECO_FONT_SCALES.indexOf(cur);
+    if (idx > 0) applyFontPreference(ECO_FONT_SCALES[idx - 1]);
+  });
+  document.getElementById("btn-font-reset")?.addEventListener("click", () => {
+    applyFontPreference("md");
+  });
+  document.getElementById("btn-font-inc")?.addEventListener("click", () => {
+    const cur = normalizeFontScale(document.documentElement?.dataset?.fontScale || "md");
+    const idx = ECO_FONT_SCALES.indexOf(cur);
+    if (idx >= 0 && idx < ECO_FONT_SCALES.length - 1) applyFontPreference(ECO_FONT_SCALES[idx + 1]);
+  });
 
   const toggleTriageBtn = document.getElementById("btn-toggle-triage");
   const triageBody = document.getElementById("triage-body");
@@ -1149,7 +1350,7 @@ function wireEvents() {
     const isExpanded = toggleTriageBtn.getAttribute("aria-expanded") !== "false";
     triageBody.hidden = isExpanded;
     toggleTriageBtn.setAttribute("aria-expanded", isExpanded ? "false" : "true");
-    toggleTriageBtn.textContent = isExpanded ? "Expandir" : "Recolher";
+    toggleTriageBtn.textContent = isExpanded ? "Abrir triagem" : "Recolher";
   });
 
   const momentsBox = document.getElementById("triage-moments");
@@ -1224,12 +1425,12 @@ function wireEvents() {
       if (badge) {
         badge.className = "alert-box green";
         badge.innerHTML =
-          `<strong>${esc(label)} sanitizado em memória local (Zero-PII):</strong> ` +
-          `${removed} tag(s)/atributo(s) sensíveis descartados ` +
-          `(ID=${resumo_sanitizacao.tags_identificacao_removidas}, ` +
-          `End=${resumo_sanitizacao.tags_endereco_removidas}, ` +
-          `Chaves/Núm=${resumo_sanitizacao.tags_chaves_numeros_removidas}, ` +
-          `Texto/Assin=${resumo_sanitizacao.tags_texto_livre_removidas}).`;
+          `<strong>${esc(label)} carregado no seu aparelho:</strong> ` +
+          `${removed} dado(s) pessoal(is) descartados automaticamente antes da conferência ` +
+          `(identificação: ${resumo_sanitizacao.tags_identificacao_removidas}, ` +
+          `endereço: ${resumo_sanitizacao.tags_endereco_removidas}, ` +
+          `chaves/números: ${resumo_sanitizacao.tags_chaves_numeros_removidas}, ` +
+          `observações: ${resumo_sanitizacao.tags_texto_livre_removidas}).`;
       }
       applyToolState("validador-xml", getRefDate(), entrada);
     } catch (err) {
@@ -1317,8 +1518,20 @@ async function init() {
   appState.paramsPayload = await paramsResp.json();
 
   updateVersionBadge();
+  syncAccessibilityFromStorage();
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", (evt) => {
+      if (evt.key === null || evt.key === ECO_THEME_KEY || evt.key === ECO_FONT_KEY) {
+        syncAccessibilityFromStorage();
+      }
+    });
+    window.addEventListener("pageshow", () => {
+      syncAccessibilityFromStorage();
+    });
+  }
   renderUeChannelsTable(DEFAULT_CANAIS_VENDA);
   wireEvents();
+  filterHubCards();
 
   if (typeof navigator !== "undefined" && typeof navigator.modelContext?.registerTool === "function") {
     void Promise.all([loadWebMcp(), ensureAnexoCatalog()])

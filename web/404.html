@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Página não encontrada (404) — mei-br</title>
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#146341" />
+    <meta name="theme-color" content="#0f6b6e" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/mei-br/favicon.ico" sizes="any" />
     <link rel="icon" href="/mei-br/icons/icon.svg" type="image/svg+xml" />
@@ -15,6 +15,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
     />
+    <script src="/mei-br/theme-init.js"></script>
     <link rel="stylesheet" href="/mei-br/styles.css" />
     <style>
       .not-found-card {
@@ -52,14 +53,14 @@
         <h1 class="brand-title">Página não encontrada (404)</h1>
         <p class="brand-sub">
           Este endereço não existe ou mudou de rota. Escolha abaixo o diagnóstico ou uma das
-          26 calculadoras gratuitas e zero-PII.
+          26 calculadoras gratuitas e sem cadastro.
         </p>
       </div>
     </header>
 
     <main class="wrap">
       <section class="card not-found-card" aria-label="Atalhos disponíveis">
-        <span class="badge badge-green">100% Offline · Zero-PII</span>
+        <span class="badge badge-green">100% Offline · Sem cadastro</span>
         <h2 style="margin: 0.5rem 0 0.4rem;">O que você gostaria de calcular agora?</h2>
         <p style="margin: 0; color: var(--ink-secondary); font-size: 0.92rem;">
           Nenhuma informação pessoal (CPF ou CNPJ) é solicitada ou enviada em nenhuma ferramenta.
@@ -72,32 +73,32 @@
 
         <h3 style="margin: 0.8rem 0 0.2rem; font-size: 0.95rem;">Acesso direto às rotas oficiais</h3>
         <ul class="not-found-links">
-          <li><a href="/mei-br/cnae-mei/">01 · CNAE &amp; Anexo XI</a></li>
-          <li><a href="/mei-br/desenquadramento/">02 · Teto, Regra 80% &amp; MEI → ME</a></li>
-          <li><a href="/mei-br/perdao-dividas/">03 · Perdão de Dívidas LC 238</a></li>
-          <li><a href="/mei-br/funcionario-mei/">04 · 1 ou 2 Funcionários</a></li>
-          <li><a href="/mei-br/preco-nota-fiscal/">05 · Preço, NFS-e &amp; MAED</a></li>
-          <li><a href="/mei-br/vender-governo/">06 · Vender p/ Governo &amp; PNCP</a></li>
-          <li><a href="/mei-br/mei-irpf/">07 · MEI no IRPF (Lei 15.270)</a></li>
-          <li><a href="/mei-br/fator-r/">08 · Otimizador Fator R (28%)</a></li>
-          <li><a href="/mei-br/previdencia-mei/">09 · Previdência INSS &amp; GPS 1910</a></li>
-          <li><a href="/mei-br/reforma-tributaria-me/">10 · Reforma ME (IBS/CBS)</a></li>
-          <li><a href="/mei-br/exportacao-servicos/">11 · Exportação USD/EUR &amp; IOF 0%</a></li>
-          <li><a href="/mei-br/conflitos-mei/">12 · Conflitos CLT, SD &amp; Bolsa</a></li>
-          <li><a href="/mei-br/credito-mei/">13 · ProCred 360 vs. Pronampe</a></li>
-          <li><a href="/mei-br/livro-caixa/">14 · Livro-Caixa &amp; Extratos</a></li>
-          <li><a href="/mei-br/guia-mei/">15 · Guia .gov.br Anti-Golpe</a></li>
-          <li><a href="/mei-br/segregacao-pgdas/">16 · Segregação PGDAS-D</a></li>
-          <li><a href="/mei-br/simples-vs-presumido/">17 · Simples Anexo IV × Presumido</a></li>
-          <li><a href="/mei-br/nanoempreendedor-mei-me/">18 · Nanoempreendedor × MEI × ME</a></li>
-          <li><a href="/mei-br/retirada-socios-me/">19 · Retirada Sócios &amp; Trava 50k</a></li>
-          <li><a href="/mei-br/parcelamento-dividas/">20 · Parcelamento PGFN vs. 60x</a></li>
-          <li><a href="/mei-br/unit-economics-difal/">21 · Margem por Canal + DIFAL</a></li>
-          <li><a href="/mei-br/rescisao-equipe-mei-me/">22 · Rescisão TRCT &amp; Férias</a></li>
-          <li><a href="/mei-br/calendario-obrigacoes/">23 · Calendário Fiscal (.ics)</a></li>
-          <li><a href="/mei-br/capital-de-giro-split/">24 · Capital de Giro &amp; Split</a></li>
-          <li><a href="/mei-br/validador-xml/">25 · Validador Offline XML</a></li>
-          <li><a href="/mei-br/raio-x/">26 · Raio-X Completo MEI/ME</a></li>
+          <li><a href="/mei-br/cnae-mei/">CNAE &amp; Anexo XI</a></li>
+          <li><a href="/mei-br/desenquadramento/">Teto, Regra 80% &amp; MEI → ME</a></li>
+          <li><a href="/mei-br/perdao-dividas/">Perdão de Dívidas LC 238</a></li>
+          <li><a href="/mei-br/funcionario-mei/">1 ou 2 Funcionários</a></li>
+          <li><a href="/mei-br/preco-nota-fiscal/">Preço, NFS-e &amp; MAED</a></li>
+          <li><a href="/mei-br/vender-governo/">Vender p/ Governo &amp; PNCP</a></li>
+          <li><a href="/mei-br/mei-irpf/">MEI no IRPF (Lei 15.270)</a></li>
+          <li><a href="/mei-br/fator-r/">Otimizador Fator R (28%)</a></li>
+          <li><a href="/mei-br/previdencia-mei/">Previdência INSS &amp; GPS 1910</a></li>
+          <li><a href="/mei-br/reforma-tributaria-me/">Reforma ME (IBS/CBS)</a></li>
+          <li><a href="/mei-br/exportacao-servicos/">Exportação USD/EUR &amp; IOF 0%</a></li>
+          <li><a href="/mei-br/conflitos-mei/">Conflitos CLT, SD &amp; Bolsa</a></li>
+          <li><a href="/mei-br/credito-mei/">ProCred 360 vs. Pronampe</a></li>
+          <li><a href="/mei-br/livro-caixa/">Livro-Caixa &amp; Extratos</a></li>
+          <li><a href="/mei-br/guia-mei/">Guia .gov.br Anti-Golpe</a></li>
+          <li><a href="/mei-br/segregacao-pgdas/">Segregação PGDAS-D</a></li>
+          <li><a href="/mei-br/simples-vs-presumido/">Simples Anexo IV × Presumido</a></li>
+          <li><a href="/mei-br/nanoempreendedor-mei-me/">Nanoempreendedor × MEI × ME</a></li>
+          <li><a href="/mei-br/retirada-socios-me/">Retirada Sócios &amp; Trava 50k</a></li>
+          <li><a href="/mei-br/parcelamento-dividas/">Parcelamento PGFN vs. 60x</a></li>
+          <li><a href="/mei-br/unit-economics-difal/">Margem por Canal + DIFAL</a></li>
+          <li><a href="/mei-br/rescisao-equipe-mei-me/">Rescisão TRCT &amp; Férias</a></li>
+          <li><a href="/mei-br/calendario-obrigacoes/">Calendário Fiscal (.ics)</a></li>
+          <li><a href="/mei-br/capital-de-giro-split/">Capital de Giro &amp; Split</a></li>
+          <li><a href="/mei-br/validador-xml/">Validador Offline XML</a></li>
+          <li><a href="/mei-br/raio-x/">Raio-X Completo MEI/ME</a></li>
         </ul>
       </section>
     </main>

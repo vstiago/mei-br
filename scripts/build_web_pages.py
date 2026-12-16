@@ -72,7 +72,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="rotina_mei",
         category="Abertura, CNAE & Rotina MEI",
-        badge="01 · DIA A DIA MEI",
+        badge="DIA A DIA MEI",
         short_name="CNAE & Ocupações Permitidas no MEI (Anexo XI)",
         title="Consulta CNAE MEI 2026/2027 (Anexo XI Completo) — mei-br",
         description=(
@@ -124,7 +124,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="transicao_me",
         category="Diagnóstico & Transição MEI → ME",
-        badge="02 · TRANSIÇÃO & LIMITES",
+        badge="TRANSIÇÃO & LIMITES",
         short_name="Estouro de Teto MEI, Trava 80% & Transição ME",
         title="Simulador Estouro Teto MEI, Regra 80% e MEI → ME — mei-br",
         description=(
@@ -173,7 +173,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="equipe_dividas",
         category="Equipe, IRPF, Dívidas & Conflitos",
-        badge="03 · REMISSÃO LC 238",
+        badge="REMISSÃO LC 238",
         short_name="Perdão de Dívidas MEI (LC 238) & Anti-Golpe",
         title="Perdão de Dívidas MEI (LC 238/2026) e Anti-Golpe — mei-br",
         description=(
@@ -223,7 +223,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="equipe_dividas",
         category="Equipe, IRPF, Dívidas & Conflitos",
-        badge="04 · EQUIPE MEI",
+        badge="EQUIPE MEI",
         short_name="Custo Real de 1 ou 2 Funcionários no MEI",
         title="Calculadora de 1 ou 2 Funcionários no MEI (2027) — mei-br",
         description=(
@@ -274,7 +274,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="vendas_notas",
         category="Preços, Notas, Canais & Governo",
-        badge="05 · PREÇO & NFS-E",
+        badge="PREÇO & NFS-E",
         short_name="Formação de Preço, NFS-e 2027 & Multa MAED",
         title="Calculadora de Preço MEI, NFS-e 2027 e Multa MAED — mei-br",
         description=(
@@ -325,7 +325,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="vendas_notas",
         category="Preços, Notas, Canais & Governo",
-        badge="06 · COMPRAS PÚBLICAS",
+        badge="COMPRAS PÚBLICAS",
         short_name="Vender para o Governo: Contrata+Brasil & PNCP",
         title="Vender ao Governo MEI/ME: Contrata+Brasil e PNCP — mei-br",
         description=(
@@ -358,7 +358,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             (
                 "O Radar PNCP envia meus dados ao governo?",
                 "Não. Os arquivos estáticos por UF são baixados sem login ou CPF/CNPJ e filtrados "
-                "localmente no navegador, respeitando integralmente a arquitetura zero-PII.",
+                "direto no navegador, sem cadastro nem envio de dados pessoais.",
             ),
         ),
         related_slugs=("cnae-mei", "desenquadramento", "validador-xml"),
@@ -375,7 +375,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="equipe_dividas",
         category="Equipe, IRPF, Dívidas & Conflitos",
-        badge="07 · CPF & IRPF",
+        badge="CPF & IRPF",
         short_name="MEI no IRPF: Lucro Isento vs. Lei 15.270",
         title="MEI no IRPF 2026: Lucro Isento e Faixa R$ 5 mil — mei-br",
         description=(
@@ -425,7 +425,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="estrategia_me",
         category="Estratégia Tributária & Caixa ME",
-        badge="08 · ESTRATÉGIA ME",
+        badge="ESTRATÉGIA ME",
         short_name="Otimizador Fator R (28%) & Pró-Labore ME",
         title="Calculadora Fator R (28%) e Pró-Labore ME — mei-br",
         description=(
@@ -474,7 +474,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="rotina_mei",
         category="Abertura, CNAE & Rotina MEI",
-        badge="09 · INSS & GPS 1910",
+        badge="INSS & GPS 1910",
         short_name="Previdência MEI: Benefícios INSS & GPS 1910",
         title="Previdência MEI: Carência, Maternidade e GPS 1910 — mei-br",
         description=(
@@ -524,7 +524,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="estrategia_me",
         category="Estratégia Tributária & Caixa ME",
-        badge="10 · REFORMA 2027+",
+        badge="REFORMA 2027+",
         short_name="Reforma Tributária ME: DAS vs. Híbrido IBS/CBS",
         title="Reforma Tributária ME: DAS vs. Regime Híbrido — mei-br",
         description=(
@@ -574,7 +574,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="vendas_notas",
         category="Preços, Notas, Canais & Governo",
-        badge="11 · EXTERIOR USD/EUR",
+        badge="EXTERIOR USD/EUR",
         short_name="Exportação de Serviços MEI & ME (IOF 0%)",
         title="Exportação de Serviços MEI e ME (USD/EUR, IOF 0%) — mei-br",
         description=(
@@ -624,7 +624,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="equipe_dividas",
         category="Equipe, IRPF, Dívidas & Conflitos",
-        badge="12 · CONFLITOS LEGAIS",
+        badge="CONFLITOS LEGAIS",
         short_name="Conflitos MEI: CLT, INSS, Seguro & Bolsa Família",
         title="Conflitos MEI: CLT, Seguro-Desemprego e Bolsa — mei-br",
         description=(
@@ -675,7 +675,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="transicao_me",
         category="Diagnóstico & Transição MEI → ME",
-        badge="13 · CRÉDITO ACREDITA",
+        badge="CRÉDITO ACREDITA",
         short_name="Crédito Oficial: ProCred 360 vs. Pronampe",
         title="Simulador Crédito MEI/ME: ProCred 360 vs. Pronampe — mei-br",
         description=(
@@ -725,12 +725,12 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="rotina_mei",
         category="Abertura, CNAE & Rotina MEI",
-        badge="14 · ANEXO X & EXTRATOS",
+        badge="ANEXO X & EXTRATOS",
         short_name="Livro-Caixa MEI (Anexo X), Extratos & Excel",
         title="Livro-Caixa MEI (Anexo X), .ofx/.csv e .xlsx — mei-br",
         description=(
             "Organize os 12 meses no padrão Anexo X (CGSN 140), importe extratos .ofx/.csv "
-            "sem PII em memória, exporte .xlsx e gere espelho DASN-SIMEI."
+            "sem dados pessoais no aparelho, exporte .xlsx e gere espelho DASN-SIMEI."
         ),
         seo_intro=(
             "Preencha o Relatório Mensal de Receitas Brutas dos 12 meses no padrão oficial "
@@ -764,7 +764,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         og_stat_eyebrow="ANEXO X",
         og_stat_value=".ofx/.xlsx",
         og_stat_caption="12 Meses + Extratos",
-        og_stat_subnote="Expurgo PII Local + DASN-SIMEI",
+        og_stat_subnote="Sem dados pessoais + DASN-SIMEI",
     ),
     ToolPageSpec(
         slug="guia-mei",
@@ -773,7 +773,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="rotina_mei",
         category="Abertura, CNAE & Rotina MEI",
-        badge="15 · GUIA .GOV.BR",
+        badge="GUIA .GOV.BR",
         short_name="Guia .gov.br: Abrir, Alterar, Migrar ou Baixar",
         title="Guia .gov.br Anti-Golpe: Abrir, Alterar e Baixar — mei-br",
         description=(
@@ -822,7 +822,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="estrategia_me",
         category="Estratégia Tributária & Caixa ME",
-        badge="16 · PGDAS-D & RECUPERAÇÃO",
+        badge="PGDAS-D & RECUPERAÇÃO",
         short_name="Segregação PGDAS-D: Monofásicos, ST & ISS Retido",
         title="Segregação PGDAS-D: Monofásicos, ST e ISS Retido — mei-br",
         description=(
@@ -871,7 +871,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="estrategia_me",
         category="Estratégia Tributária & Caixa ME",
-        badge="17 · COMPARADOR ME",
+        badge="COMPARADOR ME",
         short_name="Simples Nacional (Anexo IV) vs. Lucro Presumido",
         title="Simples Nacional (Anexo IV) vs. Lucro Presumido — mei-br",
         description=(
@@ -921,7 +921,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="transicao_me",
         category="Diagnóstico & Transição MEI → ME",
-        badge="18 · VIRADA 2027",
+        badge="VIRADA 2027",
         short_name="Nanoempreendedor (LC 214) vs. MEI vs. ME",
         title="Nanoempreendedor (LC 214) vs. MEI vs. ME 2027 — mei-br",
         description=(
@@ -971,7 +971,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="estrategia_me",
         category="Estratégia Tributária & Caixa ME",
-        badge="19 · SÓCIOS ME",
+        badge="SÓCIOS ME",
         short_name="Retirada de Sócios ME: Pró-Labore & Trava 50k",
         title="Retirada Sócios ME: Pró-Labore e IRRF 10% (50k) — mei-br",
         description=(
@@ -1020,7 +1020,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="equipe_dividas",
         category="Equipe, IRPF, Dívidas & Conflitos",
-        badge="20 · DÍVIDAS PGFN",
+        badge="DÍVIDAS PGFN",
         short_name="Parcelamento PGFN vs. 60x & Exclusão Simples",
         title="Simulador Parcelamento MEI/ME: PGFN vs. 60x — mei-br",
         description=(
@@ -1070,7 +1070,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="vendas_notas",
         category="Preços, Notas, Canais & Governo",
-        badge="21 · CANAIS & DIFAL",
+        badge="CANAIS & DIFAL",
         short_name="Margem por Canal (Apps/Marketplaces) + DIFAL",
         title="Margem por Canal (iFood, ML, Shopee) e DIFAL ICMS — mei-br",
         description=(
@@ -1119,7 +1119,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="equipe_dividas",
         category="Equipe, IRPF, Dívidas & Conflitos",
-        badge="22 · EQUIPE & TRCT",
+        badge="EQUIPE & TRCT",
         short_name="Rescisão (TRCT), Férias, 13º & Equipe MEI/ME",
         title="Calculadora Rescisão TRCT, Férias e 13º MEI/ME — mei-br",
         description=(
@@ -1167,22 +1167,22 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="rotina_mei",
         category="Abertura, CNAE & Rotina MEI",
-        badge="23 · CALENDÁRIO .ICS",
+        badge="CALENDÁRIO .ICS",
         short_name="Calendário Fiscal & Trabalhista MEI/ME (.ics)",
         title="Calendário Fiscal MEI e ME (.ics): DAS, DET e NFS-e — mei-br",
         description=(
-            "Gere sua agenda anual zero-PII (.ics RFC 5545) com DAS, DASN-SIMEI, DEFIS, DET, "
+            "Gere sua agenda anual offline (.ics) com DAS, DASN-SIMEI, DEFIS, DET, "
             "NFS-e Padrão Nacional 2027, FGTS Digital e perdão LC 238."
         ),
         seo_intro=(
-            "Monte e baixe um calendário anual completo em arquivo .ics (RFC 5545, compatível "
+            "Monte e baixe um calendário anual completo em arquivo .ics (compatível "
             "com Google Agenda, Apple Calendar e Outlook) filtrando exatamente suas "
             "obrigações: vencimentos mensais de DAS/DAE/FGTS Digital, DASN-SIMEI, DEFIS, "
             "checagem mensal do DET, NFS-e Nacional e janelas do perdão da LC 238."
         ),
         legal_summary=(
-            "RFC 5545 (.ics), Resolução CGSN 140/2018 (DAS dia 20, DASN 31/05, DEFIS 31/03), "
-            "Portaria MTE 3.869/2023 (DET obrigatório inclusive sem empregados) e CGSN 190/195."
+            "Padrão de agenda (.ics), Resolução CGSN 140/2018 (DAS dia 20, DASN 31/05, "
+            "DEFIS 31/03), Portaria MTE 3.869/2023 (DET obrigatório sem empregados) e CGSN 190/195."
         ),
         faqs=(
             (
@@ -1202,8 +1202,8 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
             ),
         ),
         related_slugs=("livro-caixa", "guia-mei", "perdao-dividas"),
-        og_highlights=("RFC 5545 .ics", "DAS, DEFIS & DET", "Janelas 2027"),
-        og_stat_eyebrow="RFC 5545",
+        og_highlights=("Agenda .ics Offline", "DAS, DEFIS & DET", "Janelas 2027"),
+        og_stat_eyebrow="CALENDÁRIO",
         og_stat_value=".ics",
         og_stat_caption="Agenda Fiscal 2027",
         og_stat_subnote="DAS, DEFIS, DET, NFS-e e FGTS",
@@ -1215,7 +1215,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="estrategia_me",
         ui_group="estrategia_me",
         category="Estratégia Tributária & Caixa ME",
-        badge="24 · NCG & SPLIT PAYMENT",
+        badge="NCG & SPLIT PAYMENT",
         short_name="Capital de Giro (NCG) & Split Payment LC 214",
         title="Capital de Giro (NCG) e Split Payment (LC 214) — mei-br",
         description=(
@@ -1265,12 +1265,12 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="dia_a_dia",
         ui_group="vendas_notas",
         category="Preços, Notas, Canais & Governo",
-        badge="25 · AUDITORIA XML 2027",
+        badge="AUDITORIA XML 2027",
         short_name="Validador Offline XML (NFS-e & NF-e 2027)",
-        title="Validador XML Offline: NFS-e e NF-e 2027 Zero-PII — mei-br",
+        title="Validador XML Offline: NFS-e e NF-e 2027 — mei-br",
         description=(
-            "Sanitize XML localmente sem enviar bytes (zero-PII) e audite CRT=4, CSOSN x CFOP, "
-            "cTribNac/NBS, monofásicos/ST e tags IBS/CBS 2027."
+            "Analise arquivos XML direto no aparelho sem enviar dados e confira CRT=4, "
+            "CSOSN x CFOP, cTribNac/NBS, monofásicos/ST e tags IBS/CBS 2027."
         ),
         seo_intro=(
             "Audite offline arquivos XML de NF-e, NFC-e e NFS-e Padrão Nacional direto no "
@@ -1314,15 +1314,15 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         group="transicao",
         ui_group="transicao_me",
         category="Diagnóstico & Transição MEI → ME",
-        badge="26 · RAIO-X 60S",
-        short_name="Raio-X Completo MEI/ME em 1 Tela (Zero-PII)",
+        badge="RAIO-X 60S",
+        short_name="Raio-X Completo MEI/ME em 1 Tela",
         title="Raio-X Completo MEI/ME: Top 3 Riscos e Economias — mei-br",
         description=(
-            "Diagnóstico unificado zero-PII em 60s: executa até 14 motores (Teto, IRPF, "
-            "Fator R, PGDAS-D, Reforma 2027, INSS, Conflitos) com links #s=."
+            "Diagnóstico completo em 60s: analisa até 14 situações (Teto, IRPF, "
+            "Fator R, PGDAS-D, Reforma 2027, INSS e Conflitos) sem cadastro."
         ),
         seo_intro=(
-            "Responda um único perfil anônimo em 3 passos rápidos (Zero-PII) e execute até "
+            "Preencha um perfil rápido em 3 passos (sem cadastro nem CNPJ) e rode até "
             "14 motores tributários, previdenciários e trabalhistas de uma só vez, recebendo "
             "um placar de 0 a 100 com os Top 3 Riscos Urgentes, Top 3 Economias em R$ e "
             "links pré-preenchidos para aprofundamento imediato."
@@ -1339,8 +1339,8 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
                 "INSS/maternidade, equipe CLT, conflitos, perdão/parcelamento, exterior e governo.",
             ),
             (
-                "Como interpreto os links #s= nos cartões do diagnóstico?",
-                "Cada risco ou oportunidade gera um link anônimo codificado na âncora #s= que "
+                "Como funcionam os atalhos nos cartões do diagnóstico?",
+                "Cada risco ou oportunidade traz um link já preenchido que "
                 "abre diretamente a calculadora detalhada já preenchida sem passar por servidor.",
             ),
             (
@@ -1506,8 +1506,7 @@ def _render_route_seo_guide(spec: ToolPageSpec) -> str:
         rel_spec = SPEC_BY_SLUG[rel_slug]
         related_cards.append(
             f'          <a class="related-tool-card" href="../{rel_spec.slug}/">\n'
-            f"            <strong>{html.escape(rel_spec.num)} · "
-            f"{html.escape(rel_spec.short_name)}</strong>\n"
+            f"            <strong>{html.escape(rel_spec.short_name)}</strong>\n"
             f"            <span>{html.escape(rel_spec.description)}</span>\n"
             "          </a>"
         )
@@ -1680,7 +1679,9 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
     out = out.replace('src="./', 'src="../')
     out = out.replace('href="./', 'href="../')
     out = out.replace('href="llms.txt"', 'href="../llms.txt"')
-    out = out.replace("<body>", f'<body data-initial-tool="{spec.tool_id}">', 1)
+    out = out.replace(
+        "<body>", f'<body class="is-tool-mode" data-initial-tool="{spec.tool_id}">', 1
+    )
     return out
 
 
