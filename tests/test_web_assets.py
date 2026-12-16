@@ -1908,7 +1908,10 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
         assert f'href="./{spec.slug}/"' in index_html
 
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
-    assert "<script" not in page_404.lower()
+    assert "<script>" not in page_404.lower()
+    assert _re.findall(r"<script\b[^>]*>", page_404.lower()) == [
+        '<script src="/mei-br/theme-init.js">'
+    ]
     assert 'name="robots" content="noindex"' in page_404
     assert 'href="/mei-br/favicon.ico"' in page_404
     assert 'href="/mei-br/"' in page_404
@@ -2173,13 +2176,29 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert 'id="btn-annual-ics"' in cal_slice
     assert '<details id="xml-manual-fields"' in index_html
 
-    # 5. Toolbar before results + native <dialog> panels
+    # 5. Toolbar before results + native <dialog> panels & card wrapper
     results_slice = index_html.split('class="card results-card"', 1)[1].split("</section>", 1)[0]
     assert results_slice.index('class="toolbar-actions') < results_slice.index('id="results-root"')
     assert '<dialog id="share-panel"' in index_html
     assert '<dialog id="protocol-panel"' in index_html
+    assert '<div class="eco-dialog-card">' in index_html
 
-    # 6. Plain-language hygiene across primary user-facing UI surfaces
+    # 6. CSS design token integrity, microbar parity & dark-print/404 sync
+    defined_vars = set(re.findall(r"(--[a-z0-9-]+)\s*:", styles_css))
+    for match in re.finditer(r"var\((--[a-z0-9-]+)(?:\s*,|\))", styles_css):
+        var_name = match.group(1)
+        if "," not in match.group(0):
+            assert var_name in defined_vars, f"Undefined CSS custom property {var_name}"
+    for legacy_var in ("--border-input", "--border-card", "--ink-main", "--bg-page"):
+        assert legacy_var not in styles_css
+    for micro_cls in (".eco-microbar", ".eco-pill", ".eco-microbar-utils", ".eco-util-btn"):
+        assert micro_cls in styles_css
+    assert ".eco-dialog-card" in styles_css
+    assert ':root:not([data-theme="light"])' in styles_css.split("@media print", 1)[1]
+    assert 'src="/mei-br/theme-init.js"' in page_404
+    assert page_404.index("/mei-br/theme-init.js") < page_404.index("/mei-br/styles.css")
+
+    # 7. Plain-language hygiene across primary user-facing UI surfaces & buttons
     for forbidden in (
         "Zero-PII",
         "zero-PII",
@@ -2193,12 +2212,25 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert "Zero-PII" not in json.dumps(manifest)
     assert "zero-PII" not in json.dumps(manifest)
 
-    # 7. Subroute build preserves compact body.is-tool-mode & theme-init path
+    for rel_js in (
+        "app/render-auditoria.js",
+        "app/render-operacional.js",
+        "app/render-tributario.js",
+        "app/pncp-ui.js",
+        "app/livro-caixa-ui.js",
+        "app/forms.js",
+    ):
+        js_txt = (WEB_DIR / rel_js).read_text(encoding="utf-8")
+        assert not re.search(r"Ferramenta \d+|Ferr\. \d+", js_txt), rel_js
+        assert "Zero-PII" not in js_txt and "sem PII" not in js_txt, rel_js
+
+    # 8. Subroute build preserves compact body.is-tool-mode, theme-init path, and unnumbered cards
     build_site(tmp_path)
     sub_xml = (tmp_path / "validador-xml" / "index.html").read_text(encoding="utf-8")
     assert 'class="is-tool-mode"' in sub_xml
     assert '<script src="../theme-init.js"></script>' in sub_xml
     assert "Zero-PII" not in sub_xml and "zero-PII" not in sub_xml
+    assert not re.search(r'class="related-tool-card"[^>]*>\s*<strong>\d{2}\s*·', sub_xml)
 
     node = shutil.which("node")
     if node is not None:

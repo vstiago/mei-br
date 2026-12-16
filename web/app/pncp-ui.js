@@ -171,7 +171,7 @@ export function renderPncpNoticeList() {
               ${isSelected ? "Reaplicar Margem & Teto ↓" : "Simular Margem & Teto ↓"}
             </button>
             <button type="button" class="btn btn-sm" data-pncp-preco-id="${esc(n.id)}">
-              Preço/Margem (Ferr. 5) →
+              Preço/Margem →
             </button>
             ${
               safeHttpsUrl(n.url)

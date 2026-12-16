@@ -395,8 +395,8 @@ export function renderSimplesVsPresumidoResults(res) {
     </table>
 
     <div class="ledger-toolbar no-print" style="margin-top:0.65rem;">
-      <button type="button" class="btn btn-sm" id="btn-sp-goto-reforma">Avaliar Reforma 2027+ (IBS/CBS B2B — Ferramenta 10) →</button>
-      <button type="button" class="btn btn-sm" id="btn-sp-goto-fator-r">Ajustar Pró-Labore Fator R (Ferramenta 8) →</button>
+      <button type="button" class="btn btn-sm" id="btn-sp-goto-reforma">Avaliar Reforma 2027+ (IBS/CBS B2B) →</button>
+      <button type="button" class="btn btn-sm" id="btn-sp-goto-fator-r">Ajustar Pró-Labore Fator R →</button>
     </div>
 
     <div class="protocol-panel" style="margin-top:0.85rem;">

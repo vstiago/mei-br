@@ -1506,8 +1506,7 @@ def _render_route_seo_guide(spec: ToolPageSpec) -> str:
         rel_spec = SPEC_BY_SLUG[rel_slug]
         related_cards.append(
             f'          <a class="related-tool-card" href="../{rel_spec.slug}/">\n'
-            f"            <strong>{html.escape(rel_spec.num)} · "
-            f"{html.escape(rel_spec.short_name)}</strong>\n"
+            f"            <strong>{html.escape(rel_spec.short_name)}</strong>\n"
             f"            <span>{html.escape(rel_spec.description)}</span>\n"
             "          </a>"
         )

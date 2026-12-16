@@ -825,7 +825,7 @@ export function applyToolState(toolId, refDate, formState, callbacks = {}) {
       appState.xmlLoadedItems = rawItems.slice(0, 50);
       if (noteEl) {
         noteEl.textContent =
-          `${appState.xmlLoadedItems.length} itens <det> carregados do XML em memória (sem PII). ` +
+          `${appState.xmlLoadedItems.length} itens do XML carregados em memória (sem dados pessoais). ` +
           "Editar os campos 'Item 1' substitui a lista por um item manual.";
         noteEl.hidden = false;
       }

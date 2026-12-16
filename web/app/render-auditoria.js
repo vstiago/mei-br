@@ -59,7 +59,7 @@ export function renderValidadorXmlResults(res) {
           <strong>Segregação PGDAS-D identificada (${money(centsToFixed(segC))}):</strong> Monofásicos PIS/COFINS, ICMS-ST ou ISS retido presentes neste XML permitem reduzir o DAS (e recuperar últimos 60 meses).
           <div style="margin-top:0.45rem;">
             <button type="button" class="btn btn-sm btn-primary" id="btn-xml-goto-pgdas">
-              Simular Economia no PGDAS-D (Ferramenta 16) →
+              Simular Economia no PGDAS-D →
             </button>
           </div>
         </div>`

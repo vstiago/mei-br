@@ -396,7 +396,7 @@ export function initLivroCaixaUi(callbacks = {}) {
       const st = readLivroCaixaInput();
       const jsonStr = serializeLivroCaixaJson(st);
       downloadTextFile(`livro-caixa-mei-${st.ano}.json`, jsonStr, "application/json;charset=utf-8");
-      setLcFeedback("Backup JSON Zero-PII exportado com sucesso.", "green");
+      setLcFeedback("Backup JSON (sem dados pessoais) exportado com sucesso.", "green");
     } catch (err) {
       setLcFeedback(err?.message || "Erro ao exportar JSON.", "red");
     }

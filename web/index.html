@@ -2524,33 +2524,37 @@
     </main>
 
     <dialog id="share-panel" class="eco-dialog no-print" aria-labelledby="share-dialog-title">
-      <div class="eco-dialog-head">
-        <h3 id="share-dialog-title">Compartilhar simulação sem enviar dados</h3>
-        <button type="button" class="btn btn-sm" id="btn-close-share">Fechar</button>
-      </div>
-      <div class="share-panel">
-        <div id="share-qr-slot"></div>
-        <div class="share-url-box">
-          <strong>Link desta simulação (salvo direto no endereço):</strong>
-          <div id="share-url-text"></div>
-          <button type="button" class="btn btn-sm btn-primary" id="btn-copy-share-url" style="margin-top:0.45rem;">
-            Copiar link
-          </button>
+      <div class="eco-dialog-card">
+        <div class="eco-dialog-head">
+          <h3 id="share-dialog-title">Compartilhar simulação sem enviar dados</h3>
+          <button type="button" class="btn btn-sm" id="btn-close-share">Fechar</button>
+        </div>
+        <div class="share-panel">
+          <div id="share-qr-slot"></div>
+          <div class="share-url-box">
+            <strong>Link desta simulação (salvo direto no endereço):</strong>
+            <div id="share-url-text"></div>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-copy-share-url" style="margin-top:0.45rem;">
+              Copiar link
+            </button>
+          </div>
         </div>
       </div>
     </dialog>
 
     <dialog id="protocol-panel" class="eco-dialog no-print" aria-labelledby="protocol-dialog-title">
-      <div class="eco-dialog-head">
-        <div>
-          <h3 id="protocol-dialog-title">Texto pronto p/ Contador ou Protocolo Oficial</h3>
+      <div class="eco-dialog-card">
+        <div class="eco-dialog-head">
+          <div>
+            <h3 id="protocol-dialog-title">Texto pronto p/ Contador ou Protocolo Oficial</h3>
+          </div>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-copy-protocol">Copiar texto</button>
+            <button type="button" class="btn btn-sm" id="btn-close-protocol">Fechar</button>
+          </div>
         </div>
-        <div style="display:flex;gap:0.4rem;">
-          <button type="button" class="btn btn-sm btn-primary" id="btn-copy-protocol">Copiar texto</button>
-          <button type="button" class="btn btn-sm" id="btn-close-protocol">Fechar</button>
-        </div>
+        <textarea id="protocol-draft-text" class="protocol-textarea" readonly rows="13" aria-label="Texto pronto para contador ou protocolo"></textarea>
       </div>
-      <textarea id="protocol-draft-text" class="protocol-textarea" readonly rows="13" aria-label="Texto pronto para contador ou protocolo"></textarea>
     </dialog>
 
     <footer class="site-footer wrap no-print">

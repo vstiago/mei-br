@@ -790,7 +790,7 @@ export function renderCapitalGiroSplitResults(res) {
           o caixa disponível (${money(res.caixa_atual_disponivel)}) não cobre integralmente a virada do Split + reserva mínima (${money(res.reserva_minima_recomendada)}).
         </div>
         <button type="button" class="btn btn-primary" id="btn-ir-credito-oficial">
-          Simular ProCred 360 / Pronampe (Ferramenta 13) →
+          Simular ProCred 360 / Pronampe →
         </button>
       </div>
     `

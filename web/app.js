@@ -180,6 +180,7 @@ function syncAccessibilityFromStorage() {
     if (savedTheme === "light" || savedTheme === "dark") {
       applyThemePreference(savedTheme, { persist: false });
     } else {
+      document?.documentElement?.removeAttribute("data-theme");
       syncThemeToggleUi(getPreferredTheme());
     }
     const savedFont = window.localStorage?.getItem(ECO_FONT_KEY);
@@ -278,6 +279,23 @@ function filterHubCards() {
 function applyHubProfileFilter(profileId) {
   const nextProfile = profileId === "me" || profileId === "all" ? profileId : "mei";
   appState.activeProfile = nextProfile;
+  if (appState.activeGroup && appState.activeGroup !== "all" && nextProfile !== "all") {
+    const groupCards = Array.from(
+      document.querySelectorAll(`.hub-card[data-group="${appState.activeGroup}"]`),
+    );
+    const hasMatchInProfile = groupCards.some(
+      (c) => (c.getAttribute("data-profile") || getProfileForTool(c.getAttribute("data-tool"))) === nextProfile,
+    );
+    if (!hasMatchInProfile) {
+      appState.activeGroup = "all";
+      for (const pill of document.querySelectorAll("[data-group-filter]")) {
+        const val = pill.getAttribute("data-group-filter");
+        const active = val === "all";
+        pill.classList.toggle("is-active", active);
+        pill.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+    }
+  }
   syncProfileTabPills(nextProfile);
   filterHubCards();
 }
@@ -1053,6 +1071,7 @@ function wireEvents() {
   searchInput?.addEventListener("input", () => filterHubCards());
   const clearHubFilters = () => {
     if (searchInput) searchInput.value = "";
+    applyHubProfileFilter("all");
     applyHubGroupFilter("all");
     searchInput?.focus?.({ preventScroll: true });
   };
