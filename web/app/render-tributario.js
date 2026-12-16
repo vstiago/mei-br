@@ -583,7 +583,7 @@ export function renderRetiradaSociosMeResults(res) {
       <div class="metric-box"><span class="metric-label">Natureza jurídica / Economia DRE</span><span class="metric-val">${esc(natLabel)} (DRE: ${money(res.economia_anual_escrituracao_contabil)}/ano)</span></div>
     </div>
 
-    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Distribuição e Retenção por Sócio (Zero-PII)</h3>
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Distribuição e Retenção por Sócio</h3>
     <table class="data-table">
       <thead>
         <tr>
@@ -750,7 +750,7 @@ export function renderParcelamentoDividasResults(res) {
 
     <div class="protocol-panel" style="margin-top:0.85rem;">
       <div class="protocol-header">
-        <strong>Minuta Pronto para o Contador / Portal Regularize (Zero-PII)</strong>
+        <strong>Minuta Pronta para o Contador / Portal Regularize</strong>
         <button type="button" class="btn btn-sm btn-primary" id="btn-copy-parc-minuta">Copiar minuta</button>
       </div>
       <textarea class="protocol-textarea" readonly rows="8" aria-label="Minuta para o contador sobre parcelamento de dívidas">${esc(res.minuta_contador)}</textarea>

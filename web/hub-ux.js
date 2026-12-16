@@ -2,7 +2,7 @@
  * Camada de Experiência do Hub (`mei-br`):
  * - Triagem guiada de 2 cliques ("Qual ferramenta usar?")
  * - Agrupamento MEI / Transição / Estratégia ME preservando rotas e #fragments
- * - Comparador lado a lado ("Cenário A vs. Cenário B") em memória Zero-PII
+ * - Comparador lado a lado ("Cenário A vs. Cenário B") em memória local (sem cadastro)
  * - Deep-links seguros para módulos complementares do `vstiago/direitos-br`
  */
 
@@ -61,7 +61,7 @@ export const HUB_GROUPS = [
     id: "vendas_notas",
     label: "Preços, Notas, Canais & Governo (5)",
     description:
-      "Formação de preço/NFS-e 2027, auditor XML offline Zero-PII, margem por canal + DIFAL, Radar PNCP e exportação em USD/EUR",
+      "Formação de preço/NFS-e 2027, auditor XML offline de notas fiscais, margem por canal + DIFAL, Radar PNCP e exportação em USD/EUR",
     tools: [
       "preco-nfse",
       "validador-xml",
@@ -106,6 +106,44 @@ export const HUB_GROUPS = [
     ],
   },
 ];
+
+export const TOOL_PROFILES = {
+  mei: [
+    "cnae",
+    "guia-mei",
+    "calendario-obrigacoes",
+    "livro-caixa",
+    "previdencia-mei",
+    "desenquadramento",
+    "perdao",
+    "funcionario",
+    "preco-nfse",
+    "compras-publicas",
+    "irpf-mei",
+    "conflitos-mei",
+    "nanoempreendedor",
+    "raio-x",
+  ],
+  me: [
+    "fator-r",
+    "reforma-tributaria",
+    "exportacao-servicos",
+    "credito-mei",
+    "segregacao-pgdas",
+    "simples-vs-presumido",
+    "retirada-socios-me",
+    "parcelamento-dividas",
+    "unit-economics-difal",
+    "rescisao-equipe",
+    "capital-de-giro-split",
+    "validador-xml",
+  ],
+};
+
+export function getProfileForTool(toolId) {
+  if (TOOL_PROFILES.me.includes(toolId)) return "me";
+  return "mei";
+}
 
 export function getGroupForTool(toolId) {
   for (const grp of HUB_GROUPS) {
@@ -346,7 +384,7 @@ export const TRIAGE_MOMENTS = [
         label: "Auditar XML NF-e / NFS-e 2027 (CRT, CSOSN & IBS/CBS)",
         toolId: "validador-xml",
         refDate: "2027-01-15",
-        hint: "Expurga PII localmente em memória e verifica CRT=4 MEI, CSOSN x CFOP, NBS, monofásicos/ST e grupo IBS/CBS.",
+        hint: "Remove dados pessoais automaticamente no aparelho e verifica CRT=4 MEI, CSOSN x CFOP, NBS, monofásicos/ST e grupo IBS/CBS.",
       },
     ],
   },

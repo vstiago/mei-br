@@ -319,8 +319,8 @@ export function initLivroCaixaUi(callbacks = {}) {
       renderLivroCaixaGrid(res.state);
       setLcFeedback(
         res.mode === "table"
-          ? `Tabela colada com sucesso (${res.importedMonths} meses, Zero-PII validado).`
-          : `${res.cellsUpdated} ${res.cellsUpdated === 1 ? "célula colada" : "células coladas"} a partir de ${MESES_LABELS[mes - 1]} (Zero-PII validado).`,
+          ? `Tabela colada com sucesso (${res.importedMonths} meses, sem dados pessoais).`
+          : `${res.cellsUpdated} ${res.cellsUpdated === 1 ? "célula colada" : "células coladas"} a partir de ${MESES_LABELS[mes - 1]} (sem dados pessoais).`,
         "green",
       );
       onRunActiveTool();
@@ -432,7 +432,7 @@ export function initLivroCaixaUi(callbacks = {}) {
         const res = await parseLivroCaixaXlsx(buf, readLivroCaixaInput(), getCurrentLcColumns());
         renderLivroCaixaGrid(res.state);
         setLcFeedback(
-          `Planilha Excel/Sheets (.xlsx — ${res.importedMonths} meses, ${res.state.ano}) importada e validada como Zero-PII.`,
+          `Planilha Excel/Sheets (.xlsx — ${res.importedMonths} meses, ${res.state.ano}) importada e verificada no aparelho.`,
           "green",
         );
       } else {
@@ -442,7 +442,7 @@ export function initLivroCaixaUi(callbacks = {}) {
           const restored = parseLivroCaixaJson(rawText);
           renderLivroCaixaGrid(restored);
           setLcFeedback(
-            `Backup JSON (${restored.ano}, ${restored.categoria_mei}) restaurado e validado como Zero-PII.`,
+            `Backup JSON (${restored.ano}, ${restored.categoria_mei}) restaurado no aparelho.`,
             "green",
           );
         } else {
@@ -453,7 +453,7 @@ export function initLivroCaixaUi(callbacks = {}) {
           );
           renderLivroCaixaGrid(res.state);
           setLcFeedback(
-            `Planilha CSV/TSV (${res.importedMonths} meses, ${res.state.ano}) importada e validada como Zero-PII.`,
+            `Planilha CSV/TSV (${res.importedMonths} meses, ${res.state.ano}) importada e verificada no aparelho.`,
             "green",
           );
         }
@@ -489,7 +489,7 @@ export function initLivroCaixaUi(callbacks = {}) {
         Number(pii.ids_bancarios_descartados || 0) +
         Number(pii.padroes_cpf_cnpj_email_removidos || 0) +
         Number(pii.descricoes_originais_descartadas || 0);
-      lcBankPrivacyBadge.textContent = `Zero-PII ativo · ${removedTotal} campos/descrições descartados em RAM`;
+      lcBankPrivacyBadge.textContent = `Proteção ativa · ${removedTotal} campos e descrições descartados no aparelho`;
     }
     lcBankSummaryEl.innerHTML = `
       <div class="metric-box"><span class="metric-label">Receitas (Serv + Com)</span><span class="metric-val">${money(sum.total_receitas_brl)}</span></div>
@@ -588,7 +588,7 @@ export function initLivroCaixaUi(callbacks = {}) {
       lcBankBatch = null;
       renderLcBankPreview();
       setLcFeedback(
-        `Lote aplicado: ${res.appliedCount} lançamentos consolidados em ${res.monthsAffected} meses (Zero-PII validado).`,
+        `Lote aplicado: ${res.appliedCount} lançamentos consolidados em ${res.monthsAffected} meses (sem dados pessoais).`,
         "green",
       );
       onRunActiveTool();
@@ -627,8 +627,8 @@ export function initLivroCaixaUi(callbacks = {}) {
       if (lcPastePanel) lcPastePanel.hidden = true;
       setLcFeedback(
         res.mode === "table"
-          ? `Tabela colada com sucesso (${res.importedMonths} meses, Zero-PII validado).`
-          : `${res.cellsUpdated} células coladas a partir de Janeiro (Zero-PII validado).`,
+          ? `Tabela colada com sucesso (${res.importedMonths} meses, sem dados pessoais).`
+          : `${res.cellsUpdated} células coladas a partir de Janeiro (sem dados pessoais).`,
         "green",
       );
       onRunActiveTool();

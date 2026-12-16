@@ -208,7 +208,7 @@ export function renderPrecoNfseResults(res) {
         : ""
     }
     <div class="relatorio-mensal-print">
-      <strong>Modelo Local Zero-PII — Relatório Mensal de Receitas Brutas (Res. CGSN 140 art. 106)</strong>
+      <strong>Modelo Local — Relatório Mensal de Receitas Brutas (Res. CGSN 140 art. 106)</strong>
       <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:0.4rem;">Preencha após imprimir (CNPJ / Nome / Mês mantidos apenas no papel):</div>
       <table class="data-table">
         <tbody>
@@ -217,7 +217,7 @@ export function renderPrecoNfseResults(res) {
           <tr><td>Serviços com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
         </tbody>
       </table>
-      <button type="button" id="btn-preco-open-lc" class="btn btn-sm no-print" style="margin-top:0.5rem;">Abrir Livro-Caixa Interativo de 12 Meses (Ferramenta 14) →</button>
+      <button type="button" id="btn-preco-open-lc" class="btn btn-sm no-print" style="margin-top:0.5rem;">Abrir Livro-Caixa Interativo de 12 Meses →</button>
     </div>
     ${renderAlertsAndFooter(res)}
   `;

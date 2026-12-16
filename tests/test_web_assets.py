@@ -1436,7 +1436,10 @@ def test_validador_xml_web_assets_and_sw_precache() -> None:
         "Abertura, CNAE &amp; Rotina (5)",
         "Diagnóstico &amp; Transição (4)",
         "Estratégia &amp; Caixa ME (6)",
-        "26 exemplos rápidos pré-preenchidos",
+        'data-preset="eletricista-18b"',
+        'data-preset="calendario-mei-2027-perdao"',
+        'id="hub-profile-tabs"',
+        'id="btn-theme-toggle"',
         'id="tab-validador-xml"',
         'id="form-panel-validador-xml"',
         'id="xml-file-input"',
@@ -2110,6 +2113,104 @@ const ok = await registerWebMcpTools({}, {});
 assert.equal(ok, true);
 assert.equal(calls, 25);
 assert.equal(registered.length, 24);
+console.log(JSON.stringify({ ok: true }));
+"""
+        proc = subprocess.run(
+            [node, "--input-type=module", "-e", script],
+            capture_output=True,
+            text=True,
+            cwd=str(WEB_DIR),
+            check=True,
+        )
+        assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
+    import re
+
+    from scripts.build_web_pages import build_site
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+
+    # 1. Teal identity & anti-FOUC + storage-synced controls
+    assert manifest["theme_color"] == "#0f6b6e"
+    assert '<meta name="theme-color" content="#0f6b6e"' in index_html
+    assert '<script src="./theme-init.js"></script>' in index_html
+    assert (WEB_DIR / "theme-init.js").is_file()
+    assert '"./theme-init.js"' in sw_js
+    assert "#0f6b6e" in styles_css and "#4fd1c5" in styles_css
+    assert "--civic-green-btn" in styles_css
+    for cid in ("btn-theme-toggle", "btn-font-dec", "btn-font-reset", "btn-font-inc"):
+        assert f'id="{cid}"' in index_html
+
+    # 2. Ecosystem Micro-Bar with all 5 sibling portals opened in same tab
+    assert '<nav class="eco-microbar' in index_html
+    for sibling in ("direitos-br", "estudante-br", "atlas-risco-br"):
+        assert f"vstiago.github.io/{sibling}/" in index_html
+    assert not re.search(
+        r'href="https://vstiago\.github\.io/[^"]*"[^>]*target="_blank"', index_html
+    )
+
+    # 3. Profile tabs (14 MEI / 12 ME) + no arbitrary 01..26 card numbers
+    assert index_html.count('data-profile="mei"') == 14
+    assert index_html.count('data-profile="me"') == 12
+    assert not re.search(r'<span class="hub-card-kicker">\d{2}\s*·', index_html)
+    assert not re.search(r'<h2 class="card-title">\d+\.\s+', index_html)
+
+    # 4. Above-the-fold: collapsed triage, no presets disclosure, moved ICS & XML details
+    assert 'id="btn-toggle-triage" class="btn btn-sm" aria-expanded="false"' in index_html
+    assert '<div id="triage-body" hidden>' in index_html
+    assert "presets-disclosure" not in index_html
+    header_slice = index_html.split("</header>", 1)[0]
+    assert 'id="btn-annual-ics"' not in header_slice
+    cal_slice = index_html.split('id="form-panel-calendario-obrigacoes"', 1)[1].split(
+        'id="form-panel-capital-de-giro-split"', 1
+    )[0]
+    assert 'id="btn-annual-ics"' in cal_slice
+    assert '<details id="xml-manual-fields"' in index_html
+
+    # 5. Toolbar before results + native <dialog> panels
+    results_slice = index_html.split('class="card results-card"', 1)[1].split("</section>", 1)[0]
+    assert results_slice.index('class="toolbar-actions') < results_slice.index('id="results-root"')
+    assert '<dialog id="share-panel"' in index_html
+    assert '<dialog id="protocol-panel"' in index_html
+
+    # 6. Plain-language hygiene across primary user-facing UI surfaces
+    for forbidden in (
+        "Zero-PII",
+        "zero-PII",
+        "RFC 5545",
+        "Hub determinístico",
+        "sem query string",
+        "BigInt",
+    ):
+        assert forbidden not in index_html, f"Jargon {forbidden!r} left in web/index.html"
+        assert forbidden not in page_404, f"Jargon {forbidden!r} left in web/404.html"
+    assert "Zero-PII" not in json.dumps(manifest)
+    assert "zero-PII" not in json.dumps(manifest)
+
+    # 7. Subroute build preserves compact body.is-tool-mode & theme-init path
+    build_site(tmp_path)
+    sub_xml = (tmp_path / "validador-xml" / "index.html").read_text(encoding="utf-8")
+    assert 'class="is-tool-mode"' in sub_xml
+    assert '<script src="../theme-init.js"></script>' in sub_xml
+    assert "Zero-PII" not in sub_xml and "zero-PII" not in sub_xml
+
+    node = shutil.which("node")
+    if node is not None:
+        script = r"""
+import assert from "node:assert/strict";
+import { TOOL_PROFILES, getProfileForTool } from "./hub-ux.js";
+assert.equal(TOOL_PROFILES.mei.length, 14);
+assert.equal(TOOL_PROFILES.me.length, 12);
+const all = new Set([...TOOL_PROFILES.mei, ...TOOL_PROFILES.me]);
+assert.equal(all.size, 26);
+assert.equal(getProfileForTool("cnae"), "mei");
+assert.equal(getProfileForTool("fator-r"), "me");
 console.log(JSON.stringify({ ok: true }));
 """
         proc = subprocess.run(

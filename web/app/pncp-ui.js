@@ -201,8 +201,8 @@ export function renderPncpNoticeList() {
         banner.innerHTML = `
           <span><strong>Simulando edital:</strong> ${esc(locTxt)} · ${esc(notice.mod_label)} · ${esc(money(notice.val))}</span>
           <span style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
-            <button type="button" class="btn btn-sm" id="btn-pncp-banner-preco">Simular Preço &amp; Margem (Ferr. 5) →</button>
-            <button type="button" class="btn btn-sm" id="btn-pncp-banner-share">Gerar Link #s=</button>
+            <button type="button" class="btn btn-sm" id="btn-pncp-banner-preco">Simular Preço &amp; Margem →</button>
+            <button type="button" class="btn btn-sm" id="btn-pncp-banner-share">Copiar link da simulação</button>
             ${safeNoticeUrl ? `<a class="pncp-rss-link" href="${esc(safeNoticeUrl)}" target="_blank" rel="noopener noreferrer">Abrir no PNCP ↗</a>` : ""}
           </span>`;
         banner.hidden = false;

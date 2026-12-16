@@ -73,7 +73,7 @@ export function renderValidadorXmlResults(res) {
       <span class="badge ${res.possui_bloco_ibs_cbs ? "badge-green" : "badge-amber"}">
         Bloco &lt;IBSCBS&gt;: ${res.possui_bloco_ibs_cbs ? "Presente" : "Ausente"}
       </span>
-      <span class="badge badge-green">Zero-PII em Memória</span>
+      <span class="badge badge-green">Análise 100% no seu aparelho</span>
     </div>
 
     <div class="metrics-grid">
@@ -253,10 +253,10 @@ export function renderRaioXResults(res) {
 
     <div style="margin:0.95rem 0;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;flex-wrap:wrap;">
-        <h3 style="margin:0;font-size:0.95rem;">Minuta Zero-PII p/ Contador ou Protocolo</h3>
+        <h3 style="margin:0;font-size:0.95rem;">Minuta p/ Contador ou Protocolo</h3>
         <button type="button" class="btn btn-sm no-print" id="btn-rx-copy-minuta">Copiar Minuta</button>
       </div>
-      <textarea id="rx-minuta-text" class="protocol-textarea" readonly rows="10" aria-label="Minuta consolidada zero-PII para contador">${esc(res.minuta_dossie_contador)}</textarea>
+      <textarea id="rx-minuta-text" class="protocol-textarea" readonly rows="10" aria-label="Minuta consolidada sem dados pessoais para contador">${esc(res.minuta_dossie_contador)}</textarea>
     </div>
 
     ${renderAlertsAndFooter(res)}

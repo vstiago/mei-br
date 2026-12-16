@@ -34,7 +34,7 @@ export function renderConflitosMeiResults(res) {
             : "Impedido / Risco Alto";
       const safeLink = safeHttpsUrl(item.link_direitos_br);
       const linkHtml = safeLink
-        ? `<div style="margin-top:0.3rem;"><a href="${esc(safeLink)}" target="_blank" rel="noopener">Abrir no direitos-br ↗</a></div>`
+        ? `<div style="margin-top:0.3rem;"><a href="${esc(safeLink)}">Simular no direitos-br →</a></div>`
         : "";
       return `
         <tr>
