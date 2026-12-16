@@ -145,20 +145,10 @@ export function collectPanelParameters(panelEl) {
 export function renderShareQrInto(containerEl, shareUrl, { size = 148 } = {}) {
   if (!containerEl) return false;
   containerEl.replaceChildren?.();
-  try {
-    const doc = containerEl.ownerDocument || document;
-    const qrSvg = createQrSvgElement(doc, shareUrl, {
-      size,
-      label: "QR Code com configuração anônima da simulação mei-br",
-    });
-    containerEl.appendChild(qrSvg);
-    return true;
-  } catch {
-    return renderShareQrIntoCore(containerEl, shareUrl, {
-      size,
-      label: "QR Code com configuração anônima da simulação mei-br",
-    });
-  }
+  return renderShareQrIntoCore(containerEl, shareUrl, {
+    size,
+    label: "QR Code com configuração anônima da simulação mei-br",
+  });
 }
 
 /**
@@ -692,8 +682,17 @@ export function buildMeiShareCardPayload({
   result = null,
   shareUrl = "",
 } = {}) {
+  const protoLines = extractProtocolHighlights(toolId, result);
   const domLines = resultsEl ? extractResultLines(resultsEl, { maxLines: 6 }) : [];
-  const highlights = domLines.length > 0 ? domLines : extractProtocolHighlights(toolId, result);
+  const seen = new Set(protoLines.map((s) => String(s).trim().toLowerCase()));
+  const highlights = [...protoLines];
+  for (const line of domLines) {
+    const clean = String(line || "").trim();
+    if (!clean || seen.has(clean.toLowerCase())) continue;
+    seen.add(clean.toLowerCase());
+    highlights.push(clean);
+    if (highlights.length >= 6) break;
+  }
   return buildSafeCardPayload({
     siteId: "mei",
     slug: slug || toolId,

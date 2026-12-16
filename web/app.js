@@ -114,12 +114,41 @@ function normalizeSearchText(raw) {
     .trim();
 }
 
+const TOOL_KEYWORDS = {
+  cnae: "cnae anexo xi ocupacoes eletricista caminhoneiro programador das art 18b 20% inss",
+  "guia-mei": "abrir alterar migrar baixar mei gov.br gratuito golpe taxa ccmei dasn",
+  "calendario-obrigacoes": "calendario fiscal det dasn defis das nfse fgts ics agenda 2027 2028",
+  "livro-caixa": "livro caixa anexo x extrato ofx csv excel xlsx dasn simei relatorio mensal",
+  "previdencia-mei": "inss previdencia carencia maternidade aposentadoria auxilio doenca gps 1910 15% 8%",
+  "preco-nfse": "preco nota fiscal nfse nfe cgsn 195 196 maed dasn pessoa fisica",
+  "validador-xml": "validador xml nfse nfe nfce crt 4 csosn cfop ctribnac nbs ibs cbs",
+  "unit-economics-difal": "unit economics canal ifood shopee mercado livre amazon maquininha pix difal icms",
+  "compras-publicas": "vender governo licitacao pncp radar editais contratamais brasil cota 25 sicaf",
+  "exportacao-servicos": "exportacao exterior usd eur gbp cambio iof 0 iss pis cofins dev ti",
+  funcionario: "funcionario empregado folha 3% inss 8% fgts 13 ferias art 18c 2027",
+  "rescisao-equipe": "rescisao trct demissao acordo 484a ferias 13 equipe multa fgts",
+  "irpf-mei": "irpf dirpf imposto de renda lucro isento 8% 16% 32% 5000 lei 15270 contador",
+  "conflitos-mei": "clt seguro desemprego bolsa familia bpc socio servidor teto inss conflito",
+  perdao: "perdao remissao divida lc 238 2026 das atrasado pgmei portaria 740 golpe",
+  "parcelamento-dividas": "parcelamento divida ativa pgfn 60x capag pequeno valor termo exclusao simples",
+  "raio-x": "raio x diagnostico completo 14 motores top 3 riscos economias score",
+  desenquadramento: "estouro teto 81k 110k 140k lc 238 regra 80% compras cgsn 198 desenquadramento",
+  nanoempreendedor: "nanoempreendedor lc 214 2027 uber ifood app 25% ibs cbs mei me",
+  "credito-mei": "credito emprestimo procred 360 pronampe acredita selic cet price sac",
+  "fator-r": "fator r 28% pro-labore anexo v iii simples nacional inss 11% lei 15270",
+  "segregacao-pgdas": "segregacao pgdas monofasico pis cofins icms st iss retido 5 anos restituicao",
+  "simples-vs-presumido": "simples nacional anexo iv lucro presumido cpp 20% rat inss patronal terceiros",
+  "retirada-socios-me": "retirada socios dividendos lucro isento trava 50k irrf 10% ei slu ltda dre",
+  "reforma-tributaria": "reforma tributaria ibs cbs das hibrido credito b2b lc 214 cgsn 190",
+  "capital-de-giro-split": "capital de giro ncg pme pmr pmp split payment lc 214 pix cartao",
+};
+
 function initMeiCommandPalette() {
   if (typeof document === "undefined") return null;
   const triggerEl = document.getElementById("btn-cmd-palette");
   const items = TOOL_IDS.map((id) => {
     const card = document.querySelector(`.hub-card[data-tool="${id}"]`);
-    const kwRaw = card?.getAttribute("data-keywords") || "";
+    const kwRaw = card?.getAttribute("data-keywords") || TOOL_KEYWORDS[id] || "";
     const groupLabel = HUB_GROUP_LABELS[getGroupForTool(id)] || "Calculadoras";
     return {
       id,
@@ -1272,7 +1301,7 @@ function wireEvents() {
       rep.downloadMeiResultCardPng({
         toolId,
         slug: TOOL_SLUGS[toolId] || toolId,
-        toolTitle: TOOL_TITLES[toolId] || "Simulação MEI / ME",
+        toolTitle: (TOOL_TITLES[toolId] || "Simulação MEI / ME").replace(/^\d+\.\s*/, ""),
         category: HUB_GROUP_LABELS[getGroupForTool(toolId)] || "Simulador MEI / ME",
         refDateLabel: refLabel.split("(")[0].trim(),
         resultsEl: document.getElementById("results-root"),

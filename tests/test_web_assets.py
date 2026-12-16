@@ -2534,3 +2534,88 @@ console.log(JSON.stringify({ ok: true }));
     assert json.loads(proc.stdout)["ok"] is True
     assert 'id="btn-cmd-palette"' in index_html
     assert 'id="btn-share-card-png"' in index_html
+
+
+def test_wave3_r1_regressions() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    assert "background: transparent;" in styles
+    sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r2"' in sw_text
+
+    app_text = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert "TOOL_KEYWORDS" in app_text
+    assert 'replace(/^\\d+\\.\\s*/, "")' in app_text
+
+    script = r"""
+import assert from "node:assert/strict";
+import { buildMeiShareCardPayload, renderShareQrInto } from "./report-tools.js";
+import { extractResultLines } from "./vendor/ecobr/report-core.js";
+
+// 1. metric-box DOM lines & protocol highlights both surface
+const metricDom = {
+  children: [],
+  querySelectorAll(sel) {
+    if (sel.includes(".metric-box")) {
+      return [
+        { className: "metric-box", textContent: "DAS mensal: R$ 75,90", children: [] },
+      ];
+    }
+    return [];
+  },
+  get textContent() { return "DAS mensal: R$ 75,90"; },
+};
+const lines = extractResultLines(metricDom, { maxLines: 6 });
+assert.ok(lines.some((l) => l.includes("DAS mensal")));
+
+const cardPayload = buildMeiShareCardPayload({
+  toolId: "desenquadramento",
+  slug: "desenquadramento",
+  toolTitle: "Estouro de Teto & Desenquadramento",
+  resultsEl: metricDom,
+  result: {
+    status: "DENTRO_LIMITE",
+    percentual_limite_atingido: "62.5",
+    limite_proporcional_ano: "81000.00",
+    das_excesso_estimado: "0.00",
+    trava_80_compras_violada: false,
+  },
+});
+assert.equal(cardPayload.ok, true);
+assert.ok(cardPayload.payload.highlights.some((h) => h.includes("DAS mensal")));
+assert.ok(cardPayload.payload.highlights.some((h) => h.includes("DENTRO_LIMITE")));
+
+// 2. renderShareQrInto works cleanly without double encode errors
+const container = {
+  children: [],
+  innerHTML: "",
+  ownerDocument: {
+    createElementNS(ns, tag) {
+      return {
+        tagName: tag,
+        children: [],
+        attrs: {},
+        setAttribute(k, v) { this.attrs[k] = v; },
+        appendChild(c) { this.children.push(c); return c; },
+      };
+    },
+    createElement(tag) {
+      return { tagName: tag, className: "", textContent: "" };
+    },
+  },
+  replaceChildren() { this.children = []; },
+  appendChild(c) { this.children.push(c); return c; },
+};
+assert.equal(renderShareQrInto(container, "https://vstiago.github.io/mei-br/"), true);
+assert.equal(container.children.length, 1);
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

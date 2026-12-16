@@ -66,6 +66,7 @@ a {
   gap: 0.45rem 0.75rem;
   padding: 0 0 0.55rem;
   margin: 0 0 0.65rem;
+  background: transparent;
   border-bottom: 1px solid var(--border-hairline);
   font-size: 0.78rem;
 }

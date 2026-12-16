@@ -4,6 +4,8 @@ on:
   push:
     branches: ["main"]
     paths:
+      - "pyproject.toml"
+      - "uv.lock"
       - "web/**"
       - "src/mei_br/data/**"
       - "scripts/export_web_params.py"
