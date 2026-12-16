@@ -2542,7 +2542,7 @@ def test_wave3_r1_regressions() -> None:
     styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert "background: transparent;" in styles
     sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r2"' in sw_text
+    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r3"' in sw_text
 
     app_text = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert "TOOL_KEYWORDS" in app_text
@@ -2609,6 +2609,84 @@ const container = {
 };
 assert.equal(renderShareQrInto(container, "https://vstiago.github.io/mei-br/"), true);
 assert.equal(container.children.length, 1);
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_wave3_r2_regressions() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    script = r"""
+import assert from "node:assert/strict";
+import { downloadMeiResultCardPng } from "./report-tools.js";
+import { registerWebMcpTools } from "./webmcp.js";
+
+// 1. downloadMeiResultCardPng rejects/throws cleanly when canvas returns empty toDataURL or no ctx
+const badDoc = {
+  createElement(tag) {
+    assert.equal(tag, "canvas");
+    return {
+      width: 0,
+      height: 0,
+      getContext() { return null; },
+      toDataURL() { return ""; },
+    };
+  },
+  body: { appendChild() {}, removeChild() {} },
+};
+assert.throws(
+  () =>
+    downloadMeiResultCardPng({
+      toolId: "desenquadramento",
+      slug: "desenquadramento",
+      toolTitle: "Estouro de Teto & Desenquadramento",
+      doc: badDoc,
+      result: {
+        status: "DENTRO_LIMITE",
+        percentual_limite_atingido: "62.5",
+        limite_proporcional_ano: "81000.00",
+        das_excesso_estimado: "0.00",
+        trava_80_compras_violada: false,
+      },
+    }),
+  /Canvas|PNG|contexto|2D|exportar/i,
+);
+
+// 2. registerWebMcpTools registers async tools cleanly and blocks PII with exact error prefix
+const registered = [];
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: {
+    modelContext: {
+      async registerTool(descriptor) {
+        await Promise.resolve();
+        registered.push(descriptor);
+      },
+    },
+  },
+});
+
+const supported = await registerWebMcpTools({}, {});
+assert.equal(supported, true);
+assert.ok(registered.length >= 1);
+let caughtMsg = "";
+try {
+  await registered[0].execute({ cpf: "12345678900" });
+} catch (err) {
+  caughtMsg = err?.message || "";
+}
+assert.ok(
+  caughtMsg.startsWith("Solicitação bloqueada pela política zero-PII:"),
+  `Prefixo inesperado: ${caughtMsg}`,
+);
 console.log(JSON.stringify({ ok: true }));
 """
     proc = subprocess.run(

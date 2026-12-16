@@ -30,7 +30,7 @@ import {
   evaluateValidadorXml,
 } from "./engine.js";
 import { containsPiiInInput } from "./share-state.js";
-import { registerWebMcpToolsBatch } from "./vendor/ecobr/webmcp-core.js";
+import { registerWebMcpToolsBatchAsync } from "./vendor/ecobr/webmcp-core.js";
 
 function assertZeroPii(args) {
   const reason = containsPiiInInput(args);
@@ -820,17 +820,9 @@ export async function registerWebMcpTools(paramsPayload, catalog) {
     },
   ];
 
-  const pendingRegistrations = [];
-  const asyncSafeMc = {
-    registerTool(descriptor, regOpts) {
-      const promise = Promise.resolve()
-        .then(() => mc.registerTool(descriptor, regOpts))
-        .catch(() => {});
-      pendingRegistrations.push(promise);
-      return promise;
-    },
-  };
-  const res = registerWebMcpToolsBatch(tools, { modelContext: asyncSafeMc });
-  await Promise.all(pendingRegistrations);
+  const res = await registerWebMcpToolsBatchAsync(tools, {
+    modelContext: mc,
+    wrapExecute: false,
+  });
   return res.supported;
 }

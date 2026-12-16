@@ -715,12 +715,14 @@ export function downloadMeiResultCardPng({
   if (!res.ok) {
     throw new Error(res.error || "Não foi possível gerar o cartão PNG.");
   }
-  return downloadResultCardPng(res.payload, {
+  const out = downloadResultCardPng(res.payload, {
     format,
     filename,
     palette: CARD_PALETTES.mei,
     doc,
   });
+  if (!out?.ok) {
+    throw new Error(out?.error || "Não foi possível gerar o cartão PNG.");
+  }
+  return out;
 }
-
-
