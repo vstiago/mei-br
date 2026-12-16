@@ -77,7 +77,7 @@ def test_load_params_by_reference_date() -> None:
     assert p27.inss.carencia_salario_maternidade_meses == 1
     assert p27.reforma_tributaria.hibrido_vigente is True
     assert p27.reforma_tributaria.ibs_aliquota_plena_2033 == Decimal("0.177")
-    assert p27.assistencia.bolsa_familia_regra_protecao_meses == 12
+    assert p27.assistencia.bolsa_familia_regra_protecao_meses == 18
     assert p27.credito_oficial.procred_spread_anual_max_pct == Decimal("5.00")
     assert p27.credito_oficial.pronampe_spread_anual_max_pct == Decimal("6.00")
     assert p27.nanoempreendedor.vigente is True

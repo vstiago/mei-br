@@ -2038,3 +2038,43 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
             main_b = subroute_main_words[slug_b]
             jac_main = len(main_a & main_b) / len(main_a | main_b)
             assert jac_main < 0.50, f"{slug_a} vs {slug_b} main similarity too high: {jac_main:.3f}"
+
+
+def test_eco_wbs_1_1_wave1_regressions() -> None:
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'k.startsWith("mei-br-")' in sw_js
+    assert "ignoreSearch: true" in sw_js
+    assert '"./icons/icon-512.png"' in sw_js
+    assert '"./icons/icon-maskable-512.png"' in sw_js
+    assert '"./icons/apple-touch-icon.png"' in sw_js
+
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'updateViaCache: "none"' in app_js
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["id"] == "/mei-br/"
+    assert len(manifest.get("shortcuts", [])) >= 4
+
+    hub_ux = (WEB_DIR / "hub-ux.js").read_text(encoding="utf-8")
+    assert "18 meses até R$ 706,00" in hub_ux
+
+    node = shutil.which("node")
+    if node is not None:
+        script = r"""
+import assert from "node:assert/strict";
+import { parseShareFragment } from "./share-state.js";
+
+assert.equal(parseShareFragment("#s=%%%INVALID%%%"), null);
+assert.equal(parseShareFragment("#s=eyJ0IjoiZGVz"), null);
+assert.equal(parseShareFragment("#s=invalid_base64_and_json!!!"), null);
+assert.equal(parseShareFragment("#s=e30")?.toolId ?? null, null);
+console.log(JSON.stringify({ ok: true }));
+"""
+        proc = subprocess.run(
+            [node, "--input-type=module", "-e", script],
+            capture_output=True,
+            text=True,
+            cwd=str(WEB_DIR),
+            check=True,
+        )
+        assert json.loads(proc.stdout)["ok"] is True

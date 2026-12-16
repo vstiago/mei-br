@@ -98,17 +98,21 @@ export function parseShareFragment(hashString) {
   if (!s) {
     return null;
   }
-  const decoded = decodeBase64UrlUtf8(s);
-  if (decoded.length > MAX_SHARE_PAYLOAD_CHARS) {
+  try {
+    const decoded = decodeBase64UrlUtf8(s);
+    if (decoded.length > MAX_SHARE_PAYLOAD_CHARS) {
+      return null;
+    }
+    const parsed = JSON.parse(decoded);
+    if (!parsed || typeof parsed !== "object" || containsPiiInInput(parsed)) {
+      return null;
+    }
+    return {
+      toolId: typeof parsed.t === "string" ? parsed.t : null,
+      refDate: typeof parsed.d === "string" ? parsed.d : null,
+      formState: parsed.f && typeof parsed.f === "object" ? parsed.f : {},
+    };
+  } catch {
     return null;
   }
-  const parsed = JSON.parse(decoded);
-  if (!parsed || typeof parsed !== "object" || containsPiiInInput(parsed)) {
-    return null;
-  }
-  return {
-    toolId: typeof parsed.t === "string" ? parsed.t : null,
-    refDate: typeof parsed.d === "string" ? parsed.d : null,
-    formState: parsed.f && typeof parsed.f === "object" ? parsed.f : {},
-  };
 }

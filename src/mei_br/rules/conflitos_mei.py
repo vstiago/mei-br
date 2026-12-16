@@ -482,12 +482,15 @@ def evaluate_conflitos_mei(
             ),
         ),
         LegalCitation(
-            norma="Lei nº 14.601/2023 & Portaria MDS nº 1.084/2025",
-            dispositivo="Bolsa Família e Regra de Proteção (R$ 218 / R$ 706 por 12 meses)",
+            norma="Lei nº 14.601/2023 & Portaria MDS nº 1.191/2026",
+            dispositivo=(
+                "Bolsa Família e Regra de Proteção (R$ 218 / R$ 706 por "
+                f"{assist.bolsa_familia_regra_protecao_meses} meses)"
+            ),
             url_oficial="https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia",
             resumo=(
                 "Permite ao MEI receber Bolsa Família pelo critério de renda per capita familiar "
-                "com transição de 50% por até 12 meses."
+                f"com transição de 50% por até {assist.bolsa_familia_regra_protecao_meses} meses."
             ),
         ),
     ]
