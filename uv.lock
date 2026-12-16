@@ -288,6 +288,16 @@ wheels = [
 ]
 
 [[package]]
+name = "ecobr-kit"
+version = "0.1.0"
+source = { git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.0#f1f78ea1af387c8f79dd0276594836f2d2ae31df" }
+
+[package.optional-dependencies]
+graphics = [
+    { name = "pillow" },
+]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -564,6 +574,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "ecobr-kit", extra = ["graphics"] },
     { name = "httpx" },
     { name = "mypy" },
     { name = "pillow" },
@@ -572,6 +583,7 @@ dev = [
     { name = "ruff" },
 ]
 web = [
+    { name = "ecobr-kit", extra = ["graphics"] },
     { name = "pillow" },
 ]
 
@@ -586,6 +598,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pillow", specifier = ">=11.0" },
@@ -593,7 +606,10 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
 ]
-web = [{ name = "pillow", specifier = ">=11.0" }]
+web = [
+    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.1.0" },
+    { name = "pillow", specifier = ">=11.0" },
+]
 
 [[package]]
 name = "mypy"

@@ -1910,7 +1910,7 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
     assert "<script>" not in page_404.lower()
     assert _re.findall(r"<script\b[^>]*>", page_404.lower()) == [
-        '<script src="/mei-br/theme-init.js">'
+        '<script src="/mei-br/vendor/ecobr/theme-init.js">'
     ]
     assert 'name="robots" content="noindex"' in page_404
     assert 'href="/mei-br/favicon.ico"' in page_404
@@ -2048,12 +2048,14 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
 
 def test_eco_wbs_1_1_wave1_regressions() -> None:
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'k.startsWith("mei-br-")' in sw_js
-    assert "ignoreSearch: true" in sw_js
+    sw_runtime = (WEB_DIR / "vendor" / "ecobr" / "sw-runtime.js").read_text(encoding="utf-8")
+    assert 'cachePrefix: "mei-br-"' in sw_js
+    assert "k.startsWith(cachePrefix)" in sw_runtime
+    assert "ignoreSearch: true" in sw_runtime
     assert '"./icons/icon-512.png"' in sw_js
     assert '"./icons/icon-maskable-512.png"' in sw_js
     assert '"./icons/apple-touch-icon.png"' in sw_js
-    assert "caches\n                  .open(CACHE_NAME)" in sw_js
+    assert "caches.open(cacheName)" in sw_runtime
 
     app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert 'updateViaCache: "none"' in app_js
@@ -2135,18 +2137,21 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
 
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
+    combined_css = f"{tokens_css}\n{styles_css}"
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    prefs_js = (WEB_DIR / "vendor" / "ecobr" / "prefs.js").read_text(encoding="utf-8")
 
     # 1. Teal identity & anti-FOUC + storage-synced controls
     assert manifest["theme_color"] == "#0f6b6e"
     assert '<meta name="theme-color" content="#0f6b6e"' in index_html
-    assert '<script src="./theme-init.js"></script>' in index_html
-    assert (WEB_DIR / "theme-init.js").is_file()
-    assert '"./theme-init.js"' in sw_js
-    assert "#0f6b6e" in styles_css and "#4fd1c5" in styles_css
-    assert "--civic-green-btn" in styles_css
+    assert '<script src="./vendor/ecobr/theme-init.js"></script>' in index_html
+    assert (WEB_DIR / "vendor" / "ecobr" / "theme-init.js").is_file()
+    assert '"./vendor/ecobr/theme-init.js"' in sw_js
+    assert "#0f6b6e" in combined_css and "#4fd1c5" in combined_css
+    assert "--civic-green-btn" in combined_css
     for cid in ("btn-theme-toggle", "btn-font-dec", "btn-font-reset", "btn-font-inc"):
         assert f'id="{cid}"' in index_html
 
@@ -2184,25 +2189,27 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert '<div class="eco-dialog-card">' in index_html
 
     # 6. CSS design token integrity, microbar parity & dark-print/404 sync
-    defined_vars = set(re.findall(r"(--[a-z0-9-]+)\s*:", styles_css))
-    for match in re.finditer(r"var\((--[a-z0-9-]+)(?:\s*,|\))", styles_css):
+    defined_vars = set(re.findall(r"(--[a-z0-9-]+)\s*:", combined_css))
+    for match in re.finditer(r"var\((--[a-z0-9-]+)(?:\s*,|\))", combined_css):
         var_name = match.group(1)
         if "," not in match.group(0):
             assert var_name in defined_vars, f"Undefined CSS custom property {var_name}"
     for legacy_var in ("--border-input", "--border-card", "--ink-main", "--bg-page"):
-        assert legacy_var not in styles_css
+        assert legacy_var not in combined_css
     for micro_cls in (".eco-microbar", ".eco-pill", ".eco-microbar-utils", ".eco-util-btn"):
         assert micro_cls in styles_css
     assert ".eco-dialog-card" in styles_css
     assert "flex-wrap: wrap;" in styles_css.split(".eco-dialog-head {", 1)[1].split("}", 1)[0]
     assert ".eco-util-btn:disabled" in styles_css
-    print_section = styles_css.split("@media print", 1)[1]
+    print_section = tokens_css.split("@media print", 1)[1]
     assert ':root:not([data-theme="light"])' in print_section
     assert "--civic-green: #0f6b6e;" in print_section
     assert "--civic-green-soft: #e6f5f5;" in print_section
-    assert 'src="/mei-br/theme-init.js"' in page_404
-    assert page_404.index("/mei-br/theme-init.js") < page_404.index("/mei-br/styles.css")
-    assert "evt.key === null ||" in (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'src="/mei-br/vendor/ecobr/theme-init.js"' in page_404
+    assert page_404.index("/mei-br/vendor/ecobr/theme-init.js") < page_404.index(
+        "/mei-br/styles.css"
+    )
+    assert "k === null ||" in prefs_js
 
     # 7. Plain-language hygiene across primary user-facing UI surfaces & buttons
     for forbidden in (
@@ -2239,7 +2246,7 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     build_site(tmp_path)
     sub_xml = (tmp_path / "validador-xml" / "index.html").read_text(encoding="utf-8")
     assert 'class="is-tool-mode"' in sub_xml
-    assert '<script src="../theme-init.js"></script>' in sub_xml
+    assert '<script src="../vendor/ecobr/theme-init.js"></script>' in sub_xml
     assert "Zero-PII" not in sub_xml and "zero-PII" not in sub_xml
     assert not re.search(r'class="related-tool-card"[^>]*>\s*<strong>\d{2}\s*·', sub_xml)
     built_pages = [p for p in tmp_path.rglob("index.html") if p.parent != tmp_path]
@@ -2270,3 +2277,260 @@ console.log(JSON.stringify({ ok: true }));
             check=True,
         )
         assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_eco_wbs_3_3_ecobr_kit_adoption(tmp_path: Path) -> None:
+    from ecobr_kit.audit import WebAuditConfig, audit_web_dir
+    from ecobr_kit.sync import sync_web_assets
+    from ecobr_kit.web_builder import check_balanced_tags
+
+    sync_res = sync_web_assets(WEB_DIR / "vendor" / "ecobr", profile="core", check=True)
+    assert sync_res.ok, f"Vendor assets out of sync: {sync_res}"
+
+    issues = audit_web_dir(
+        WebAuditConfig(
+            web_dir=WEB_DIR,
+            cache_prefix="mei-br-",
+            require_all_js_precached=True,
+        )
+    )
+    assert issues == [], f"Unexpected WebAuditConfig issues: {issues}"
+
+    build_site(tmp_path)
+    orig_index_len = len((WEB_DIR / "index.html").read_text(encoding="utf-8"))
+    for slug, tool_id in (("validador-xml", "validador-xml"), ("raio-x", "raio-x")):
+        sub_html = (tmp_path / slug / "index.html").read_text(encoding="utf-8")
+        assert f'id="form-panel-{tool_id}"' in sub_html
+        assert 'id="hub-view"' not in sub_html
+        for other in TOOL_SPECS:
+            if other.tool_id != tool_id:
+                assert f'id="form-panel-{other.tool_id}"' not in sub_html
+        assert check_balanced_tags(sub_html) == []
+        assert len(sub_html) < orig_index_len
+
+    assert len((tmp_path / "styles.css").read_text(encoding="utf-8")) < len(
+        (WEB_DIR / "styles.css").read_text(encoding="utf-8")
+    )
+    assert len((tmp_path / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")) < len(
+        (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
+    )
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    node = shutil.which("node")
+    assert node is not None
+    node_script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  MEI_SHARED_FIELD_LINKS,
+  applySharedMeiProfile,
+  clearSharedMeiProfile,
+  syncMeiControlToShared,
+} from "./shared-state.js";
+import { buildMeiShareCardPayload, downloadMeiResultCardPng } from "./report-tools.js";
+import { createCommandPalette } from "./vendor/ecobr/eco-shell.js";
+import { ECO_FONT_KEY, ECO_THEME_KEY, initEcoPrefs } from "./vendor/ecobr/prefs.js";
+
+const indexHtml = fs.readFileSync("./index.html", "utf-8");
+for (const [key, spec] of Object.entries(MEI_SHARED_FIELD_LINKS)) {
+  assert.ok(spec && Array.isArray(spec.controls) && spec.controls.length >= 2, key);
+  for (const ctrlId of spec.controls) {
+    assert.ok(indexHtml.includes(`id="${ctrlId}"`), `Missing shared control ID ${ctrlId}`);
+  }
+}
+
+const sess = new Map();
+const fakeSess = {
+  getItem: (k) => sess.get(k) ?? null,
+  setItem: (k, v) => sess.set(k, String(v)),
+  removeItem: (k) => sess.delete(k),
+};
+Object.defineProperty(globalThis, "window", {
+  value: { sessionStorage: fakeSess },
+  configurable: true,
+});
+const controls = new Map([
+  [
+    "desenq-faturamento",
+    { id: "desenq-faturamento", type: "number", value: "95000", tagName: "INPUT" },
+  ],
+  ["irpf-receita", { id: "irpf-receita", type: "number", value: "80000", tagName: "INPUT" }],
+  ["rx-fat-12m", { id: "rx-fat-12m", type: "number", value: "0", tagName: "INPUT" }],
+]);
+const fakeDocShared = { getElementById: (id) => controls.get(id) || null };
+syncMeiControlToShared(controls.get("desenq-faturamento"), fakeDocShared);
+assert.equal(controls.get("irpf-receita").value, "95000");
+assert.equal(controls.get("rx-fat-12m").value, "95000");
+controls.get("irpf-receita").value = "120000";
+syncMeiControlToShared(controls.get("irpf-receita"), fakeDocShared);
+assert.equal(controls.get("desenq-faturamento").value, "95000");
+assert.equal(controls.get("rx-fat-12m").value, "120000");
+controls.set("nano-receita", { id: "nano-receita", type: "number", value: "0", tagName: "INPUT" });
+applySharedMeiProfile(fakeDocShared);
+assert.equal(controls.get("nano-receita").value, "120000");
+clearSharedMeiProfile();
+
+const cardOk = buildMeiShareCardPayload({
+  toolId: "cnae",
+  slug: "cnae-mei",
+  toolTitle: "CNAE & Anexo XI",
+  category: "Rotina MEI",
+  refDateLabel: "2027",
+  result: { alertas: ["Enquadrado no Anexo XI"], aviso_legal: "Simulador educativo offline." },
+  shareUrl: "https://vstiago.github.io/mei-br/#s=abc",
+});
+assert.equal(cardOk.ok, true);
+assert.equal(cardOk.payload.siteId, "mei");
+assert.equal(cardOk.payload.appName, "mei-br");
+
+const drawnFills = [];
+const canvasStub = {
+  width: 0,
+  height: 0,
+  getContext: () => ({
+    font: "",
+    textBaseline: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    set fillStyle(v) { drawnFills.push(v); },
+    fillRect() {},
+    beginPath() {},
+    roundRect() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    closePath() {},
+    fill() {},
+    stroke() {},
+    fillText() {},
+    measureText: (t) => ({ width: String(t).length * 9 }),
+  }),
+  toDataURL: () => "data:image/png;base64,iVBORw0KGgo=",
+};
+let clickedName = "";
+const pngOut = downloadMeiResultCardPng({
+  toolId: "cnae",
+  slug: "cnae-mei",
+  toolTitle: "CNAE & Anexo XI",
+  result: { alertas: ["Enquadrado no Anexo XI"], aviso_legal: "Simulador educativo offline." },
+  doc: {
+    createElement: (tag) => {
+      if (tag === "canvas") return canvasStub;
+      return { href: "", download: "", click() { clickedName = this.download; } };
+    },
+  },
+});
+assert.equal(pngOut.ok, true);
+assert.ok(drawnFills.includes("#0F6B6E"));
+assert.ok(clickedName.endsWith(".png"));
+assert.throws(() =>
+  downloadMeiResultCardPng({
+    toolId: "cnae",
+    toolTitle: "CPF 123.456.789-01",
+    doc: { createElement: () => canvasStub },
+  }),
+);
+
+const ls = new Map();
+const rootAttrs = new Map();
+const rootEl = {
+  dataset: {},
+  setAttribute: (k, v) => rootAttrs.set(k, String(v)),
+  removeAttribute: (k) => rootAttrs.delete(k),
+};
+function mkBtn() {
+  const bMap = new Map();
+  return {
+    textContent: "",
+    disabled: false,
+    classList: { toggle() {} },
+    setAttribute: (k, v) => bMap.set(k, String(v)),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+}
+const prefs = initEcoPrefs({
+  cycle: "binary",
+  themeButton: mkBtn(),
+  fontDecBtn: mkBtn(),
+  fontResetBtn: mkBtn(),
+  fontIncBtn: mkBtn(),
+  win: {
+    localStorage: {
+      getItem: (k) => ls.get(k) ?? null,
+      setItem: (k, v) => ls.set(k, String(v)),
+      removeItem: (k) => ls.delete(k),
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+  },
+  doc: { documentElement: rootEl },
+});
+assert.equal(prefs.getThemeMode(), "auto");
+prefs.cycleTheme();
+assert.equal(prefs.getThemeMode(), "dark");
+assert.equal(ls.get(ECO_THEME_KEY), "dark");
+prefs.setFontScale("lg");
+assert.equal(ls.get(ECO_FONT_KEY), "lg");
+prefs.destroy();
+
+function mkEl(tag) {
+  return {
+    tagName: tag.toUpperCase(),
+    children: [],
+    listeners: new Map(),
+    attrs: new Map(),
+    value: "",
+    open: false,
+    classList: { add() {} },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    removeAttribute(k) { this.attrs.delete(k); },
+    addEventListener(ev, fn) { this.listeners.set(ev, fn); },
+    removeEventListener(ev) { this.listeners.delete(ev); },
+    appendChild(c) { this.children.push(c); return c; },
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    focus() {},
+    remove() {},
+    set innerHTML(v) { if (v === "") this.children = []; },
+  };
+}
+const pDoc = {
+  body: mkEl("body"),
+  activeElement: null,
+  createElement: (t) => mkEl(t),
+  addEventListener() {},
+  removeEventListener() {},
+};
+let picked = null;
+const pal = createCommandPalette({
+  items: [
+    { id: "cnae", title: "Buscador CNAE & Anexo XI", category: "Rotina", keywords: ["cnae"] },
+    { id: "fator-r", title: "Otimizador Fator R", category: "ME", keywords: ["pro-labore"] },
+  ],
+  onSelect: (it) => { picked = it.id; },
+  doc: pDoc,
+  win: { location: { href: "" } },
+});
+pal.open();
+const inp = pDoc.body.children[0].children[0].children[0];
+inp.value = "fator r";
+inp.listeners.get("input")();
+assert.equal(pal.getFiltered().length, 1);
+assert.equal(pal.getFiltered()[0].id, "fator-r");
+inp.listeners.get("keydown")({ key: "Enter", preventDefault() {} });
+assert.equal(picked, "fator-r");
+pal.destroy();
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", node_script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+    assert 'id="btn-cmd-palette"' in index_html
+    assert 'id="btn-share-card-png"' in index_html

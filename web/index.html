@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-eco-site="mei">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -37,7 +37,9 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
     />
-    <script src="./theme-init.js"></script>
+    <script src="./vendor/ecobr/theme-init.js"></script>
+    <link rel="stylesheet" href="./vendor/ecobr/tokens.css" />
+    <link rel="stylesheet" href="./vendor/ecobr/components.css" />
     <link rel="stylesheet" href="./styles.css" />
     <script id="structured-data" type="application/ld+json">
       {
@@ -129,6 +131,7 @@
             <a class="eco-pill" href="https://vstiago.github.io/atlas-risco-br/">atlas-risco-br</a>
           </div>
           <div class="eco-microbar-utils">
+            <button type="button" class="eco-util-btn" id="btn-cmd-palette" aria-label="Buscar calculadora (Ctrl+K)" title="Busca rápida (Ctrl+K)">Buscar (⌘K)</button>
             <button type="button" class="eco-util-btn" id="btn-font-dec" aria-label="Diminuir tamanho da fonte" title="Diminuir fonte">A-</button>
             <button type="button" class="eco-util-btn" id="btn-font-reset" aria-label="Tamanho padrão da fonte" title="Fonte padrão">A</button>
             <button type="button" class="eco-util-btn" id="btn-font-inc" aria-label="Aumentar tamanho da fonte" title="Aumentar fonte">A+</button>
@@ -2506,6 +2509,7 @@
             <button type="button" class="btn" id="btn-protocol-text">Texto p/ Contador / Protocolo</button>
             <button type="button" class="btn" id="btn-pin-scenario">Fixar Cenário A (Comparar)</button>
             <button type="button" class="btn" id="btn-share-link">Compartilhar Simulação + QR</button>
+            <button type="button" class="btn" id="btn-share-card-png">Baixar Cartão (PNG)</button>
             <label class="report-qr-toggle">
               <input type="checkbox" id="chk-print-qr" checked />
               <span>Incluir QR Code no PDF</span>

@@ -9,15 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from ecobr_kit.og_cards import OG_HEIGHT, OG_WIDTH
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 WEB_DIR = ROOT_DIR / "web"
-
-OG_WIDTH = 1200
-OG_HEIGHT = 630
 
 FontKind = Literal["serif_bold", "sans_bold", "sans_regular"]
 GroupKind = Literal["home", "dia_a_dia", "transicao", "estrategia_me"]

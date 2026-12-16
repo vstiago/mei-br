@@ -45,6 +45,7 @@ jobs:
 
       - name: Build full-shell calculator pages and verify sitemap
         run: |
+          uv run ecobr-kit sync-web --dest web/vendor/ecobr --profile core --check
           uv run python scripts/build_web_pages.py --check-sitemap
           uv run python scripts/build_web_pages.py --output-dir _site
 
