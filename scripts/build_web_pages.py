@@ -730,7 +730,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         title="Livro-Caixa MEI (Anexo X), .ofx/.csv e .xlsx — mei-br",
         description=(
             "Organize os 12 meses no padrão Anexo X (CGSN 140), importe extratos .ofx/.csv "
-            "sem PII em memória, exporte .xlsx e gere espelho DASN-SIMEI."
+            "sem dados pessoais no aparelho, exporte .xlsx e gere espelho DASN-SIMEI."
         ),
         seo_intro=(
             "Preencha o Relatório Mensal de Receitas Brutas dos 12 meses no padrão oficial "
@@ -764,7 +764,7 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         og_stat_eyebrow="ANEXO X",
         og_stat_value=".ofx/.xlsx",
         og_stat_caption="12 Meses + Extratos",
-        og_stat_subnote="Expurgo PII Local + DASN-SIMEI",
+        og_stat_subnote="Sem dados pessoais + DASN-SIMEI",
     ),
     ToolPageSpec(
         slug="guia-mei",

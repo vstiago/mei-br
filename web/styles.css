@@ -272,6 +272,11 @@ a {
   border-color: var(--civic-green);
 }
 
+.eco-util-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .site-header {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-hairline);
@@ -1066,6 +1071,7 @@ dialog.eco-dialog::backdrop {
 
 .eco-dialog-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -1240,6 +1246,22 @@ dialog.eco-dialog::backdrop {
     --ink-muted: #475569;
     --border-hairline: #cccccc;
     --border-strong: #94a3b8;
+    --civic-green: #0f6b6e;
+    --civic-green-hover: #0a5154;
+    --civic-green-btn: #0f6b6e;
+    --civic-green-btn-hover: #0a5154;
+    --civic-green-soft: #e6f5f5;
+    --civic-green-ink: #094548;
+    --civic-green-border: #b3dedf;
+    --civic-amber: #965200;
+    --civic-amber-soft: #fef4e2;
+    --civic-amber-border: #f0d39d;
+    --civic-blue: #184e8c;
+    --civic-blue-soft: #eaf1fa;
+    --civic-blue-border: #bfd4ee;
+    --civic-red: #9f2626;
+    --civic-red-soft: #fcecec;
+    --civic-red-border: #e5b7b7;
   }
 
   body {

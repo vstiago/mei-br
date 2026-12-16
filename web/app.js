@@ -1521,7 +1521,9 @@ async function init() {
   syncAccessibilityFromStorage();
   if (typeof window !== "undefined") {
     window.addEventListener("storage", (evt) => {
-      if (evt.key === ECO_THEME_KEY || evt.key === ECO_FONT_KEY) syncAccessibilityFromStorage();
+      if (evt.key === null || evt.key === ECO_THEME_KEY || evt.key === ECO_FONT_KEY) {
+        syncAccessibilityFromStorage();
+      }
     });
     window.addEventListener("pageshow", () => {
       syncAccessibilityFromStorage();

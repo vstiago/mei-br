@@ -881,7 +881,7 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
   const alertas = [];
   if (statusTeto === "desenquadrado_retroativo") {
     alertas.push(
-      `DESENQUADRAMENTO CRÍTICO: Receita acumulada de ${formatBrlFromCents(receitaBrutaTotalCents)} ultrapassou 120% do teto (${formatBrlFromCents(limiteToleranciaCents)}) no mês ${mesCruzou120}. Risco de retroatividade a janeiro — simule na Ferramenta 2.`,
+      `DESENQUADRAMENTO CRÍTICO: Receita acumulada de ${formatBrlFromCents(receitaBrutaTotalCents)} ultrapassou 120% do teto (${formatBrlFromCents(limiteToleranciaCents)}) no mês ${mesCruzou120}. Risco de retroatividade a janeiro — simule no Termômetro de Desenquadramento.`,
     );
   } else if (statusTeto === "tolerancia_20") {
     alertas.push(
@@ -895,11 +895,11 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
   }
   if (parcelaTributavelCents > 0n) {
     alertas.push(
-      `Atenção IRPF no CPF: Sem escrituração contábil formal, cerca de ${formatBrlFromCents(parcelaTributavelCents)} do lucro líquido excede a presunção isenta e pode ser tributável no IRPF. Confira a Ferramenta 7.`,
+      `Atenção IRPF no CPF: Sem escrituração contábil formal, cerca de ${formatBrlFromCents(parcelaTributavelCents)} do lucro líquido excede a presunção isenta e pode ser tributável no IRPF. Confira na calculadora MEI no IRPF.`,
     );
   }
   alertas.push(
-    "Zero-PII ativo: nenhum dado sai deste navegador. Ao imprimir ou exportar, preencha CNPJ, Razão Social e assinatura apenas no documento físico.",
+    "Privacidade ativa: nenhum dado sai deste navegador. Ao imprimir ou exportar, preencha CNPJ, Razão Social e assinatura apenas no documento físico.",
   );
 
   return {
@@ -1292,7 +1292,7 @@ export function buildLivroCaixaXlsx(summary, state, viewOptions = {}) {
     : { v: 0, type: "n", style: 3 };
 
   const sheet2Rows = [
-    [{ v: `Espelho DASN-SIMEI & Termômetro Fiscal — ${normalized.ano} (Zero-PII)`, type: "s", style: 1 }],
+    [{ v: `Espelho DASN-SIMEI & Termômetro Fiscal — ${normalized.ano} (Sem CPF/CNPJ)`, type: "s", style: 1 }],
     [
       { v: "Indicador Oficial (DASN-SIMEI / IRPF CPF)", type: "s", style: 2 },
       { v: "Valor / Referência", type: "s", style: 2 },
@@ -1343,7 +1343,7 @@ export function buildLivroCaixaXlsx(summary, state, viewOptions = {}) {
     ],
     [
       {
-        v: "Zero-PII ativo: preencha CNPJ, Razão Social e assinatura apenas no portal .gov.br ou documento impresso.",
+        v: "Privacidade ativa: preencha CNPJ, Razão Social e assinatura apenas no portal .gov.br ou documento impresso.",
         type: "s",
       },
     ],

@@ -1,4 +1,4 @@
-"""Gera ícones PNG da PWA/favicon e cartões Open Graph (1200x630) em `#146341`."""
+"""Gera ícones PNG da PWA/favicon e cartões Open Graph (1200x630) em `#0f6b6e`."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ class OgCardSpec:
 
 HOME_OG_SPEC = OgCardSpec(
     slug="home",
-    headline="26 Calculadoras Zero-PII para MEI e ME",
+    headline="26 Calculadoras Gratuitas para MEI e ME",
     description=(
         "Hub gratuito e 100% offline: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, "
         "IRPF, Fator R, PGDAS-D, XML 2027 e Radar PNCP."
@@ -77,7 +77,7 @@ HOME_OG_SPEC = OgCardSpec(
     badge="26 FERRAMENTAS · 2026-2028",
     group="home",
     path_label="vstiago.github.io/mei-br/",
-    highlights=("Zero-PII (Sem CNPJ/CPF)", "100% Offline", "Paridade Centavo Exato"),
+    highlights=("Privado (Sem CNPJ/CPF)", "100% Offline", "Cálculo em Centavo Exato"),
     stat_eyebrow="HUB COMPLETO",
     stat_value="26",
     stat_caption="Calculadoras MEI & ME",
@@ -122,7 +122,7 @@ def _draw_spaced_centered_text(
 def _render_icon_rgba(size: int, *, maskable: bool, full_bleed: bool) -> Image.Image:
     scale = 4 if size <= 64 else 2
     canvas_size = size * scale
-    bg_rgba = (20, 99, 65, 255) if full_bleed else (0, 0, 0, 0)
+    bg_rgba = (15, 107, 110, 255) if full_bleed else (0, 0, 0, 0)
     img = Image.new("RGBA", (canvas_size, canvas_size), bg_rgba)
     draw = ImageDraw.Draw(img)
 
@@ -131,7 +131,7 @@ def _render_icon_rgba(size: int, *, maskable: bool, full_bleed: bool) -> Image.I
         draw.rounded_rectangle(
             (0, 0, canvas_size - 1, canvas_size - 1),
             radius=outer_radius,
-            fill=(20, 99, 65, 255),
+            fill=(15, 107, 110, 255),
         )
 
     safe_scale = 0.72 if maskable else 1.0
@@ -265,8 +265,8 @@ def _wrap_text(
 
 def render_og_card(spec: OgCardSpec) -> Image.Image:
     """Renderiza um cartão social Open Graph 1200x630 para o portal ou ferramenta."""
-    top_rgb = (12, 69, 44)
-    bot_rgb = (21, 105, 68)
+    top_rgb = (9, 69, 72)
+    bot_rgb = (15, 107, 110)
     strip = Image.new("RGB", (1, OG_HEIGHT))
     strip_pixels: list[tuple[int, int, int]] = []
     for y in range(OG_HEIGHT):
@@ -485,7 +485,7 @@ def render_og_card(spec: OgCardSpec) -> Image.Image:
     sub_lines = _wrap_text(draw, spec.stat_subnote, sub_font, 288.0, max_lines=2)
     sub_y = 420.0 if len(sub_lines) == 1 else 414.0
     for line in sub_lines:
-        _draw_spaced_centered_text(draw, rx, sub_y, line, sub_font, (198, 232, 214, 255))
+        _draw_spaced_centered_text(draw, rx, sub_y, line, sub_font, (196, 235, 235, 255))
         sub_y += 22.0
 
     micro_font = _load_font("sans_bold", 13)
@@ -493,9 +493,9 @@ def render_og_card(spec: OgCardSpec) -> Image.Image:
         draw,
         rx,
         476.0,
-        "ZERO-PII · 100% OFFLINE",
+        "PRIVADO · 100% OFFLINE",
         micro_font,
-        (166, 214, 189, 255),
+        (165, 214, 214, 255),
     )
 
     # Footer row
@@ -505,9 +505,9 @@ def render_og_card(spec: OgCardSpec) -> Image.Image:
         (68, 554),
         "Gratuito · Código Aberto (MIT) · Sem Cadastro",
         font=footer_left_font,
-        fill=(166, 214, 189, 255),
+        fill=(165, 214, 214, 255),
     )
-    right_label = "Python (Decimal) = JS (BigInt)"
+    right_label = "Cálculo Oficial · Centavo Exato"
     right_w = draw.textlength(right_label, font=footer_right_font)
     draw.text(
         (1132.0 - right_w, 554),

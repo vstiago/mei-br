@@ -2194,9 +2194,15 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     for micro_cls in (".eco-microbar", ".eco-pill", ".eco-microbar-utils", ".eco-util-btn"):
         assert micro_cls in styles_css
     assert ".eco-dialog-card" in styles_css
-    assert ':root:not([data-theme="light"])' in styles_css.split("@media print", 1)[1]
+    assert "flex-wrap: wrap;" in styles_css.split(".eco-dialog-head {", 1)[1].split("}", 1)[0]
+    assert ".eco-util-btn:disabled" in styles_css
+    print_section = styles_css.split("@media print", 1)[1]
+    assert ':root:not([data-theme="light"])' in print_section
+    assert "--civic-green: #0f6b6e;" in print_section
+    assert "--civic-green-soft: #e6f5f5;" in print_section
     assert 'src="/mei-br/theme-init.js"' in page_404
     assert page_404.index("/mei-br/theme-init.js") < page_404.index("/mei-br/styles.css")
+    assert "evt.key === null ||" in (WEB_DIR / "app.js").read_text(encoding="utf-8")
 
     # 7. Plain-language hygiene across primary user-facing UI surfaces & buttons
     for forbidden in (
@@ -2224,6 +2230,11 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
         assert not re.search(r"Ferramenta \d+|Ferr\. \d+", js_txt), rel_js
         assert "Zero-PII" not in js_txt and "sem PII" not in js_txt, rel_js
 
+    livro_caixa_js = (WEB_DIR / "livro-caixa.js").read_text(encoding="utf-8")
+    assert "Ferramenta 2" not in livro_caixa_js
+    assert "Ferramenta 7" not in livro_caixa_js
+    assert "Zero-PII ativo" not in livro_caixa_js
+
     # 8. Subroute build preserves compact body.is-tool-mode, theme-init path, and unnumbered cards
     build_site(tmp_path)
     sub_xml = (tmp_path / "validador-xml" / "index.html").read_text(encoding="utf-8")
@@ -2231,6 +2242,12 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert '<script src="../theme-init.js"></script>' in sub_xml
     assert "Zero-PII" not in sub_xml and "zero-PII" not in sub_xml
     assert not re.search(r'class="related-tool-card"[^>]*>\s*<strong>\d{2}\s*·', sub_xml)
+    built_pages = [p for p in tmp_path.rglob("index.html") if p.parent != tmp_path]
+    assert len(built_pages) == 26
+    for built_page in built_pages:
+        page_txt = built_page.read_text(encoding="utf-8")
+        for forbidden_sub in ("sem PII", "Zero-PII", "zero-PII", "Expurgo PII"):
+            assert forbidden_sub not in page_txt, f"{forbidden_sub!r} left in {built_page}"
 
     node = shutil.which("node")
     if node is not None:
