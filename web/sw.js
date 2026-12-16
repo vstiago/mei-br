@@ -39,6 +39,9 @@ const PRECACHE_URLS = [
   "./favicon.ico",
   "./icons/icon.svg",
   "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png",
   "./icons/favicon-48.png",
   "./data/params.json",
   "./data/anexo_xi.json",
@@ -77,7 +80,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== CACHE_NAME && k !== PNCP_CACHE_NAME)
+            .filter((k) => k.startsWith("mei-br-") && k !== CACHE_NAME && k !== PNCP_CACHE_NAME)
             .map((k) => caches.delete(k)),
         ),
       )
@@ -99,6 +102,35 @@ self.addEventListener("fetch", (event) => {
         }
         return resp;
       })
-      .catch(() => caches.open(targetCache).then((cache) => cache.match(event.request))),
+      .catch(() =>
+        caches.open(targetCache).then((cache) =>
+          cache
+            .match(event.request, { ignoreSearch: true })
+            .then((cached) => cached || caches.match(event.request, { ignoreSearch: true }))
+            .then((cached) => {
+              if (cached) return cached;
+              if (event.request.mode === "navigate") {
+                const scopePath = new URL(self.registration.scope).pathname;
+                const relPath = url.pathname.startsWith(scopePath)
+                  ? url.pathname.slice(scopePath.length)
+                  : "";
+                const cleanSlug = relPath.replace(/\/index\.html$/, "").replace(/^\/+|\/+$/g, "");
+                if (cleanSlug && !cleanSlug.includes("/")) {
+                  return Response.redirect(
+                    new URL(`./#${cleanSlug}`, self.registration.scope).href,
+                    302,
+                  );
+                }
+                return caches
+                  .open(CACHE_NAME)
+                  .then((appCache) =>
+                    appCache.match("./index.html").then((idx) => idx || appCache.match("./")),
+                  )
+                  .then((fallback) => fallback || Response.error());
+              }
+              return Response.error();
+            }),
+        ),
+      ),
   );
 });

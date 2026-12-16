@@ -411,10 +411,10 @@
       "assistencia": {
         "bolsa_familia_limite_per_capita": "218.00",
         "bolsa_familia_regra_protecao_limite": "706.00",
-        "bolsa_familia_regra_protecao_meses": 12,
+        "bolsa_familia_regra_protecao_meses": 18,
         "bolsa_familia_regra_protecao_pct": "0.50",
         "seguro_desemprego_prazo_recurso_dias": 120,
-        "legal_basis": "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.084/2025 (Regra de Proteção até R$ 706,00 por 12 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
+        "legal_basis": "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.191/2026 (Regra de Proteção até R$ 706,00 por 18 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
       },
       "credito_oficial": {
         "selic_anual_referencia_pct": "15.00",
@@ -941,10 +941,10 @@
       "assistencia": {
         "bolsa_familia_limite_per_capita": "218.00",
         "bolsa_familia_regra_protecao_limite": "706.00",
-        "bolsa_familia_regra_protecao_meses": 12,
+        "bolsa_familia_regra_protecao_meses": 18,
         "bolsa_familia_regra_protecao_pct": "0.50",
         "seguro_desemprego_prazo_recurso_dias": 120,
-        "legal_basis": "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.084/2025 (Regra de Proteção até R$ 706,00 por 12 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
+        "legal_basis": "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.191/2026 (Regra de Proteção até R$ 706,00 por 18 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
       },
       "credito_oficial": {
         "selic_anual_referencia_pct": "15.00",
@@ -1468,10 +1468,10 @@
       "assistencia": {
         "bolsa_familia_limite_per_capita": "218.00",
         "bolsa_familia_regra_protecao_limite": "706.00",
-        "bolsa_familia_regra_protecao_meses": 12,
+        "bolsa_familia_regra_protecao_meses": 18,
         "bolsa_familia_regra_protecao_pct": "0.50",
         "seguro_desemprego_prazo_recurso_dias": 120,
-        "legal_basis": "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.084/2025 (Regra de Proteção até R$ 706,00 por 12 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
+        "legal_basis": "Lei nº 14.601/2023 (Bolsa Família); Portaria MDS nº 1.191/2026 (Regra de Proteção até R$ 706,00 por 18 meses); Lei nº 7.998/1990 art. 3º § 4º e Res. CODEFAT nº 957/2022 (Seguro-Desemprego)"
       },
       "credito_oficial": {
         "selic_anual_referencia_pct": "15.00",

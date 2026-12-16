@@ -1,4 +1,5 @@
 {
+  "id": "/mei-br/",
   "name": "mei-br — Hub e Calculadoras Zero-PII para MEI e ME",
   "short_name": "mei-br",
   "description": "Hub gratuito, 100% offline e zero-PII com 26 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D e Radar PNCP.",
@@ -32,6 +33,32 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Raio-X Completo MEI/ME",
+      "short_name": "Raio-X",
+      "url": "./raio-x/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Buscador CNAE & Anexo XI",
+      "short_name": "CNAE",
+      "url": "./cnae-mei/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Termômetro de Desenquadramento",
+      "short_name": "Teto MEI",
+      "url": "./desenquadramento/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Livro-Caixa Zero-PII",
+      "short_name": "Livro-Caixa",
+      "url": "./livro-caixa/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

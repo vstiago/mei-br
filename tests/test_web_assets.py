@@ -2038,3 +2038,85 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
             main_b = subroute_main_words[slug_b]
             jac_main = len(main_a & main_b) / len(main_a | main_b)
             assert jac_main < 0.50, f"{slug_a} vs {slug_b} main similarity too high: {jac_main:.3f}"
+
+
+def test_eco_wbs_1_1_wave1_regressions() -> None:
+    sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'k.startsWith("mei-br-")' in sw_js
+    assert "ignoreSearch: true" in sw_js
+    assert '"./icons/icon-512.png"' in sw_js
+    assert '"./icons/icon-maskable-512.png"' in sw_js
+    assert '"./icons/apple-touch-icon.png"' in sw_js
+    assert "caches\n                  .open(CACHE_NAME)" in sw_js
+
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'updateViaCache: "none"' in app_js
+
+    conflitos_py = (WEB_DIR.parent / "src" / "mei_br" / "rules" / "conflitos_mei.py").read_text(
+        encoding="utf-8"
+    )
+    conflitos_js = (WEB_DIR / "engine" / "conflitos-credito-guia.js").read_text(encoding="utf-8")
+    assert "1.084/2025" not in conflitos_py
+    assert "1.084/2025" not in conflitos_js
+    assert "1.191/2026" in conflitos_py
+    assert "1.191/2026" in conflitos_js
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["id"] == "/mei-br/"
+    assert len(manifest.get("shortcuts", [])) >= 4
+    sitemap_xml = (WEB_DIR / "sitemap.xml").read_text(encoding="utf-8")
+    for shortcut in manifest["shortcuts"]:
+        slug = shortcut["url"].removeprefix("./").strip("/")
+        assert f"https://vstiago.github.io/mei-br/{slug}/" in sitemap_xml
+
+    hub_ux = (WEB_DIR / "hub-ux.js").read_text(encoding="utf-8")
+    assert "18 meses até R$ 706,00" in hub_ux
+
+    node = shutil.which("node")
+    if node is not None:
+        script = r"""
+import assert from "node:assert/strict";
+import { parseShareFragment } from "./share-state.js";
+import { registerWebMcpTools } from "./webmcp.js";
+
+assert.equal(parseShareFragment("#s=%%%INVALID%%%"), null);
+assert.equal(parseShareFragment("#s=eyJ0IjoiZGVz"), null);
+assert.equal(parseShareFragment("#s=invalid_base64_and_json!!!"), null);
+const badUtf8 = "#s=" + Buffer.from([0x7b, 0xff, 0x7d]).toString("base64url");
+assert.equal(parseShareFragment(badUtf8), null);
+assert.equal(parseShareFragment("#s=" + "A".repeat(4096 * 6 + 10)), null);
+assert.equal(parseShareFragment("#s=" + Buffer.from("[]").toString("base64url")), null);
+const arrFields = parseShareFragment("#s=eyJ0IjoicmFpby14IiwiZiI6WzEsMl19");
+assert.deepEqual(arrFields?.formState, {});
+assert.equal(parseShareFragment("#s=e30")?.toolId ?? null, null);
+
+const registered = [];
+let calls = 0;
+Object.defineProperty(globalThis, "navigator", {
+  value: {
+    modelContext: {
+      registerTool: async (tool) => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error("duplicate tool");
+        }
+        registered.push(tool.name);
+      },
+    },
+  },
+  configurable: true,
+});
+const ok = await registerWebMcpTools({}, {});
+assert.equal(ok, true);
+assert.equal(calls, 25);
+assert.equal(registered.length, 24);
+console.log(JSON.stringify({ ok: true }));
+"""
+        proc = subprocess.run(
+            [node, "--input-type=module", "-e", script],
+            capture_output=True,
+            text=True,
+            cwd=str(WEB_DIR),
+            check=True,
+        )
+        assert json.loads(proc.stdout)["ok"] is True

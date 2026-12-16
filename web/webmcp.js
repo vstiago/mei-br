@@ -38,7 +38,7 @@ function assertZeroPii(args) {
   }
 }
 
-export function registerWebMcpTools(paramsPayload, catalog) {
+export async function registerWebMcpTools(paramsPayload, catalog) {
   const mc = typeof navigator !== "undefined" ? navigator.modelContext : null;
   if (!mc || typeof mc.registerTool !== "function") {
     return false;
@@ -820,10 +820,14 @@ export function registerWebMcpTools(paramsPayload, catalog) {
   ];
 
   for (const t of tools) {
-    mc.registerTool({
-      ...t,
-      annotations: { readOnlyHint: true },
-    });
+    try {
+      await mc.registerTool({
+        ...t,
+        annotations: { readOnlyHint: true },
+      });
+    } catch {
+      // Ignore individual registration failure
+    }
   }
   return true;
 }

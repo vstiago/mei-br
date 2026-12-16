@@ -244,7 +244,7 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
 
   if (bfStatus === "nao_aplicavel") {
     matriz.push({
-      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.191/2026)",
       status: "compativel",
       resumo:
         "Ter CNPJ MEI não impede Bolsa Família nem CadÚnico: o critério único é a renda " +
@@ -256,7 +256,7 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
     });
   } else if (bfStatus === "mantem_integral") {
     matriz.push({
-      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.191/2026)",
       status: "compativel",
       resumo:
         `BOLSA FAMÍLIA MANTIDO A 100%: renda per capita de ${formatBrlFromCents(rendaPerCapitaCents)} ` +
@@ -266,7 +266,7 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
     });
   } else if (bfStatus === "regra_protecao_50_pct") {
     matriz.push({
-      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.191/2026)",
       status: "atencao",
       resumo:
         `REGRA DE PROTEÇÃO (50%): renda per capita de ${formatBrlFromCents(rendaPerCapitaCents)} está ` +
@@ -278,11 +278,11 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
     });
   } else {
     matriz.push({
-      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.084/2025)",
+      tema: "Bolsa Família & CadÚnico (Portaria MDS nº 1.191/2026)",
       status: "bloqueado_ou_risco_alto",
       resumo:
         `ACIMA DO TETO DE PROTEÇÃO: renda per capita de ${formatBrlFromCents(rendaPerCapitaCents)} supera ` +
-        `o limite de ${formatBrlFromCents(bfProtCents)} (Portaria MDS nº 1.084/2025), gerando desligamento.`,
+        `o limite de ${formatBrlFromCents(bfProtCents)} (Portaria MDS nº 1.191/2026), gerando desligamento.`,
       acao_recomendada:
         `Se a renda voltar a cair até ${formatBrlFromCents(bfLimCents)}, acione o Retorno Garantido no ` +
         "CRAS com prioridade por até 36 meses.",
@@ -416,7 +416,7 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
         prazo_quantidade: assist.bolsa_familia_regra_protecao_meses,
         unidade: "meses",
         data_limite: null,
-        base_legal: "Portaria MDS nº 1.084/2025 e Lei nº 14.601/2023",
+        base_legal: "Portaria MDS nº 1.191/2026 e Lei nº 14.601/2023",
       },
     ],
     passos_praticos: [
@@ -464,12 +464,12 @@ export function evaluateConflitosMei(rawInput, paramsPayload, referenceDate = nu
           "comprovada, assegurando recurso em 120 dias ao MEI inativo.",
       },
       {
-        norma: "Lei nº 14.601/2023 & Portaria MDS nº 1.084/2025",
-        dispositivo: "Bolsa Família e Regra de Proteção (R$ 218 / R$ 706 por 12 meses)",
+        norma: "Lei nº 14.601/2023 & Portaria MDS nº 1.191/2026",
+        dispositivo: `Bolsa Família e Regra de Proteção (R$ 218 / R$ 706 por ${assist.bolsa_familia_regra_protecao_meses} meses)`,
         url_oficial: "https://www.gov.br/mds/pt-br/acoes-e-programas/bolsa-familia",
         resumo:
           "Permite ao MEI receber Bolsa Família pelo critério de renda per capita familiar " +
-          "com transição de 50% por até 12 meses.",
+          `com transição de 50% por até ${assist.bolsa_familia_regra_protecao_meses} meses.`,
       },
     ],
     aviso_legal: AVISO_LEGAL_MEI,

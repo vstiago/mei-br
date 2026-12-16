@@ -813,7 +813,7 @@ const DIREITOS_BR_CATALOG = {
   },
   "bolsa-familia": {
     title: "Bolsa Família & Regra de Proteção (direitos-br)",
-    subtitle: "Corte per capita de R$ 218,00 e permanência de 12 meses até R$ 706,00",
+    subtitle: "Corte per capita de R$ 218,00 e permanência de 18 meses até R$ 706,00",
   },
   "salario-liquido": {
     title: "Salário Líquido CLT 2026/2027 (direitos-br)",

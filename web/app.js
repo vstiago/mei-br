@@ -1322,9 +1322,7 @@ async function init() {
 
   if (typeof navigator !== "undefined" && typeof navigator.modelContext?.registerTool === "function") {
     void Promise.all([loadWebMcp(), ensureAnexoCatalog()])
-      .then(([wm, catalog]) => {
-        wm.registerWebMcpTools(appState.paramsPayload, catalog);
-      })
+      .then(([wm, catalog]) => wm.registerWebMcpTools(appState.paramsPayload, catalog))
       .catch(() => {});
   }
 
@@ -1342,7 +1340,7 @@ async function init() {
 
   if ("serviceWorker" in navigator) {
     const swPrefix = getAssetPrefix();
-    navigator.serviceWorker.register(`${swPrefix}sw.js`, { scope: swPrefix }).catch(() => {});
+    navigator.serviceWorker.register(`${swPrefix}sw.js`, { scope: swPrefix, updateViaCache: "none" }).catch(() => {});
   }
 }
 
