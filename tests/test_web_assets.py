@@ -1868,7 +1868,7 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
 
     for token in (
         'name="robots" content="index,follow,max-image-preview:large"',
-        '<h1 class="brand-title">mei-br — 26 Calculadoras Gratuitas para MEI e ME</h1>',
+        '<h1 class="brand-title">mei-br</h1>',
         'property="og:image" content="https://vstiago.github.io/mei-br/og/home.png"',
         'name="twitter:card" content="summary_large_image"',
         'rel="sitemap" type="application/xml" title="Sitemap" href="./sitemap.xml"',
@@ -2146,7 +2146,8 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
 
     # 1. Teal identity & anti-FOUC + storage-synced controls
     assert manifest["theme_color"] == "#0f6b6e"
-    assert '<meta name="theme-color" content="#0f6b6e"' in index_html
+    assert '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b6e"' in index_html
+    assert '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1620"' in index_html
     assert '<script src="./vendor/ecobr/theme-init.js"></script>' in index_html
     assert (WEB_DIR / "vendor" / "ecobr" / "theme-init.js").is_file()
     assert '"./vendor/ecobr/theme-init.js"' in sw_js

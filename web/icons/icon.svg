@@ -1,6 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="26" fill="#0f6b6e"/>
-  <rect x="14" y="14" width="100" height="100" rx="18" fill="none" stroke="#f0d39d" stroke-width="3" opacity="0.55"/>
-  <text x="64" y="64" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="38" fill="#ffffff">MEI</text>
-  <text x="64" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="700" font-size="22" letter-spacing="3" fill="#f3b354">BR</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="mei-br">
+  <rect width="512" height="512" rx="108" fill="#0f6b6e" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#f0d39d" stroke-opacity="0.32" stroke-width="8" />
+  <!-- Engrenagem geométrica de 8 dentes -->
+  <g fill="#faf8f3">
+    <rect x="228" y="88" width="56" height="336" rx="16" />
+    <rect x="228" y="88" width="56" height="336" rx="16" transform="rotate(45 256 256)" />
+    <rect x="228" y="88" width="56" height="336" rx="16" transform="rotate(90 256 256)" />
+    <rect x="228" y="88" width="56" height="336" rx="16" transform="rotate(135 256 256)" />
+    <circle cx="256" cy="256" r="122" />
+  </g>
+  <circle cx="256" cy="256" r="68" fill="#0f6b6e" />
+  <circle cx="256" cy="256" r="42" fill="none" stroke="#f3b354" stroke-width="18" />
 </svg>

@@ -22,7 +22,8 @@
     <meta name="twitter:description" content="Portal gratuito, 100% offline e sem cadastro com 26 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D e Radar PNCP." />
     <meta name="twitter:image" content="https://vstiago.github.io/mei-br/og/home.png" />
     <meta name="twitter:image:alt" content="mei-br — 26 Calculadoras Gratuitas para MEI e ME (2026–2028)" />
-    <meta name="theme-color" content="#0f6b6e" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b6e" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1620" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://vstiago.github.io/mei-br/" />
     <link rel="sitemap" type="application/xml" title="Sitemap" href="./sitemap.xml" />
@@ -121,41 +122,37 @@
     <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
 
     <header class="site-header">
-      <div class="wrap">
-        <nav class="eco-microbar no-print" aria-label="Ecossistema Aberto BR">
-          <div class="eco-microbar-links">
-            <a class="eco-pill" href="https://vstiago.github.io/">Ecossistema BR</a>
-            <a class="eco-pill" href="https://vstiago.github.io/direitos-br/">direitos-br</a>
-            <a class="eco-pill is-current" href="./" aria-current="page">mei-br</a>
-            <a class="eco-pill" href="https://vstiago.github.io/estudante-br/">estudante-br</a>
-            <a class="eco-pill" href="https://vstiago.github.io/atlas-risco-br/">atlas-risco-br</a>
-          </div>
+      <div class="eco-microbar no-print">
+        <div class="eco-microbar-inner">
+          <nav class="eco-microbar-nav" aria-label="Portais do Ecossistema Aberto BR">
+            <a class="eco-pill" href="https://vstiago.github.io/">Início</a>
+            <a class="eco-pill" href="https://vstiago.github.io/direitos-br/">Direitos</a>
+            <a class="eco-pill" href="./" aria-current="page">MEI &amp; ME</a>
+            <a class="eco-pill" href="https://vstiago.github.io/estudante-br/">Estudante</a>
+            <a class="eco-pill" href="https://vstiago.github.io/atlas-risco-br/">Atlas Risco</a>
+          </nav>
           <div class="eco-microbar-utils">
-            <button type="button" class="eco-util-btn" id="btn-cmd-palette" aria-label="Buscar calculadora (Ctrl+K)" title="Busca rápida (Ctrl+K)">Buscar (⌘K)</button>
-            <button type="button" class="eco-util-btn" id="btn-font-dec" aria-label="Diminuir tamanho da fonte" title="Diminuir fonte">A-</button>
-            <button type="button" class="eco-util-btn" id="btn-font-reset" aria-label="Tamanho padrão da fonte" title="Fonte padrão">A</button>
-            <button type="button" class="eco-util-btn" id="btn-font-inc" aria-label="Aumentar tamanho da fonte" title="Aumentar fonte">A+</button>
-            <button type="button" class="eco-util-btn" id="btn-theme-toggle" aria-label="Alternar tema claro/escuro" aria-pressed="false" title="Alternar tema">Tema</button>
+            <button type="button" class="eco-util-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra" title="Diminuir fonte">A−</button>
+            <button type="button" class="eco-util-btn" id="btn-font-reset" aria-label="Tamanho padrão da letra" title="Fonte padrão">A</button>
+            <button type="button" class="eco-util-btn" id="btn-font-inc" aria-label="Aumentar tamanho da letra" title="Aumentar fonte">A+</button>
+            <button type="button" class="eco-util-btn" id="btn-theme-toggle" aria-label="Alternar tema claro/escuro" aria-pressed="false" title="Alternar tema">Tema: Auto</button>
           </div>
-        </nav>
+        </div>
+      </div>
 
+      <div class="wrap">
         <div class="header-row">
           <div class="brand-block">
             <a href="./" id="btn-brand-home" class="brand-home-link" aria-label="Voltar ao menu principal do mei-br">
               <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
               <div>
-                <h1 class="brand-title">mei-br — 26 Calculadoras Gratuitas para MEI e ME</h1>
+                <h1 class="brand-title">mei-br</h1>
                 <p class="brand-sub">
-                  Calculadoras gratuitas, offline e <strong>sem cadastro nem CNPJ</strong> para
-                  Microempreendedor Individual e transição para ME (LC 238/2026 &amp; CGSN 196/198).
+                  Ferramentas gratuitas, offline e sem cadastro para Microempreendedor Individual e Microempresa (ME).
                 </p>
               </div>
             </a>
-            <div class="badges-row">
-              <span class="badge badge-green">100% Offline · Sem cadastro</span>
-              <span class="badge badge-blue">471 Ocupações Anexo XI</span>
-              <span class="badge badge-amber" id="active-version-badge">Vigência carregando…</span>
-            </div>
+            <span class="sr-only" id="active-version-badge">Vigência carregando…</span>
           </div>
 
           <div class="header-controls">
@@ -175,18 +172,21 @@
     <div id="active-calc-bar" class="active-calc-bar no-print" hidden>
       <div class="wrap active-calc-inner">
         <a id="btn-back-hub" class="btn btn-primary btn-sm" href="./">
-          ← Menu principal (26)
+          ← Todas as ferramentas
         </a>
         <div class="active-calc-meta">
           <span id="active-calc-breadcrumb" class="active-calc-breadcrumb"></span>
         </div>
         <div class="active-calc-actions">
+          <button type="button" id="btn-cmd-palette" class="btn btn-sm" aria-label="Buscar ferramenta (Ctrl+K)" title="Busca rápida (Ctrl+K)">
+            Buscar (⌘K)
+          </button>
           <button type="button" id="btn-jump-result" class="btn btn-sm">
             Ver resultado ↓
           </button>
           <label class="quick-switch-wrap">
-            <span class="sr-only">Trocar de calculadora</span>
-            <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de calculadora">
+            <span class="sr-only">Trocar de ferramenta</span>
+            <select id="quick-calc-select" class="quick-calc-select" aria-label="Trocar de ferramenta">
               <optgroup label="Abertura, CNAE &amp; Rotina MEI (5)">
                 <option value="cnae">CNAE &amp; Anexo XI Completo</option>
                 <option value="guia-mei">Guia .gov.br Anti-Golpe</option>
@@ -242,16 +242,16 @@
           </div>
         </section>
 
-        <div id="hub-profile-tabs" class="profile-tabs no-print" role="group" aria-label="Escolha o porte do seu negócio">
-          <button type="button" id="tab-profile-mei" class="profile-tab is-active" data-profile-tab="mei" aria-pressed="true">
-            Sou MEI <span class="profile-tab-count">(14)</span>
-          </button>
-          <button type="button" id="tab-profile-me" class="profile-tab" data-profile-tab="me" aria-pressed="false">
-            Sou Microempresa (ME) <span class="profile-tab-count">(12)</span>
-          </button>
-          <button type="button" id="tab-profile-all" class="profile-tab" data-profile-tab="all" aria-pressed="false">
-            Todas <span class="profile-tab-count">(26)</span>
-          </button>
+        <div class="hub-search-wrap">
+          <label for="hub-search" class="sr-only">Buscar ferramenta por assunto, CNAE ou imposto</label>
+          <input
+            id="hub-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Buscar ferramenta: ex. CNAE, Fator R, IRPF, PGDAS-D, PGFN, XML, PNCP, DIFAL, .ics…"
+          />
+          <button type="button" id="btn-clear-search" class="btn btn-sm" hidden>Limpar</button>
+          <p id="hub-search-status" class="hub-search-status" aria-live="polite">14 ferramentas para MEI em exibição (26 no total)</p>
         </div>
 
         <section id="triage-bar" class="triage-card no-print" aria-label="Triagem guiada">
@@ -266,16 +266,16 @@
           </div>
         </section>
 
-        <div class="hub-search-wrap">
-          <label for="hub-search" class="sr-only">Buscar calculadora por assunto, CNAE ou imposto</label>
-          <input
-            id="hub-search"
-            type="search"
-            autocomplete="off"
-            placeholder="Buscar calculadora: ex. CNAE, Fator R, IRPF, PGDAS-D, PGFN, XML, PNCP, DIFAL, .ics…"
-          />
-          <button type="button" id="btn-clear-search" class="btn btn-sm" hidden>Limpar</button>
-          <p id="hub-search-status" class="hub-search-status" aria-live="polite">14 ferramentas para MEI em exibição (26 no total)</p>
+        <div id="hub-profile-tabs" class="profile-tabs no-print" role="group" aria-label="Escolha o porte do seu negócio">
+          <button type="button" id="tab-profile-all" class="profile-tab" data-profile-tab="all" aria-pressed="false">
+            Todas <span class="profile-tab-count">(26)</span>
+          </button>
+          <button type="button" id="tab-profile-mei" class="profile-tab is-active" data-profile-tab="mei" aria-pressed="true">
+            Sou MEI <span class="profile-tab-count">(14)</span>
+          </button>
+          <button type="button" id="tab-profile-me" class="profile-tab" data-profile-tab="me" aria-pressed="false">
+            Sou Microempresa (ME) <span class="profile-tab-count">(12)</span>
+          </button>
         </div>
 
         <div id="hub-group-filter" class="hub-category-filters no-print" role="group" aria-label="Filtrar ferramentas por área">
@@ -2618,15 +2618,15 @@
         </div>
       </nav>
       <div>
-        <strong>mei-br</strong> — Projeto aberto (Licença MIT) • Cálculos realizados direto no seu aparelho • Nenhum CPF, CNPJ ou dado pessoal é enviado.
+        <strong>mei-br</strong> — Projeto aberto (Licença MIT) • Ferramentas executadas direto no seu aparelho • Nenhum CPF, CNPJ ou dado pessoal é enviado.
       </div>
-      <div class="footer-links">
-        <a href="./">Início</a>
-        <a href="https://vstiago.github.io/">Ecossistema Aberto BR</a>
-        <a href="https://vstiago.github.io/dev/">Documentação p/ Desenvolvedores (/dev/)</a>
-        <a href="https://vstiago.github.io/direitos-br/">direitos-br (Cidadão / CLT × PJ)</a>
-        <a href="https://vstiago.github.io/estudante-br/">estudante-br (SISU / Estágio &amp; Bolsas)</a>
-        <a href="https://vstiago.github.io/atlas-risco-br/">atlas-risco-br (Risco Climático BR)</a>
+      <div class="footer-links eco-footer-links">
+        <a href="https://vstiago.github.io/">Início</a>
+        <a href="https://vstiago.github.io/direitos-br/">Direitos</a>
+        <a href="./" aria-current="page">MEI &amp; ME</a>
+        <a href="https://vstiago.github.io/estudante-br/">Estudante</a>
+        <a href="https://vstiago.github.io/atlas-risco-br/">Atlas Risco</a>
+        <a href="https://vstiago.github.io/dev/">Dev &amp; MCP</a>
         <a href="https://github.com/vstiago/mei-br" target="_blank" rel="noopener">GitHub</a>
         <a href="llms.txt">llms.txt</a>
         <a href="./pncp-mei.xml">RSS Radar PNCP</a>
