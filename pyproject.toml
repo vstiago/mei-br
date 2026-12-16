@@ -41,7 +41,7 @@ dependencies = [
 
 [dependency-groups]
 web = [
-  "ecobr-kit[graphics] @ git+https://github.com/vstiago/ecobr-kit.git@v0.1.2",
+  "ecobr-kit[graphics] @ git+https://github.com/vstiago/ecobr-kit.git@v0.1.3",
   "pillow>=11.0",
 ]
 dev = [

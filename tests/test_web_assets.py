@@ -2542,7 +2542,7 @@ def test_wave3_r1_regressions() -> None:
     styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert "background: transparent;" in styles
     sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r3"' in sw_text
+    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r4"' in sw_text
 
     app_text = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert "TOOL_KEYWORDS" in app_text
@@ -2626,21 +2626,44 @@ def test_wave3_r2_regressions() -> None:
     assert node is not None
     script = r"""
 import assert from "node:assert/strict";
-import { downloadMeiResultCardPng } from "./report-tools.js";
+import { buildMeiShareCardPayload, downloadMeiResultCardPng } from "./report-tools.js";
 import { registerWebMcpTools } from "./webmcp.js";
 
-// 1. downloadMeiResultCardPng rejects/throws cleanly when canvas returns empty toDataURL or no ctx
+// 1. downloadMeiResultCardPng hits !out?.ok branch when 2D canvas returns empty toDataURL()
+const ctxProxy = new Proxy(
+  {
+    measureText: (txt) => ({ width: String(txt || "").length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+  },
+  {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      return () => {};
+    },
+    set(target, prop, value) {
+      target[prop] = value;
+      return true;
+    },
+  },
+);
 const badDoc = {
   createElement(tag) {
     assert.equal(tag, "canvas");
     return {
       width: 0,
       height: 0,
-      getContext() { return null; },
-      toDataURL() { return ""; },
+      getContext: (kind) => (kind === "2d" ? ctxProxy : null),
+      toDataURL: () => "",
     };
   },
   body: { appendChild() {}, removeChild() {} },
+};
+const sampleRes = {
+  status: "DENTRO_LIMITE",
+  percentual_limite_atingido: "62.5",
+  limite_proporcional_ano: "81000.00",
+  das_excesso_estimado: "0.00",
+  trava_80_compras_violada: false,
 };
 assert.throws(
   () =>
@@ -2649,18 +2672,40 @@ assert.throws(
       slug: "desenquadramento",
       toolTitle: "Estouro de Teto & Desenquadramento",
       doc: badDoc,
-      result: {
-        status: "DENTRO_LIMITE",
-        percentual_limite_atingido: "62.5",
-        limite_proporcional_ano: "81000.00",
-        das_excesso_estimado: "0.00",
-        trava_80_compras_violada: false,
-      },
+      result: sampleRes,
     }),
-  /Canvas|PNG|contexto|2D|exportar/i,
+  /Canvas indisponível/i,
 );
 
-// 2. registerWebMcpTools registers async tools cleanly and blocks PII with exact error prefix
+// 2. buildMeiShareCardPayload blocks PII in query string and formatted fragment values
+for (const badUrl of [
+  "https://vstiago.github.io/mei-br/?a=1&s=12345678900",
+  "https://vstiago.github.io/mei-br/#s=123.456.789-00",
+]) {
+  const blocked = buildMeiShareCardPayload({
+    toolId: "desenquadramento",
+    slug: "desenquadramento",
+    toolTitle: "Estouro de Teto & Desenquadramento",
+    shareUrl: badUrl,
+    result: sampleRes,
+  });
+  assert.equal(blocked.ok, false, `Bypass de PII detectado em: ${badUrl}`);
+}
+
+// 3. registerWebMcpTools absorbs async registerTool rejections and blocks PII with exact prefix
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: {
+    modelContext: {
+      async registerTool() {
+        await Promise.resolve();
+        throw new Error("boom");
+      },
+    },
+  },
+});
+assert.equal(await registerWebMcpTools({}, {}), true);
+
 const registered = [];
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
