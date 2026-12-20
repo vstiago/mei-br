@@ -43,7 +43,11 @@ import {
   loadXmlSanitizer,
   needsAnexoCatalog,
 } from "./app/loaders.js";
-import { createCommandPalette } from "./vendor/ecobr/eco-shell.js";
+import {
+  bindHubSearchShortcuts,
+  createCommandPalette,
+  formatShortcutLabel,
+} from "./vendor/ecobr/eco-shell.js";
 import { initEcoPrefs } from "./vendor/ecobr/prefs.js";
 import { applySharedMeiProfile, syncMeiControlToShared } from "./shared-state.js";
 
@@ -103,7 +107,7 @@ function updateVersionBadge() {
   if (!badge) return;
   badge.textContent =
     `Tabela ${active.meta.version}` + (active.meta.provisional ? " [Provisório]" : " [Vigente]");
-  badge.className = `badge ${active.meta.provisional ? "badge-amber" : "badge-green"}`;
+  badge.className = "sr-only";
 }
 
 function normalizeSearchText(raw) {
@@ -146,10 +150,16 @@ const TOOL_KEYWORDS = {
 function initMeiCommandPalette() {
   if (typeof document === "undefined") return null;
   const triggerEl = document.getElementById("btn-cmd-palette");
+  const shortcutLabel = formatShortcutLabel();
+  if (triggerEl) {
+    triggerEl.textContent = `Buscar (${shortcutLabel})`;
+    triggerEl.setAttribute("aria-label", `Buscar ferramenta (${shortcutLabel})`);
+    triggerEl.setAttribute("title", `Busca rápida (${shortcutLabel})`);
+  }
   const items = TOOL_IDS.map((id) => {
     const card = document.querySelector(`.hub-card[data-tool="${id}"]`);
     const kwRaw = card?.getAttribute("data-keywords") || TOOL_KEYWORDS[id] || "";
-    const groupLabel = HUB_GROUP_LABELS[getGroupForTool(id)] || "Calculadoras";
+    const groupLabel = HUB_GROUP_LABELS[getGroupForTool(id)] || "Ferramentas";
     return {
       id,
       title: (TOOL_TITLES[id] || id).replace(/^\d+\.\s*/, ""),
@@ -160,7 +170,7 @@ function initMeiCommandPalette() {
   return createCommandPalette({
     items,
     triggerEl,
-    placeholder: "Buscar calculadora MEI / ME ou imposto...",
+    placeholder: "Buscar ferramenta MEI / ME ou imposto...",
     onSelect: (item) => {
       if (item?.id) {
         switchTool(item.id, { updateHash: !getInitialToolId(), scrollTop: true });
@@ -201,6 +211,37 @@ function syncProfileTabPills(activeProfile) {
   }
 }
 
+const GROUP_CHIP_LABELS = {
+  all: "Todas",
+  rotina_mei: "Rotina & CNAE",
+  vendas_notas: "Preços & Governo",
+  equipe_dividas: "Equipe & Dívidas",
+  transicao_me: "Diagnóstico",
+  estrategia_me: "Estratégia ME",
+};
+
+function syncGroupFilterChips(activeProfile, activeGroup) {
+  const counts = { all: 0 };
+  for (const card of document.querySelectorAll(".hub-card[data-tool]")) {
+    const toolId = card.getAttribute("data-tool") || "";
+    const cardProfile = card.getAttribute("data-profile") || getProfileForTool(toolId);
+    if (activeProfile !== "all" && cardProfile !== activeProfile) continue;
+    const grp = card.getAttribute("data-group") || getGroupForTool(toolId);
+    counts.all += 1;
+    counts[grp] = (counts[grp] || 0) + 1;
+  }
+  for (const pill of document.querySelectorAll("[data-group-filter]")) {
+    const val = pill.getAttribute("data-group-filter") || "all";
+    const count = counts[val] || 0;
+    const baseLabel = GROUP_CHIP_LABELS[val] || val;
+    pill.textContent = `${baseLabel} (${count})`;
+    pill.hidden = val !== "all" && count === 0;
+    const active = val === activeGroup;
+    pill.classList.toggle("is-active", active);
+    pill.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+}
+
 function filterHubCards() {
   const hubView = document.getElementById("hub-view");
   if (!hubView) return;
@@ -210,9 +251,12 @@ function filterHubCards() {
   const emptyEl = document.getElementById("hub-empty");
 
   const query = normalizeSearchText(searchInput?.value || "");
+  const tokens = query.split(/\s+/).filter(Boolean);
   const activeGroup = appState.activeGroup || "all";
   const activeProfile = appState.activeProfile || "mei";
   if (clearBtn) clearBtn.hidden = query.length === 0;
+
+  syncGroupFilterChips(activeProfile, activeGroup);
 
   let visibleCount = 0;
   for (const groupEl of hubView.querySelectorAll(".hub-group[data-group-section]")) {
@@ -223,11 +267,15 @@ function filterHubCards() {
     for (const card of groupEl.querySelectorAll(".hub-card[data-tool]")) {
       const toolId = card.getAttribute("data-tool") || "";
       const cardProfile = card.getAttribute("data-profile") || getProfileForTool(toolId);
-      const profileAllowed = Boolean(query) || activeProfile === "all" || cardProfile === activeProfile;
+      const profileAllowed =
+        tokens.length > 0 || activeProfile === "all" || cardProfile === activeProfile;
       const cardText = normalizeSearchText(
         `${card.getAttribute("data-keywords") || ""} ${card.textContent || ""}`,
       );
-      const matches = groupAllowed && profileAllowed && (!query || cardText.includes(query));
+      const matches =
+        groupAllowed &&
+        profileAllowed &&
+        (tokens.length === 0 || tokens.every((tok) => cardText.includes(tok)));
       card.hidden = !matches;
       if (matches) {
         groupVisible += 1;
@@ -239,17 +287,16 @@ function filterHubCards() {
 
   if (emptyEl) emptyEl.hidden = visibleCount > 0;
   if (statusEl) {
-    if (!query && activeGroup === "all") {
+    if (tokens.length === 0 && activeGroup === "all") {
       if (activeProfile === "mei") {
-        statusEl.textContent = "14 ferramentas para MEI em exibição (26 no total)";
+        statusEl.textContent = "Exibindo 14 de 26 ferramentas (MEI)";
       } else if (activeProfile === "me") {
-        statusEl.textContent = "12 ferramentas para Microempresa (ME) em exibição (26 no total)";
+        statusEl.textContent = "Exibindo 12 de 26 ferramentas (ME)";
       } else {
-        statusEl.textContent = "26 calculadoras disponíveis em 5 áreas temáticas";
+        statusEl.textContent = "Exibindo 26 de 26 ferramentas";
       }
     } else {
-      const noun = visibleCount === 1 ? "calculadora exibida" : "calculadoras exibidas";
-      statusEl.textContent = `${visibleCount} ${noun} de 26`;
+      statusEl.textContent = `Exibindo ${visibleCount} de 26 ferramentas`;
     }
   }
 }
@@ -262,16 +309,12 @@ function applyHubProfileFilter(profileId) {
       document.querySelectorAll(`.hub-card[data-group="${appState.activeGroup}"]`),
     );
     const hasMatchInProfile = groupCards.some(
-      (c) => (c.getAttribute("data-profile") || getProfileForTool(c.getAttribute("data-tool"))) === nextProfile,
+      (c) =>
+        (c.getAttribute("data-profile") || getProfileForTool(c.getAttribute("data-tool"))) ===
+        nextProfile,
     );
     if (!hasMatchInProfile) {
       appState.activeGroup = "all";
-      for (const pill of document.querySelectorAll("[data-group-filter]")) {
-        const val = pill.getAttribute("data-group-filter");
-        const active = val === "all";
-        pill.classList.toggle("is-active", active);
-        pill.setAttribute("aria-pressed", active ? "true" : "false");
-      }
     }
   }
   syncProfileTabPills(nextProfile);
@@ -281,24 +324,6 @@ function applyHubProfileFilter(profileId) {
 function applyHubGroupFilter(groupId) {
   const nextGroup = groupId || "all";
   appState.activeGroup = nextGroup;
-  if (nextGroup !== "all" && appState.activeProfile !== "all") {
-    const groupCards = Array.from(
-      document.querySelectorAll(`.hub-card[data-group="${nextGroup}"]`),
-    );
-    const hasMatchInProfile = groupCards.some(
-      (c) => (c.getAttribute("data-profile") || getProfileForTool(c.getAttribute("data-tool"))) === appState.activeProfile,
-    );
-    if (!hasMatchInProfile) {
-      appState.activeProfile = "all";
-      syncProfileTabPills("all");
-    }
-  }
-  for (const pill of document.querySelectorAll("[data-group-filter]")) {
-    const val = pill.getAttribute("data-group-filter");
-    const active = val === nextGroup;
-    pill.classList.toggle("is-active", active);
-    pill.setAttribute("aria-pressed", active ? "true" : "false");
-  }
   filterHubCards();
 }
 
@@ -1046,6 +1071,7 @@ function wireEvents() {
   });
 
   const searchInput = document.getElementById("hub-search");
+  const clearSearchBtn = document.getElementById("btn-clear-search");
   searchInput?.addEventListener("input", () => filterHubCards());
   const clearHubFilters = () => {
     if (searchInput) searchInput.value = "";
@@ -1053,10 +1079,9 @@ function wireEvents() {
     applyHubGroupFilter("all");
     searchInput?.focus?.({ preventScroll: true });
   };
-  document.getElementById("btn-clear-search")?.addEventListener("click", () => {
-    if (searchInput) searchInput.value = "";
-    filterHubCards();
-    searchInput?.focus?.({ preventScroll: true });
+  bindHubSearchShortcuts(searchInput, {
+    clearBtn: clearSearchBtn,
+    onClear: () => filterHubCards(),
   });
   document.getElementById("btn-reset-search")?.addEventListener("click", clearHubFilters);
 
@@ -1340,14 +1365,12 @@ function wireEvents() {
     });
   }
 
-  const toggleTriageBtn = document.getElementById("btn-toggle-triage");
-  const triageBody = document.getElementById("triage-body");
-  toggleTriageBtn?.addEventListener("click", () => {
-    if (!triageBody) return;
-    const isExpanded = toggleTriageBtn.getAttribute("aria-expanded") !== "false";
-    triageBody.hidden = isExpanded;
-    toggleTriageBtn.setAttribute("aria-expanded", isExpanded ? "false" : "true");
-    toggleTriageBtn.textContent = isExpanded ? "Abrir triagem" : "Recolher";
+  const triageDetails = document.getElementById("triage-bar");
+  const triageHint = triageDetails?.querySelector(".triage-hint");
+  triageDetails?.addEventListener("toggle", () => {
+    if (triageHint) {
+      triageHint.textContent = triageDetails.open ? "Recolher" : "Abrir atalhos guiados";
+    }
   });
 
   const momentsBox = document.getElementById("triage-moments");
@@ -1378,7 +1401,7 @@ function wireEvents() {
         .join("");
       needsBox.hidden = false;
       if (hintBox) {
-        hintBox.textContent = `${momentObj.subtitle} — clique na necessidade acima para abrir a calculadora ideal.`;
+        hintBox.textContent = `${momentObj.subtitle} — clique na necessidade acima para abrir a ferramenta ideal.`;
         hintBox.hidden = false;
       }
     });
@@ -1516,7 +1539,7 @@ async function init() {
 
   updateVersionBadge();
   initEcoPrefs({
-    cycle: "binary",
+    cycle: "tri",
     themeButton: document.getElementById("btn-theme-toggle"),
     fontDecBtn: document.getElementById("btn-font-dec"),
     fontResetBtn: document.getElementById("btn-font-reset"),

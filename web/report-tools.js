@@ -517,11 +517,64 @@ export function detectMeiProtocolChannel(toolId, result = null) {
   }
 }
 
+const MEI_ENUM_LABELS = Object.freeze({
+  saudavel: "Saudável",
+  atencao: "Atenção",
+  critico: "Crítico",
+  dentro_teto: "Dentro do teto",
+  dentro_limite: "Dentro do limite",
+  atencao_80: "Atenção (regra 80%)",
+  excesso_ate_20: "Excesso até 20%",
+  excesso_acima_20: "Excesso acima de 20%",
+  excesso_ate_20_porcento: "Excesso até 20%",
+  excesso_acima_20_porcento: "Excesso acima de 20%",
+  anexo_1: "Anexo I",
+  anexo_2: "Anexo II",
+  anexo_3: "Anexo III",
+  anexo_4: "Anexo IV",
+  anexo_5: "Anexo V",
+  simples_nacional: "Simples Nacional",
+  simples_unificado_das: "DAS Unificado",
+  lucro_presumido: "Lucro Presumido",
+  ativo_em_dia: "Ativo e em dia",
+  nao_aplicavel: "Não aplicável",
+  obrigatorio: "Obrigatório",
+});
+
+function humanizeMeiValue(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  return MEI_ENUM_LABELS[s.toLowerCase()] || s.replace(/_/g, " ");
+}
+
+function compactMeiCompetencia(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  const year = s.match(/20\d{2}/)?.[0] || "";
+  if (year && /Provis[oó]rio/i.test(s)) return `${year} [Provisório]`;
+  if (year && /Vigente/i.test(s)) return `${year} [Vigente]`;
+  return s.split(" (")[0].trim().slice(0, 28);
+}
+
 function extractProtocolHighlights(toolId, res) {
   if (!res || typeof res !== "object") return [];
   const rows = [];
-  if (toolId === "desenquadramento") {
-    rows.push(`Status do teto: ${res.status} (${res.percentual_limite_atingido}% do teto de ${fmtBrl(res.limite_proporcional_ano)})`);
+  if (toolId === "cnae") {
+    const items = Array.isArray(res.resultados) ? res.resultados : [];
+    const total = items.length;
+    if (res.consulta || total > 0) {
+      rows.push(
+        `Busca CNAE: ${res.consulta ? `"${res.consulta}" · ` : ""}${total} ${total === 1 ? "ocupação" : "ocupações"}`,
+      );
+    }
+    for (const item of items.slice(0, 3)) {
+      const tab = item.tabela === "tabela_b" ? "Caminhoneiro" : "MEI Geral";
+      rows.push(
+        `CNAE ${item.cnae}: ${cleanText(item.ocupacao)} (${tab} · DAS ${fmtBrl(item.das_mensal_estimado)}/mês)`,
+      );
+    }
+  } else if (toolId === "desenquadramento") {
+    rows.push(`Status do teto: ${humanizeMeiValue(res.status)} (${res.percentual_limite_atingido}% do teto de ${fmtBrl(res.limite_proporcional_ano)})`);
     rows.push(`DAS do excesso estimado: ${fmtBrl(res.das_excesso_estimado)} | Trava 80% violada: ${res.trava_80_compras_violada ? "Sim" : "Não"}`);
     if (res.comparativo_mei_vs_me) {
       rows.push(
@@ -529,72 +582,89 @@ function extractProtocolHighlights(toolId, res) {
       );
     }
   } else if (toolId === "perdao") {
-    rows.push(`Modalidade LC 238: ${res.modalidade_remissao} | Elegível: ${res.elegivel_remissao ? "Sim" : "Não"}`);
+    rows.push(`Modalidade LC 238: ${humanizeMeiValue(res.modalidade_remissao)} | Elegível: ${res.elegivel_remissao ? "Sim" : "Não"}`);
     rows.push(`Valor federal elegível ao perdão: ${fmtBrl(res.valor_estimado_perdoado)} | ICMS/ISS residual: ${fmtBrl(res.valor_residual_icms_iss_nao_perdoado)}`);
   } else if (toolId === "funcionario") {
-    rows.push(`Custo real mensal (${res.quantidade_empregados} empr.): ${fmtBrl(res.custo_real_mensal_total)} (excede limite: ${res.excede_limite_empregados ? "Sim" : "Não"})`);
+    rows.push(`Custo real mensal (${res.quantidade_empregados} empr.): ${fmtBrl(res.custo_real_mensal_total)}`);
+    rows.push(`Limite de empregados excedido: ${res.excede_limite_empregados ? "Sim" : "Não"}`);
+    if (res.custo_anual_total) rows.push(`Custo anual estimado (c/ 13º e férias): ${fmtBrl(res.custo_anual_total)}`);
   } else if (toolId === "preco-nfse") {
-    rows.push(`Preço sugerido: ${fmtBrl(res.preco_venda_sugerido)} | Modalidade NF: ${res.modalidade_nf}`);
+    rows.push(`Preço sugerido: ${fmtBrl(res.preco_venda_sugerido)}`);
+    rows.push(`Modalidade NF: ${humanizeMeiValue(res.modalidade_nf)}`);
+    if (res.margem_liquida_unitaria) rows.push(`Margem líquida unitária: ${fmtBrl(res.margem_liquida_unitaria)}`);
   } else if (toolId === "compras-publicas") {
-    rows.push(`Rota: ${res.rota_recomendada} | Impacto no teto: ${res.impacto_teto_mei}`);
+    rows.push(`Rota recomendada: ${humanizeMeiValue(res.rota_recomendada)}`);
+    rows.push(`Impacto no teto MEI: ${humanizeMeiValue(res.impacto_teto_mei)}`);
+    if (res.valor_dispensa_limite) rows.push(`Limite dispensa de licitação: ${fmtBrl(res.valor_dispensa_limite)}`);
   } else if (toolId === "irpf-mei") {
     rows.push(`Lucro líquido MEI: ${fmtBrl(res.lucro_liquido_mei)} (Isento: ${fmtBrl(res.parcela_isenta_mei)} | Tributável: ${fmtBrl(res.parcela_tributavel_mei)})`);
     rows.push(`IRPF anual estimado: ${fmtBrl(res.irpf_anual_devido)} | Economia c/ contabilidade: ${fmtBrl(res.economia_escrituracao_contabil)}`);
   } else if (toolId === "fator-r") {
-    rows.push(`Recomendado: ${res.anexo_recomendado} | Pró-labore ótimo: ${fmtBrl(res.pro_labore_otimo_mensal)}/mês | Economia anual: ${fmtBrl(res.economia_anual_fator_r)}`);
+    rows.push(`Anexo recomendado: ${humanizeMeiValue(res.anexo_recomendado)}`);
+    rows.push(`Pró-labore ótimo: ${fmtBrl(res.pro_labore_otimo_mensal)}/mês`);
+    rows.push(`Economia anual estimada: ${fmtBrl(res.economia_anual_fator_r)}`);
   } else if (toolId === "previdencia-mei") {
-    rows.push(`Qualidade de segurado: ${res.status_qualidade_segurado} | INSS DAS: ${fmtBrl(res.inss_das_mensal)} | GPS ${res.codigo_gps_complementacao}: ${fmtBrl(res.gps_1910_mensal)}/mês`);
+    rows.push(`Qualidade de segurado: ${humanizeMeiValue(res.status_qualidade_segurado)}`);
+    rows.push(`INSS DAS mensal: ${fmtBrl(res.inss_das_mensal)}`);
+    rows.push(`Complementação GPS ${res.codigo_gps_complementacao}: ${fmtBrl(res.gps_1910_mensal)}/mês`);
   } else if (toolId === "reforma-tributaria") {
-    rows.push(`Recomendação: ${res.regime_recomendado} | Saldo competitivo B2B anual: ${fmtBrl(res.saldo_competitivo_b2b_anual)}`);
+    rows.push(`Recomendação: ${humanizeMeiValue(res.regime_recomendado)}`);
+    rows.push(`Saldo competitivo B2B anual: ${fmtBrl(res.saldo_competitivo_b2b_anual)}`);
   } else if (toolId === "exportacao-servicos") {
-    rows.push(`Liquidez mensal BRL: ${fmtBrl(res.valor_liquido_mensal_brl)} | Economia tributária: ${fmtBrl(res.economia_tributaria_exportacao_mensal)}/mês`);
+    rows.push(`Liquidez mensal BRL: ${fmtBrl(res.valor_liquido_mensal_brl)}`);
+    rows.push(`Economia tributária mensal: ${fmtBrl(res.economia_tributaria_exportacao_mensal)}/mês`);
   } else if (toolId === "conflitos-mei") {
-    rows.push(`Status geral: ${res.status_geral} | Excede teto INSS: ${res.excede_teto_inss ? "Sim" : "Não"} | Seguro-Desemprego: ${res.seguro_desemprego_status}`);
+    rows.push(`Status geral: ${humanizeMeiValue(res.status_geral)}`);
+    rows.push(`Excede teto INSS: ${res.excede_teto_inss ? "Sim" : "Não"}`);
+    rows.push(`Seguro-Desemprego: ${humanizeMeiValue(res.seguro_desemprego_status)}`);
   } else if (toolId === "credito-mei") {
-    rows.push(`Melhor linha: ${res.melhor_linha_nome} (${res.sistema?.toUpperCase()}) | Economia máx. vs. mercado: ${fmtBrl(res.economia_maxima_vs_mercado_brl)}`);
+    rows.push(`Melhor linha: ${res.melhor_linha_nome} (${res.sistema?.toUpperCase()})`);
+    rows.push(`Economia máx. vs. mercado: ${fmtBrl(res.economia_maxima_vs_mercado_brl)}`);
   } else if (toolId === "livro-caixa") {
     rows.push(`Receita Bruta Anual (${res.ano}): ${fmtBrl(res.receita_bruta_total_anual)} (${res.percentual_teto_atingido_pct}% do teto)`);
-    rows.push(`Espelho DASN-SIMEI -> Comércio/Indústria: ${fmtBrl(res.dasn_comercio_industria_transporte)} | Serviços: ${fmtBrl(res.dasn_servicos_geral)}`);
+    rows.push(`Espelho DASN-SIMEI → Comércio/Indústria: ${fmtBrl(res.dasn_comercio_industria_transporte)} | Serviços: ${fmtBrl(res.dasn_servicos_geral)}`);
     rows.push(`Compras: ${fmtBrl(res.compras_mercadorias_total)} | Despesas: ${fmtBrl(res.despesas_comprovadas_total)} | Lucro líquido: ${fmtBrl(res.lucro_liquido_anual)}`);
   } else if (toolId === "guia-mei") {
-    rows.push(`Operação: ${res.titulo_fluxo} | Taxa oficial no portal .gov.br: ${fmtBrl(res.custo_oficial_portal_brl)} | Alerta golpe ativo: ${res.alerta_golpe_ativo ? "SIM" : "Não"}`);
+    rows.push(`Operação: ${res.titulo_fluxo}`);
+    rows.push(`Taxa oficial no portal .gov.br: ${fmtBrl(res.custo_oficial_portal_brl)}`);
+    rows.push(`Alerta golpe ativo: ${res.alerta_golpe_ativo ? "SIM" : "Não"}`);
   } else if (toolId === "segregacao-pgdas") {
-    rows.push(`PGDAS-D (${res.anexo}, faixa ${res.faixa_simples}): DAS cheio ${fmtBrl(res.das_sem_segregacao_mensal)} -> segregado ${fmtBrl(res.das_com_segregacao_mensal)}/mês`);
+    rows.push(`PGDAS-D (${humanizeMeiValue(res.anexo)}, faixa ${res.faixa_simples}): DAS cheio ${fmtBrl(res.das_sem_segregacao_mensal)} → segregado ${fmtBrl(res.das_com_segregacao_mensal)}/mês`);
     rows.push(`Economia mensal: ${fmtBrl(res.economia_mensal)} (${fmtBrl(res.economia_anual)}/ano) | Recuperação líquida ${res.meses_retroativos_recuperacao}m: ${fmtBrl(res.recuperacao_liquida_estimada)}`);
   } else if (toolId === "simples-vs-presumido") {
-    rows.push(`Simples (${res.simples_nacional?.anexo_aplicado}, faixa ${res.simples_nacional?.faixa_simples}): ${fmtBrl(res.simples_nacional?.custo_total_mensal)}/mês | Presumido: ${fmtBrl(res.lucro_presumido?.custo_total_mensal)}/mês`);
-    rows.push(`Regime indicado: ${res.regime_recomendado} | Economia anual: ${fmtBrl(res.economia_anual_melhor_regime)}`);
+    rows.push(`Simples (${humanizeMeiValue(res.simples_nacional?.anexo_aplicado)}, faixa ${res.simples_nacional?.faixa_simples}): ${fmtBrl(res.simples_nacional?.custo_total_mensal)}/mês | Presumido: ${fmtBrl(res.lucro_presumido?.custo_total_mensal)}/mês`);
+    rows.push(`Regime indicado: ${humanizeMeiValue(res.regime_recomendado)} | Economia anual: ${fmtBrl(res.economia_anual_melhor_regime)}`);
   } else if (toolId === "nanoempreendedor") {
-    rows.push(`Enquadramento indicado: ${res.enquadramento_recomendado} | Renda líquida anual: ${fmtBrl(res.renda_liquida_recomendada_anual)}`);
+    rows.push(`Enquadramento indicado: ${humanizeMeiValue(res.enquadramento_recomendado)} | Renda líquida anual: ${fmtBrl(res.renda_liquida_recomendada_anual)}`);
     rows.push(`Teto Nanoempreendedor: ${fmtBrl(res.limite_nanoempreendedor_anual)} (bruto efetivo: ${fmtBrl(res.teto_bruto_efetivo_nano_anual)}) | Teto MEI: ${fmtBrl(res.limite_mei_anual)}`);
   } else if (toolId === "retirada-socios-me") {
-    rows.push(`Simples ${res.anexo_aplicado} | Pró-labore: ${fmtBrl(res.pro_labore_aplicado_total_mensal)}/mês | Lucro isento: ${fmtBrl(res.lucro_isento_total_mensal)}/mês`);
+    rows.push(`Simples ${humanizeMeiValue(res.anexo_aplicado)} | Pró-labore: ${fmtBrl(res.pro_labore_aplicado_total_mensal)}/mês | Lucro isento: ${fmtBrl(res.lucro_isento_total_mensal)}/mês`);
     rows.push(`Trava R$ 50k acionada: ${res.qualquer_socio_aciona_trava_50k ? "SIM" : "Não"} | Tipo indicado: ${String(res.natureza_juridica_recomendada || "").toUpperCase()} | Economia calendário: ${fmtBrl(res.economia_anual_calendario_total)}/ano`);
   } else if (toolId === "parcelamento-dividas") {
-    rows.push(`Dívida consolidada (${res.porte?.toUpperCase()}): ${fmtBrl(res.divida_consolidada_total)} | Modalidade indicada: ${res.modalidade_recomendada}`);
+    rows.push(`Dívida consolidada (${res.porte?.toUpperCase()}): ${fmtBrl(res.divida_consolidada_total)} | Modalidade indicada: ${humanizeMeiValue(res.modalidade_recomendada)}`);
     rows.push(`Economia máxima estimada: ${fmtBrl(res.economia_maxima_estimada)} | Salto anual exclusão Simples: +${fmtBrl(res.salto_tributario_anual_exclusao)}/ano`);
   } else if (toolId === "unit-economics-difal") {
-    rows.push(`DIFAL (${res.uf_origem} -> ${res.uf_destino}, ${res.base_difal_tipo}): ${fmtBrl(res.difal_aplicado_unitario)}/un. | CMV efetivo: ${fmtBrl(res.cmv_efetivo_unitario)}`);
+    rows.push(`DIFAL (${res.uf_origem} → ${res.uf_destino}, ${humanizeMeiValue(res.base_difal_tipo)}): ${fmtBrl(res.difal_aplicado_unitario)}/un. | CMV efetivo: ${fmtBrl(res.cmv_efetivo_unitario)}`);
     rows.push(`Melhor canal: ${res.melhor_canal_nome} (${fmtBrl(res.melhor_margem_unitaria)}/un.) | Pior canal: ${res.pior_canal_nome} (${fmtBrl(res.pior_margem_unitaria)}/un.)`);
     rows.push(`Trava 80% MEI: ${res.trava_80_compras_violada ? "VIOLADA" : "OK"} (${String(res.razao_compras_faturamento_pct || "0").replace(".", ",")}% compras/receita)`);
   } else if (toolId === "rescisao-equipe") {
-    rows.push(`Desembolso TRCT (${res.trct?.tipo_desligamento}, prazo ${res.trct?.prazo_pagamento_dias_corridos}d): ${fmtBrl(res.trct?.desembolso_imediato_caixa_total)} | Impacto além provisão: ${fmtBrl(res.trct?.impacto_liquido_alem_provisao)}`);
+    rows.push(`Desembolso TRCT (${humanizeMeiValue(res.trct?.tipo_desligamento)}, prazo ${res.trct?.prazo_pagamento_dias_corridos}d): ${fmtBrl(res.trct?.desembolso_imediato_caixa_total)} | Impacto além provisão: ${fmtBrl(res.trct?.impacto_liquido_alem_provisao)}`);
     rows.push(`Picos 13º (Nov/Dez equipe): ${fmtBrl(res.calendario_picos?.pico_caixa_13_novembro_equipe)} / ${fmtBrl(res.calendario_picos?.pico_caixa_13_dezembro_equipe)} | Férias equipe: ${fmtBrl(res.calendario_picos?.desembolso_ferias_equipe)}`);
     rows.push(`Reserva mensal equipe: ${fmtBrl(res.calendario_picos?.reserva_mensal_recomendada_equipe)}/mês | Fator R c/ equipe: ${String(res.fator_r_com_equipe_pct || "0").replace(".", ",")}% (Destrava Anexo III: ${res.destrava_fator_r_anexo_iii ? "SIM" : "Não"})`);
   } else if (toolId === "calendario-obrigacoes") {
-    rows.push(`Calendário ${res.ano_calendario} (${res.porte_perfil}): ${res.total_eventos} obrigações (${res.eventos_criticos} críticas)`);
+    rows.push(`Calendário ${res.ano_calendario} (${humanizeMeiValue(res.porte_perfil)}): ${res.total_eventos} obrigações (${res.eventos_criticos} críticas)`);
     rows.push(`Arquivo .ics: ${res.ics_nome_arquivo} | Alarme: ${res.dias_antecedencia_alerta}d${res.incluir_alerta_vespera ? " + véspera" : ""}`);
     rows.push(`Checklists incluídos: DET (${(res.checklist_det || []).length} itens) + NFS-e Padrão Nacional (${(res.checklist_nfse_nacional || []).length} itens)`);
   } else if (toolId === "capital-de-giro-split") {
-    rows.push(`Ciclo financeiro: ${res.ciclo_financeiro_dias} dias (operacional ${res.ciclo_operacional_dias}d) | Regime: ${res.regime_tributario} (${res.fase_reforma})`);
+    rows.push(`Ciclo financeiro: ${res.ciclo_financeiro_dias} dias (operacional ${res.ciclo_operacional_dias}d) | Regime: ${humanizeMeiValue(res.regime_tributario)} (${humanizeMeiValue(res.fase_reforma)})`);
     rows.push(`NCG clássica: ${fmtBrl(res.ncg_antes_split)} | Impacto Split Payment: +${fmtBrl(res.impacto_split_na_ncg)} | NCG após Split: ${fmtBrl(res.ncg_apos_split)}`);
     rows.push(`Reserva mínima: ${fmtBrl(res.reserva_minima_recomendada)} | Caixa atual: ${fmtBrl(res.caixa_atual_disponivel)} | Déficit giro: ${fmtBrl(res.deficit_capital_giro)}`);
   } else if (toolId === "validador-xml") {
-    rows.push(`XML (${String(res.tipo_documento || "").toUpperCase()}, ${res.regime_emitente}, ${res.ano_competencia}): Valor ${fmtBrl(res.valor_total_documento)}`);
+    rows.push(`XML (${String(res.tipo_documento || "").toUpperCase()}, ${humanizeMeiValue(res.regime_emitente)}, ${res.ano_competencia}): Valor ${fmtBrl(res.valor_total_documento)}`);
     rows.push(`Diagnóstico: ${res.total_erros} erro(s) | ${res.total_alertas} alerta(s) | ${res.total_ok} OK (Bloco IBS/CBS: ${res.possui_bloco_ibs_cbs ? "Sim" : "Não"})`);
     rows.push(`Parcelas PGDAS-D: Monofásico ${fmtBrl(res.receita_monofasica_identificada)} | ICMS-ST ${fmtBrl(res.receita_icms_st_identificada)} | ISS Retido ${fmtBrl(res.receita_iss_retido_identificada)}`);
   } else if (toolId === "raio-x") {
-    rows.push(`Score Saúde Fiscal: ${res.score_saude_fiscal}/100 (${res.saude_geral}) | Módulos executados: ${res.total_modulos_executados}`);
+    rows.push(`Score Saúde Fiscal: ${res.score_saude_fiscal}/100 (${humanizeMeiValue(res.saude_geral)})`);
     rows.push(`Riscos identificados: ${res.total_riscos_identificados} (Top 3 exposição: ${fmtBrl(res.risco_financeiro_anual_top3)})`);
     rows.push(`Economias identificadas: ${res.total_economias_identificadas} (Top 3 ganho anual: ${fmtBrl(res.economia_potencial_anual_top3)})`);
   }
@@ -676,14 +746,18 @@ export function buildMeiShareCardPayload({
   toolId = "cnae",
   slug = "",
   toolTitle = "",
-  category = "Simulador MEI / ME Offline",
+  category = "Ferramenta MEI / ME Offline",
   refDateLabel = "",
   resultsEl = null,
   result = null,
   shareUrl = "",
 } = {}) {
+  const channel = detectMeiProtocolChannel(toolId, result);
   const protoLines = extractProtocolHighlights(toolId, result);
-  const domLines = resultsEl ? extractResultLines(resultsEl, { maxLines: 6 }) : [];
+  const domLines =
+    resultsEl && protoLines.length < 4
+      ? extractResultLines(resultsEl, { maxLines: 6, skipBoilerplate: true })
+      : [];
   const seen = new Set(protoLines.map((s) => String(s).trim().toLowerCase()));
   const highlights = [...protoLines];
   for (const line of domLines) {
@@ -691,16 +765,16 @@ export function buildMeiShareCardPayload({
     if (!clean || seen.has(clean.toLowerCase())) continue;
     seen.add(clean.toLowerCase());
     highlights.push(clean);
-    if (highlights.length >= 6) break;
+    if (highlights.length >= 4) break;
   }
   return buildSafeCardPayload({
     siteId: "mei",
     slug: slug || toolId,
     title: toolTitle || "Simulação MEI / ME",
     category,
-    competencia: refDateLabel,
+    competencia: compactMeiCompetencia(refDateLabel),
     highlights,
-    legalBasis: result?.aviso_legal || "",
+    legalBasis: channel.referenciaLegal || "LC nº 123/2006 e LC nº 238/2026.",
     shareUrl,
   });
 }

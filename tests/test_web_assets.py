@@ -1432,10 +1432,10 @@ def test_validador_xml_web_assets_and_sw_precache() -> None:
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert "btn-secondary" not in index_html
     for token in (
-        "Todas (26)",
-        "Abertura, CNAE &amp; Rotina (5)",
-        "Diagnóstico &amp; Transição (4)",
-        "Estratégia &amp; Caixa ME (6)",
+        "Todas (14)",
+        "Rotina &amp; CNAE (5)",
+        "Diagnóstico (3)",
+        "Estratégia ME (0)",
         'data-preset="eletricista-18b"',
         'data-preset="calendario-mei-2027-perdao"',
         'id="hub-profile-tabs"',
@@ -2138,7 +2138,8 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     styles_css = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     tokens_css = (WEB_DIR / "vendor" / "ecobr" / "tokens.css").read_text(encoding="utf-8")
-    combined_css = f"{tokens_css}\n{styles_css}"
+    components_css = (WEB_DIR / "vendor" / "ecobr" / "components.css").read_text(encoding="utf-8")
+    combined_css = f"{tokens_css}\n{components_css}\n{styles_css}"
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
     sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
@@ -2170,9 +2171,9 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert not re.search(r'<span class="hub-card-kicker">\d{2}\s*·', index_html)
     assert not re.search(r'<h2 class="card-title">\d+\.\s+', index_html)
 
-    # 4. Above-the-fold: collapsed triage, no presets disclosure, moved ICS & XML details
-    assert 'id="btn-toggle-triage" class="btn btn-sm" aria-expanded="false"' in index_html
-    assert '<div id="triage-body" hidden>' in index_html
+    # 4. Above-the-fold: collapsed native <details> triage, unified filter bar, moved ICS & XML details
+    assert '<details id="triage-bar" class="triage-disclosure eco-triage no-print"' in index_html
+    assert 'class="hub-filter-bar eco-filter-bar no-print"' in index_html
     assert "presets-disclosure" not in index_html
     header_slice = index_html.split("</header>", 1)[0]
     assert 'id="btn-annual-ics"' not in header_slice
@@ -2198,10 +2199,10 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     for legacy_var in ("--border-input", "--border-card", "--ink-main", "--bg-page"):
         assert legacy_var not in combined_css
     for micro_cls in (".eco-microbar", ".eco-pill", ".eco-microbar-utils", ".eco-util-btn"):
-        assert micro_cls in styles_css
+        assert micro_cls in combined_css
     assert ".eco-dialog-card" in styles_css
     assert "flex-wrap: wrap;" in styles_css.split(".eco-dialog-head {", 1)[1].split("}", 1)[0]
-    assert ".eco-util-btn:disabled" in styles_css
+    assert ".eco-util-btn:disabled" in combined_css
     print_section = tokens_css.split("@media print", 1)[1]
     assert ':root:not([data-theme="light"])' in print_section
     assert "--civic-green: #0f6b6e;" in print_section
@@ -2541,7 +2542,7 @@ def test_wave3_r1_regressions() -> None:
     node = shutil.which("node")
     assert node is not None
     styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
-    assert "background: transparent;" in styles
+    assert ".eco-microbar {" not in styles
     sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
     assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r4"' in sw_text
 
@@ -2585,7 +2586,7 @@ const cardPayload = buildMeiShareCardPayload({
 });
 assert.equal(cardPayload.ok, true);
 assert.ok(cardPayload.payload.highlights.some((h) => h.includes("DAS mensal")));
-assert.ok(cardPayload.payload.highlights.some((h) => h.includes("DENTRO_LIMITE")));
+assert.ok(cardPayload.payload.highlights.some((h) => /Dentro do limite/i.test(h)));
 
 // 2. renderShareQrInto works cleanly without double encode errors
 const container = {

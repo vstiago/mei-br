@@ -171,17 +171,32 @@ export function renderRaioXResults(res) {
     ok: { cls: "badge-green", label: "OK" },
     nao_aplicavel: { cls: "badge-blue", label: "N/A" },
   };
+  const indicatorLabels = {
+    nao_aplicavel: "Não aplicável",
+    ativo_em_dia: "Ativo e em dia",
+    ok: "OK",
+    atencao: "Atenção",
+    critico: "Crítico",
+  };
+  const unitLabels = {
+    dias_corridos: "dias corridos",
+    dias_uteis: "dias úteis",
+    meses: "meses",
+  };
   const modRows = (res.modulos ?? [])
     .map((m) => {
       const st = modStatusMap[m.status] || { cls: "badge-blue", label: m.status };
+      const rawInd = String(m.indicador_chave ?? "");
+      const indLabel = indicatorLabels[rawInd.toLowerCase()] || rawInd.replace(/_/g, " ");
       const btn = m.deep_link_fragment
         ? `<button type="button" class="btn btn-sm" data-raiox-frag="${esc(m.deep_link_fragment)}">Abrir →</button>`
         : "—";
+      const rawResumo = String(m.resumo ?? "").replace(/\bnao_aplicavel\b/gi, "não aplicável");
       return `
         <tr>
           <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
-          <td><strong>${esc(m.titulo)}</strong><br /><small>${esc(m.resumo)}</small></td>
-          <td class="mono">${esc(m.indicador_chave)}</td>
+          <td><strong>${esc(m.titulo)}</strong><br /><small>${esc(rawResumo)}</small></td>
+          <td class="mono">${esc(indLabel)}</td>
           <td class="no-print">${btn}</td>
         </tr>
       `;
@@ -191,12 +206,12 @@ export function renderRaioXResults(res) {
   const prazosHtml = (res.proximos_prazos_criticos ?? []).length
     ? `<h3 style="margin:0.9rem 0 0.35rem;font-size:0.95rem;">Próximos Prazos Críticos</h3>
        <ul class="cite-list">${res.proximos_prazos_criticos
-         .map(
-           (p) =>
-             `<li><strong>${esc(p.descricao)}</strong> (${esc(p.prazo_quantidade)} ${esc(p.unidade)}${
-               p.data_limite ? ` · até ${esc(p.data_limite)}` : ""
-             }) — <em>${esc(p.base_legal)}</em></li>`,
-         )
+         .map((p) => {
+           const unitLabel = unitLabels[String(p.unidade || "").toLowerCase()] || String(p.unidade || "").replace(/_/g, " ");
+           return `<li><strong>${esc(p.descricao)}</strong> (${esc(p.prazo_quantidade)} ${esc(unitLabel)}${
+             p.data_limite ? ` · até ${esc(p.data_limite)}` : ""
+           }) — <em>${esc(p.base_legal)}</em></li>`;
+         })
          .join("")}</ul>`
     : "";
 
@@ -213,9 +228,6 @@ export function renderRaioXResults(res) {
           ${res.provisorio ? `<span class="badge badge-amber">Regra Provisória</span>` : ""}
         </div>
       </div>
-      <div class="no-print" style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-        <button type="button" class="btn btn-sm btn-primary" id="btn-rx-print">Imprimir Dossiê A4</button>
-      </div>
     </div>
 
     <div class="metrics-grid">
@@ -226,10 +238,10 @@ export function renderRaioXResults(res) {
       <div class="metric-box"><span class="metric-label">Economia Top 3 / Ano</span><span class="metric-val">${money(res.economia_potencial_anual_top3)}</span></div>
     </div>
 
-    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.98rem;">Top 3 Riscos Urgentes (${esc(res.total_riscos_identificados)} identificados)</h3>
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.98rem;">Top 3 Riscos Urgentes (${esc(res.total_riscos_identificados)} ${res.total_riscos_identificados === 1 ? "identificado" : "identificados"})</h3>
     ${riscosHtml}
 
-    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.98rem;">Top 3 Economias Imediatas em R$ (${esc(res.total_economias_identificadas)} identificadas)</h3>
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.98rem;">Top 3 Economias Imediatas em R$ (${esc(res.total_economias_identificadas)} ${res.total_economias_identificadas === 1 ? "identificada" : "identificadas"})</h3>
     ${economiasHtml}
 
     <h3 style="margin:0.9rem 0 0.3rem;font-size:0.96rem;">Módulos Orquestrados (14 Regras Determinísticas)</h3>

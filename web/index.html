@@ -3,25 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mei-br — 26 Calculadoras Gratuitas para MEI e ME (2026–2028)</title>
+    <title>mei-br — 26 Ferramentas Gratuitas para MEI e ME (2026–2028)</title>
     <meta name="description" content="Portal gratuito, 100% offline e sem cadastro com 26 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D e Radar PNCP." />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta property="og:site_name" content="mei-br" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="mei-br — 26 Calculadoras Gratuitas para MEI e ME (2026–2028)" />
+    <meta property="og:title" content="mei-br — 26 Ferramentas Gratuitas para MEI e ME (2026–2028)" />
     <meta property="og:description" content="Portal gratuito, 100% offline e sem cadastro com 26 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D e Radar PNCP." />
     <meta property="og:url" content="https://vstiago.github.io/mei-br/" />
     <meta property="og:image" content="https://vstiago.github.io/mei-br/og/home.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="mei-br — 26 Calculadoras Gratuitas para MEI e ME (2026–2028)" />
+    <meta property="og:image:alt" content="mei-br — 26 Ferramentas Gratuitas para MEI e ME (2026–2028)" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="mei-br — 26 Calculadoras Gratuitas para MEI e ME (2026–2028)" />
+    <meta name="twitter:title" content="mei-br — 26 Ferramentas Gratuitas para MEI e ME (2026–2028)" />
     <meta name="twitter:description" content="Portal gratuito, 100% offline e sem cadastro com 26 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D e Radar PNCP." />
     <meta name="twitter:image" content="https://vstiago.github.io/mei-br/og/home.png" />
-    <meta name="twitter:image:alt" content="mei-br — 26 Calculadoras Gratuitas para MEI e ME (2026–2028)" />
+    <meta name="twitter:image:alt" content="mei-br — 26 Ferramentas Gratuitas para MEI e ME (2026–2028)" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b6e" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1620" />
     <meta name="color-scheme" content="light dark" />
@@ -121,7 +121,7 @@
   <body>
     <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
 
-    <header class="site-header">
+    <header class="site-header eco-site-header">
       <div class="eco-microbar no-print">
         <div class="eco-microbar-inner">
           <nav class="eco-microbar-nav" aria-label="Portais do Ecossistema Aberto BR">
@@ -130,6 +130,7 @@
             <a class="eco-pill" href="./" aria-current="page">MEI &amp; ME</a>
             <a class="eco-pill" href="https://vstiago.github.io/estudante-br/">Estudante</a>
             <a class="eco-pill" href="https://vstiago.github.io/atlas-risco-br/">Atlas Risco</a>
+            <a class="eco-pill" href="https://vstiago.github.io/dev/">Dev &amp; MCP</a>
           </nav>
           <div class="eco-microbar-utils">
             <button type="button" class="eco-util-btn" id="btn-font-dec" aria-label="Diminuir tamanho da letra" title="Diminuir fonte">A−</button>
@@ -140,11 +141,11 @@
         </div>
       </div>
 
-      <div class="wrap">
-        <div class="header-row">
-          <div class="brand-block">
-            <a href="./" id="btn-brand-home" class="brand-home-link" aria-label="Voltar ao menu principal do mei-br">
-              <img class="brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
+      <div class="wrap eco-header-inner">
+        <div class="header-row eco-header-row">
+          <div class="brand-block eco-brand-block">
+            <a href="./" id="btn-brand-home" class="brand-home-link eco-brand-link" aria-label="Voltar ao menu principal do mei-br">
+              <img class="brand-mark eco-brand-mark" src="./icons/icon.svg" alt="" width="44" height="44" />
               <div>
                 <h1 class="brand-title">mei-br</h1>
                 <p class="brand-sub">
@@ -152,12 +153,17 @@
                 </p>
               </div>
             </a>
+            <div class="badges-row" aria-label="Destaques do portal">
+              <span class="badge badge-green">471 ocupações Anexo XI</span>
+              <span class="badge badge-blue">Radar PNCP (27 UFs)</span>
+              <span class="badge">Livro-Caixa .ofx / .xlsx</span>
+            </div>
             <span class="sr-only" id="active-version-badge">Vigência carregando…</span>
           </div>
 
-          <div class="header-controls">
+          <div class="header-controls eco-header-controls">
             <div class="control-group">
-              <label for="ref-date-select">Regra vigente em</label>
+              <label for="ref-date-select">Ano das regras</label>
               <select id="ref-date-select">
                 <option value="2026-10-25">2026 (Teto R$ 81 mil / 1 empr.)</option>
                 <option value="2027-01-15" selected>2027 [Provisório LC 238: R$ 110 mil / 2 empr.]</option>
@@ -179,7 +185,7 @@
         </div>
         <div class="active-calc-actions">
           <button type="button" id="btn-cmd-palette" class="btn btn-sm" aria-label="Buscar ferramenta (Ctrl+K)" title="Busca rápida (Ctrl+K)">
-            Buscar (⌘K)
+            Buscar (Ctrl+K)
           </button>
           <button type="button" id="btn-jump-result" class="btn btn-sm">
             Ver resultado ↓
@@ -242,7 +248,15 @@
           </div>
         </section>
 
-        <div class="hub-search-wrap">
+        <div class="hub-header eco-section-head">
+          <div class="hub-header-copy">
+            <h2>Escolha a ferramenta para o seu negócio</h2>
+            <p class="hub-subtitle">Comece pela sua situação abaixo ou pesquise qualquer uma das 26 ferramentas.</p>
+          </div>
+          <p id="hub-search-status" class="hub-search-status eco-section-status" aria-live="polite">Exibindo 14 de 26 ferramentas (MEI)</p>
+        </div>
+
+        <div class="hub-search-wrap eco-search-wrap">
           <label for="hub-search" class="sr-only">Buscar ferramenta por assunto, CNAE ou imposto</label>
           <input
             id="hub-search"
@@ -251,40 +265,41 @@
             placeholder="Buscar ferramenta: ex. CNAE, Fator R, IRPF, PGDAS-D, PGFN, XML, PNCP, DIFAL, .ics…"
           />
           <button type="button" id="btn-clear-search" class="btn btn-sm" hidden>Limpar</button>
-          <p id="hub-search-status" class="hub-search-status" aria-live="polite">14 ferramentas para MEI em exibição (26 no total)</p>
         </div>
 
-        <section id="triage-bar" class="triage-card no-print" aria-label="Triagem guiada">
-          <div class="triage-header">
+        <details id="triage-bar" class="triage-disclosure eco-triage no-print" aria-label="Triagem guiada">
+          <summary class="triage-head">
             <span class="triage-title">Não sabe qual usar? Triagem guiada em 2 cliques</span>
-            <button type="button" id="btn-toggle-triage" class="btn btn-sm" aria-expanded="false">Abrir triagem</button>
-          </div>
-          <div id="triage-body" hidden>
+            <span class="triage-hint">Abrir atalhos guiados</span>
+          </summary>
+          <div id="triage-body">
             <div id="triage-moments" class="triage-row" role="group" aria-label="1. Qual é o seu momento atual?"></div>
             <div id="triage-needs" class="triage-row" role="group" aria-label="2. O que você precisa resolver agora?" hidden></div>
             <div id="triage-needs-hint" class="triage-needs-hint" hidden></div>
           </div>
-        </section>
+        </details>
 
-        <div id="hub-profile-tabs" class="profile-tabs no-print" role="group" aria-label="Escolha o porte do seu negócio">
-          <button type="button" id="tab-profile-all" class="profile-tab" data-profile-tab="all" aria-pressed="false">
-            Todas <span class="profile-tab-count">(26)</span>
-          </button>
-          <button type="button" id="tab-profile-mei" class="profile-tab is-active" data-profile-tab="mei" aria-pressed="true">
-            Sou MEI <span class="profile-tab-count">(14)</span>
-          </button>
-          <button type="button" id="tab-profile-me" class="profile-tab" data-profile-tab="me" aria-pressed="false">
-            Sou Microempresa (ME) <span class="profile-tab-count">(12)</span>
-          </button>
-        </div>
-
-        <div id="hub-group-filter" class="hub-category-filters no-print" role="group" aria-label="Filtrar ferramentas por área">
-          <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todas (26)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="rotina_mei" aria-pressed="false">Abertura, CNAE &amp; Rotina (5)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="vendas_notas" aria-pressed="false">Preços, Notas &amp; Governo (5)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="equipe_dividas" aria-pressed="false">Equipe, IRPF &amp; Dívidas (6)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="transicao_me" aria-pressed="false">Diagnóstico &amp; Transição (4)</button>
-          <button type="button" class="hub-filter-chip" data-group-filter="estrategia_me" aria-pressed="false">Estratégia &amp; Caixa ME (6)</button>
+        <div class="hub-filter-bar eco-filter-bar no-print">
+          <div id="hub-profile-tabs" class="profile-tabs eco-filter-segment" role="group" aria-label="Escolha o porte do seu negócio">
+            <button type="button" id="tab-profile-all" class="profile-tab" data-profile-tab="all" aria-pressed="false">
+              Todas <span class="profile-tab-count">(26)</span>
+            </button>
+            <button type="button" id="tab-profile-mei" class="profile-tab is-active" data-profile-tab="mei" aria-pressed="true">
+              Sou MEI <span class="profile-tab-count">(14)</span>
+            </button>
+            <button type="button" id="tab-profile-me" class="profile-tab" data-profile-tab="me" aria-pressed="false">
+              Sou ME <span class="profile-tab-count">(12)</span>
+            </button>
+          </div>
+          <span class="eco-filter-divider" aria-hidden="true"></span>
+          <div id="hub-group-filter" class="hub-category-filters eco-filter-segment" role="group" aria-label="Filtrar ferramentas por área">
+            <button type="button" class="hub-filter-chip is-active" data-group-filter="all" aria-pressed="true">Todas (14)</button>
+            <button type="button" class="hub-filter-chip" data-group-filter="rotina_mei" aria-pressed="false">Rotina &amp; CNAE (5)</button>
+            <button type="button" class="hub-filter-chip" data-group-filter="vendas_notas" aria-pressed="false">Preços &amp; Governo (2)</button>
+            <button type="button" class="hub-filter-chip" data-group-filter="equipe_dividas" aria-pressed="false">Equipe &amp; Dívidas (4)</button>
+            <button type="button" class="hub-filter-chip" data-group-filter="transicao_me" aria-pressed="false">Diagnóstico (3)</button>
+            <button type="button" class="hub-filter-chip" data-group-filter="estrategia_me" aria-pressed="false" hidden>Estratégia ME (0)</button>
+          </div>
         </div>
 
         <div id="hub-empty" class="hub-empty" hidden>
@@ -2561,7 +2576,8 @@
       </div>
     </dialog>
 
-    <footer class="site-footer wrap no-print">
+    <footer class="site-footer eco-footer no-print">
+      <div class="wrap">
       <nav class="tool-directory" aria-label="Mapa das 26 ferramentas">
         <div class="tool-directory-grid">
           <div class="tool-directory-group">
@@ -2632,6 +2648,7 @@
         <a href="./pncp-mei.xml">RSS Radar PNCP</a>
         <a href="https://www.gov.br/empresas-e-negocios/pt-br/empreendedor" target="_blank" rel="noopener">Portal do Empreendedor (.gov.br)</a>
         <a href="https://www.gov.br/contratamaisbrasil" target="_blank" rel="noopener">Contrata+Brasil</a>
+      </div>
       </div>
     </footer>
 
