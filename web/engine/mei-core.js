@@ -505,7 +505,7 @@ export function evaluateFuncionarioMei(input, paramsPayload, referenceDate = nul
   const smCents = toCents(params.salario_minimo.valor);
 
   const qtd = clampInt(input?.quantidade_empregados, 1, 1, 5);
-  const salarioBaseCents = normalizeNonNegCents(input?.salario_base_por_empregado, "1744.00");
+  const salarioBaseCents = normalizeNonNegCents(input?.salario_base_por_empregado, "1743.00");
   const pisoCents =
     input?.piso_salarial_categoria !== undefined && input?.piso_salarial_categoria !== null
       ? normalizeNonNegCents(input.piso_salarial_categoria, "0.00")
@@ -776,6 +776,44 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
       `Multa MAED por atraso de ${mesesAtrasoDasn} mês(es) na DASN-SIMEI: ${formatBrlFromCents(multaCheiaCents)} cheia (ou ${formatBrlFromCents(multaEspontCents)} à vista com redução de 50% até o vencimento da notificação; DARF código 1506).`,
     );
   }
+  if (tipoOp === "servicos_iss") {
+    alertas.push(
+      "Layout NFS-e Padrão Nacional (NT 009, 07/12/2026): falhas de emissão ocorrem " +
+        "quando ERP/portal municipal envia cNBS, cTribNac ou opSimpNac divergentes " +
+        "(MEI = 2). Até 31/12/2026 notas sem IBS/CBS não são rejeitadas; operação plena " +
+        "do Simples inicia em 01/01/2027.",
+    );
+  }
+
+  const passosPraticos = [
+    {
+      ordem: 1,
+      canal: "Emissor Nacional / SEFAZ Estadual",
+      acao: `Emitir ${docBase} sempre que vender/prestar serviço para PJ ou órgão público (e observar as simplificações de PF em 2027).`,
+      documentos_sugeridos: ["Conta gov.br ou Certificado Digital A1"],
+      url_oficial: portalUrl,
+    },
+    {
+      ordem: 2,
+      canal: "Controle Mensal (Res. CGSN nº 140/2018, art. 106)",
+      acao: "Preencher até o dia 20 de cada mês o Relatório Mensal de Receitas Brutas separando comércio/indústria de serviços e arquivar as notas por 5 anos.",
+      documentos_sugeridos: ["Relatório Mensal de Receitas Brutas", "Extratos e XML/PDF das notas"],
+      url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei",
+    },
+  ];
+  if (tipoOp === "servicos_iss") {
+    passosPraticos.push({
+      ordem: 3,
+      canal: "Emissor Nacional NFS-e — Erros e Cancelamento",
+      acao:
+        "Se houver erro de emissão pós-07/12/2026, emita pelo portal nacional " +
+        "(calcula IBS/CBS automaticamente) e revise cNBS/cTribNac/opSimpNac=2. " +
+        "Para cancelar: Notas Emitidas > Cancelar NFS-e com motivo (fora do prazo " +
+        "municipal, peça cancelamento por substituição à prefeitura).",
+      documentos_sugeridos: ["Número/chave da NFS-e", "Justificativa de cancelamento"],
+      url_oficial: "https://www.nfse.gov.br/EmissorNacional",
+    });
+  }
 
   return {
     versao_tabela: params.meta.version,
@@ -803,22 +841,7 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
     multa_maed_cheia: centsToFixed(multaCheiaCents),
     multa_maed_espontanea: centsToFixed(multaEspontCents),
     alertas,
-    passos_praticos: [
-      {
-        ordem: 1,
-        canal: "Emissor Nacional / SEFAZ Estadual",
-        acao: `Emitir ${docBase} sempre que vender/prestar serviço para PJ ou órgão público (e observar as simplificações de PF em 2027).`,
-        documentos_sugeridos: ["Conta gov.br ou Certificado Digital A1"],
-        url_oficial: portalUrl,
-      },
-      {
-        ordem: 2,
-        canal: "Controle Mensal (Res. CGSN nº 140/2018, art. 106)",
-        acao: "Preencher até o dia 20 de cada mês o Relatório Mensal de Receitas Brutas separando comércio/indústria de serviços e arquivar as notas por 5 anos.",
-        documentos_sugeridos: ["Relatório Mensal de Receitas Brutas", "Extratos e XML/PDF das notas"],
-        url_oficial: "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei",
-      },
-    ],
+    passos_praticos: passosPraticos,
     fundamento_legal: [
       {
         norma: "Resolução CGSN nº 140/2018 (redação CGSN nº 190, 195 e 196/2026)",

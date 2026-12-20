@@ -281,6 +281,11 @@ def evaluate_simples_vs_presumido(
         "(B2B), avalie na Ferramenta 10 (/reforma-tributaria-me/) o impacto do crédito de IBS/CBS "
         "no Simples Híbrido vs. Lucro Presumido."
     )
+    alertas.append(
+        "FIM DO REGIME DE CAIXA NO SIMPLES NACIONAL (Res. CGSN nº 196/2026, art. 144-C): "
+        "ME/EPP que adotavam Regime de Caixa em 2026 devem reconhecer os recebíveis pendentes "
+        "no fechamento de dezembro/2026; a partir de 2027 vigora apenas o Regime de Competência."
+    )
 
     ativ_label = _ATIVIDADE_LABELS[inp.atividade]
     anexo_str = _ANEXO_NAMES[anexo_aplicado]

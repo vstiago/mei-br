@@ -22,7 +22,7 @@ def test_mei_geral_2027_perdao_det_sem_empregado() -> None:
         reference_date=date(2027, 1, 15),
     )
 
-    assert res.das_mensal_estimado_mei == Decimal("92.20")
+    assert res.das_mensal_estimado_mei == Decimal("92.15")
     assert res.multa_minima_declaracao_atraso == Decimal("50.00")
     assert res.total_eventos_mensais == 12
     assert res.ics_nome_arquivo == "calendario-mei-geral-2027.ics"

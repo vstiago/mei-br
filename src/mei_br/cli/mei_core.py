@@ -156,7 +156,7 @@ def perdao(
 
 @click.command(help="Ferramenta 4: Custo real de 1 ou 2 empregados no MEI (art. 18-C).")
 @click.option("--qtd", default=1, type=int, help="Quantidade de empregados (1-5).")
-@click.option("--salario", default="1744.00", help="Salário base por empregado (R$).")
+@click.option("--salario", default="1743.00", help="Salário base por empregado (R$).")
 @click.option("--piso", default=None, help="Piso salarial da categoria opcional (R$).")
 @click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
 @click.option("--json", "as_json", is_flag=True, help="Saída em JSON.")

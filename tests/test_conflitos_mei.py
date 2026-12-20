@@ -21,10 +21,10 @@ def test_conflito_clt_excedendo_teto_inss_e_recurso_seguro_desemprego() -> None:
     )
     assert res.pode_ser_mei is True
     assert res.status_geral == "atencao"
-    # SM 2027 (1744.00) + CLT (7500.00) = 9244.00 > teto 8475.55 => excedente 768.45
-    assert res.salario_contribuicao_combinado_inss == Decimal("9244.00")
+    # SM 2027 (1743.00) + CLT (7500.00) = 9243.00 > teto 8475.55 => excedente 767.45
+    assert res.salario_contribuicao_combinado_inss == Decimal("9243.00")
     assert res.excede_teto_inss is True
-    assert res.excedente_teto_inss_mensal == Decimal("768.45")
+    assert res.excedente_teto_inss_mensal == Decimal("767.45")
     assert res.seguro_desemprego_status == "provavel_bloqueio_com_recurso"
     assert len(res.checklist_recurso_seguro_desemprego) == 5
     assert any("DASN-SIMEI" in item for item in res.checklist_recurso_seguro_desemprego)

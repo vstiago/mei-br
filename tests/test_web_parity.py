@@ -222,7 +222,7 @@ PARITY_CASES: list[dict[str, Any]] = [
         "date": "2027-01-15",
         "input": {
             "quantidade_empregados": 2,
-            "salario_base_por_empregado": "1744.00",
+            "salario_base_por_empregado": "1743.00",
             "outros_beneficios_mensais_por_empregado": "150.00",
             "faturamento_mensal_estimado": "8500.00",
             "incluir_provisao_rescisoria_40_fgts": True,
@@ -243,7 +243,7 @@ PARITY_CASES: list[dict[str, Any]] = [
         "date": "2028-01-15",
         "input": {
             "quantidade_empregados": 3,
-            "salario_base_por_empregado": "1744.00",
+            "salario_base_por_empregado": "1743.00",
         },
     },
     # Tool 5: Preço & Nota Fiscal (4 cases)
@@ -1263,7 +1263,7 @@ PARITY_CASES: list[dict[str, Any]] = [
         "date": "2026-10-25",
         "input": {
             "regime_empregador": "mei",
-            "salario_mensal_empregado": "1744.00",
+            "salario_mensal_empregado": "1743.00",
             "quantidade_empregados_equipe": 1,
             "tipo_desligamento": "pedido_demissao",
             "meses_trabalhados_total": 18,

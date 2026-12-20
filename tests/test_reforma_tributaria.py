@@ -23,19 +23,21 @@ def test_reforma_me_anexo_3_b2b_recomenda_avaliar_renegociacao() -> None:
     assert res.hibrido_vigente_na_data is True
     assert res.aliquota_efetiva_das_cheio_pct == Decimal("8.60")
     assert res.fracao_das_substituida_pct == Decimal("17.10")
-    assert res.aliquota_iva_externa_utilizada_pct == Decimal("8.90")
+    assert res.aliquota_iva_externa_utilizada_pct == Decimal("10.50")
 
     unif = res.cenario_unificado_das
     hib = res.cenario_hibrido_fora_das
     assert unif.das_mensal == Decimal("2580.00")
     assert unif.credito_gerado_cliente_b2b_mensal == Decimal("352.94")
     assert hib.das_mensal == Decimal("2138.82")
-    assert hib.ibs_cbs_liquido_mensal == Decimal("2002.50")
-    assert hib.custo_total_empresa_mensal == Decimal("4491.32")
-    assert hib.credito_gerado_cliente_b2b_mensal == Decimal("2136.00")
-    assert res.credito_extra_b2b_hibrido_mensal == Decimal("1783.06")
+    assert hib.ibs_cbs_liquido_mensal == Decimal("2362.50")
+    assert hib.custo_total_empresa_mensal == Decimal("4851.32")
+    assert hib.credito_gerado_cliente_b2b_mensal == Decimal("2520.00")
+    assert res.credito_extra_b2b_hibrido_mensal == Decimal("2167.06")
     assert res.saldo_competitivo_b2b_mensal < Decimal("0.00")
     assert res.regime_recomendado == "simples_unificado_das"
+    assert any("01/03/2027" in a and "STF" in a for a in res.alertas)
+    assert any("61/2026" in f.norma for f in res.fundamento_legal)
 
 
 def test_reforma_me_comercio_pleno_2033_insumos_altos_vantagem_b2b() -> None:

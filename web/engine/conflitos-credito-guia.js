@@ -1212,7 +1212,7 @@ export function evaluateGuiaOperacaoMei(input, paramsPayload, referenceDate = nu
       {
         ordem: 3,
         canal: "Emissor Nacional NFS-e (.gov.br)",
-        acao: "Se houver inclusão de serviços, conferir os códigos de tributação nacional habilitados antes da próxima emissão de NFS-e.",
+        acao: "Se houver inclusão de serviços, conferir cTribNac e cNBS habilitados no novo layout pós-07/12/2026 (NT 009; MEI usa opSimpNac = 2). Erros e cancelamentos são feitos gratuitamente em nfse.gov.br/EmissorNacional.",
         documentos_sugeridos: ["CNAE/Anexo XI atualizado no CCMEI"],
         url_oficial: GUIA_URL_NFSE,
       },

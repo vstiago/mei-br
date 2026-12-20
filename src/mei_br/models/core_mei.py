@@ -244,7 +244,7 @@ class FuncionarioMeiInput(StrictZeroPIIModel):
     """Entrada anônima para cálculo de folha e encargos do MEI (1 ou 2 empregados)."""
 
     quantidade_empregados: int = Field(default=1, ge=1, le=5)
-    salario_base_por_empregado: Decimal = Field(default=Decimal("1744.00"), gt=ZERO)
+    salario_base_por_empregado: Decimal = Field(default=Decimal("1743.00"), gt=ZERO)
     piso_salarial_categoria: Decimal | None = Field(default=None, ge=ZERO)
     vale_transporte_mensal_por_empregado: Decimal = Field(default=ZERO, ge=ZERO)
     outros_beneficios_mensais_por_empregado: Decimal = Field(default=ZERO, ge=ZERO)

@@ -1202,10 +1202,30 @@ export function evaluateReformaTributariaMe(rawInput, paramsPayload, referenceDa
     );
   }
   if (params.meta.provisional) {
+    const fmtPct1 = (raw) => {
+      const p = parseDecimalParts(raw);
+      const tenths = divHalfUpBigInt(p.intVal * 1000n, 10n ** BigInt(p.scale));
+      return `${(tenths / 10n).toString()},${(tenths % 10n).toString()}`;
+    };
+    const pCbs2033 = parseDecimalParts(rt.cbs_aliquota_plena_2033);
+    const pIbs2033 = parseDecimalParts(rt.ibs_aliquota_plena_2033);
+    const plenaTenths =
+      divHalfUpBigInt(pCbs2033.intVal * 1000n, 10n ** BigInt(pCbs2033.scale)) +
+      divHalfUpBigInt(pIbs2033.intVal * 1000n, 10n ** BigInt(pIbs2033.scale));
+    const plenaStr = `${(plenaTenths / 10n).toString()},${(plenaTenths % 10n).toString()}`;
     alertas.push(
       `Parâmetros provisórios (${params.meta.version}): alíquotas de referência ` +
-        "(CBS 8,8% / IBS 0,1% em 2027-2028 ou 26,5% pleno em 2033) são estimativas oficiais " +
-        "editáveis até resolução definitiva do Senado Federal / Comitê Gestor.",
+        `(CBS ${fmtPct1(rt.cbs_aliquota_referencia)}% / IBS ${fmtPct1(rt.ibs_aliquota_referencia)}% em 2027-2028 ou ${plenaStr}% pleno em 2033) ` +
+        "são estimativas oficiais editáveis até resolução definitiva do Senado Federal / " +
+        "Comitê Gestor.",
+    );
+  }
+  if (rt.hibrido_vigente) {
+    alertas.push(
+      "STATUS NO STF (19/12/2026): o Plenário manteve o início em 01/01/2027 " +
+        "(18/12/2026), mas Fazenda/AGU/CG-IBS propuseram acordo judicial para estender " +
+        "testes até 01/03/2027 (pendente de homologação). Até decisão do STF, 01/01/2027 " +
+        "segue vigente; eventual adiamento não altera NFS-e Nacional nem regras CGSN.",
     );
   }
   if (rbt12Cents > tetoSimplesCents) {
@@ -1329,6 +1349,15 @@ export function evaluateReformaTributariaMe(rawInput, paramsPayload, referenceDa
         resumo:
           "Regulamenta as janelas de março e setembro para exercer ou cancelar a apuração " +
           "regular de IBS/CBS por fora do DAS.",
+      },
+      {
+        norma: "Resolução do Senado Federal nº 61/2026",
+        dispositivo: "DOU 11/12/2026 (alíquota de referência CBS 2027)",
+        url_oficial: "https://www12.senado.leg.br/",
+        resumo:
+          "Fixa alíquota de referência da CBS em 10,5% para 2027; com o redutor de " +
+          "0,1 p.p. da LC nº 214/2025 art. 347 (compensando IBS 0,1%), resulta em " +
+          "CBS efetiva de 10,4% + IBS 0,1% = 10,5%.",
       },
       {
         norma: "LC nº 123/2006 (Anexos I, II, III e V)",

@@ -149,6 +149,13 @@ def evaluate_preco_nfse_mei(
             f"{format_brl(multa_maed_cheia)} cheia (ou {format_brl(multa_maed_espontanea)} à vista "
             "com redução de 50% até o vencimento da notificação; DARF código 1506)."
         )
+    if inp.tipo_operacao == "servicos_iss":
+        alertas.append(
+            "Layout NFS-e Padrão Nacional (NT 009, 07/12/2026): falhas de emissão ocorrem "
+            "quando ERP/portal municipal envia cNBS, cTribNac ou opSimpNac divergentes "
+            "(MEI = 2). Até 31/12/2026 notas sem IBS/CBS não são rejeitadas; operação plena "
+            "do Simples inicia em 01/01/2027."
+        )
 
     passos = [
         ActionStep(
@@ -175,6 +182,21 @@ def evaluate_preco_nfse_mei(
             url_oficial="https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei",
         ),
     ]
+    if inp.tipo_operacao == "servicos_iss":
+        passos.append(
+            ActionStep(
+                ordem=3,
+                canal="Emissor Nacional NFS-e — Erros e Cancelamento",
+                acao=(
+                    "Se houver erro de emissão pós-07/12/2026, emita pelo portal nacional "
+                    "(calcula IBS/CBS automaticamente) e revise cNBS/cTribNac/opSimpNac=2. "
+                    "Para cancelar: Notas Emitidas > Cancelar NFS-e com motivo (fora do prazo "
+                    "municipal, peça cancelamento por substituição à prefeitura)."
+                ),
+                documentos_sugeridos=["Número/chave da NFS-e", "Justificativa de cancelamento"],
+                url_oficial="https://www.nfse.gov.br/EmissorNacional",
+            )
+        )
 
     return PrecoNfseResult(
         versao_tabela=params.meta.version,
