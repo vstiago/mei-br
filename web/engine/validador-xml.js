@@ -973,9 +973,10 @@ export function evaluateValidadorXml(rawInput, paramsPayload, referenceDate = nu
       canal: "Emissor Nacional NFS-e (.gov.br)",
       acao:
         "Para prestadores de servico, conferir opSimpNac (MEI = 2), cTribNac, cNBS " +
-        "e garantir tpRetISSQN = 1 (nao retido). Erros pos-07/12/2026 (NT 009): " +
-        "revisar correlacao cNBS/cTribNac ou emitir e cancelar gratuitamente direto " +
-        "em nfse.gov.br/EmissorNacional.",
+        "e garantir tpRetISSQN = 1 (nao retido). Erros pos-07/12/2026 (NT 009, sem " +
+        "rejeicao de layout ate 31/12/2026): revisar correlacao cNBS/cTribNac ou " +
+        "cancelar/substituir gratuitamente em 'Notas Emitidas > Cancelar NFS-e' " +
+        "no portal nfse.gov.br/EmissorNacional.",
       documentos_sugeridos: ["DPS / NFS-e Padrao Nacional autorizada"],
       url_oficial: "https://www.nfse.gov.br/EmissorNacional",
     },

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from mei_br.core.citations import AVISO_LEGAL_MEI, ActionStep, LegalCitation, StatutoryDeadline
 from mei_br.core.money import CEM, ZERO, format_brl, quantize_brl
@@ -14,6 +14,11 @@ from mei_br.models import (
     ReformaTributariaMeResult,
 )
 from mei_br.params import SimplesFaixa, StatutoryParams
+
+
+def _fmt_pct_1_half_up(valor: Decimal) -> str:
+    q = (valor * CEM).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return f"{q:.1f}".replace(".", ",")
 
 
 def _select_simples_bracket(
@@ -145,17 +150,16 @@ def evaluate_reforma_tributaria_me(
             "projeta a carga de 2027-2028 ou 2033+)."
         )
     if params.meta.provisional:
-        cbs_str = f"{(rt.cbs_aliquota_referencia * CEM):.1f}".replace(".", ",")
-        ibs_str = f"{(rt.ibs_aliquota_referencia * CEM):.1f}".replace(".", ",")
-        plena_pct = (rt.cbs_aliquota_plena_2033 + rt.ibs_aliquota_plena_2033) * CEM
-        plena_str = f"{plena_pct:.1f}".replace(".", ",")
+        cbs_str = _fmt_pct_1_half_up(rt.cbs_aliquota_referencia)
+        ibs_str = _fmt_pct_1_half_up(rt.ibs_aliquota_referencia)
+        plena_str = _fmt_pct_1_half_up(rt.cbs_aliquota_plena_2033 + rt.ibs_aliquota_plena_2033)
         alertas.append(
             f"Parâmetros provisórios ({params.meta.version}): alíquotas de referência "
             f"(CBS {cbs_str}% / IBS {ibs_str}% em 2027-2028 ou {plena_str}% pleno em 2033) "
             "são estimativas oficiais editáveis até resolução definitiva do Senado Federal / "
             "Comitê Gestor."
         )
-    if rt.hibrido_vigente:
+    if params.meta.version == "2027-01":
         alertas.append(
             "STATUS NO STF (19/12/2026): o Plenário manteve o início em 01/01/2027 "
             "(18/12/2026), mas Fazenda/AGU/CG-IBS propuseram acordo judicial para estender "

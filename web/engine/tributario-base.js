@@ -1209,9 +1209,11 @@ export function evaluateReformaTributariaMe(rawInput, paramsPayload, referenceDa
     };
     const pCbs2033 = parseDecimalParts(rt.cbs_aliquota_plena_2033);
     const pIbs2033 = parseDecimalParts(rt.ibs_aliquota_plena_2033);
-    const plenaTenths =
-      divHalfUpBigInt(pCbs2033.intVal * 1000n, 10n ** BigInt(pCbs2033.scale)) +
-      divHalfUpBigInt(pIbs2033.intVal * 1000n, 10n ** BigInt(pIbs2033.scale));
+    const maxScale = Math.max(pCbs2033.scale, pIbs2033.scale);
+    const plenaSum =
+      pCbs2033.intVal * 10n ** BigInt(maxScale - pCbs2033.scale) +
+      pIbs2033.intVal * 10n ** BigInt(maxScale - pIbs2033.scale);
+    const plenaTenths = divHalfUpBigInt(plenaSum * 1000n, 10n ** BigInt(maxScale));
     const plenaStr = `${(plenaTenths / 10n).toString()},${(plenaTenths % 10n).toString()}`;
     alertas.push(
       `Parâmetros provisórios (${params.meta.version}): alíquotas de referência ` +
@@ -1220,7 +1222,7 @@ export function evaluateReformaTributariaMe(rawInput, paramsPayload, referenceDa
         "Comitê Gestor.",
     );
   }
-  if (rt.hibrido_vigente) {
+  if (params.meta.version === "2027-01") {
     alertas.push(
       "STATUS NO STF (19/12/2026): o Plenário manteve o início em 01/01/2027 " +
         "(18/12/2026), mas Fazenda/AGU/CG-IBS propuseram acordo judicial para estender " +

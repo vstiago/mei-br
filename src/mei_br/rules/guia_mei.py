@@ -201,8 +201,10 @@ def evaluate_guia_operacao_mei(
                 ordem=3,
                 canal="Emissor Nacional NFS-e (.gov.br) / SEFAZ Estadual",
                 acao=(
-                    "Habilitar o Emissor Nacional de NFS-e (se serviços) ou credenciar NF-e "
-                    "na SEFAZ estadual (se comércio) e baixar os DAS apenas no PGMEI."
+                    "Habilitar o Emissor Nacional de NFS-e (se serviços — novo layout "
+                    "pós-07/12/2026, NT 009; cancelamento gratuito em nfse.gov.br/EmissorNacional) "
+                    "ou credenciar NF-e na SEFAZ estadual (se comércio) e baixar os DAS apenas "
+                    "no PGMEI."
                 ),
                 documentos_sugeridos=["CCMEI em PDF"],
                 url_oficial=_URL_NFSE,
@@ -263,7 +265,8 @@ def evaluate_guia_operacao_mei(
                 acao=(
                     "Se houver inclusão de serviços, conferir cTribNac e cNBS habilitados "
                     "no novo layout pós-07/12/2026 (NT 009; MEI usa opSimpNac = 2). Erros "
-                    "e cancelamentos são feitos gratuitamente em nfse.gov.br/EmissorNacional."
+                    "e cancelamentos ('Notas Emitidas > Cancelar NFS-e') são feitos "
+                    "gratuitamente em nfse.gov.br/EmissorNacional."
                 ),
                 documentos_sugeridos=["CNAE/Anexo XI atualizado no CCMEI"],
                 url_oficial=_URL_NFSE,
