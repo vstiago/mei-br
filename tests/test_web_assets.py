@@ -2147,8 +2147,14 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
 
     # 1. Teal identity & anti-FOUC + storage-synced controls
     assert manifest["theme_color"] == "#0f6b6e"
-    assert '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b6e"' in index_html
-    assert '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1620"' in index_html
+    assert (
+        '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f6b6e"'
+        in index_html
+    )
+    assert (
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1620"'
+        in index_html
+    )
     assert '<script src="./vendor/ecobr/theme-init.js"></script>' in index_html
     assert (WEB_DIR / "vendor" / "ecobr" / "theme-init.js").is_file()
     assert '"./vendor/ecobr/theme-init.js"' in sw_js
@@ -2171,7 +2177,8 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert not re.search(r'<span class="hub-card-kicker">\d{2}\s*·', index_html)
     assert not re.search(r'<h2 class="card-title">\d+\.\s+', index_html)
 
-    # 4. Above-the-fold: collapsed native <details> triage, unified filter bar, moved ICS & XML details
+    # 4. Above-the-fold: collapsed native <details> triage, unified filter bar,
+    #    moved ICS & XML details
     assert '<details id="triage-bar" class="triage-disclosure eco-triage no-print"' in index_html
     assert 'class="hub-filter-bar eco-filter-bar no-print"' in index_html
     assert "presets-disclosure" not in index_html
