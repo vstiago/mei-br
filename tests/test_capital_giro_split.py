@@ -76,7 +76,7 @@ def test_hibrido_2027_vs_pleno_2033_split_payment_e_deficit_tool13() -> None:
         reference_date=date(2027, 1, 15),
     )
 
-    assert res_27.aliquota_ibs_cbs_aplicada_pct == Decimal("8.90")
+    assert res_27.aliquota_ibs_cbs_aplicada_pct == Decimal("10.50")
     assert res_33.aliquota_ibs_cbs_aplicada_pct == Decimal("26.50")
     assert res_33.impacto_split_na_ncg > res_27.impacto_split_na_ncg
     assert res_33.ncg_apos_split == res_33.ncg_antes_split + res_33.impacto_split_na_ncg

@@ -17,10 +17,10 @@ def test_cnae_exact_code_match_and_art_18b() -> None:
     assert top.art_18b_inss_20 is True
     assert top.iss is True
     assert top.icms is False
-    # 5% * 1744 = 87.20 + 5.00 ISS = 92.20
-    assert top.das_inss == Decimal("87.20")
+    # 5% * 1743 = 87.15 + 5.00 ISS = 92.15
+    assert top.das_inss == Decimal("87.15")
     assert top.das_iss == Decimal("5.00")
-    assert top.das_mensal_estimado == Decimal("92.20")
+    assert top.das_mensal_estimado == Decimal("92.15")
     assert any("art. 18-B" in a for a in res.alertas)
 
 

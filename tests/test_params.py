@@ -65,17 +65,23 @@ def test_load_params_by_reference_date() -> None:
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
-    assert p27.salario_minimo.valor == Decimal("1744.00")
+    assert p27.salario_minimo.valor == Decimal("1743.00")
     assert p27.mei.limite_anual_geral == Decimal("110000.00")
     assert p27.mei.max_empregados == 2
     assert p27.nf_regras.obriga_nf_pf is True
     assert p27.compras_publicas.limite_exclusivo_me_epp_art48_i == Decimal("130984.20")
     assert p27.compras_publicas.limite_exclusivo_mei_art48_iv == Decimal("32746.05")
     assert p27.compras_publicas.cgsn_196_segregacao_pgdas_vigente is True
+    assert p27.simples_nacional.anexo_1_faixas[-1].aliquota == Decimal("0.189")
+    assert p27.simples_nacional.anexo_2_faixas[-1].aliquota == Decimal("0.299")
+    assert p27.simples_nacional.anexo_3_faixas[-1].aliquota == Decimal("0.329")
+    assert p27.simples_nacional.anexo_4_faixas[-1].aliquota == Decimal("0.329")
+    assert p27.simples_nacional.anexo_5_faixas[-1].aliquota == Decimal("0.304")
     assert len(p27.irpf.faixas_anuais) == 5
     assert p27.inss.complementacao_aliquota_geral == Decimal("0.15")
     assert p27.inss.carencia_salario_maternidade_meses == 1
     assert p27.reforma_tributaria.hibrido_vigente is True
+    assert p27.reforma_tributaria.cbs_aliquota_referencia == Decimal("0.104")
     assert p27.reforma_tributaria.ibs_aliquota_plena_2033 == Decimal("0.177")
     assert p27.assistencia.bolsa_familia_regra_protecao_meses == 18
     assert p27.credito_oficial.procred_spread_anual_max_pct == Decimal("5.00")

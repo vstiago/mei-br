@@ -1049,11 +1049,14 @@ def evaluate_validador_xml(
             ordem=2,
             canal="Emissor Nacional NFS-e (.gov.br)",
             acao=(
-                "Para prestadores de servico, conferir opSimpNac, cTribNac, cNBS e garantir "
-                "tpRetISSQN = 1 (nao retido) quando o emitente for MEI."
+                "Para prestadores de servico, conferir opSimpNac (MEI = 2), cTribNac, cNBS "
+                "e garantir tpRetISSQN = 1 (nao retido). Erros pos-07/12/2026 (NT 009, sem "
+                "rejeicao de layout ate 31/12/2026): revisar correlacao cNBS/cTribNac ou "
+                "cancelar/substituir gratuitamente em 'Notas Emitidas > Cancelar NFS-e' "
+                "no portal nfse.gov.br/EmissorNacional."
             ),
             documentos_sugeridos=["DPS / NFS-e Padrao Nacional autorizada"],
-            url_oficial="https://www.nfse.gov.br/",
+            url_oficial="https://www.nfse.gov.br/EmissorNacional",
         ),
         ActionStep(
             ordem=3,

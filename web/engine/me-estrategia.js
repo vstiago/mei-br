@@ -605,6 +605,11 @@ export function evaluateSimplesVsPresumido(rawInput, paramsPayload, referenceDat
   alertas.push(
     "REFORMA TRIBUTÁRIA 2027+ (LC 214/2025): se seus clientes forem majoritariamente PJ (B2B), avalie na Ferramenta 10 (/reforma-tributaria-me/) o impacto do crédito de IBS/CBS no Simples Híbrido vs. Lucro Presumido.",
   );
+  if (["2026-10", "2027-01"].includes(params.meta.version)) {
+    alertas.push(
+      "FIM DO REGIME DE CAIXA NO SIMPLES NACIONAL (Res. CGSN nº 196/2026, art. 144-C): ME/EPP que adotavam Regime de Caixa em 2026 devem reconhecer os recebíveis pendentes no fechamento de dezembro/2026; a partir de 2027 vigora apenas o Regime de Competência.",
+    );
+  }
 
   const ativLabel = SP_ATIVIDADE_LABELS[atividade];
   const anexoStr = SP_ANEXO_NAMES[anexoAplicado];

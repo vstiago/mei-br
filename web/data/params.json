@@ -538,18 +538,19 @@
         "version": "2027-01",
         "effective_from": "2027-01-01",
         "provisional": true,
-        "description": "Scaffold normativo de 2027 (provisório): teto MEI de R$ 110 mil e até 2 empregados (LC 238/2026 + Res. CGSN 198/2026, condicionado ao art. 3º LRF na LOA 2027), SM provisório R$ 1.744,00, NF obrigatória PF (CGSN 190/195/196), segregação CGSN 196/2026 e novos tetos de compras públicas (LC 238 art. 8º com base 2026 aguardando Portaria MGI).",
+        "description": "Scaffold normativo de 2027 (provisório): teto MEI de R$ 110 mil e até 2 empregados (LC 238/2026 + Res. CGSN 198/2026, condicionado ao art. 3º LRF na LOA 2027), SM provisório R$ 1.743,00 (MPO 18/12/2026), CBS efetiva 10,4% + IBS 0,1% (Res. Senado 61/2026), Tabelas Simples 2027-2028 e NF obrigatória PF (CGSN 190/195/196), e novos tetos de compras públicas (LC 238 art. 8º com base 2026 aguardando Portaria MGI).",
         "legal_sources": [
-          "TODO(2027-decreto-sm): Decreto presidencial do Salário Mínimo 2027 (projeção PLOA 2027 R$ 1.744,00)",
+          "TODO(2027-decreto-sm): Decreto presidencial do Salário Mínimo 2027 (MPO/Agência Brasil 18/12/2026: R$ 1.743,00 — aguarda publicação no DOU)",
           "LC nº 238/2026 (arts. 1º, 2º, 3º, 5º, 6º, 8º) e Resolução CGSN nº 198/2026 (teto R$ 110 mil e 2 empregados; condicionado à LOA 2027 art. 3º)",
           "Portaria Conjunta RFB/PGFN nº 740/2026 (baixa automática do perdão em 01/01/2027 + 6 meses em dia 01/2027–06/2027)",
-          "Resoluções CGSN nº 190/2026, nº 195/2026 e nº 196/2026 (arts. 106 e 106-C: NF/DASN-SIMEI/nota consolidada PF + segregação contratos públicos PGDAS-D)",
+          "Resoluções CGSN nº 190/2026, nº 195/2026 e nº 196/2026 (DOU 24/11/2026: NF/DASN-SIMEI/nota consolidada PF, Tabelas Simples 2027-2028, fim do Regime de Caixa e segregação PGDAS-D)",
+          "Resolução do Senado Federal nº 61/2026 (DOU 11/12/2026: CBS referência 10,5% -> efetiva 10,4% + IBS 0,1%) e Nota Conjunta MF/AGU/CG-IBS (19/12/2026, proposta STF 01/03/2027 pendente)",
           "TODO(2027-portaria-mgi): Atualização anual IPCA-E dos valores da Lei nº 14.133/2021 (mantidos valores Decreto nº 12.807/2025 até publicação MGI)"
         ]
       },
       "salario_minimo": {
-        "valor": "1744.00",
-        "legal_basis": "Provisório (PLOA 2027 / projeção PIB — aguarda decreto oficial para 2027)"
+        "valor": "1743.00",
+        "legal_basis": "Provisório (MPO/Agência Brasil 18/12/2026: R$ 1.743,00 — aguarda Decreto no DOU)"
       },
       "mei": {
         "limite_anual_geral": "110000.00",
@@ -650,7 +651,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.190",
+            "aliquota": "0.189",
             "deducao": "378000.00",
             "pis_cofins_reparticao": "0.3440",
             "icms_iss_reparticao": "0.0000"
@@ -694,7 +695,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.300",
+            "aliquota": "0.299",
             "deducao": "720000.00",
             "pis_cofins_reparticao": "0.2550",
             "icms_iss_reparticao": "0.0000"
@@ -738,7 +739,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.330",
+            "aliquota": "0.329",
             "deducao": "648000.00",
             "pis_cofins_reparticao": "0.1950",
             "icms_iss_reparticao": "0.0000"
@@ -784,7 +785,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.330",
+            "aliquota": "0.329",
             "deducao": "828000.00",
             "pis_cofins_reparticao": "0.2500",
             "icms_iss_reparticao": "0.0000"
@@ -828,13 +829,13 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.305",
+            "aliquota": "0.304",
             "deducao": "540000.00",
             "pis_cofins_reparticao": "0.2000",
             "icms_iss_reparticao": "0.0000"
           }
         ],
-        "legal_basis": "LC nº 123/2006 (Anexos I, II, III, IV e V; art. 3º § 14 exportação; art. 18 §§ 4º-A segregação PGDAS-D, 5º-C Anexo IV CPP fora do DAS e 5º-J Fator R); Resoluções CGSN nº 140/2018 (art. 25-A) e nº 196/2026 (IBS/CBS)"
+        "legal_basis": "LC nº 123/2006 (Anexos I, II, III, IV e V; art. 3º § 14 exportação; art. 18 §§ 4º-A segregação PGDAS-D, 5º-C Anexo IV CPP fora do DAS e 5º-J Fator R); Resoluções CGSN nº 140/2018 (art. 25-A) e nº 196/2026 (DOU 24/11/2026: tabelas 2027-2028 e fim do Regime de Caixa art. 144-C)"
       },
       "irpf": {
         "presuncao_comercio_industria_carga": "0.08",
@@ -930,13 +931,13 @@
       },
       "reforma_tributaria": {
         "hibrido_vigente": true,
-        "cbs_aliquota_referencia": "0.088",
+        "cbs_aliquota_referencia": "0.104",
         "ibs_aliquota_referencia": "0.001",
         "cbs_aliquota_plena_2033": "0.088",
         "ibs_aliquota_plena_2033": "0.177",
         "janela_opcao_1_semestre": "Setembro do ano anterior (efeitos a partir de janeiro)",
         "janela_opcao_2_semestre": "1º a 31 de março (efeitos a partir de julho)",
-        "legal_basis": "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. CGSN nº 190/2026 (art. 40-D) e nº 196/2026 (vigência 2027-2028: CBS plena substitui PIS/COFINS + IBS teste 0,1%, com ICMS/ISS ainda vigentes)"
+        "legal_basis": "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. Senado Federal nº 61/2026 (DOU 11/12/2026: CBS 10,5% − 0,1 p.p. = 10,4% + IBS 0,1%); Res. CGSN nº 190/2026 e nº 196/2026; Nota Conjunta MF/AGU/CG-IBS (19/12/2026, proposta STF 01/03/2027 pendente)"
       },
       "assistencia": {
         "bolsa_familia_limite_per_capita": "218.00",
@@ -1075,7 +1076,7 @@
         ]
       },
       "salario_minimo": {
-        "valor": "1744.00",
+        "valor": "1743.00",
         "legal_basis": "Provisório (aguarda decretos de SM 2027/2028)"
       },
       "mei": {
@@ -1177,7 +1178,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.190",
+            "aliquota": "0.189",
             "deducao": "378000.00",
             "pis_cofins_reparticao": "0.3440",
             "icms_iss_reparticao": "0.0000"
@@ -1221,7 +1222,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.300",
+            "aliquota": "0.299",
             "deducao": "720000.00",
             "pis_cofins_reparticao": "0.2550",
             "icms_iss_reparticao": "0.0000"
@@ -1265,7 +1266,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.330",
+            "aliquota": "0.329",
             "deducao": "648000.00",
             "pis_cofins_reparticao": "0.1950",
             "icms_iss_reparticao": "0.0000"
@@ -1311,7 +1312,7 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.330",
+            "aliquota": "0.329",
             "deducao": "828000.00",
             "pis_cofins_reparticao": "0.2500",
             "icms_iss_reparticao": "0.0000"
@@ -1355,13 +1356,13 @@
           },
           {
             "limite": "4800000.00",
-            "aliquota": "0.305",
+            "aliquota": "0.304",
             "deducao": "540000.00",
             "pis_cofins_reparticao": "0.2000",
             "icms_iss_reparticao": "0.0000"
           }
         ],
-        "legal_basis": "LC nº 123/2006 (Anexos I, II, III, IV e V; art. 3º § 14 exportação; art. 18 §§ 4º-A segregação PGDAS-D e 5º-C Anexo IV CPP fora do DAS)"
+        "legal_basis": "LC nº 123/2006 (Anexos I, II, III, IV e V; art. 3º § 14 exportação; art. 18 §§ 4º-A segregação PGDAS-D e 5º-C Anexo IV CPP fora do DAS); Res. CGSN nº 196/2026 (DOU 24/11/2026: tabelas 2027-2028)"
       },
       "irpf": {
         "presuncao_comercio_industria_carga": "0.08",
@@ -1457,13 +1458,13 @@
       },
       "reforma_tributaria": {
         "hibrido_vigente": true,
-        "cbs_aliquota_referencia": "0.088",
+        "cbs_aliquota_referencia": "0.104",
         "ibs_aliquota_referencia": "0.001",
         "cbs_aliquota_plena_2033": "0.088",
         "ibs_aliquota_plena_2033": "0.177",
         "janela_opcao_1_semestre": "Setembro do ano anterior (efeitos a partir de janeiro)",
         "janela_opcao_2_semestre": "1º a 31 de março (efeitos a partir de julho)",
-        "legal_basis": "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. CGSN nº 190/2026 (art. 40-D) e nº 196/2026 (vigência 2027-2028: CBS plena substitui PIS/COFINS + IBS teste 0,1%, com ICMS/ISS ainda vigentes)"
+        "legal_basis": "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. Senado Federal nº 61/2026 (DOU 11/12/2026: CBS 10,5% − 0,1 p.p. = 10,4% + IBS 0,1%); Res. CGSN nº 190/2026 e nº 196/2026"
       },
       "assistencia": {
         "bolsa_familia_limite_per_capita": "218.00",

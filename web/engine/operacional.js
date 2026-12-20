@@ -1471,6 +1471,13 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         "e irretratavel para o semestre seguinte, com prazo rigoroso em marco e setembro.",
     );
   }
+  if (!isMei && (ano === 2026 || ano === 2027)) {
+    alertas.push(
+      "FIM DO REGIME DE CAIXA (Res. CGSN 196/2026, art. 144-C): ME/EPP optantes em 2026 " +
+        "devem reconhecer recebiveis pendentes no fechamento de dez/2026; a partir de 2027 " +
+        "vigora apenas o Regime de Competencia no Simples Nacional.",
+    );
+  }
   if (params.meta.provisional) {
     alertas.push(
       `Tabela ${params.meta.version} [PROVISORIO]: confira confirmacao de decreto do ` +

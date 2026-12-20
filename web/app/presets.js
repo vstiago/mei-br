@@ -15,7 +15,7 @@ export const PRESETS = {
   "dois-empregados-2027": [
     "funcionario",
     "2027-01-15",
-    { quantidade_empregados: 2, salario_base_por_empregado: "1744", vale_transporte_mensal_por_empregado: "0", faturamento_mensal_estimado: "9000", incluir_provisao_rescisoria_40_fgts: true },
+    { quantidade_empregados: 2, salario_base_por_empregado: "1743", vale_transporte_mensal_por_empregado: "0", faturamento_mensal_estimado: "9000", incluir_provisao_rescisoria_40_fgts: true },
   ],
   "venda-pf-2027": [
     "preco-nfse",

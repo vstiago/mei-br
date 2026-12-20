@@ -23,10 +23,10 @@ def test_fator_r_15k_lei_15270_zera_irrf_e_economiza_13k() -> None:
     cv = res.cenario_anexo_v
     assert cv.aliquota_efetiva_simples_pct == Decimal("15.50")
     assert cv.das_mensal == Decimal("2325.00")
-    assert cv.pro_labore_mensal == Decimal("1744.00")
-    assert cv.inss_pro_labore_mensal == Decimal("191.84")
+    assert cv.pro_labore_mensal == Decimal("1743.00")
+    assert cv.inss_pro_labore_mensal == Decimal("191.73")
     assert cv.irrf_mensal == Decimal("0.00")
-    assert cv.carga_tributaria_total_mensal == Decimal("2516.84")
+    assert cv.carga_tributaria_total_mensal == Decimal("2516.73")
 
     ciii = res.cenario_anexo_iii_otimo
     assert ciii.aliquota_efetiva_simples_pct == Decimal("6.00")
@@ -41,8 +41,8 @@ def test_fator_r_15k_lei_15270_zera_irrf_e_economiza_13k() -> None:
 
     assert res.anexo_recomendado == "anexo_3"
     assert res.fator_r_compensa is True
-    assert res.economia_mensal_fator_r == Decimal("1154.84")
-    assert res.economia_anual_fator_r == Decimal("13858.08")
+    assert res.economia_mensal_fator_r == Decimal("1154.73")
+    assert res.economia_anual_fator_r == Decimal("13856.76")
     assert res.ja_atinge_fator_r_atual is False
     assert res.gap_folha_12m > Decimal("0.00")
 

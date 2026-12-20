@@ -43,7 +43,7 @@ export function readToolInput(toolId, hooks = {}) {
     const pisoRaw = document.getElementById("func-piso").value.trim();
     return {
       quantidade_empregados: Number(document.getElementById("func-qtd").value || 1),
-      salario_base_por_empregado: document.getElementById("func-salario").value || "1744",
+      salario_base_por_empregado: document.getElementById("func-salario").value || "1743",
       piso_salarial_categoria: pisoRaw !== "" ? pisoRaw : null,
       vale_transporte_mensal_por_empregado: document.getElementById("func-vt").value || "0",
       outros_beneficios_mensais_por_empregado:

@@ -61,7 +61,7 @@ def test_cli_commands_and_json_output(tmp_path: Path) -> None:
         ["cnae", "4321-5/00", "--date", "2027-01-15", "--json"],
         ["desenquadramento", "--faturamento", "88500", "--date", "2026-12-01", "--json"],
         ["perdao", "--divida-inss", "2000", "--meses-atraso", "12", "--json"],
-        ["funcionario", "--qtd", "2", "--salario", "1744", "--date", "2027-01-15", "--json"],
+        ["funcionario", "--qtd", "2", "--salario", "1743", "--date", "2027-01-15", "--json"],
         ["preco-nfse", "--cliente", "pessoa_fisica", "--date", "2027-01-15", "--json"],
         ["compras-publicas", "--valor", "30000", "--objeto", "servicos_art_18b", "--json"],
         ["irpf", "--receita", "80000", "--despesas", "10000", "--date", "2027-01-15", "--json"],
@@ -670,7 +670,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             ("/api/v1/perdao", {"valor_divida_inss_ate_corte": "3000.00"}),
             (
                 "/api/v1/funcionario",
-                {"quantidade_empregados": 2, "salario_base_por_empregado": "1744.00"},
+                {"quantidade_empregados": 2, "salario_base_por_empregado": "1743.00"},
             ),
             (
                 "/api/v1/preco-nfse",

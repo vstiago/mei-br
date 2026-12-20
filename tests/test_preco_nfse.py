@@ -41,15 +41,17 @@ def test_preco_nfse_calculo_exato_inviavel_e_maed() -> None:
         reference_date=date(2027, 1, 15),
     )
     assert res_ok.viavel is True
-    # DAS 2027 servicos = 92.20; cf_total = 400.00; cf_unit = 40.00
+    # DAS 2027 servicos = 92.15; cf_total = 399.95; cf_unit = 40.00 (half-up de 39.995)
     # preco = (100 + 40) / (1 - 0.40) = 140 / 0.60 = 233.33
-    assert res_ok.das_mensal == Decimal("92.20")
+    assert res_ok.das_mensal == Decimal("92.15")
     assert res_ok.custo_fixo_unitario == Decimal("40.00")
     assert res_ok.preco_venda_sugerido == Decimal("233.33")
     assert res_ok.ponto_equilibrio_unidades is not None
-    # 3 meses * 2% * 1106.40 = 66.384 -> 66.38 cheia, 33.19 espontânea
-    assert res_ok.multa_maed_cheia == Decimal("66.38")
-    assert res_ok.multa_maed_espontanea == Decimal("33.19")
+    # 3 meses * 2% * 1105.80 = 66.348 -> 66.35 cheia, 33.18 espontânea
+    assert res_ok.multa_maed_cheia == Decimal("66.35")
+    assert res_ok.multa_maed_espontanea == Decimal("33.18")
+    assert any("07/12/2026" in a and "NT 009" in a for a in res_ok.alertas)
+    assert any(p.ordem == 3 and "cancel" in p.acao.lower() for p in res_ok.passos_praticos)
 
     res_bad = run_preco_nfse_mei(
         PrecoNfseInput(
