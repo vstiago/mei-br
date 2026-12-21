@@ -127,7 +127,8 @@ O pacote inclui por padrão `starlette` e `uvicorn` (dependências transitivas j
 
 Faça parte do [**Ecossistema Aberto BR**](https://vstiago.github.io/) ([Hub Dev / MCP](https://vstiago.github.io/dev/)) — suíte brasileira de ferramentas cívicas determinísticas, offline e zero-PII:
 
-- [**vstiago/mei-br**](https://github.com/vstiago/mei-br) ([Web App](https://vstiago.github.io/mei-br/)) — Regras operacionais, tributárias, previdenciárias e compras públicas para MEI e transição para ME.
 - [**vstiago/direitos-br**](https://github.com/vstiago/direitos-br) ([Web App](https://vstiago.github.io/direitos-br/)) — Direitos sociais federais, CPF, CLT × PJ, benefícios e cálculos trabalhistas.
+- [**vstiago/mei-br**](https://github.com/vstiago/mei-br) ([Web App](https://vstiago.github.io/mei-br/)) — Regras operacionais, tributárias, previdenciárias e compras públicas para MEI e transição para ME.
 - [**vstiago/estudante-br**](https://github.com/vstiago/estudante-br) ([Web App](https://vstiago.github.io/estudante-br/)) — Plataforma offline zero-PII para estudantes brasileiros: SISU 2027 Multi-ENEM, Cotas, FIES, PNAES, Estágio e Jovem Aprendiz.
+- [**vstiago/saude-br**](https://github.com/vstiago/saude-br) ([Web App](https://vstiago.github.io/saude-br/)) — Ferramentas offline zero-PII (estritamente não médicas) para acesso ao SUS, ANVISA/CMED, Farmácia Popular, checklists LME/PCDT, planos ANS (Rol TUSS/DUT), PNI 2026 e direitos do paciente.
 - [**vstiago/atlas-risco-br**](https://github.com/vstiago/atlas-risco-br) ([Web App](https://vstiago.github.io/atlas-risco-br/)) — Motor aberto local-first de risco climático e de desastres no Brasil (GeoParquet / DuckDB / MCP v2).
