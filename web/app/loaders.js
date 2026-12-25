@@ -39,6 +39,7 @@ const ENGINE_LOADERS = {
   operacional: () => import("../engine/operacional.js"),
   "validador-xml": () => import("../engine/validador-xml.js"),
   "raio-x": () => import("../engine/raio-x.js"),
+  "comercio-exterior": () => import("../engine/comercio-exterior.js"),
   "livro-caixa": () => import("./livro-caixa-ui.js"),
 };
 
@@ -78,6 +79,7 @@ const TOOL_SPECS = {
   "capital-de-giro-split": ["operacional", "operacional"],
   "validador-xml": ["validador-xml", "auditoria"],
   "raio-x": ["raio-x", "auditoria"],
+  "importacao-produtos": ["comercio-exterior", "operacional"],
 };
 
 /**
@@ -89,6 +91,14 @@ export function needsAnexoCatalog(toolId) {
 }
 
 /**
+ * @param {string} toolId
+ * @returns {boolean}
+ */
+export function needsNcmCatalog(toolId) {
+  return toolId === "importacao-produtos";
+}
+
+/**
  * @param {string} [assetPrefix]
  * @returns {Promise<Record<string, unknown>>}
  */
@@ -97,6 +107,20 @@ export async function loadAnexoCatalog(assetPrefix = "./") {
     const resp = await fetch(`${assetPrefix}data/anexo_xi.json`);
     if (!resp.ok) {
       throw new Error(`Falha ao carregar Anexo XI (${resp.status}).`);
+    }
+    return /** @type {Promise<Record<string, unknown>>} */ (resp.json());
+  });
+}
+
+/**
+ * @param {string} [assetPrefix]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function loadNcmCatalog(assetPrefix = "./") {
+  return memoize(`ncm:${assetPrefix}`, async () => {
+    const resp = await fetch(`${assetPrefix}data/ncm_comex.json`);
+    if (!resp.ok) {
+      throw new Error(`Falha ao carregar tabela NCM (${resp.status}).`);
     }
     return /** @type {Promise<Record<string, unknown>>} */ (resp.json());
   });

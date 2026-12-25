@@ -8,7 +8,11 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-from mei_br.params import load_all_parameter_versions, load_anexo_xi_catalog
+from mei_br.params import (
+    load_all_parameter_versions,
+    load_anexo_xi_catalog,
+    load_ncm_comex_catalog,
+)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 WEB_DATA_DIR = ROOT_DIR / "web" / "data"
@@ -16,6 +20,7 @@ PARAMS_OUT = WEB_DATA_DIR / "params.json"
 ANEXO_XI_OUT = WEB_DATA_DIR / "anexo_xi.json"
 CNAE_SECTORS_OUT = WEB_DATA_DIR / "cnae_sectors.json"
 CNAE_SECTORS_JS_OUT = WEB_DATA_DIR / "cnae-sectors.js"
+NCM_COMEX_OUT = WEB_DATA_DIR / "ncm_comex.json"
 
 
 def render_params_json() -> str:
@@ -31,6 +36,12 @@ def render_params_json() -> str:
 def render_anexo_xi_json() -> str:
     """Serializa o catálogo Anexo XI em JSON determinístico para o app estático."""
     catalog = load_anexo_xi_catalog()
+    return json.dumps(catalog.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
+
+
+def render_ncm_comex_json() -> str:
+    """Serializa o catálogo offline de NCM (`ncm_comex.json`) para o app estático."""
+    catalog = load_ncm_comex_catalog()
     return json.dumps(catalog.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
 
 
@@ -64,12 +75,14 @@ def main() -> int:
     expected_anexo = render_anexo_xi_json()
     expected_sectors = render_cnae_sectors_json()
     expected_sectors_js = render_cnae_sectors_js()
+    expected_ncm = render_ncm_comex_json()
 
     targets = (
         (PARAMS_OUT, expected_params),
         (ANEXO_XI_OUT, expected_anexo),
         (CNAE_SECTORS_OUT, expected_sectors),
         (CNAE_SECTORS_JS_OUT, expected_sectors_js),
+        (NCM_COMEX_OUT, expected_ncm),
     )
 
     if args.check:
@@ -82,8 +95,8 @@ def main() -> int:
             print("Execute: uv run python scripts/export_web_params.py", file=sys.stderr)
             return 1
         print(
-            "OK: web/data/params.json, anexo_xi.json, cnae_sectors.json e "
-            "cnae-sectors.js sincronizados."
+            "OK: web/data/params.json, anexo_xi.json, cnae_sectors.json, "
+            "cnae-sectors.js e ncm_comex.json sincronizados."
         )
         return 0
 

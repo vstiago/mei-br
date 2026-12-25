@@ -1,4 +1,4 @@
-"""Testes unitarios de MCP v2: 26 tools, 4 prompts guiados, 4 resources e cliente PNCP."""
+"""Testes unitarios de MCP v2: 27 tools, 4 prompts guiados, 5 resources e cliente PNCP."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def test_mcp_v2_tools_prompts_and_resources_inventory() -> None:
 
     async def _run() -> None:
         tools = await server.list_tools()
-        assert len(tools) == 26
+        assert len(tools) == 27
         assert [t.name for t in tools] == list(MCP_TOOL_NAMES)
         by_name = {t.name: t for t in tools}
         for t in tools:
@@ -107,6 +107,7 @@ def test_mcp_v2_tools_prompts_and_resources_inventory() -> None:
             expected_open_world = t.name == "buscar_editais_pncp"
             assert t.annotations.open_world_hint is expected_open_world
         assert "buscar_editais_pncp" in by_name
+        assert "simular_importacao_produtos" in by_name
 
         prompts = await server.list_prompts()
         assert [p.name for p in prompts] == list(MCP_PROMPT_NAMES)
@@ -114,6 +115,7 @@ def test_mcp_v2_tools_prompts_and_resources_inventory() -> None:
 
         resources = await server.list_resources()
         assert [str(r.uri) for r in resources] == list(MCP_RESOURCE_URIS)
+        assert "mei-br://ncm-comex" in [str(r.uri) for r in resources]
 
         templates = await server.list_resource_templates()
         assert [str(t.uri_template) for t in templates] == list(MCP_RESOURCE_TEMPLATE_URIS)
@@ -190,6 +192,25 @@ def test_mcp_resources_anexo_xi_and_pncp_online_plus_validation() -> None:
         assert anexo_json["total_ocupacoes"] == 471
         assert len(anexo_json["ocupacoes"]) == 471
         assert len(anexo_json["ocupacoes_vedadas"]) > 0
+
+        ncm_parts = await server.read_resource("mei-br://ncm-comex")
+        ncm_json = json.loads("".join(getattr(p, "content", str(p)) for p in ncm_parts))
+        assert len(ncm_json["itens"]) == 50
+        assert any(row["ncm"] == "85171300" for row in ncm_json["itens"])
+
+        res_imp = await server.call_tool(
+            "simular_importacao_produtos",
+            {
+                "entrada": {
+                    "ncm_consulta": "85171300",
+                    "via_transporte": "aereo",
+                    "valor_fob_moeda": "1500.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res_imp is not None
+        assert "85171300" in json.dumps(res_imp, default=str)
 
         idx_parts = await server.read_resource("mei-br://pncp-radar/index")
         idx_json = json.loads("".join(getattr(p, "content", str(p)) for p in idx_parts))

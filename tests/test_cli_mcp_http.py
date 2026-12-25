@@ -54,6 +54,7 @@ def test_cli_commands_and_json_output(tmp_path: Path) -> None:
         "calendario_obrigacoes",
         "capital_de_giro_split",
         "validador_xml",
+        "importacao_produtos",
         "raio_x",
     }
 
@@ -270,6 +271,16 @@ def test_cli_commands_and_json_output(tmp_path: Path) -> None:
             "22021000",
             "--valor",
             "5000",
+            "--json",
+        ],
+        [
+            "importar",
+            "--ncm",
+            "85171300",
+            "--via",
+            "aereo",
+            "--date",
+            "2027-01-15",
             "--json",
         ],
         [
@@ -595,8 +606,21 @@ def test_mcp_server_v2_tools_and_resources() -> None:
             },
         )
         assert res25 is not None
+        res_imp = await server.call_tool(
+            "simular_importacao_produtos",
+            {
+                "entrada": {
+                    "ncm_consulta": "85171300",
+                    "via_transporte": "aereo",
+                    "valor_fob_moeda": "1500.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res_imp is not None
         assert "buscar_editais_pncp" in names
-        assert len(names) == 26
+        assert "simular_importacao_produtos" in names
+        assert len(names) == 27
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -625,6 +649,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
             r_disc.json()["endpoints"]["capital_de_giro_split"] == "/api/v1/capital-de-giro-split"
         )
         assert r_disc.json()["endpoints"]["validador_xml"] == "/api/v1/validador-xml"
+        assert r_disc.json()["endpoints"]["importacao_produtos"] == "/api/v1/importacao-produtos"
         assert r_disc.json()["endpoints"]["raio_x"] == "/api/v1/raio-x"
 
     app = create_http_app(serve_web=True)
@@ -655,6 +680,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/calendario-obrigacoes" in r_openapi.json()["paths"]
         assert "/api/v1/capital-de-giro-split" in r_openapi.json()["paths"]
         assert "/api/v1/validador-xml" in r_openapi.json()["paths"]
+        assert "/api/v1/importacao-produtos" in r_openapi.json()["paths"]
         assert "/api/v1/raio-x" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
@@ -811,6 +837,14 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                             "valor_item": "5000.00",
                         }
                     ],
+                },
+            ),
+            (
+                "/api/v1/importacao-produtos",
+                {
+                    "ncm_consulta": "85171300",
+                    "via_transporte": "aereo",
+                    "valor_fob_moeda": "1500.00",
                 },
             ),
             (

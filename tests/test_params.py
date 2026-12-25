@@ -8,6 +8,7 @@ from decimal import Decimal
 from mei_br.params import (
     list_parameter_versions,
     load_anexo_xi_catalog,
+    load_ncm_comex_catalog,
     load_params,
 )
 
@@ -62,6 +63,10 @@ def test_load_params_by_reference_date() -> None:
     assert p26.difal_icms.aliquotas_internas_uf["AL"] == Decimal("0.205")
     assert p26.difal_icms.aliquotas_internas_uf["MA"] == Decimal("0.230")
     assert p26.difal_icms.fecp_padrao_uf["RJ"] == Decimal("0.020")
+    assert p26.comercio_exterior.ibs_cbs_importacao_vigente is False
+    assert p26.comercio_exterior.aliquota_afrmm_longo_curso == Decimal("0.08")
+    assert p26.comercio_exterior.taxa_siscomex_declaracao_brl == Decimal("115.67")
+    assert p26.comercio_exterior.limite_importa_facil_usd == Decimal("3000.00")
 
     p27 = load_params(date(2027, 3, 1))
     assert p27.meta.version == "2027-01"
@@ -89,6 +94,7 @@ def test_load_params_by_reference_date() -> None:
     assert p27.nanoempreendedor.vigente is True
     assert p27.nanoempreendedor.limite_anual_referencia == Decimal("55000.00")
     assert len(p27.difal_icms.aliquotas_internas_uf) == 27
+    assert p27.comercio_exterior.ibs_cbs_importacao_vigente is True
 
     p28 = load_params(date(2028, 2, 1))
     assert p28.meta.version == "2028-01"
@@ -100,6 +106,7 @@ def test_load_params_by_reference_date() -> None:
     assert p28.nanoempreendedor.vigente is True
     assert p28.nanoempreendedor.limite_anual_referencia == Decimal("70000.00")
     assert len(p28.difal_icms.aliquotas_internas_uf) == 27
+    assert p28.comercio_exterior.ibs_cbs_importacao_vigente is True
 
 
 def test_anexo_xi_catalog_exact_official_counts() -> None:
@@ -112,3 +119,11 @@ def test_anexo_xi_catalog_exact_official_counts() -> None:
     assert sum(1 for o in cat.ocupacoes if o.tabela == "tabela_b") == 4
     assert len(cat.ocupacoes_vedadas) >= 20
     assert all(o.ocupacao and o.descricao_cnae and o.cnae for o in cat.ocupacoes)
+
+
+def test_ncm_comex_catalog_counts() -> None:
+    cat = load_ncm_comex_catalog()
+    assert len(cat.itens) == 50
+    assert len({item.categoria for item in cat.itens}) == 11
+    assert any(item.ncm == "85171300" for item in cat.itens)
+    assert any(item.ncm == "49019900" and item.imune_livros for item in cat.itens)

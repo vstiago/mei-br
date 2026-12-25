@@ -6,7 +6,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 
 > **Web App gratuito & offline:** [vstiago.github.io/mei-br](https://vstiago.github.io/mei-br/) · **Ecossistema Aberto BR:** [Portal Central](https://vstiago.github.io/) · [Hub Dev / MCP](https://vstiago.github.io/dev/)
 
-## 26 Ferramentas Integradas (`v0.11.0`)
+## 27 Ferramentas Integradas (`v0.11.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -34,20 +34,21 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 24. **Simulador de Capital de Giro (Ciclo Financeiro) & Split Payment (LC 214/2025):** Calcula PME/PMR/PMP, NCG clássica vs. impacto de liquidez da retenção automática de IBS/CBS em Pix/cartões/boletos, projeção de 3 meses e alerta ProCred 360/Pronampe (`/capital-de-giro-split/`).
 25. **Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027):** Sanitiza XMLs localmente em memória (descartando CNPJ/CPF, nomes, endereços, chaves e texto livre sem enviar nenhum byte) e audita **CRT = 4 (MEI)**, **CSOSN × CFOP**, **cTribNac/NBS**, **ISS retido vedado ao MEI**, **bitributação de monofásicos/ICMS-ST (com atalho para Ferramenta 16)** e presença do bloco **IBS/CBS (2026–2027)** (`/validador-xml/`).
 26. **Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias + Dossiê A4):** Orquestra até 14 calculadoras determinísticas a partir de 1 perfil anônimo em 3 passos (Zero-PII), entrega score de saúde fiscal `0..100`, **Top 3 Riscos Urgentes**, **Top 3 Economias Imediatas em R$**, deep-links pré-preenchidos `#s=` para cada ferramenta e minuta pronta para o contador (`/raio-x/`).
+27. **Importação de Produtos (RTS/Importa Fácil, DUIMP, NCM Offline & 5 Regimes):** Catálogo offline com 50 NCMs comerciais (imunidade de livros, adicional 1% COFINS, ANATEL/INMETRO/ANVISA/MAPA), Importa Fácil até US\$ 3.000 CIF sem Radar vs. DUIMP formal (II, IPI, PIS/COFINS, CBS/IBS 2027+, AFRMM 8% + TUM R\$ 20, Taxa Siscomex escalonada, ICMS por dentro), Radar Siscomex gratuito, trava MEI 80% e comparativo completo entre MEI, Simples Unificado, Simples Híbrido, Lucro Presumido e Lucro Real com atalho 1 clique para DIFAL 4% (`/importacao-produtos/`).
 
 ## Recursos do Hub & Dossiês (`v0.11.0`)
 
-- **Hub em 5 Áreas Temáticas, Busca, Triagem Guiada & Barra de Retorno:** Menu principal agrupado em 5 áreas (*Abertura, CNAE & Rotina MEI*, *Preços, Notas, Canais & Governo*, *Equipe, IRPF, Dívidas & Conflitos*, *Diagnóstico & Transição MEI → ME* e *Estratégia Tributária & Caixa ME*), busca instantânea, filtros por área, triagem em 2 cliques, barra fixa `← Menu principal (26)` com seletor rápido e rotas estáticas SEO/FAQ (`/<slug>/`) preservando deep-links `#s=`.
+- **Hub em 5 Áreas Temáticas, Busca, Triagem Guiada & Barra de Retorno:** Menu principal agrupado em 5 áreas (*Abertura, CNAE & Rotina MEI*, *Preços, Notas, Canais & Governo*, *Equipe, IRPF, Dívidas & Conflitos*, *Diagnóstico & Transição MEI → ME* e *Estratégia Tributária & Caixa ME*), busca instantânea, filtros por área, triagem em 2 cliques, barra fixa `← Menu principal (27)` com seletor rápido e rotas estáticas SEO/FAQ (`/<slug>/`) preservando deep-links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.
 - **Comparador Lado a Lado (`Cenário A vs. B`) + Links Complementares:** Fixação em memória de sessão (com deltas em R$ e % imprimíveis no Dossiê A4) e links contextuais seguros para os portais irmãos [`direitos-br`](https://vstiago.github.io/direitos-br/) e [`estudante-br`](https://vstiago.github.io/estudante-br/).
 
 ## Servidor MCP v2 (`uvx`)
 
-O `mei-br` expõe **26 ferramentas MCP somente-leitura e zero-PII**, **4 MCP Prompts guiados** e **4 MCP Resources** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
+O `mei-br` expõe **27 ferramentas MCP somente-leitura e zero-PII**, **4 MCP Prompts guiados** e **5 MCP Resources** via transporte `stdio`. Você pode executar via `uvx mei-br serve` (ou diretamente via entrypoint `uvx --from mei-br mei-br-mcp`):
 
-- **26 MCP Tools (Read-Only):** 25 motores determinísticos 100% locais (`diagnostico_completo_mei_me` + calculadoras 1–25) e `buscar_editais_pncp` (consulta somente-leitura aos shards públicos por UF com fallback gracioso offline e ranking CNAE).
+- **27 MCP Tools (Read-Only):** 26 motores determinísticos 100% locais (`diagnostico_completo_mei_me`, `simular_importacao_produtos` + calculadoras 1–24) e `buscar_editais_pncp` (consulta somente-leitura aos shards públicos por UF com fallback gracioso offline e ranking CNAE).
 - **4 MCP Prompts Guiados:** `diagnostico-completo-mei`, `planejar-migracao-mei-para-me`, `checklist-virada-2027` e `avaliar-edital-pncp` (todos validando estritamente zero-PII).
-- **4 MCP Resources:** `mei-br://params/{version}`, `mei-br://anexo-xi` (471 ocupações + vedações), `mei-br://pncp-radar/index` e `mei-br://pncp-radar/{uf}`.
+- **5 MCP Resources:** `mei-br://params/{version}`, `mei-br://anexo-xi` (471 ocupações + vedações), `mei-br://ncm-comex` (50 NCMs comerciais offline), `mei-br://pncp-radar/index` e `mei-br://pncp-radar/{uf}`.
 
 ### Claude Desktop (`claude_desktop_config.json`)
 

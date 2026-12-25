@@ -37,6 +37,7 @@ from mei_br.engine import (
     run_fator_r_me,
     run_funcionario_mei,
     run_guia_operacao_mei,
+    run_importacao_produtos,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
     run_parcelamento_dividas,
@@ -65,6 +66,7 @@ from mei_br.models import (
     FatorRInput,
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
+    ImportacaoProdutosInput,
     IrpfMeiInput,
     NanoempreendedorInput,
     ParcelamentoDividasInput,
@@ -385,6 +387,7 @@ def create_http_app(
                     "capital_de_giro_split": "/api/v1/capital-de-giro-split",
                     "validador_xml": "/api/v1/validador-xml",
                     "raio_x": "/api/v1/raio-x",
+                    "importacao_produtos": "/api/v1/importacao-produtos",
                 },
             }
         )
@@ -517,6 +520,11 @@ def create_http_app(
         Route(
             "/api/v1/raio-x",
             endpoint=_make_tool_endpoint(RaioXInput, run_raio_x),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/importacao-produtos",
+            endpoint=_make_tool_endpoint(ImportacaoProdutosInput, run_importacao_produtos),
             methods=["POST"],
         ),
     ]

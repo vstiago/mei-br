@@ -375,6 +375,47 @@ export function readToolInput(toolId, hooks = {}) {
       aliquota_iva_personalizada_pct: cgIvaRaw !== "" ? cgIvaRaw : null,
     };
   }
+  if (toolId === "importacao-produtos") {
+    const optNum = (id) => {
+      const raw = document.getElementById(id)?.value.trim() ?? "";
+      return raw !== "" ? raw : null;
+    };
+    const intOr = (id, fb) => {
+      const raw = document.getElementById(id)?.value ?? "";
+      return raw === "" ? fb : Number(raw);
+    };
+    return {
+      regime_tributario: document.getElementById("imp-regime").value || "me_simples_unificado",
+      modalidade: document.getElementById("imp-modalidade").value || "auto",
+      via_transporte: document.getElementById("imp-via").value || "aereo",
+      moeda: document.getElementById("imp-moeda").value || "USD",
+      cotacao_cambio: document.getElementById("imp-cotacao").value || "5.80",
+      cotacao_usd_referencia: optNum("imp-cotacao-usd"),
+      valor_fob_moeda: document.getElementById("imp-fob").value || "2000.00",
+      frete_internacional_moeda: document.getElementById("imp-frete").value || "300.00",
+      seguro_internacional_moeda: document.getElementById("imp-seguro").value || "20.00",
+      quantidade_unidades: intOr("imp-qtd", 100),
+      uf_destino: document.getElementById("imp-uf").value || "SP",
+      incluir_fecp_destino: Boolean(document.getElementById("imp-fecp").checked),
+      ncm_consulta: document.getElementById("imp-ncm").value.trim(),
+      aliquota_ii_pct: optNum("imp-ii"),
+      aliquota_ipi_pct: optNum("imp-ipi"),
+      aliquota_pis_importacao_pct: optNum("imp-pis"),
+      aliquota_cofins_importacao_pct: optNum("imp-cofins"),
+      aliquota_cofins_adicional_pct: optNum("imp-cofins-adic"),
+      quantidade_adicoes_duimp: intOr("imp-adicoes", 1),
+      despesas_aduaneiras_brl: document.getElementById("imp-despesas").value || "0.00",
+      honorarios_despachante_frete_interno_brl:
+        document.getElementById("imp-honorarios").value || "0.00",
+      iof_cambio_pct: document.getElementById("imp-iof").value || "0.38",
+      spread_cambio_pct: document.getElementById("imp-spread").value || "1.50",
+      fase_reforma: document.getElementById("imp-fase").value || "atual_vigente",
+      faturamento_anual_mei_estimado: optNum("imp-fat-mei"),
+      compras_ano_ja_realizadas_brl: document.getElementById("imp-compras-mei").value || "0.00",
+      operacoes_semestre_estimadas: intOr("imp-ops-semestre", 1),
+      destinacao: document.getElementById("imp-destinacao").value || "revenda",
+    };
+  }
   if (toolId === "raio-x") {
     const intOr = (id, fb) => {
       const raw = document.getElementById(id)?.value ?? "";
@@ -833,6 +874,35 @@ export function applyToolState(toolId, refDate, formState, callbacks = {}) {
       appState.xmlLoadedItems = null;
       if (noteEl) noteEl.hidden = true;
     }
+  } else if (toolId === "importacao-produtos") {
+    setVal("imp-regime", formState.regime_tributario ?? "me_simples_unificado");
+    setVal("imp-modalidade", formState.modalidade ?? "auto");
+    setVal("imp-via", formState.via_transporte ?? "aereo");
+    setVal("imp-moeda", formState.moeda ?? "USD");
+    setVal("imp-cotacao", formState.cotacao_cambio ?? "5.80");
+    setVal("imp-cotacao-usd", formState.cotacao_usd_referencia ?? "");
+    setVal("imp-fob", formState.valor_fob_moeda ?? "2000.00");
+    setVal("imp-frete", formState.frete_internacional_moeda ?? "300.00");
+    setVal("imp-seguro", formState.seguro_internacional_moeda ?? "20.00");
+    setVal("imp-qtd", formState.quantidade_unidades ?? 100);
+    setVal("imp-uf", formState.uf_destino ?? "SP");
+    setChk("imp-fecp", formState.incluir_fecp_destino ?? true);
+    setVal("imp-ncm", formState.ncm_consulta ?? "");
+    setVal("imp-ii", formState.aliquota_ii_pct ?? "");
+    setVal("imp-ipi", formState.aliquota_ipi_pct ?? "");
+    setVal("imp-pis", formState.aliquota_pis_importacao_pct ?? "");
+    setVal("imp-cofins", formState.aliquota_cofins_importacao_pct ?? "");
+    setVal("imp-cofins-adic", formState.aliquota_cofins_adicional_pct ?? "");
+    setVal("imp-adicoes", formState.quantidade_adicoes_duimp ?? 1);
+    setVal("imp-despesas", formState.despesas_aduaneiras_brl ?? "0.00");
+    setVal("imp-honorarios", formState.honorarios_despachante_frete_interno_brl ?? "0.00");
+    setVal("imp-iof", formState.iof_cambio_pct ?? "0.38");
+    setVal("imp-spread", formState.spread_cambio_pct ?? "1.50");
+    setVal("imp-fase", formState.fase_reforma ?? "atual_vigente");
+    setVal("imp-fat-mei", formState.faturamento_anual_mei_estimado ?? "");
+    setVal("imp-compras-mei", formState.compras_ano_ja_realizadas_brl ?? "0.00");
+    setVal("imp-ops-semestre", formState.operacoes_semestre_estimadas ?? 1);
+    setVal("imp-destinacao", formState.destinacao ?? "revenda");
   } else if (toolId === "raio-x") {
     setVal("rx-enquadramento", formState.enquadramento ?? "mei_geral");
     setVal("rx-atividade", formState.atividade_principal ?? "servicos_anexo_3");

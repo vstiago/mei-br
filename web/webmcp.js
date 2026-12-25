@@ -1,7 +1,9 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 25 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 26 ferramentas zero-PII no navegador.
  */
 
+import { loadNcmCatalog } from "./app/loaders.js";
+import { getAssetPrefix } from "./app/state.js";
 import {
   evaluateCalendarioObrigacoes,
   evaluateCapitalGiroSplit,
@@ -14,6 +16,7 @@ import {
   evaluateFatorRMe,
   evaluateFuncionarioMei,
   evaluateGuiaOperacaoMei,
+  evaluateImportacaoProdutos,
   evaluateIrpfMei,
   evaluateNanoempreendedor,
   evaluateParcelamentoDividas,
@@ -816,6 +819,77 @@ export async function registerWebMcpTools(paramsPayload, catalog) {
       execute: async (args) => {
         assertZeroPii(args);
         return evaluateRaioX(args, paramsPayload, catalog, args?.data_referencia ?? null);
+      },
+    },
+    {
+      name: "simular_importacao_produtos",
+      description:
+        "Simula importação de produtos (Importa Fácil/RTS até US$ 3k vs. DUIMP formal, NCM offline, Radar Siscomex, trava MEI 80% e comparativo em 5 regimes).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          regime_tributario: {
+            type: "string",
+            enum: [
+              "mei",
+              "me_simples_unificado",
+              "me_simples_hibrido",
+              "lucro_presumido",
+              "lucro_real",
+            ],
+          },
+          modalidade: {
+            type: "string",
+            enum: ["auto", "rts_importa_facil", "formal_duimp"],
+          },
+          via_transporte: {
+            type: "string",
+            enum: ["aereo", "maritimo", "courier_expresso", "postal_correios", "rodoviario"],
+          },
+          moeda: { type: "string", enum: ["USD", "EUR", "CNY", "GBP"] },
+          cotacao_cambio: { type: "string" },
+          cotacao_usd_referencia: { type: ["string", "null"] },
+          valor_fob_moeda: { type: "string" },
+          frete_internacional_moeda: { type: "string" },
+          seguro_internacional_moeda: { type: "string" },
+          quantidade_unidades: { type: "integer", minimum: 1, maximum: 10000000 },
+          uf_destino: { type: "string" },
+          incluir_fecp_destino: { type: "boolean" },
+          ncm_consulta: { type: "string", maxLength: 120 },
+          aliquota_ii_pct: { type: ["string", "null"] },
+          aliquota_ipi_pct: { type: ["string", "null"] },
+          aliquota_pis_importacao_pct: { type: ["string", "null"] },
+          aliquota_cofins_importacao_pct: { type: ["string", "null"] },
+          aliquota_cofins_adicional_pct: { type: ["string", "null"] },
+          quantidade_adicoes_duimp: { type: "integer", minimum: 1, maximum: 200 },
+          despesas_aduaneiras_brl: { type: "string" },
+          honorarios_despachante_frete_interno_brl: { type: "string" },
+          iof_cambio_pct: { type: "string" },
+          spread_cambio_pct: { type: "string" },
+          fase_reforma: {
+            type: "string",
+            enum: ["atual_vigente", "transicao_2027", "pleno_2033"],
+          },
+          faturamento_anual_mei_estimado: { type: ["string", "null"] },
+          compras_ano_ja_realizadas_brl: { type: "string" },
+          operacoes_semestre_estimadas: { type: "integer", minimum: 1, maximum: 100 },
+          destinacao: {
+            type: "string",
+            enum: ["revenda", "insumo_industrializacao", "uso_consumo_ativo"],
+          },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        const ncmCatalog = await loadNcmCatalog(getAssetPrefix());
+        return evaluateImportacaoProdutos(
+          args,
+          paramsPayload,
+          ncmCatalog,
+          args?.data_referencia ?? null,
+        );
       },
     },
   ];

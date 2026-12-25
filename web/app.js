@@ -145,6 +145,8 @@ const TOOL_KEYWORDS = {
   "retirada-socios-me": "retirada socios dividendos lucro isento trava 50k irrf 10% ei slu ltda dre",
   "reforma-tributaria": "reforma tributaria ibs cbs das hibrido credito b2b lc 214 cgsn 190",
   "capital-de-giro-split": "capital de giro ncg pme pmr pmp split payment lc 214 pix cartao",
+  "importacao-produtos":
+    "importacao produtos china eua ncm ii ipi pis cofins icms rts importa facil duimp siscomex radar afrmm landing cost",
 };
 
 function initMeiCommandPalette() {
@@ -968,6 +970,32 @@ async function runActiveToolInner(root, seq) {
         taxa_mercado_mensal_pct: null,
         pedido_taxa_antecipada_intermediario: false,
       });
+    });
+  } else if (tool === "importacao-produtos") {
+    appState.lastResult = engine.evaluateImportacaoProdutos(
+      input,
+      paramsPayload,
+      appState.ncmCatalog,
+      refDate,
+    );
+    root.innerHTML = render.renderImportacaoProdutosResults(appState.lastResult);
+    const handoffBtn = root.querySelector("[data-handoff-difal]");
+    handoffBtn?.addEventListener("click", () => {
+      try {
+        const raw = handoffBtn.getAttribute("data-handoff-difal");
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed) {
+          applyToolState("unit-economics-difal", getRefDate(), {
+            porte: parsed.porte || "me",
+            custo_mercadoria_nf_unitario: parsed.custo_mercadoria_nf_unitario || "50.00",
+            mercadoria_importada_4pct: true,
+            uf_origem: parsed.uf_origem || "SP",
+            uf_destino: parsed.uf_origem === "BA" ? "SP" : "BA",
+          });
+        }
+      } catch {
+        // Ignora payload malformado de botão local.
+      }
     });
   } else if (tool === "validador-xml") {
     appState.lastResult = engine.evaluateValidadorXml(input, paramsPayload, refDate);

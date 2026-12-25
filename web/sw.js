@@ -1,6 +1,6 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "mei-br-v0.11.0-eco3r4";
+const CACHE_NAME = "mei-br-v0.11.0-eco3r5";
 const PNCP_CACHE_NAME = "mei-br-pncp-runtime";
 const PRECACHE_URLS = [
   "./",
@@ -19,6 +19,7 @@ const PRECACHE_URLS = [
   "./app/render-tributario.js",
   "./app/state.js",
   "./engine.js",
+  "./engine/comercio-exterior.js",
   "./engine/conflitos-credito-guia.js",
   "./engine/core.js",
   "./engine/me-estrategia.js",
@@ -66,6 +67,7 @@ const PRECACHE_URLS = [
   "./data/anexo_xi.json",
   "./data/cnae_sectors.json",
   "./data/cnae-sectors.js",
+  "./data/ncm_comex.json",
 ];
 
 function isPncpDynamicRequest(urlOrPath) {

@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_fator_r_me,
     run_funcionario_mei,
     run_guia_operacao_mei,
+    run_importacao_produtos,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
     run_parcelamento_dividas,
@@ -56,6 +57,7 @@ from mei_br.models import (
     FatorRInput,
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
+    ImportacaoProdutosInput,
     IrpfMeiInput,
     NanoempreendedorInput,
     ParcelamentoDividasInput,
@@ -1838,6 +1840,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_raio_x(RaioXInput.model_validate(inp), reference_date=ref).model_dump(
             mode="json"
         )
+    if tool == "importacao-produtos":
+        return run_importacao_produtos(
+            ImportacaoProdutosInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1846,7 +1852,112 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
     if node is None:
         pytest.skip("Node.js não disponível para validação de paridade JS.")
 
-    assert len(PARITY_CASES) >= 129
+    import_cases: list[dict[str, Any]] = [
+        {
+            "tool": "importacao-produtos",
+            "date": "2026-11-15",
+            "input": {
+                "regime_tributario": "mei",
+                "via_transporte": "postal_correios",
+                "moeda": "USD",
+                "cotacao_cambio": "5.45",
+                "valor_fob_moeda": "1200.00",
+                "frete_internacional_moeda": "180.00",
+                "seguro_internacional_moeda": "15.50",
+                "quantidade_unidades": 50,
+                "uf_destino": "RJ",
+                "ncm_consulta": "39269090",
+                "faturamento_anual_mei_estimado": "81000.00",
+                "compras_ano_ja_realizadas_brl": "55000.00",
+            },
+        },
+        {
+            "tool": "importacao-produtos",
+            "date": "2026-11-15",
+            "input": {
+                "regime_tributario": "lucro_real",
+                "modalidade": "formal_duimp",
+                "via_transporte": "maritimo",
+                "moeda": "USD",
+                "cotacao_cambio": "5.73",
+                "valor_fob_moeda": "10000.00",
+                "frete_internacional_moeda": "1234.56",
+                "seguro_internacional_moeda": "98.76",
+                "quantidade_unidades": 500,
+                "uf_destino": "SC",
+                "ncm_consulta": "61091000",
+                "quantidade_adicoes_duimp": 7,
+                "despesas_aduaneiras_brl": "890.45",
+                "honorarios_despachante_frete_interno_brl": "2100.00",
+            },
+        },
+        {
+            "tool": "importacao-produtos",
+            "date": "2027-03-01",
+            "input": {
+                "regime_tributario": "me_simples_hibrido",
+                "via_transporte": "aereo",
+                "moeda": "EUR",
+                "cotacao_cambio": "6.15",
+                "cotacao_usd_referencia": "5.60",
+                "valor_fob_moeda": "4500.00",
+                "frete_internacional_moeda": "420.00",
+                "seguro_internacional_moeda": "35.00",
+                "quantidade_unidades": 120,
+                "uf_destino": "SP",
+                "ncm_consulta": "cosmetico",
+                "quantidade_adicoes_duimp": 2,
+                "despesas_aduaneiras_brl": "350.00",
+            },
+        },
+        {
+            "tool": "importacao-produtos",
+            "date": "2027-01-15",
+            "input": {
+                "regime_tributario": "me_simples_unificado",
+                "via_transporte": "postal_correios",
+                "ncm_consulta": "49019900",
+                "valor_fob_moeda": "800.00",
+                "frete_internacional_moeda": "120.00",
+                "seguro_internacional_moeda": "0.00",
+                "quantidade_unidades": 40,
+            },
+        },
+        {
+            "tool": "importacao-produtos",
+            "date": "2027-06-15",
+            "input": {
+                "regime_tributario": "lucro_presumido",
+                "modalidade": "rts_importa_facil",
+                "via_transporte": "courier_expresso",
+                "valor_fob_moeda": "3500.00",
+                "frete_internacional_moeda": "250.00",
+                "seguro_internacional_moeda": "0.00",
+                "quantidade_unidades": 25,
+                "uf_destino": "BA",
+                "ncm_consulta": "85171300",
+            },
+        },
+        {
+            "tool": "importacao-produtos",
+            "date": "2028-02-01",
+            "input": {
+                "regime_tributario": "lucro_real",
+                "via_transporte": "aereo",
+                "fase_reforma": "pleno_2033",
+                "destinacao": "uso_consumo_ativo",
+                "aliquota_ii_pct": "12.50",
+                "aliquota_ipi_pct": "6.50",
+                "valor_fob_moeda": "25000.00",
+                "frete_internacional_moeda": "1800.00",
+                "seguro_internacional_moeda": "250.00",
+                "quantidade_unidades": 10,
+                "operacoes_semestre_estimadas": 4,
+            },
+        },
+    ]
+    all_cases = [*PARITY_CASES, *import_cases]
+    assert len(all_cases) >= 135
 
     node_script = """
 import fs from "node:fs";
@@ -1877,11 +1988,13 @@ import {
   evaluateCapitalGiroSplit,
   evaluateValidadorXml,
   evaluateRaioX,
+  evaluateImportacaoProdutos,
 } from "./engine.js";
 
 const webDir = process.cwd();
 const paramsPayload = JSON.parse(fs.readFileSync(path.join(webDir, "data/params.json"), "utf8"));
 const catalog = JSON.parse(fs.readFileSync(path.join(webDir, "data/anexo_xi.json"), "utf8"));
+const ncmCatalog = JSON.parse(fs.readFileSync(path.join(webDir, "data/ncm_comex.json"), "utf8"));
 const cases = JSON.parse(fs.readFileSync(0, "utf8"));
 
 const outputs = cases.map((c) => {
@@ -1946,6 +2059,9 @@ const outputs = cases.map((c) => {
   if (c.tool === "raio-x") {
     return evaluateRaioX(c.input, paramsPayload, catalog, c.date);
   }
+  if (c.tool === "importacao-produtos") {
+    return evaluateImportacaoProdutos(c.input, paramsPayload, ncmCatalog, c.date);
+  }
   throw new Error("Unknown tool: " + c.tool);
 });
 process.stdout.write(JSON.stringify(outputs));
@@ -1953,16 +2069,16 @@ process.stdout.write(JSON.stringify(outputs));
 
     proc = subprocess.run(
         [node, "--input-type=module", "-e", node_script],
-        input=json.dumps(PARITY_CASES),
+        input=json.dumps(all_cases),
         capture_output=True,
         text=True,
         cwd=str(WEB_DIR),
         check=True,
     )
     js_results: list[dict[str, Any]] = json.loads(proc.stdout)
-    assert len(js_results) == len(PARITY_CASES)
+    assert len(js_results) == len(all_cases)
 
-    for idx, (case, js_res) in enumerate(zip(PARITY_CASES, js_results, strict=True)):
+    for idx, (case, js_res) in enumerate(zip(all_cases, js_results, strict=True)):
         py_res = _run_python_case(case)
         assert js_res == py_res, (
             f"Divergência de paridade no cenário {idx} ({case['tool']} / {case['date']})"

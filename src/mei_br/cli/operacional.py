@@ -6,18 +6,24 @@ import click
 
 from mei_br.cli._common import (
     BASE_DIFAL_OPTIONS,
+    DESTINACAO_IMPORTACAO_OPTIONS,
+    FASE_REFORMA_IMPORTACAO_OPTIONS,
     FASE_REFORMA_OPTIONS,
+    MODALIDADE_IMPORTACAO_OPTIONS,
+    MOEDA_IMPORTACAO_OPTIONS,
     OPERACAO_GUIA_OPTIONS,
     PORTE_CALENDARIO_OPTIONS,
     PORTE_CREDITO_OPTIONS,
     PORTE_UE_OPTIONS,
     REGIME_EMPREGADOR_OPTIONS,
+    REGIME_IMPORTACAO_OPTIONS,
     REGIME_SPLIT_OPTIONS,
     SEXO_PREV_OPTIONS,
     SISTEMA_AMORTIZACAO_OPTIONS,
     TIPO_DESLIGAMENTO_OPTIONS,
     TIPO_MEI_PREV_OPTIONS,
     UF_BRASIL_OPTIONS,
+    VIA_IMPORTACAO_OPTIONS,
     parse_choice,
     parse_date,
     parse_decimal,
@@ -30,6 +36,7 @@ from mei_br.engine import (
     run_conflitos_mei,
     run_credito_oficial_mei,
     run_guia_operacao_mei,
+    run_importacao_produtos,
     run_previdencia_mei,
     run_rescisao_equipe,
     run_unit_economics_difal,
@@ -40,6 +47,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     GuiaOperacaoMeiInput,
+    ImportacaoProdutosInput,
     PrevidenciaMeiInput,
     RescisaoEquipeInput,
     UnitEconomicsDifalInput,
@@ -727,4 +735,119 @@ def capital_giro(
         f"Split (+NCG)={format_brl(res.impacto_split_na_ncg)} | "
         f"NCG Após={format_brl(res.ncg_apos_split)} | "
         f"Déficit={format_brl(res.deficit_capital_giro)}"
+    )
+
+
+@click.command(
+    name="importar",
+    help="Ferramenta 27: Importação de produtos (RTS/DUIMP, NCM offline, Radar e 5 regimes).",
+)
+@click.option(
+    "--regime",
+    default="me_simples_unificado",
+    help="mei | me_simples_unificado | me_simples_hibrido | lucro_presumido | lucro_real",
+)
+@click.option("--modalidade", default="auto", help="auto | rts_importa_facil | formal_duimp")
+@click.option(
+    "--via",
+    default="aereo",
+    help="aereo | maritimo | courier_expresso | postal_correios | rodoviario",
+)
+@click.option("--moeda", default="USD", help="USD | EUR | CNY | GBP")
+@click.option("--cotacao", default="5.80", help="Cotação da moeda estrangeira (R$).")
+@click.option("--fob", default="2000.00", help="Valor FOB na moeda estrangeira.")
+@click.option("--frete", default="300.00", help="Frete internacional na moeda estrangeira.")
+@click.option("--seguro", default="20.00", help="Seguro internacional na moeda estrangeira.")
+@click.option("--qtd", default=100, type=int, help="Quantidade de unidades importadas.")
+@click.option("--uf", default="SP", help="Sigla da UF de destino (ex: SP, SC, RJ).")
+@click.option("--ncm", default="", help="Código NCM (8 dígitos) ou palavra-chave do produto.")
+@click.option("--ii", default=None, help="Alíquota II personalizada (%).")
+@click.option("--ipi", default=None, help="Alíquota IPI personalizada (%).")
+@click.option("--fase", default="atual_vigente", help="atual_vigente | transicao_2027 | pleno_2033")
+@click.option("--adicoes", default=1, type=int, help="Quantidade de adições na DI/DUIMP.")
+@click.option("--despesas", default="0.00", help="Despesas aduaneiras / armazenagem (R$).")
+@click.option("--honorarios", default="0.00", help="Honorários despachante + frete interno (R$).")
+@click.option("--faturamento-mei", default=None, help="Faturamento anual estimado do MEI (R$).")
+@click.option("--compras-mei", default="0.00", help="Compras já realizadas no ano pelo MEI (R$).")
+@click.option("--operacoes-semestre", default=1, type=int, help="Operações estimadas no semestre.")
+@click.option(
+    "--destinacao",
+    default="revenda",
+    help="revenda | insumo_industrializacao | uso_consumo_ativo",
+)
+@click.option("--date", "ref_date_str", default=None, help="Data de referência YYYY-MM-DD.")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON estruturado.")
+def importar(
+    regime: str,
+    modalidade: str,
+    via: str,
+    moeda: str,
+    cotacao: str,
+    fob: str,
+    frete: str,
+    seguro: str,
+    qtd: int,
+    uf: str,
+    ncm: str,
+    ii: str | None,
+    ipi: str | None,
+    fase: str,
+    adicoes: int,
+    despesas: str,
+    honorarios: str,
+    faturamento_mei: str | None,
+    compras_mei: str,
+    operacoes_semestre: int,
+    destinacao: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    parsed_regime = parse_choice(regime, REGIME_IMPORTACAO_OPTIONS, "Regime")
+    parsed_mod = parse_choice(modalidade, MODALIDADE_IMPORTACAO_OPTIONS, "Modalidade")
+    parsed_via = parse_choice(via, VIA_IMPORTACAO_OPTIONS, "Via")
+    parsed_moeda = parse_choice(moeda.upper(), MOEDA_IMPORTACAO_OPTIONS, "Moeda")
+    parsed_uf = parse_choice(uf.upper(), UF_BRASIL_OPTIONS, "UF")
+    parsed_fase = parse_choice(fase, FASE_REFORMA_IMPORTACAO_OPTIONS, "Fase")
+    parsed_dest = parse_choice(destinacao, DESTINACAO_IMPORTACAO_OPTIONS, "Destinação")
+    res = run_importacao_produtos(
+        ImportacaoProdutosInput(
+            regime_tributario=parsed_regime,
+            modalidade=parsed_mod,
+            via_transporte=parsed_via,
+            moeda=parsed_moeda,
+            cotacao_cambio=parse_decimal(cotacao, "cotacao"),
+            valor_fob_moeda=parse_decimal(fob, "fob"),
+            frete_internacional_moeda=parse_decimal(frete, "frete"),
+            seguro_internacional_moeda=parse_decimal(seguro, "seguro"),
+            quantidade_unidades=qtd,
+            uf_destino=parsed_uf,
+            ncm_consulta=ncm,
+            aliquota_ii_pct=parse_decimal(ii, "ii") if ii is not None else None,
+            aliquota_ipi_pct=parse_decimal(ipi, "ipi") if ipi is not None else None,
+            fase_reforma=parsed_fase,
+            quantidade_adicoes_duimp=adicoes,
+            despesas_aduaneiras_brl=parse_decimal(despesas, "despesas"),
+            honorarios_despachante_frete_interno_brl=parse_decimal(honorarios, "honorarios"),
+            faturamento_anual_mei_estimado=(
+                parse_decimal(faturamento_mei, "faturamento_mei")
+                if faturamento_mei is not None
+                else None
+            ),
+            compras_ano_ja_realizadas_brl=parse_decimal(compras_mei, "compras_mei"),
+            operacoes_semestre_estimadas=operacoes_semestre,
+            destinacao=parsed_dest,
+        ),
+        reference_date=parse_date(ref_date_str),
+    )
+    if as_json:
+        print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Modalidade={res.modalidade_efetiva} | Radar={res.radar_modalidade} | "
+        f"CIF={format_brl(res.valor_aduaneiro_brl)} | "
+        f"Tributos={format_brl(res.total_tributos_aduaneiros_brl)} | "
+        f"Desembolso={format_brl(res.desembolso_total_brl)} | "
+        f"Custo Efetivo={format_brl(res.custo_efetivo_total_brl)} "
+        f"({format_brl(res.custo_efetivo_unitario_brl)}/un.) | "
+        f"Melhor={res.regime_menor_custo_efetivo}"
     )

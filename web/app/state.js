@@ -52,6 +52,7 @@ export const TOOL_IDS = [
   "capital-de-giro-split",
   "validador-xml",
   "raio-x",
+  "importacao-produtos",
 ];
 
 /** @type {Record<string, string>} */
@@ -82,6 +83,7 @@ export const TOOL_TITLES = {
   "capital-de-giro-split": "Simulador de Capital de Giro (NCG) & Split Payment (LC 214/2025)",
   "validador-xml": "Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027)",
   "raio-x": "Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias)",
+  "importacao-produtos": "Importação de Produtos (RTS/DUIMP, NCM & 5 Regimes)",
 };
 
 /** @type {Record<string, string>} */
@@ -112,6 +114,7 @@ export const TOOL_SLUGS = {
   "capital-de-giro-split": "capital-de-giro-split",
   "validador-xml": "validador-xml",
   "raio-x": "raio-x",
+  "importacao-produtos": "importacao-produtos",
 };
 
 /** @type {Record<string, string>} */
@@ -132,6 +135,7 @@ export const PNCP_TAG_LABELS = {
 export const appState = {
   paramsPayload: null,
   anexoCatalog: null,
+  ncmCatalog: null,
   viewMode: "hub",
   activeTool: "cnae",
   activeProfile: "mei",

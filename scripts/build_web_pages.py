@@ -1367,6 +1367,61 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         og_stat_caption="Score + 14 Motores",
         og_stat_subnote="Top 3 Riscos & Top 3 Economias",
     ),
+    ToolPageSpec(
+        slug="importacao-produtos",
+        tool_id="importacao-produtos",
+        num="27",
+        group="estrategia_me",
+        ui_group="vendas_notas",
+        category="Preços, Notas, Canais & Governo",
+        badge="COMEX & NCM",
+        short_name="Importação de Produtos (RTS/DUIMP, NCM & 5 Regimes)",
+        title="Importação de Produtos: NCM, RTS e DUIMP — mei-br",
+        description=(
+            "Simule custo real de importação com tabela NCM offline, Importa Fácil até US$ 3.000 "
+            "sem Radar, DUIMP, AFRMM, Taxa Siscomex, trava MEI 80% e 5 regimes."
+        ),
+        seo_intro=(
+            "Calcule offline o custo aterrissado de produtos importados para revenda ou insumo: "
+            "consulte 50 NCMs comerciais frequentes (com imunidade de livros e órgãos anuentes "
+            "como ANATEL, INMETRO, ANVISA e MAPA), compare Importa Fácil/RTS contra DUIMP formal, "
+            "veja AFRMM, Taxa Siscomex, ICMS por dentro, transição CBS/IBS de 2027 e o impacto "
+            "dos créditos no MEI, Simples Nacional Unificado/Híbrido, Lucro Presumido e Lucro Real."
+        ),
+        legal_summary=(
+            "Decreto-Lei nº 1.804/1980, Portaria MF nº 156/1999, IN RFB nº 1.984/2020 (Radar), "
+            "Lei nº 10.865/2004, Lei nº 10.893/2004 (AFRMM 8%), Portaria ME nº 4.131/2021 e "
+            "LC nº 214/2025 (arts. 63 a 78)."
+        ),
+        faqs=(
+            (
+                "Qual a diferença entre Importa Fácil (RTS) e Importação Formal (DUIMP)?",
+                "Até US$ 3.000,00 CIF via Correios ou courier expresso, o CNPJ dispensa Radar "
+                "Siscomex e paga II fixo de 60% mais ICMS (e CBS/IBS em 2027+). Acima desse valor "
+                "ou em carga aérea/marítima, exige Radar gratuito e DUIMP com II, IPI, PIS/COFINS "
+                "(ou CBS/IBS), Taxa Siscomex e AFRMM no modal marítimo.",
+            ),
+            (
+                "MEI pode importar no CPF para revender?",
+                "Não. Comprar como pessoa física para revender no CNPJ impede emissão de nota "
+                "fiscal de entrada regular e gera risco de apreensão. Além disso, o MEI deve "
+                "respeitar a trava anual de compras de até 80% da receita bruta.",
+            ),
+            (
+                "Qual regime tributário aproveita mais créditos na importação?",
+                "No MEI e no Simples Unificado não há crédito dos tributos pagos no desembaraço. "
+                "O Simples Híbrido (2027+) credita IBS/CBS; o Lucro Presumido credita ICMS, IPI e "
+                "IBS/CBS (para revenda/insumo); e o Lucro Real credita também "
+                "PIS/COFINS-Importação (exceto o adicional de 1% da COFINS).",
+            ),
+        ),
+        related_slugs=("unit-economics-difal", "exportacao-servicos", "desenquadramento"),
+        og_highlights=("50 NCMs Offline", "RTS vs. DUIMP + Radar", "Comparativo 5 Regimes"),
+        og_stat_eyebrow="COMEX & NCM",
+        og_stat_value="5",
+        og_stat_caption="Regimes Comparados",
+        og_stat_subnote="MEI · Simples · Presumido · Real",
+    ),
 )
 
 SPEC_BY_SLUG: dict[str, ToolPageSpec] = {spec.slug: spec for spec in TOOL_SPECS}
