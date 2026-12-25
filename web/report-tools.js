@@ -505,6 +505,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito validação documental dos Top 3 Riscos Urgentes listados no Raio-X e plano de execução para capturar as economias tributárias e previdenciárias aplicáveis.",
       };
+    case "importacao-produtos":
+      return {
+        destino: "Contabilidade / Despacho Aduaneiro & Portal Único Siscomex (.gov.br)",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Despachante Aduaneiro — [ESCRITÓRIO]",
+        assuntoPadrao:
+          "Briefing de Importação de Produtos (RTS/DUIMP, NCM, Radar & Créditos Tributários)",
+        referenciaLegal:
+          "Decreto-Lei nº 1.804/1980; Portaria MF nº 156/1999; IN RFB nº 1.984/2020 (Radar); Lei nº 10.865/2004; Lei nº 10.893/2004 (AFRMM 8%); Portaria ME nº 4.131/2021; LC nº 214/2025 arts. 63-78",
+        pedidoObjetivo:
+          "Solicito confirmação da NCM e eventuais Ex-Tarifários/LPCO, habilitação gratuita no Radar (se formal), conferência do regime com menor custo efetivo e emissão da NF-e de entrada (CFOP 3101/3102).",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -667,6 +678,11 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Score Saúde Fiscal: ${res.score_saude_fiscal}/100 (${humanizeMeiValue(res.saude_geral)})`);
     rows.push(`Riscos identificados: ${res.total_riscos_identificados} (Top 3 exposição: ${fmtBrl(res.risco_financeiro_anual_top3)})`);
     rows.push(`Economias identificadas: ${res.total_economias_identificadas} (Top 3 ganho anual: ${fmtBrl(res.economia_potencial_anual_top3)})`);
+  } else if (toolId === "importacao-produtos") {
+    const usdStr = fmtBrl(res.valor_aduaneiro_usd).replace(/^(-?)R\$\s*/, "$1US$ ");
+    rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_modalidade)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
+    rows.push(`Valor Aduaneiro (CIF): ${fmtBrl(res.valor_aduaneiro_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.total_tributos_aduaneiros_brl)}`);
+    rows.push(`Desembolso Total: ${fmtBrl(res.desembolso_total_brl)} | Custo Efetivo: ${fmtBrl(res.custo_efetivo_total_brl)} (${fmtBrl(res.custo_efetivo_unitario_brl)}/un.) | Menor custo: ${humanizeMeiValue(res.regime_menor_custo_efetivo)}`);
   }
   return rows;
 }

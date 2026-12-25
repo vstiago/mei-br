@@ -300,6 +300,30 @@ class DifalIcmsParams(BaseModel):
     legal_basis: str
 
 
+class ComercioExteriorParams(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    limite_importa_facil_usd: Decimal
+    limite_exporta_facil_usd: Decimal
+    aliquota_ii_rts_pj: Decimal
+    aliquota_pis_importacao_padrao: Decimal
+    aliquota_cofins_importacao_padrao: Decimal
+    aliquota_cofins_importacao_adicional: Decimal
+    aliquota_afrmm_longo_curso: Decimal
+    tum_mercante_brl: Decimal
+    taxa_siscomex_declaracao_brl: Decimal
+    taxa_siscomex_adicao_1_2_brl: Decimal
+    taxa_siscomex_adicao_3_5_brl: Decimal
+    taxa_siscomex_adicao_6_10_brl: Decimal
+    taxa_siscomex_adicao_11_20_brl: Decimal
+    taxa_siscomex_adicao_21_50_brl: Decimal
+    taxa_siscomex_adicao_51_plus_brl: Decimal
+    radar_limitada_1_usd: Decimal
+    radar_limitada_2_usd: Decimal
+    ibs_cbs_importacao_vigente: bool
+    legal_basis: str
+
+
 class StatutoryParams(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -320,6 +344,7 @@ class StatutoryParams(BaseModel):
     dividendos_me: DividendosMeParams
     parcelamento: ParcelamentoParams
     difal_icms: DifalIcmsParams
+    comercio_exterior: ComercioExteriorParams
 
 
 class AnexoXIOcupacao(BaseModel):
@@ -388,6 +413,34 @@ def load_params(reference_date: date | None = None) -> StatutoryParams:
     return selected
 
 
+class NcmComexItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ncm: str
+    ncm_formatado: str
+    capitulo: str
+    categoria: str
+    descricao: str
+    aliases: list[str]
+    ii_pct: Decimal
+    ipi_pct: Decimal
+    pis_imp_pct: Decimal
+    cofins_imp_pct: Decimal
+    cofins_adicional_pct: Decimal
+    imune_livros: bool
+    orgaos_anuentes: list[str]
+    observacao: str
+
+
+class NcmComexCatalog(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    fonte: str
+    atualizacao: str
+    nota_legal: str
+    itens: list[NcmComexItem]
+
+
 @lru_cache(maxsize=1)
 def load_anexo_xi_catalog() -> AnexoXICatalog:
     """Carrega o catálogo oficial Anexo XI (`src/mei_br/data/anexo_xi.json`)."""
@@ -395,10 +448,18 @@ def load_anexo_xi_catalog() -> AnexoXICatalog:
     return AnexoXICatalog.model_validate(json.loads(raw))
 
 
+@lru_cache(maxsize=1)
+def load_ncm_comex_catalog() -> NcmComexCatalog:
+    """Carrega o catálogo offline de NCM (`src/mei_br/data/ncm_comex.json`)."""
+    raw = files("mei_br.data").joinpath("ncm_comex.json").read_text(encoding="utf-8")
+    return NcmComexCatalog.model_validate(json.loads(raw))
+
+
 __all__ = [
     "AnexoXICatalog",
     "AnexoXIOcupacao",
     "AssistenciaParams",
+    "ComercioExteriorParams",
     "ComprasPublicasParams",
     "CreditoOficialParams",
     "DifalIcmsParams",
@@ -410,6 +471,8 @@ __all__ = [
     "MeiParams",
     "MetaParams",
     "NanoempreendedorParams",
+    "NcmComexCatalog",
+    "NcmComexItem",
     "NfRegrasParams",
     "OcupacaoVedadaInfo",
     "ParcelamentoParams",
@@ -422,5 +485,6 @@ __all__ = [
     "list_parameter_versions",
     "load_all_parameter_versions",
     "load_anexo_xi_catalog",
+    "load_ncm_comex_catalog",
     "load_params",
 ]

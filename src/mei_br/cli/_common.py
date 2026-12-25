@@ -19,11 +19,15 @@ from mei_br.models import (
     BoletoSuspeitoTipo,
     CapagPgfn,
     CategoriaMei,
+    DestinacaoImportacao,
     EnquadramentoRaioX,
+    FaseReformaImportacao,
     FaseReformaTributaria,
     IrpfAtividadeMei,
+    ModalidadeImportacao,
     ModalidadeLicitacao,
     MoedaExportacao,
+    MoedaImportacao,
     ObjetoLicitacao,
     OperacaoGuiaMei,
     PeriodicidadeDistribuicao,
@@ -35,6 +39,7 @@ from mei_br.models import (
     PorteUnitEconomics,
     RegimeEmitenteXml,
     RegimeEmpregadorEquipe,
+    RegimeImportacao,
     RegimeSplitPayment,
     SexoPrevidencia,
     SistemaAmortizacao,
@@ -46,6 +51,7 @@ from mei_br.models import (
     TipoMeiPrevidencia,
     TipoOperacaoNf,
     UfBrasil,
+    ViaTransporteImportacao,
 )
 
 PorteComprasPublicas = Literal["mei", "mei_caminhoneiro", "me", "epp"]
@@ -231,6 +237,36 @@ ATIVIDADE_RAIO_X_OPTIONS: tuple[AtividadeRaioX, ...] = (
     "servicos_anexo_5_fator_r",
     "transporte_passageiros",
     "transporte_cargas",
+)
+REGIME_IMPORTACAO_OPTIONS: tuple[RegimeImportacao, ...] = (
+    "mei",
+    "me_simples_unificado",
+    "me_simples_hibrido",
+    "lucro_presumido",
+    "lucro_real",
+)
+MODALIDADE_IMPORTACAO_OPTIONS: tuple[ModalidadeImportacao, ...] = (
+    "auto",
+    "rts_importa_facil",
+    "formal_duimp",
+)
+VIA_IMPORTACAO_OPTIONS: tuple[ViaTransporteImportacao, ...] = (
+    "aereo",
+    "maritimo",
+    "courier_expresso",
+    "postal_correios",
+    "rodoviario",
+)
+MOEDA_IMPORTACAO_OPTIONS: tuple[MoedaImportacao, ...] = ("USD", "EUR", "CNY", "GBP")
+DESTINACAO_IMPORTACAO_OPTIONS: tuple[DestinacaoImportacao, ...] = (
+    "revenda",
+    "insumo_industrializacao",
+    "uso_consumo_ativo",
+)
+FASE_REFORMA_IMPORTACAO_OPTIONS: tuple[FaseReformaImportacao, ...] = (
+    "atual_vigente",
+    "transicao_2027",
+    "pleno_2033",
 )
 
 

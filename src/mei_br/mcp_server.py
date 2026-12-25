@@ -33,6 +33,7 @@ from mei_br.engine import (
     run_fator_r_me,
     run_funcionario_mei,
     run_guia_operacao_mei,
+    run_importacao_produtos,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
     run_parcelamento_dividas,
@@ -60,6 +61,7 @@ from mei_br.models import (
     FatorRInput,
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
+    ImportacaoProdutosInput,
     IrpfMeiInput,
     NanoempreendedorInput,
     ParcelamentoDividasInput,
@@ -76,7 +78,12 @@ from mei_br.models import (
     UnitEconomicsDifalInput,
     ValidadorXmlInput,
 )
-from mei_br.params import list_parameter_versions, load_anexo_xi_catalog, load_params
+from mei_br.params import (
+    list_parameter_versions,
+    load_anexo_xi_catalog,
+    load_ncm_comex_catalog,
+    load_params,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +127,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "simular_capital_de_giro_split",
     "auditar_resumo_xml_fiscal",
     "diagnostico_completo_mei_me",
+    "simular_importacao_produtos",
     "buscar_editais_pncp",
 )
 
@@ -132,6 +140,7 @@ MCP_PROMPT_NAMES: tuple[str, ...] = (
 
 MCP_RESOURCE_URIS: tuple[str, ...] = (
     "mei-br://anexo-xi",
+    "mei-br://ncm-comex",
     "mei-br://pncp-radar/index",
 )
 
@@ -147,8 +156,8 @@ _INSTRUCTIONS = (
     "estritamente rejeitadas (inclusive em prompts e templates de resource). Informe "
     "`data_referencia` (YYYY-MM-DD) para alternar entre `2026-10`, `2027-01` (provisório LC 238 "
     "R$ 110 mil) e `2028-01` (provisório R$ 140 mil). Aproveite os 4 Prompts guiados e os "
-    "Resources (`mei-br://anexo-xi`, `mei-br://params/{version}`, `mei-br://pncp-radar/index` e "
-    "`mei-br://pncp-radar/{uf}`)."
+    "Resources (`mei-br://anexo-xi`, `mei-br://ncm-comex`, `mei-br://params/{version}`, "
+    "`mei-br://pncp-radar/index` e `mei-br://pncp-radar/{uf}`)."
 )
 
 
@@ -170,16 +179,16 @@ def _ensure_zero_pii_arg(name: str, value: str) -> None:
 
 
 def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
-    """Constrói e registra 26 ferramentas, 4 prompts guiados e 4 resources no `MCPServer` v2."""
+    """Constrói e registra 27 ferramentas, 4 prompts guiados e 5 resources no `MCPServer` v2."""
     server = MCPServer(
         name="mei-br",
         title="MEI Brasil (Zero-PII) - LC 238/2026, Lei 15.270/2025 & CGSN 190/196/198",
         description=(
-            "Motor determinístico, zero-PII e MCP v2 (26 ferramentas, 4 prompts guiados e 4 "
+            "Motor determinístico, zero-PII e MCP v2 (27 ferramentas, 4 prompts guiados e 5 "
             "resources) para MEI e Microempresa (ME): Raio-X Completo, Anexo XI + art. 18-B, "
             "teto/80% compras, perdão LC 238, 1-2 empregados, NFS-e 2027, Contrata+Brasil & Radar "
-            "PNCP, IRPF, Fator R, PGDAS-D, Presumido, Reforma IBS/CBS, Split Payment, XML e "
-            "calendário .ics."
+            "PNCP, IRPF, Fator R, PGDAS-D, Presumido, Reforma IBS/CBS, Split Payment, XML, "
+            "importação de produtos/NCM e calendário .ics."
         ),
         instructions=_INSTRUCTIONS,
         version=__version__,
@@ -578,6 +587,21 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             raise ToolError(str(exc)) from exc
 
     @server.tool(
+        title="Simular Importação de Produtos (RTS/DUIMP, NCM & 5 Regimes)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_importacao_produtos(
+        entrada: ImportacaoProdutosInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Simula tributos, custo efetivo, Radar Siscomex, trava MEI 80% e 5 regimes tributários."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_importacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
         title="Buscar Editais Abertos no PNCP (Zero-PII, Somente-Leitura)",
         annotations=READ_ONLY_EXTERNAL_ANNOTATIONS,
     )
@@ -624,6 +648,20 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
     )
     def get_anexo_xi_resource() -> str:
         catalog = load_anexo_xi_catalog()
+        return json.dumps(catalog.model_dump(mode="json"), ensure_ascii=False, indent=2)
+
+    @server.resource(
+        "mei-br://ncm-comex",
+        name="catalogo_ncm_comex",
+        title="Catálogo Offline de NCM para Importação de Produtos",
+        description=(
+            "Retorna 50 NCMs comerciais frequentes com alíquotas referenciais de II, IPI, "
+            "PIS/COFINS-Importação, adicional de 1%, imunidade de livros e órgãos anuentes."
+        ),
+        mime_type="application/json",
+    )
+    def get_ncm_comex_resource() -> str:
+        catalog = load_ncm_comex_catalog()
         return json.dumps(catalog.model_dump(mode="json"), ensure_ascii=False, indent=2)
 
     @server.resource(

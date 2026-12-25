@@ -878,3 +878,170 @@ export function renderCapitalGiroSplitResults(res) {
   `;
 }
 
+export function renderImportacaoProdutosResults(res) {
+  const pctFmt = (val) => `${String(val ?? "0.00").replace(".", ",")}%`;
+  const modLabel =
+    res.modalidade_efetiva === "rts_importa_facil"
+      ? "Importa Fácil / Remessa Simplificada (RTS)"
+      : "Importação Formal (DUIMP / Siscomex)";
+  const radarLabels = {
+    dispensado_importa_facil: "Dispensado (até US$ 3.000 CIF)",
+    limitada_50k: "Limitada (até US$ 50.000 / 6m)",
+    limitada_150k: "Limitada (até US$ 150.000 / 6m)",
+    ilimitada: "Ilimitada (> US$ 150.000 / 6m)",
+  };
+  const faseLabels = {
+    legado_2026: "Legado 2026 (PIS/COFINS + ICMS)",
+    transicao_2027: "Transição 2027+ (CBS/IBS + ICMS)",
+    pleno_2033: "Pleno 2033+ (IBS/CBS cheio, sem ICMS)",
+  };
+  const anuentesBadges = (res.orgaos_anuentes ?? [])
+    .map((org) => `<span class="badge badge-amber">${esc(org)}</span>`)
+    .join(" ");
+  const usdFmt = (val) => money(val).replace(/^(-?)R\$\s*/, "$1US$ ");
+  const ncmSugestoes = Array.isArray(res.ncm_sugestoes) ? res.ncm_sugestoes : [];
+  const sugestoesHtml =
+    ncmSugestoes.length > 0
+      ? `<div style="margin-top:0.25rem;font-size:0.84rem;">Sugestões próximas: ${ncmSugestoes
+          .slice(0, 3)
+          .map((s) => `<span class="mono">${esc(s.ncm_formatado)}</span> (${esc(s.descricao)})`)
+          .join(" · ")}</div>`
+      : "";
+  const ncmBanner = res.ncm_encontrado
+    ? `<div class="alert-box blue">
+        <strong>NCM aplicada:</strong> <span class="mono">${esc(res.ncm_encontrado.ncm_formatado)}</span>
+        — ${esc(res.ncm_encontrado.descricao)}
+        ${res.imune_livros ? '<span class="badge badge-green">Imune (Livros)</span>' : ""}
+        ${anuentesBadges}
+        <div style="margin-top:0.25rem;font-size:0.86rem;">${esc(res.ncm_encontrado.observacao)}</div>
+      </div>`
+    : `<div class="alert-box amber">
+        <strong>NCM não encontrada no catálogo offline (50 NCMs):</strong> usando alíquotas genéricas (ou personalizadas).
+        Busque por código ou palavra-chave (ex.: <code>85171300</code>, <code>camiseta</code>, <code>brinquedo</code>, <code>livro</code>) para preencher II, IPI, PIS/COFINS e anuentes.
+        ${sugestoesHtml}
+      </div>`;
+
+  const bannerCls = res.excede_trava_80_mei && res.regime_tributario === "mei" ? "red" : res.imune_livros ? "green" : "blue";
+
+  const regimeRows = (res.comparativo_regimes ?? [])
+    .map((row) => {
+      const isSelected = row.regime === res.regime_tributario;
+      const isBest = row.regime === res.regime_menor_custo_efetivo;
+      const econC = toCents(row.economia_vs_simples_unificado_brl);
+      const absEconStr = econC < 0n ? money(String((-econC / 100n)) + "." + String((-econC % 100n)).padStart(2, "0")) : money(row.economia_vs_simples_unificado_brl);
+      const econLabel =
+        econC > 0n
+          ? `<span class="badge badge-green">-${absEconStr}</span>`
+          : econC < 0n
+            ? `<span class="badge badge-amber">+${absEconStr}</span>`
+            : "Base";
+      return `
+        <tr${isSelected ? ' style="background:var(--civic-green-soft);"' : ""}>
+          <td>
+            <strong>${esc(row.rotulo)}</strong>
+            ${isSelected ? '<br/><span class="badge badge-blue">Selecionado</span>' : ""}
+            ${isBest ? '<br/><span class="badge badge-green">Menor custo</span>' : ""}
+          </td>
+          <td class="mono">${money(row.desembolso_desembaraco_brl)}</td>
+          <td class="mono">${money(row.creditos_totais_brl)}<br/><span style="font-size:0.75rem;">ICMS ${money(row.credito_icms_brl)} · IPI ${money(row.credito_ipi_brl)} · PIS/COFINS ${money(row.credito_pis_cofins_brl)} · IBS/CBS ${money(row.credito_ibs_cbs_brl)}</span></td>
+          <td class="mono"><strong>${money(row.custo_efetivo_total_brl)}</strong><br/>${money(row.custo_efetivo_unitario_brl)}/un.</td>
+          <td>${econLabel}</td>
+          <td style="font-size:0.84rem;">${esc(row.observacao)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const handoffPayload = JSON.stringify({
+    porte: res.regime_tributario === "mei" ? "mei" : "me",
+    custo_mercadoria_nf_unitario: res.custo_efetivo_unitario_brl,
+    mercadoria_importada_4pct: true,
+    uf_origem: res.uf_destino,
+  });
+
+  const meiBlock =
+    res.regime_tributario === "mei"
+      ? `<div class="alert-box ${res.excede_trava_80_mei ? "red" : "green"}">
+          <strong>Trava de 80% de compras do MEI:</strong>
+          Compras projetadas no ano: <strong class="mono">${money(res.compras_projetadas_ano_mei_brl)}</strong>
+          vs. teto de 80% (<span class="mono">${money(res.teto_compras_80_mei_brl)}</span> —
+          ${esc(pctFmt(res.percentual_compras_sobre_receita_mei_pct))} da receita estimada).
+        </div>`
+      : "";
+
+  return `
+    <h2 class="card-title">Simulação de Importação de Produtos</h2>
+    <div class="alert-box ${bannerCls}">
+      <strong>Modalidade:</strong> ${esc(modLabel)} ·
+      <strong>Radar Siscomex:</strong> ${esc(radarLabels[res.radar_modalidade] || res.radar_modalidade)} ·
+      <strong>Fase:</strong> ${esc(faseLabels[res.fase_reforma_efetiva] || res.fase_reforma_efetiva)} ·
+      <strong>Volume semestral:</strong> <span class="mono">${usdFmt(res.volume_semestral_usd)}</span>
+    </div>
+    ${ncmBanner}
+    ${meiBlock}
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Valor Aduaneiro (CIF)</span><span class="metric-val">${money(res.valor_aduaneiro_brl)}</span><span class="metric-sub">${usdFmt(res.valor_aduaneiro_usd)}</span></div>
+      <div class="metric-box"><span class="metric-label">Total de Tributos</span><span class="metric-val">${money(res.total_tributos_aduaneiros_brl)}</span><span class="metric-sub">${esc(pctFmt(res.carga_tributaria_sobre_cif_pct))} do CIF</span></div>
+      <div class="metric-box"><span class="metric-label">Desembolso Total</span><span class="metric-val">${money(res.desembolso_total_brl)}</span><span class="metric-sub">${money(res.desembolso_unitario_brl)}/un.</span></div>
+      <div class="metric-box"><span class="metric-label">Créditos do Regime</span><span class="metric-val">${money(res.creditos_recuperaveis_regime_brl)}</span><span class="metric-sub">ICMS/IPI/PIS/COFINS/IBS/CBS</span></div>
+      <div class="metric-box"><span class="metric-label">Custo Efetivo Líquido</span><span class="metric-val">${money(res.custo_efetivo_total_brl)}</span><span class="metric-sub">${esc(String(res.multiplicador_sobre_fob).replace(".", ","))}× sobre FOB</span></div>
+      <div class="metric-box"><span class="metric-label">Custo Unitário Efetivo</span><span class="metric-val">${money(res.custo_efetivo_unitario_brl)}/un.</span><span class="metric-sub">UF destino: ${esc(res.uf_destino)}</span></div>
+    </div>
+
+    <div style="margin:0.75rem 0;display:flex;gap:0.6rem;flex-wrap:wrap;">
+      <button type="button" class="btn" data-handoff-difal="${esc(handoffPayload)}">
+        Simular Margem de Revenda e DIFAL 4% →
+      </button>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Memória em Cascata dos Tributos e Custos</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Rubrica</th>
+            <th scope="col">Base / Alíquota</th>
+            <th scope="col">Valor (R$)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Valor FOB (${esc(res.moeda)})</td><td>Produto na origem</td><td class="mono">${money(res.valor_fob_brl)}</td></tr>
+          <tr><td>(+) Frete Internacional</td><td>Incluso no valor aduaneiro</td><td class="mono">${money(res.frete_internacional_brl)}</td></tr>
+          <tr><td>(+) Seguro Internacional</td><td>Incluso no valor aduaneiro</td><td class="mono">${money(res.seguro_internacional_brl)}</td></tr>
+          <tr><td><strong>(=) Valor Aduaneiro (CIF)</strong></td><td>${usdFmt(res.valor_aduaneiro_usd)}</td><td class="mono"><strong>${money(res.valor_aduaneiro_brl)}</strong></td></tr>
+          <tr><td>Spread &amp; IOF de Câmbio</td><td>Câmbio comercial no CNPJ</td><td class="mono">${money(res.custo_cambio_total_brl)} (Spread ${money(res.custo_spread_cambio_brl)} · IOF ${money(res.custo_iof_cambio_brl)})</td></tr>
+          <tr><td>II — Imposto de Importação</td><td>${esc(pctFmt(res.aliquota_ii_aplicada_pct))} sobre CIF</td><td class="mono">${money(res.valor_ii_brl)}</td></tr>
+          <tr><td>IPI — Produtos Industrializados</td><td>${esc(pctFmt(res.aliquota_ipi_aplicada_pct))} sobre (CIF + II)</td><td class="mono">${money(res.valor_ipi_brl)}</td></tr>
+          <tr><td>PIS / COFINS-Importação</td><td>${esc(pctFmt(res.aliquota_pis_aplicada_pct))} / ${esc(pctFmt(res.aliquota_cofins_aplicada_pct))}</td><td class="mono">${money(res.valor_pis_importacao_brl)} / ${money(res.valor_cofins_importacao_brl)}</td></tr>
+          <tr><td>COFINS-Imp. Adicional (sem crédito)</td><td>${esc(pctFmt(res.aliquota_cofins_adicional_aplicada_pct))} sobre CIF</td><td class="mono">${money(res.valor_cofins_adicional_brl)}</td></tr>
+          <tr><td>AFRMM (8% frete marítimo) + TUM</td><td>Apenas modal marítimo</td><td class="mono">${money(res.valor_afrmm_brl)} + ${money(res.valor_tum_mercante_brl)}</td></tr>
+          <tr><td>Taxa de Utilização Siscomex</td><td>Portaria ME nº 4.131/2021</td><td class="mono">${money(res.valor_taxa_siscomex_brl)}</td></tr>
+          <tr><td>CBS / IBS-Importação (LC 214/2025)</td><td>Base ${money(res.base_calculo_ibs_cbs_brl)} · ${esc(pctFmt(res.aliquota_cbs_aplicada_pct))} / ${esc(pctFmt(res.aliquota_ibs_aplicada_pct))}</td><td class="mono">${money(res.valor_cbs_importacao_brl)} / ${money(res.valor_ibs_importacao_brl)}</td></tr>
+          <tr><td>ICMS-Importação ("por dentro")</td><td>UF ${esc(res.uf_destino)} (${esc(pctFmt(res.aliquota_icms_total_uf_pct))}, base ${money(res.base_calculo_icms_brl)})</td><td class="mono">${money(res.valor_icms_importacao_brl)}</td></tr>
+          <tr><td>Despesas Aduaneiras + Honorários</td><td>Armazenagem + despachante/frete interno</td><td class="mono">${money(res.despesas_aduaneiras_brl)} + ${money(res.honorarios_despachante_frete_interno_brl)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo Completo nos 5 Regimes Tributários</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Regime</th>
+            <th scope="col">Desembolso</th>
+            <th scope="col">Créditos na Entrada</th>
+            <th scope="col">Custo Efetivo</th>
+            <th scope="col">vs. Unificado</th>
+            <th scope="col">Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${regimeRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+

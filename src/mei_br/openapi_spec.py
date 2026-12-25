@@ -17,6 +17,7 @@ from mei_br.models import (
     CnaeLookupInput,
     CnaeLookupResult,
     ComparativoRegimeEquipe,
+    ComparativoRegimeImportacao,
     ComprasPublicasInput,
     ComprasPublicasResult,
     ConflitosMeiInput,
@@ -34,11 +35,14 @@ from mei_br.models import (
     FuncionarioMeiResult,
     GuiaOperacaoMeiInput,
     GuiaOperacaoMeiResult,
+    ImportacaoProdutosInput,
+    ImportacaoProdutosResult,
     IrpfMeiInput,
     IrpfMeiResult,
     ItemXmlNfeResumo,
     NanoempreendedorInput,
     NanoempreendedorResult,
+    NcmMatchResumo,
     ObrigacaoCalendarioItem,
     ParcelamentoDividasInput,
     ParcelamentoDividasResult,
@@ -136,6 +140,10 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         RaioXModuloResumo,
         RaioXInput,
         RaioXResult,
+        NcmMatchResumo,
+        ComparativoRegimeImportacao,
+        ImportacaoProdutosInput,
+        ImportacaoProdutosResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -383,6 +391,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "RaioXResult",
                 )
             },
+            "/api/v1/importacao-produtos": {
+                "post": _post_op(
+                    "Simular Importacao de Produtos (RTS/DUIMP, NCM offline, Radar e 5 Regimes)",
+                    "ImportacaoProdutosInput",
+                    "ImportacaoProdutosResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -472,6 +487,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/raio-x</code> — Raio-X Completo MEI/ME Zero-PII (Top 3 Riscos
         e Top 3 Economias)
+      </li>
+      <li>
+        <code>POST /api/v1/importacao-produtos</code> — Importação de Produtos
+        (RTS/DUIMP, NCM offline, Radar &amp; 5 Regimes)
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

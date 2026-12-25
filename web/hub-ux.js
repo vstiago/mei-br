@@ -20,8 +20,8 @@ export const HUB_GROUP_LABELS = {
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (26)",
-    description: "Visão completa das 26 ferramentas MEI & ME",
+    label: "Todas (27)",
+    description: "Visão completa das 27 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -49,6 +49,7 @@ export const HUB_GROUPS = [
       "capital-de-giro-split",
       "validador-xml",
       "raio-x",
+      "importacao-produtos",
     ],
   },
   {
@@ -60,15 +61,16 @@ export const HUB_GROUPS = [
   },
   {
     id: "vendas_notas",
-    label: "Preços, Notas, Canais & Governo (5)",
+    label: "Preços, Notas, Canais & Governo (6)",
     description:
-      "Formação de preço/NFS-e 2027, auditor XML offline de notas fiscais, margem por canal + DIFAL, Radar PNCP e exportação em USD/EUR",
+      "Formação de preço/NFS-e 2027, auditor XML offline de notas fiscais, margem por canal + DIFAL, Radar PNCP, importação de produtos/NCM e exportação em USD/EUR",
     tools: [
       "preco-nfse",
       "validador-xml",
       "unit-economics-difal",
       "compras-publicas",
       "exportacao-servicos",
+      "importacao-produtos",
     ],
   },
   {
@@ -138,6 +140,7 @@ export const TOOL_PROFILES = {
     "rescisao-equipe",
     "capital-de-giro-split",
     "validador-xml",
+    "importacao-produtos",
   ],
 };
 
@@ -386,6 +389,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "validador-xml",
         refDate: "2027-01-15",
         hint: "Remove dados pessoais automaticamente no aparelho e verifica CRT=4 MEI, CSOSN x CFOP, NBS, monofásicos/ST e grupo IBS/CBS.",
+      },
+      {
+        id: "jame-importacao-produtos",
+        label: "Simular Importação de Produtos (RTS/DUIMP, NCM & 5 Regimes)",
+        toolId: "importacao-produtos",
+        refDate: "2027-01-15",
+        hint: "Calcula II, IPI, PIS/COFINS, CBS/IBS, AFRMM, Taxa Siscomex, ICMS por dentro, Radar gratuito e créditos em 5 regimes.",
       },
     ],
   },
@@ -772,6 +782,14 @@ export function extractComparableMetrics(toolId, result) {
         makeMetric("risco_financeiro_anual_top3", "Exposição Top 3 Riscos", result.risco_financeiro_anual_top3, "money", "lower"),
         makeMetric("economia_potencial_anual_top3", "Economia potencial Top 3/ano", result.economia_potencial_anual_top3, "money", "higher"),
       ];
+    case "importacao-produtos":
+      return [
+        makeMetric("valor_aduaneiro_brl", "Valor Aduaneiro (CIF)", result.valor_aduaneiro_brl, "money", "neutral"),
+        makeMetric("total_tributos_aduaneiros_brl", "Total de Tributos", result.total_tributos_aduaneiros_brl, "money", "lower"),
+        makeMetric("desembolso_total_brl", "Desembolso Total", result.desembolso_total_brl, "money", "lower"),
+        makeMetric("custo_efetivo_total_brl", "Custo Efetivo Líquido", result.custo_efetivo_total_brl, "money", "lower"),
+        makeMetric("custo_efetivo_unitario_brl", "Custo Unitário Efetivo", result.custo_efetivo_unitario_brl, "money", "lower"),
+      ];
     default:
       return [];
   }
@@ -863,6 +881,7 @@ const COMPANION_BY_TOOL = {
   "capital-de-giro-split": ["acredita", "mei", "irpf-anual"],
   "validador-xml": ["mei", "irpf-anual"],
   "raio-x": ["mei", "irpf-anual", "inss", "acredita"],
+  "importacao-produtos": ["mei", "irpf-anual", "acredita"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

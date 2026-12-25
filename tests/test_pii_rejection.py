@@ -17,6 +17,7 @@ from mei_br.models import (
     FatorRInput,
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
+    ImportacaoProdutosInput,
     IrpfMeiInput,
     ItemXmlNfeResumo,
     NanoempreendedorInput,
@@ -82,6 +83,7 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (CapitalGiroSplitInput, {"faturamento_mensal": "40000", pii_key: pii_value}),
         (ItemXmlNfeResumo, {"ncm": "61091000", pii_key: pii_value}),
         (ValidadorXmlInput, {"tipo_documento": "nfe", pii_key: pii_value}),
+        (ImportacaoProdutosInput, {"ncm_consulta": "85171300", pii_key: pii_value}),
         (RaioXInput, {"faturamento_12m": "95000", pii_key: pii_value}),
         (PncpBuscaInput, {"uf": "SP", "consulta": "eletricista", pii_key: pii_value}),
     ]

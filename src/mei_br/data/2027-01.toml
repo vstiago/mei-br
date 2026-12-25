@@ -299,3 +299,25 @@ TO = "0.200"
 
 [difal_icms.fecp_padrao_uf]
 RJ = "0.020"
+
+[comercio_exterior]
+limite_importa_facil_usd = "3000.00"
+limite_exporta_facil_usd = "50000.00"
+aliquota_ii_rts_pj = "0.60"
+aliquota_pis_importacao_padrao = "0.0210"
+aliquota_cofins_importacao_padrao = "0.0965"
+aliquota_cofins_importacao_adicional = "0.0100"
+aliquota_afrmm_longo_curso = "0.08"
+tum_mercante_brl = "20.00"
+taxa_siscomex_declaracao_brl = "115.67"
+taxa_siscomex_adicao_1_2_brl = "38.56"
+taxa_siscomex_adicao_3_5_brl = "30.85"
+taxa_siscomex_adicao_6_10_brl = "23.14"
+taxa_siscomex_adicao_11_20_brl = "15.42"
+taxa_siscomex_adicao_21_50_brl = "7.71"
+taxa_siscomex_adicao_51_plus_brl = "3.86"
+radar_limitada_1_usd = "50000.00"
+radar_limitada_2_usd = "150000.00"
+ibs_cbs_importacao_vigente = true
+legal_basis = "Decreto-Lei nº 1.804/1980; Portaria MF nº 156/1999; IN RFB nº 1.737/2017 e nº 1.984/2020 (Radar); Lei nº 10.865/2004 (PIS/COFINS-Importação); Lei nº 10.893/2004 red. Lei nº 14.301/2022 (AFRMM 8%); Portaria ME nº 4.131/2021 (Taxa Siscomex); LC nº 214/2025 arts. 63-78 (IBS/CBS-Importação)"
+

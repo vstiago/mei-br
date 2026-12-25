@@ -1,0 +1,1160 @@
+{
+  "fonte": "TEC/Camex (Res. Gecex nº 272/2021 e atualizações), TIPI (Decreto nº 11.158/2022) e Lei nº 10.865/2004",
+  "atualizacao": "2026-12",
+  "nota_legal": "Alíquotas referenciais para simulação offline de produtos comerciais frequentes. Sempre confirme a NCM exata, Ex-Tarifários, acordos comerciais (Mercosul/ALADI) e anuências no Portal Único Siscomex/Classif antes de registrar a DUIMP.",
+  "itens": [
+    {
+      "ncm": "85171300",
+      "ncm_formatado": "8517.13.00",
+      "capitulo": "85",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Smartphones e telefones celulares inteligentes",
+      "aliases": [
+        "smartphone",
+        "celular",
+        "telefone",
+        "iphone",
+        "android"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Exige homologação prévia na ANATEL antes da comercialização no Brasil."
+    },
+    {
+      "ncm": "85183000",
+      "ncm_formatado": "8518.30.00",
+      "capitulo": "85",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Fones de ouvido e auriculares (com fio ou Bluetooth)",
+      "aliases": [
+        "fone",
+        "fone de ouvido",
+        "headset",
+        "earbuds",
+        "bluetooth",
+        "auricular"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Modelos sem fio (Bluetooth/RF) exigem certificação ANATEL."
+    },
+    {
+      "ncm": "85044090",
+      "ncm_formatado": "8504.40.90",
+      "capitulo": "85",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Carregadores, fontes de alimentação e conversores estáticos",
+      "aliases": [
+        "carregador",
+        "fonte",
+        "powerbank",
+        "adaptador energia",
+        "usb"
+      ],
+      "ii_pct": "14.40",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL",
+        "INMETRO"
+      ],
+      "observacao": "Carregadores de celular costumam exigir homologação ANATEL e selo INMETRO."
+    },
+    {
+      "ncm": "91021210",
+      "ncm_formatado": "9102.12.10",
+      "capitulo": "91",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Relógios digitais de pulso e smartwatches",
+      "aliases": [
+        "relogio",
+        "smartwatch",
+        "pulseira inteligente",
+        "relógio digital"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Smartwatches com Bluetooth/Wi-Fi/eSIM exigem homologação ANATEL."
+    },
+    {
+      "ncm": "85182100",
+      "ncm_formatado": "8518.21.00",
+      "capitulo": "85",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Alto-falantes e caixas de som montadas",
+      "aliases": [
+        "caixa de som",
+        "alto-falante",
+        "speaker",
+        "som portatil"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Caixas com conectividade sem fio exigem certificação ANATEL."
+    },
+    {
+      "ncm": "85258919",
+      "ncm_formatado": "8525.89.19",
+      "capitulo": "85",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Câmeras de segurança, webcams e câmeras digitais",
+      "aliases": [
+        "camera",
+        "webcam",
+        "cftv",
+        "camera seguranca",
+        "ip cam"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Modelos Wi-Fi/LTE requerem homologação na ANATEL."
+    },
+    {
+      "ncm": "85076000",
+      "ncm_formatado": "8507.60.00",
+      "capitulo": "85",
+      "categoria": "Eletrônicos & Telecom",
+      "descricao": "Baterias recarregáveis de íons de lítio",
+      "aliases": [
+        "bateria",
+        "bateria litio",
+        "pilha recarregavel",
+        "celula litio"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Carga classificada como perigosa no transporte aéreo; verifique regras IATA."
+    },
+    {
+      "ncm": "84713012",
+      "ncm_formatado": "8471.30.12",
+      "capitulo": "84",
+      "categoria": "Informática & Acessórios",
+      "descricao": "Notebooks e computadores portáteis (peso <= 3,5 kg)",
+      "aliases": [
+        "notebook",
+        "laptop",
+        "computador portatil",
+        "ultrabook",
+        "tablet"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Módulos Wi-Fi/Bluetooth demandam homologação ANATEL; confira Ex-Tarifário."
+    },
+    {
+      "ncm": "84716052",
+      "ncm_formatado": "8471.60.52",
+      "capitulo": "84",
+      "categoria": "Informática & Acessórios",
+      "descricao": "Teclados e mouses para informática",
+      "aliases": [
+        "teclado",
+        "mouse",
+        "periferico",
+        "keyboard",
+        "gamer"
+      ],
+      "ii_pct": "14.40",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Versões sem fio (2.4 GHz/Bluetooth) passam a exigir ANATEL."
+    },
+    {
+      "ncm": "84717040",
+      "ncm_formatado": "8471.70.40",
+      "capitulo": "84",
+      "categoria": "Informática & Acessórios",
+      "descricao": "Unidades de armazenamento SSD e memórias flash",
+      "aliases": [
+        "ssd",
+        "hd externo",
+        "nvme",
+        "pendrive",
+        "armazenamento"
+      ],
+      "ii_pct": "12.60",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Verifique código específico entre SSD, disco rígido e cartão SD."
+    },
+    {
+      "ncm": "85285200",
+      "ncm_formatado": "8528.52.00",
+      "capitulo": "85",
+      "categoria": "Informática & Acessórios",
+      "descricao": "Monitores de vídeo para computadores",
+      "aliases": [
+        "monitor",
+        "tela",
+        "display",
+        "monitor gamer"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Sem anuência obrigatória para monitores sem sintonizador de TV."
+    },
+    {
+      "ncm": "85444200",
+      "ncm_formatado": "8544.42.00",
+      "capitulo": "85",
+      "categoria": "Informática & Acessórios",
+      "descricao": "Cabos USB, HDMI e condutores elétricos com conectores",
+      "aliases": [
+        "cabo",
+        "cabo usb",
+        "hdmi",
+        "fio",
+        "conector"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Cabos de força de baixa tensão podem exigir certificação INMETRO."
+    },
+    {
+      "ncm": "84852000",
+      "ncm_formatado": "8485.20.00",
+      "capitulo": "84",
+      "categoria": "Informática & Acessórios",
+      "descricao": "Impressoras 3D por deposição de plástico (manufatura aditiva)",
+      "aliases": [
+        "impressora 3d",
+        "manufatura aditiva",
+        "fdm",
+        "sla",
+        "3d"
+      ],
+      "ii_pct": "12.60",
+      "ipi_pct": "3.25",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Consulte Ex-Tarifário BK se destinada a uso produtivo industrial."
+    },
+    {
+      "ncm": "39269090",
+      "ncm_formatado": "3926.90.90",
+      "capitulo": "39",
+      "categoria": "Casa, Cozinha & Utilidades",
+      "descricao": "Capinhas de celular e outras obras de plástico",
+      "aliases": [
+        "capinha",
+        "case celular",
+        "plastico",
+        "organizador",
+        "suporte"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "3.25",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Sujeito ao adicional de 1% da COFINS-Importação (Lei 10.865 art. 8º § 21, sem crédito)."
+    },
+    {
+      "ncm": "61091000",
+      "ncm_formatado": "6109.10.00",
+      "capitulo": "61",
+      "categoria": "Vestuário & Calçados",
+      "descricao": "Camisetas de malha de algodão",
+      "aliases": [
+        "camiseta",
+        "t-shirt",
+        "roupa",
+        "algodao",
+        "vestuario",
+        "moda"
+      ],
+      "ii_pct": "35.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Exige etiquetagem têxtil em português (INMETRO/Conmetro) e paga 1% COFINS adic."
+    },
+    {
+      "ncm": "62034200",
+      "ncm_formatado": "6203.42.00",
+      "capitulo": "62",
+      "categoria": "Vestuário & Calçados",
+      "descricao": "Calças e bermudas masculinas de algodão/jeans",
+      "aliases": [
+        "calca",
+        "jeans",
+        "bermuda",
+        "shorts",
+        "vestuario"
+      ],
+      "ii_pct": "35.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Requer etiqueta têxtil obrigatória e recolhe adicional de 1% da COFINS-Imp."
+    },
+    {
+      "ncm": "61102000",
+      "ncm_formatado": "6110.20.00",
+      "capitulo": "61",
+      "categoria": "Vestuário & Calçados",
+      "descricao": "Suéteres, moletons e pulôveres de algodão",
+      "aliases": [
+        "moletom",
+        "sueter",
+        "blusa frio",
+        "casaco",
+        "hoodie"
+      ],
+      "ii_pct": "35.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Alíquota cheia TEC têxtil (35%) e adicional de 1% COFINS-Importação."
+    },
+    {
+      "ncm": "64041100",
+      "ncm_formatado": "6404.11.00",
+      "capitulo": "64",
+      "categoria": "Vestuário & Calçados",
+      "descricao": "Tênis e calçados esportivos com sola de borracha",
+      "aliases": [
+        "tenis",
+        "calcado",
+        "sapato",
+        "esportivo",
+        "sneaker"
+      ],
+      "ii_pct": "35.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Atenção a direitos antidumping para calçados originários da China e 1% COFINS adic."
+    },
+    {
+      "ncm": "42029200",
+      "ncm_formatado": "4202.92.00",
+      "capitulo": "42",
+      "categoria": "Vestuário & Calçados",
+      "descricao": "Mochilas, bolsas e necessaires de tecido ou plástico",
+      "aliases": [
+        "mochila",
+        "bolsa",
+        "necessaire",
+        "mala",
+        "bag"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Se for mochila infantil/escolar caracterizada como brinquedo, exige INMETRO."
+    },
+    {
+      "ncm": "65050090",
+      "ncm_formatado": "6505.00.90",
+      "capitulo": "65",
+      "categoria": "Vestuário & Calçados",
+      "descricao": "Bonés, chapéus e gorros de malha ou tecido",
+      "aliases": [
+        "bone",
+        "chapeu",
+        "gorro",
+        "cap",
+        "acessorio moda"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Verifique composição do tecido para etiquetas obrigatórias."
+    },
+    {
+      "ncm": "33049990",
+      "ncm_formatado": "3304.99.90",
+      "capitulo": "33",
+      "categoria": "Cosméticos & Higiene",
+      "descricao": "Cosméticos, cremes e produtos para cuidados com a pele",
+      "aliases": [
+        "cosmetico",
+        "skincare",
+        "creme",
+        "serum",
+        "maquiagem",
+        "beleza"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "14.30",
+      "pis_imp_pct": "3.52",
+      "cofins_imp_pct": "16.48",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANVISA"
+      ],
+      "observacao": "PIS/COFINS-Imp majorados (Lei 10.865 art. 8º § 1º). Exige registro/notificação ANVISA."
+    },
+    {
+      "ncm": "33030010",
+      "ncm_formatado": "3303.00.10",
+      "capitulo": "33",
+      "categoria": "Cosméticos & Higiene",
+      "descricao": "Perfumes e extratos de perfumaria",
+      "aliases": [
+        "perfume",
+        "fragrancia",
+        "colonia",
+        "eau de parfum"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "27.30",
+      "pis_imp_pct": "3.52",
+      "cofins_imp_pct": "16.48",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANVISA"
+      ],
+      "observacao": "Item com IPI e PIS/COFINS-Imp diferenciados; vedado no Importa Fácil comercial."
+    },
+    {
+      "ncm": "33051000",
+      "ncm_formatado": "3305.10.00",
+      "capitulo": "33",
+      "categoria": "Cosméticos & Higiene",
+      "descricao": "Xampus e preparações para cabelos",
+      "aliases": [
+        "shampoo",
+        "xampu",
+        "cabelo",
+        "capilar",
+        "higiene"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "4.55",
+      "pis_imp_pct": "3.52",
+      "cofins_imp_pct": "16.48",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANVISA"
+      ],
+      "observacao": "Requer anuência ANVISA e regularização de rótulo em português."
+    },
+    {
+      "ncm": "85163100",
+      "ncm_formatado": "8516.31.00",
+      "capitulo": "85",
+      "categoria": "Cosméticos & Higiene",
+      "descricao": "Secadores de cabelo elétricos",
+      "aliases": [
+        "secador",
+        "secador de cabelo",
+        "chapinha",
+        "modelador"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Eletrodomésticos térmicos exigem certificação de segurança elétrica INMETRO."
+    },
+    {
+      "ncm": "95030099",
+      "ncm_formatado": "9503.00.99",
+      "capitulo": "95",
+      "categoria": "Brinquedos & Jogos",
+      "descricao": "Brinquedos infantis e modelos recreativos",
+      "aliases": [
+        "brinquedo",
+        "boneco",
+        "jogo infantil",
+        "lego",
+        "pelucia",
+        "toy"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Importação comercial por PJ exige certificação compulsória INMETRO e 1% COFINS adic."
+    },
+    {
+      "ncm": "95045000",
+      "ncm_formatado": "9504.50.00",
+      "capitulo": "95",
+      "categoria": "Brinquedos & Jogos",
+      "descricao": "Consoles e máquinas de jogos de vídeo (videogame)",
+      "aliases": [
+        "videogame",
+        "console",
+        "controle gamer",
+        "playstation",
+        "nintendo"
+      ],
+      "ii_pct": "16.00",
+      "ipi_pct": "16.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANATEL"
+      ],
+      "observacao": "Consoles e controles sem fio requerem homologação ANATEL."
+    },
+    {
+      "ncm": "95044000",
+      "ncm_formatado": "9504.40.00",
+      "capitulo": "95",
+      "categoria": "Brinquedos & Jogos",
+      "descricao": "Cartas de jogar e jogos de tabuleiro/cardgames",
+      "aliases": [
+        "baralho",
+        "cardgame",
+        "jogo tabuleiro",
+        "tcg",
+        "pokemon"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Se direcionado a menores de 14 anos, pode exigir certificação INMETRO."
+    },
+    {
+      "ncm": "73239300",
+      "ncm_formatado": "7323.93.00",
+      "capitulo": "73",
+      "categoria": "Casa, Cozinha & Utilidades",
+      "descricao": "Utensílios de cozinha e mesa em aço inoxidável",
+      "aliases": [
+        "panela",
+        "inox",
+        "garrafa termica",
+        "talher",
+        "cozinha",
+        "utensilio"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Panelas metálicas de pressão/antiaderentes podem exigir certificação INMETRO."
+    },
+    {
+      "ncm": "85094090",
+      "ncm_formatado": "8509.40.90",
+      "capitulo": "85",
+      "categoria": "Casa, Cozinha & Utilidades",
+      "descricao": "Pequenos eletrodomésticos de cozinha (mixers, processadores)",
+      "aliases": [
+        "mixer",
+        "liquidificador",
+        "processador",
+        "eletrodomestico",
+        "cozinha"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Eletrodomésticos com plugue elétrico exigem certificação compulsória INMETRO."
+    },
+    {
+      "ncm": "70134900",
+      "ncm_formatado": "7013.49.00",
+      "capitulo": "70",
+      "categoria": "Casa, Cozinha & Utilidades",
+      "descricao": "Copos, jarras e objetos de vidro para mesa ou cozinha",
+      "aliases": [
+        "copo",
+        "vidro",
+        "jarra",
+        "taca",
+        "mesa posta"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "1.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Verifique embalagem reforçada para evitar quebras e adicional de 1% COFINS-Imp."
+    },
+    {
+      "ncm": "48191000",
+      "ncm_formatado": "4819.10.00",
+      "capitulo": "48",
+      "categoria": "Casa, Cozinha & Utilidades",
+      "descricao": "Caixas e embalagens de papel ou cartão ondulado",
+      "aliases": [
+        "embalagem",
+        "caixa papelao",
+        "pacote",
+        "box"
+      ],
+      "ii_pct": "14.40",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Embalagens de madeira bruta (paletes/caixas) exigem fumigação HT/MAPA (NIMF-15)."
+    },
+    {
+      "ncm": "82055900",
+      "ncm_formatado": "8205.59.00",
+      "capitulo": "82",
+      "categoria": "Ferramentas & Máquinas",
+      "descricao": "Ferramentas manuais diversas (chaves, alicates, kits)",
+      "aliases": [
+        "ferramenta",
+        "chave",
+        "alicate",
+        "kit ferramenta",
+        "oficina"
+      ],
+      "ii_pct": "16.20",
+      "ipi_pct": "5.20",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Uso comum em oficinas e revenda; sem anuência prévia na maioria dos itens manuais."
+    },
+    {
+      "ncm": "84672100",
+      "ncm_formatado": "8467.21.00",
+      "capitulo": "84",
+      "categoria": "Ferramentas & Máquinas",
+      "descricao": "Furadeiras e parafusadeiras elétricas portáteis",
+      "aliases": [
+        "furadeira",
+        "parafusadeira",
+        "martelete",
+        "ferramenta eletrica"
+      ],
+      "ii_pct": "12.60",
+      "ipi_pct": "5.20",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Confirme se a tensão/bateria e plugue seguem padrão brasileiro (INMETRO)."
+    },
+    {
+      "ncm": "85414300",
+      "ncm_formatado": "8541.43.00",
+      "capitulo": "85",
+      "categoria": "Ferramentas & Máquinas",
+      "descricao": "Módulos fotovoltaicos e painéis solares",
+      "aliases": [
+        "painel solar",
+        "placa solar",
+        "fotovoltaico",
+        "energia solar"
+      ],
+      "ii_pct": "10.80",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Confira cota de isenção/redução Gecex vigente e registro compulsório INMETRO."
+    },
+    {
+      "ncm": "84521000",
+      "ncm_formatado": "8452.10.00",
+      "capitulo": "84",
+      "categoria": "Ferramentas & Máquinas",
+      "descricao": "Máquinas de costura domésticas e pequenas oficinas",
+      "aliases": [
+        "maquina de costura",
+        "costura",
+        "atelie",
+        "confeccao"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Para modelos industriais (8452.29), verifique possível Ex-Tarifário BK."
+    },
+    {
+      "ncm": "84571000",
+      "ncm_formatado": "8457.10.00",
+      "capitulo": "84",
+      "categoria": "Ferramentas & Máquinas",
+      "descricao": "Centros de usinagem CNC e máquinas operatrizes",
+      "aliases": [
+        "cnc",
+        "fresadora",
+        "torno",
+        "usinagem",
+        "maquina industrial"
+      ],
+      "ii_pct": "12.60",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Bem de capital: verifique lista de Ex-Tarifário (II pode cair a 0%)."
+    },
+    {
+      "ncm": "87089990",
+      "ncm_formatado": "8708.99.90",
+      "capitulo": "87",
+      "categoria": "Autopeças & Iluminação",
+      "descricao": "Autopeças, acessórios e componentes para veículos",
+      "aliases": [
+        "autopeca",
+        "peca carro",
+        "acessorio automotivo",
+        "carro",
+        "moto"
+      ],
+      "ii_pct": "16.20",
+      "ipi_pct": "3.25",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Itens de segurança (freios, vidros, amortecedores) têm certificação INMETRO obrigatória."
+    },
+    {
+      "ncm": "85395200",
+      "ncm_formatado": "8539.52.00",
+      "capitulo": "85",
+      "categoria": "Autopeças & Iluminação",
+      "descricao": "Lâmpadas LED para iluminação residencial/comercial",
+      "aliases": [
+        "lampada",
+        "led",
+        "lampada led",
+        "iluminacao",
+        "fita led"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Lâmpadas LED de uso geral exigem selo de eficiência energética INMETRO."
+    },
+    {
+      "ncm": "85122011",
+      "ncm_formatado": "8512.20.11",
+      "capitulo": "85",
+      "categoria": "Autopeças & Iluminação",
+      "descricao": "Faróis e lanternas automotivas",
+      "aliases": [
+        "farol",
+        "lanterna carro",
+        "iluminacao automotiva",
+        "automotivo"
+      ],
+      "ii_pct": "16.20",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Confirme compatibilidade com normas CONTRAN para faróis de reposição."
+    },
+    {
+      "ncm": "90041000",
+      "ncm_formatado": "9004.10.00",
+      "capitulo": "90",
+      "categoria": "Saúde, Ótica & Suplementos",
+      "descricao": "Óculos de sol",
+      "aliases": [
+        "oculos",
+        "oculos de sol",
+        "sunglasses",
+        "otica",
+        "armacao"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "9.75",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Óculos de grau/corretivos seguem NCM 9004.90 e podem envolver registro ANVISA."
+    },
+    {
+      "ncm": "21069030",
+      "ncm_formatado": "2106.90.30",
+      "capitulo": "21",
+      "categoria": "Saúde, Ótica & Suplementos",
+      "descricao": "Suplementos alimentares, vitaminas e complementos",
+      "aliases": [
+        "suplemento",
+        "whey",
+        "vitamina",
+        "creatina",
+        "nutricao"
+      ],
+      "ii_pct": "14.40",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANVISA"
+      ],
+      "observacao": "Suplementos alimentares para revenda exigem registro/regularização e LI ANVISA."
+    },
+    {
+      "ncm": "90189099",
+      "ncm_formatado": "9018.90.99",
+      "capitulo": "90",
+      "categoria": "Saúde, Ótica & Suplementos",
+      "descricao": "Instrumentos e aparelhos médico-hospitalares e odontológicos",
+      "aliases": [
+        "medico",
+        "odontologico",
+        "hospitalar",
+        "equipamento saude",
+        "saude"
+      ],
+      "ii_pct": "12.60",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "ANVISA"
+      ],
+      "observacao": "Exige Autorização de Funcionamento (AFE) e registro ANVISA; verifique isenções de PIS/COFINS."
+    },
+    {
+      "ncm": "49019900",
+      "ncm_formatado": "4901.99.00",
+      "capitulo": "49",
+      "categoria": "Livros & Papelaria",
+      "descricao": "Livros impressos, brochuras e semelhantes (imunidade tributária)",
+      "aliases": [
+        "livro",
+        "livros",
+        "book",
+        "impresso",
+        "publicacao",
+        "editorial"
+      ],
+      "ii_pct": "0.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "0.00",
+      "cofins_imp_pct": "0.00",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": true,
+      "orgaos_anuentes": [],
+      "observacao": "Imunidade constitucional de II, IPI, ICMS e IBS/CBS (CF art. 150, VI, 'd')."
+    },
+    {
+      "ncm": "49029000",
+      "ncm_formatado": "4902.90.00",
+      "capitulo": "49",
+      "categoria": "Livros & Papelaria",
+      "descricao": "Jornais, revistas e publicações periódicas (imunidade)",
+      "aliases": [
+        "revista",
+        "jornal",
+        "periodico",
+        "hq",
+        "manga"
+      ],
+      "ii_pct": "0.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "0.00",
+      "cofins_imp_pct": "0.00",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": true,
+      "orgaos_anuentes": [],
+      "observacao": "Imunidade constitucional aplicável a publicações periódicas culturais/informativas."
+    },
+    {
+      "ncm": "96081000",
+      "ncm_formatado": "9608.10.00",
+      "capitulo": "96",
+      "categoria": "Livros & Papelaria",
+      "descricao": "Canetas esferográficas e materiais de escrita",
+      "aliases": [
+        "caneta",
+        "papelaria",
+        "esferografica",
+        "escritorio",
+        "escolar"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "INMETRO"
+      ],
+      "observacao": "Artigos escolares destinados a uso infantil podem exigir selo INMETRO."
+    },
+    {
+      "ncm": "42010090",
+      "ncm_formatado": "4201.00.90",
+      "capitulo": "42",
+      "categoria": "Esporte, Pet & Artesanato",
+      "descricao": "Coleiras, guias e acessórios para animais de estimação (pet)",
+      "aliases": [
+        "pet",
+        "coleira",
+        "guia",
+        "cachorro",
+        "gato",
+        "petshop"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "6.50",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Acessórios não alimentícios/não medicinais não exigem MAPA; ração exige MAPA."
+    },
+    {
+      "ncm": "95069100",
+      "ncm_formatado": "9506.91.00",
+      "capitulo": "95",
+      "categoria": "Esporte, Pet & Artesanato",
+      "descricao": "Artigos e equipamentos para fitness, academia e ginástica",
+      "aliases": [
+        "academia",
+        "fitness",
+        "haltere",
+        "elastico",
+        "yoga",
+        "esporte"
+      ],
+      "ii_pct": "20.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Equipamentos elétricos de ginástica podem exigir certificação de segurança."
+    },
+    {
+      "ncm": "92079090",
+      "ncm_formatado": "9207.90.90",
+      "capitulo": "92",
+      "categoria": "Esporte, Pet & Artesanato",
+      "descricao": "Instrumentos musicais eletrônicos, controladores e teclados",
+      "aliases": [
+        "instrumento musical",
+        "teclado musical",
+        "midi",
+        "guitarra",
+        "musica"
+      ],
+      "ii_pct": "18.00",
+      "ipi_pct": "13.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [],
+      "observacao": "Confirme voltagem da fonte externa; fontes avulsas podem exigir INMETRO."
+    },
+    {
+      "ncm": "09012100",
+      "ncm_formatado": "0901.21.00",
+      "capitulo": "09",
+      "categoria": "Esporte, Pet & Artesanato",
+      "descricao": "Café torrado não descafeinado (especial ou gourmet)",
+      "aliases": [
+        "cafe",
+        "coffee",
+        "graos",
+        "torrado",
+        "bebida"
+      ],
+      "ii_pct": "9.00",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "MAPA"
+      ],
+      "observacao": "Produtos de origem vegetal para consumo humano exigem anuência sanitária/MAPA."
+    },
+    {
+      "ncm": "04090000",
+      "ncm_formatado": "0409.00.00",
+      "capitulo": "04",
+      "categoria": "Esporte, Pet & Artesanato",
+      "descricao": "Mel natural de abelhas",
+      "aliases": [
+        "mel",
+        "apicultura",
+        "honey",
+        "alimento natural"
+      ],
+      "ii_pct": "14.40",
+      "ipi_pct": "0.00",
+      "pis_imp_pct": "2.10",
+      "cofins_imp_pct": "9.65",
+      "cofins_adicional_pct": "0.00",
+      "imune_livros": false,
+      "orgaos_anuentes": [
+        "MAPA"
+      ],
+      "observacao": "Produto de origem animal: requer LPCO e inspeção sanitária do MAPA."
+    }
+  ]
+}

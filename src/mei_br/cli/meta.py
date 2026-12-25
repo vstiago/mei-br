@@ -22,6 +22,7 @@ from mei_br.engine import (
     run_fator_r_me,
     run_funcionario_mei,
     run_guia_operacao_mei,
+    run_importacao_produtos,
     run_irpf_mei,
     run_nanoempreendedor_mei_me,
     run_parcelamento_dividas,
@@ -50,6 +51,7 @@ from mei_br.models import (
     FatorRInput,
     FuncionarioMeiInput,
     GuiaOperacaoMeiInput,
+    ImportacaoProdutosInput,
     IrpfMeiInput,
     ItemXmlNfeResumo,
     NanoempreendedorInput,
@@ -336,6 +338,19 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    import_res = run_importacao_produtos(
+        ImportacaoProdutosInput(
+            regime_tributario="me_simples_unificado",
+            via_transporte="aereo",
+            ncm_consulta="85171300",
+            valor_fob_moeda=Decimal("2000.00"),
+            frete_internacional_moeda=Decimal("300.00"),
+            seguro_internacional_moeda=Decimal("20.00"),
+            quantidade_unidades=20,
+            uf_destino="SP",
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -362,6 +377,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "capital_de_giro_split": capital_res.model_dump(mode="json"),
         "validador_xml": xml_res.model_dump(mode="json"),
         "raio_x": raiox_res.model_dump(mode="json"),
+        "importacao_produtos": import_res.model_dump(mode="json"),
     }
     if as_json:
         print_json(payload)
@@ -493,6 +509,12 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"({raiox_res.saude_geral}), módulos={raiox_res.total_modulos_executados}, "
         f"riscos={raiox_res.total_riscos_identificados}, "
         f"economias={raiox_res.total_economias_identificadas}"
+    )
+    click.echo(
+        f"26) Importação de Produtos ({import_res.modalidade_efetiva}): "
+        f"CIF={format_brl(import_res.valor_aduaneiro_brl)}, "
+        f"tributos={format_brl(import_res.total_tributos_aduaneiros_brl)}, "
+        f"unit.={format_brl(import_res.custo_efetivo_unitario_brl)}/un."
     )
 
 

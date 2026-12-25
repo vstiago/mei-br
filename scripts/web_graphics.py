@@ -67,17 +67,17 @@ class OgCardSpec:
 
 HOME_OG_SPEC = OgCardSpec(
     slug="home",
-    headline="26 Calculadoras Gratuitas para MEI e ME",
+    headline="27 Calculadoras Gratuitas para MEI e ME",
     description=(
         "Hub gratuito e 100% offline: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, "
-        "IRPF, Fator R, PGDAS-D, XML 2027 e Radar PNCP."
+        "IRPF, Fator R, PGDAS-D, Importação NCM, XML 2027 e Radar PNCP."
     ),
-    badge="26 FERRAMENTAS · 2026-2028",
+    badge="27 FERRAMENTAS · 2026-2028",
     group="home",
     path_label="vstiago.github.io/mei-br/",
     highlights=("Privado (Sem CNPJ/CPF)", "100% Offline", "Cálculo em Centavo Exato"),
     stat_eyebrow="HUB COMPLETO",
-    stat_value="26",
+    stat_value="27",
     stat_caption="Calculadoras MEI & ME",
     stat_subnote="LC 238/2026 + CGSN 198",
 )

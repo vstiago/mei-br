@@ -7,6 +7,7 @@ import {
 import { parseShareFragment, serializeShareFragment } from "./share-state.js";
 import {
   HUB_GROUP_LABELS,
+  TOOL_PROFILES,
   TRIAGE_MOMENTS,
   comparePinnedScenario,
   extractComparableMetrics,
@@ -36,12 +37,14 @@ import {
   isReportToolsLoaded,
   loadAnexoCatalog,
   loadLivroCaixaUi,
+  loadNcmCatalog,
   loadPncpUi,
   loadReportTools,
   loadToolBundle,
   loadWebMcp,
   loadXmlSanitizer,
   needsAnexoCatalog,
+  needsNcmCatalog,
 } from "./app/loaders.js";
 import {
   bindHubSearchShortcuts,
@@ -63,6 +66,31 @@ async function ensureAnexoCatalog() {
     appState.anexoCatalog = await loadAnexoCatalog(getAssetPrefix());
   }
   return appState.anexoCatalog;
+}
+
+function populateNcmDatalist(catalog) {
+  if (typeof document === "undefined") return;
+  const datalist = document.getElementById("imp-ncm-datalist");
+  if (!datalist || datalist.childElementCount > 0) return;
+  const itens = Array.isArray(catalog?.itens) ? catalog.itens : [];
+  for (const item of itens) {
+    const opt = document.createElement("option");
+    opt.value = String(item.ncm || "");
+    const anuentes =
+      Array.isArray(item.orgaos_anuentes) && item.orgaos_anuentes.length > 0
+        ? ` [${item.orgaos_anuentes.join(", ")}]`
+        : "";
+    opt.textContent = `${item.ncm_formatado || item.ncm} — ${item.descricao || ""}${anuentes}`;
+    datalist.appendChild(opt);
+  }
+}
+
+async function ensureNcmCatalog() {
+  if (!appState.ncmCatalog) {
+    appState.ncmCatalog = await loadNcmCatalog(getAssetPrefix());
+  }
+  populateNcmDatalist(appState.ncmCatalog);
+  return appState.ncmCatalog;
 }
 
 async function ensureLivroCaixaUi() {
@@ -145,6 +173,8 @@ const TOOL_KEYWORDS = {
   "retirada-socios-me": "retirada socios dividendos lucro isento trava 50k irrf 10% ei slu ltda dre",
   "reforma-tributaria": "reforma tributaria ibs cbs das hibrido credito b2b lc 214 cgsn 190",
   "capital-de-giro-split": "capital de giro ncg pme pmr pmp split payment lc 214 pix cartao",
+  "importacao-produtos":
+    "importacao produtos china eua ncm ii ipi pis cofins icms rts importa facil duimp siscomex radar afrmm landing cost",
 };
 
 function initMeiCommandPalette() {
@@ -287,16 +317,19 @@ function filterHubCards() {
 
   if (emptyEl) emptyEl.hidden = visibleCount > 0;
   if (statusEl) {
+    const totalTools = TOOL_IDS.length;
+    const meiTotal = TOOL_PROFILES.mei.length;
+    const meTotal = TOOL_PROFILES.me.length;
     if (tokens.length === 0 && activeGroup === "all") {
       if (activeProfile === "mei") {
-        statusEl.textContent = "Exibindo 14 de 26 ferramentas (MEI)";
+        statusEl.textContent = `Exibindo ${meiTotal} de ${totalTools} ferramentas (MEI)`;
       } else if (activeProfile === "me") {
-        statusEl.textContent = "Exibindo 12 de 26 ferramentas (ME)";
+        statusEl.textContent = `Exibindo ${meTotal} de ${totalTools} ferramentas (ME)`;
       } else {
-        statusEl.textContent = "Exibindo 26 de 26 ferramentas";
+        statusEl.textContent = `Exibindo ${totalTools} de ${totalTools} ferramentas`;
       }
     } else {
-      statusEl.textContent = `Exibindo ${visibleCount} de 26 ferramentas`;
+      statusEl.textContent = `Exibindo ${visibleCount} de ${totalTools} ferramentas`;
     }
   }
 }
@@ -711,6 +744,10 @@ async function runActiveToolInner(root, seq) {
     await ensureAnexoCatalog();
     if (seq !== appState.runSeq) return;
   }
+  if (needsNcmCatalog(tool) && !appState.ncmCatalog) {
+    await ensureNcmCatalog();
+    if (seq !== appState.runSeq) return;
+  }
   if (tool === "livro-caixa") {
     await ensureLivroCaixaUi();
     if (seq !== appState.runSeq) return;
@@ -968,6 +1005,32 @@ async function runActiveToolInner(root, seq) {
         taxa_mercado_mensal_pct: null,
         pedido_taxa_antecipada_intermediario: false,
       });
+    });
+  } else if (tool === "importacao-produtos") {
+    appState.lastResult = engine.evaluateImportacaoProdutos(
+      input,
+      paramsPayload,
+      appState.ncmCatalog,
+      refDate,
+    );
+    root.innerHTML = render.renderImportacaoProdutosResults(appState.lastResult);
+    const handoffBtn = root.querySelector("[data-handoff-difal]");
+    handoffBtn?.addEventListener("click", () => {
+      try {
+        const raw = handoffBtn.getAttribute("data-handoff-difal");
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed) {
+          applyToolState("unit-economics-difal", getRefDate(), {
+            porte: parsed.porte || "me",
+            custo_mercadoria_nf_unitario: parsed.custo_mercadoria_nf_unitario || "50.00",
+            mercadoria_importada_4pct: true,
+            uf_origem: parsed.uf_origem || "SP",
+            uf_destino: parsed.uf_origem === "BA" ? "SP" : "BA",
+          });
+        }
+      } catch {
+        // Ignora payload malformado de botão local.
+      }
     });
   } else if (tool === "validador-xml") {
     appState.lastResult = engine.evaluateValidadorXml(input, paramsPayload, refDate);

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -728,6 +728,198 @@ class CapitalGiroSplitResult(BaseModel):
     sugerir_credito_oficial_tool13: bool
     valor_credito_sugerido_tool13: Decimal
     projecao_transicao_3m: list[ProjecaoMesSplit]
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 27: Importação de Produtos (RTS / DUIMP + NCM + 5 Regimes)
+# ---------------------------------------------------------------------------
+RegimeImportacao = Literal[
+    "mei",
+    "me_simples_unificado",
+    "me_simples_hibrido",
+    "lucro_presumido",
+    "lucro_real",
+]
+ModalidadeImportacao = Literal["auto", "rts_importa_facil", "formal_duimp"]
+ModalidadeImportacaoEfetiva = Literal["rts_importa_facil", "formal_duimp"]
+ViaTransporteImportacao = Literal[
+    "aereo",
+    "maritimo",
+    "courier_expresso",
+    "postal_correios",
+    "rodoviario",
+]
+MoedaImportacao = Literal["USD", "EUR", "CNY", "GBP"]
+DestinacaoImportacao = Literal["revenda", "insumo_industrializacao", "uso_consumo_ativo"]
+FaseReformaImportacao = Literal["atual_vigente", "transicao_2027", "pleno_2033"]
+FaseReformaImportacaoEfetiva = Literal["legado_2026", "transicao_2027", "pleno_2033"]
+RadarSiscomexModalidade = Literal[
+    "dispensado_importa_facil",
+    "limitada_50k",
+    "limitada_150k",
+    "ilimitada",
+]
+
+
+class NcmMatchResumo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ncm: str
+    ncm_formatado: str
+    capitulo: str
+    categoria: str
+    descricao: str
+    ii_pct: Decimal
+    ipi_pct: Decimal
+    pis_imp_pct: Decimal
+    cofins_imp_pct: Decimal
+    cofins_adicional_pct: Decimal
+    imune_livros: bool
+    orgaos_anuentes: list[str]
+    observacao: str
+
+
+class ComparativoRegimeImportacao(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    regime: RegimeImportacao
+    rotulo: str
+    desembolso_desembaraco_brl: Decimal
+    credito_icms_brl: Decimal
+    credito_ipi_brl: Decimal
+    credito_pis_cofins_brl: Decimal
+    credito_ibs_cbs_brl: Decimal
+    creditos_totais_brl: Decimal
+    custo_efetivo_total_brl: Decimal
+    custo_efetivo_unitario_brl: Decimal
+    economia_vs_simples_unificado_brl: Decimal
+    observacao: str
+
+
+class ImportacaoProdutosInput(StrictZeroPIIModel):
+    """Entrada anônima para simulação de importação de produtos (RTS/DUIMP + 5 regimes)."""
+
+    regime_tributario: RegimeImportacao = "me_simples_unificado"
+    modalidade: ModalidadeImportacao = "auto"
+    via_transporte: ViaTransporteImportacao = "aereo"
+    moeda: MoedaImportacao = "USD"
+    cotacao_cambio: Decimal = Field(
+        default=Decimal("5.80"), ge=Decimal("0.01"), le=Decimal("50.00")
+    )
+    cotacao_usd_referencia: Decimal | None = Field(
+        default=None, ge=Decimal("0.01"), le=Decimal("50.00")
+    )
+    valor_fob_moeda: Decimal = Field(default=Decimal("2000.00"), ge=Decimal("0.01"))
+    frete_internacional_moeda: Decimal = Field(default=Decimal("300.00"), ge=ZERO)
+    seguro_internacional_moeda: Decimal = Field(default=Decimal("20.00"), ge=ZERO)
+    quantidade_unidades: int = Field(default=100, ge=1, le=10_000_000)
+    uf_destino: UfBrasil = "SP"
+    incluir_fecp_destino: bool = True
+    ncm_consulta: str = Field(default="", max_length=120)
+    aliquota_ii_pct: Decimal | None = Field(default=None, ge=ZERO, le=Decimal("100.00"))
+    aliquota_ipi_pct: Decimal | None = Field(default=None, ge=ZERO, le=Decimal("100.00"))
+    aliquota_pis_importacao_pct: Decimal | None = Field(default=None, ge=ZERO, le=Decimal("50.00"))
+    aliquota_cofins_importacao_pct: Decimal | None = Field(
+        default=None, ge=ZERO, le=Decimal("50.00")
+    )
+    aliquota_cofins_adicional_pct: Decimal | None = Field(
+        default=None, ge=ZERO, le=Decimal("20.00")
+    )
+    quantidade_adicoes_duimp: int = Field(default=1, ge=1, le=200)
+    despesas_aduaneiras_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    honorarios_despachante_frete_interno_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    iof_cambio_pct: Decimal = Field(default=Decimal("0.38"), ge=ZERO, le=Decimal("10.00"))
+    spread_cambio_pct: Decimal = Field(default=Decimal("1.50"), ge=ZERO, le=Decimal("20.00"))
+    fase_reforma: FaseReformaImportacao = "atual_vigente"
+    faturamento_anual_mei_estimado: Decimal | None = Field(default=None, ge=ZERO)
+    compras_ano_ja_realizadas_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    operacoes_semestre_estimadas: int = Field(default=1, ge=1, le=100)
+    destinacao: DestinacaoImportacao = "revenda"
+
+    @model_validator(mode="after")
+    def _validate_positive_fob_brl(self) -> ImportacaoProdutosInput:
+        fob_brl = (self.valor_fob_moeda * self.cotacao_cambio).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if fob_brl < Decimal("0.01"):
+            raise ValueError(
+                "Valor FOB convertido em reais (valor_fob_moeda * cotacao_cambio) "
+                "deve ser pelo menos R$ 0,01."
+            )
+        return self
+
+
+class ImportacaoProdutosResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    regime_tributario: RegimeImportacao
+    modalidade_efetiva: ModalidadeImportacaoEfetiva
+    via_transporte: ViaTransporteImportacao
+    moeda: MoedaImportacao
+    uf_destino: UfBrasil
+    destinacao: DestinacaoImportacao
+    fase_reforma_efetiva: FaseReformaImportacaoEfetiva
+    ncm_encontrado: NcmMatchResumo | None
+    ncm_sugestoes: list[NcmMatchResumo]
+    imune_livros: bool
+    orgaos_anuentes: list[str]
+    valor_fob_brl: Decimal
+    frete_internacional_brl: Decimal
+    seguro_internacional_brl: Decimal
+    valor_aduaneiro_brl: Decimal
+    valor_aduaneiro_usd: Decimal
+    custo_spread_cambio_brl: Decimal
+    custo_iof_cambio_brl: Decimal
+    custo_cambio_total_brl: Decimal
+    aliquota_ii_aplicada_pct: Decimal
+    aliquota_ipi_aplicada_pct: Decimal
+    aliquota_pis_aplicada_pct: Decimal
+    aliquota_cofins_aplicada_pct: Decimal
+    aliquota_cofins_adicional_aplicada_pct: Decimal
+    aliquota_icms_interna_uf_pct: Decimal
+    aliquota_fecp_uf_pct: Decimal
+    aliquota_icms_total_uf_pct: Decimal
+    aliquota_cbs_aplicada_pct: Decimal
+    aliquota_ibs_aplicada_pct: Decimal
+    valor_ii_brl: Decimal
+    valor_ipi_brl: Decimal
+    valor_pis_importacao_brl: Decimal
+    valor_cofins_importacao_brl: Decimal
+    valor_cofins_adicional_brl: Decimal
+    valor_afrmm_brl: Decimal
+    valor_tum_mercante_brl: Decimal
+    valor_taxa_siscomex_brl: Decimal
+    base_calculo_icms_brl: Decimal
+    valor_icms_importacao_brl: Decimal
+    base_calculo_ibs_cbs_brl: Decimal
+    valor_cbs_importacao_brl: Decimal
+    valor_ibs_importacao_brl: Decimal
+    total_tributos_aduaneiros_brl: Decimal
+    despesas_aduaneiras_brl: Decimal
+    honorarios_despachante_frete_interno_brl: Decimal
+    desembolso_total_brl: Decimal
+    desembolso_unitario_brl: Decimal
+    creditos_recuperaveis_regime_brl: Decimal
+    custo_efetivo_total_brl: Decimal
+    custo_efetivo_unitario_brl: Decimal
+    multiplicador_sobre_fob: Decimal
+    carga_tributaria_sobre_cif_pct: Decimal
+    volume_semestral_usd: Decimal
+    radar_modalidade: RadarSiscomexModalidade
+    exige_radar_siscomex: bool
+    compras_projetadas_ano_mei_brl: Decimal
+    teto_compras_80_mei_brl: Decimal
+    percentual_compras_sobre_receita_mei_pct: Decimal
+    excede_trava_80_mei: bool
+    comparativo_regimes: list[ComparativoRegimeImportacao]
+    regime_menor_custo_efetivo: RegimeImportacao
     alertas: list[str]
     prazos: list[StatutoryDeadline]
     passos_praticos: list[ActionStep]

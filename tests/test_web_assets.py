@@ -15,6 +15,7 @@ from scripts.export_web_params import (
     render_anexo_xi_json,
     render_cnae_sectors_js,
     render_cnae_sectors_json,
+    render_ncm_comex_json,
     render_params_json,
 )
 
@@ -33,6 +34,9 @@ def test_web_data_files_match_generators() -> None:
     assert (WEB_DIR / "data" / "cnae-sectors.js").read_text(
         encoding="utf-8"
     ) == render_cnae_sectors_js()
+    assert (WEB_DIR / "data" / "ncm_comex.json").read_text(
+        encoding="utf-8"
+    ) == render_ncm_comex_json()
 
 
 def test_sitemap_and_subroute_build(tmp_path: Path) -> None:
@@ -340,7 +344,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 26);
+assert.equal(allGroup.tools.length, 27);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 5);
@@ -353,8 +357,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 26);
-assert.equal(new Set(seen).size, 26);
+assert.equal(seen.length, 27);
+assert.equal(new Set(seen).size, 27);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -369,7 +373,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 26);
+assert.ok(totalNeeds >= 27);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -398,6 +402,7 @@ import {
   evaluateDesenquadramentoMei,
   evaluateFatorRMe,
   evaluateGuiaOperacaoMei,
+  evaluateImportacaoProdutos,
   evaluateIrpfMei,
   evaluateNanoempreendedor,
   evaluateParcelamentoDividas,
@@ -417,6 +422,7 @@ import { containsPiiInInput } from "./share-state.js";
 
 const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
 const anexoCatalog = JSON.parse(fs.readFileSync("./data/anexo_xi.json", "utf-8"));
+const ncmCatalog = JSON.parse(fs.readFileSync("./data/ncm_comex.json", "utf-8"));
 const scenarios = [
   {
     toolId: "desenquadramento",
@@ -654,6 +660,20 @@ const scenarios = [
     mustContain: ["Diagnóstico:", "PGDAS-D", "Monofásico"],
   },
   {
+    toolId: "importacao-produtos",
+    res: evaluateImportacaoProdutos(
+      {
+        ncm_consulta: "85171300",
+        via_transporte: "aereo",
+        valor_fob_moeda: "1500.00",
+      },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+    mustContain: ["Modalidade:", "Valor Aduaneiro (CIF):", "Desembolso Total:"],
+  },
+  {
     toolId: "raio-x",
     res: evaluateRaioX(
       {
@@ -781,7 +801,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 assert.equal(VERIFIED_ESTUDANTE_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 26);
+assert.equal(allTools.length, 27);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);
@@ -1599,6 +1619,7 @@ def test_sw_precaches_all_web_js_modules() -> None:
 
     assert "./data/cnae_sectors.json" in precache_entries
     assert "./data/cnae-sectors.js" in precache_entries
+    assert "./data/ncm_comex.json" in precache_entries
 
 
 def test_web_modular_esm_exports_in_node() -> None:
@@ -1645,13 +1666,14 @@ const expectedEngineFns = [
   "evaluateCalendarioObrigacoes",
   "evaluateCapitalGiroSplit",
   "evaluateValidadorXml",
+  "evaluateImportacaoProdutos",
   "evaluateRaioX",
 ];
 for (const fnName of expectedEngineFns) {
   assert.equal(typeof engine[fnName], "function", `Missing export engine.${fnName}`);
 }
 assert.ok(Array.isArray(engine.DEFAULT_CANAIS_VENDA) && engine.DEFAULT_CANAIS_VENDA.length >= 7);
-assert.equal(stateMod.TOOL_IDS.length, 26);
+assert.equal(stateMod.TOOL_IDS.length, 27);
 assert.equal(typeof domMod.safeHttpsUrl, "function");
 assert.equal(typeof formsMod.readToolInput, "function");
 assert.equal(typeof formsMod.applyToolState, "function");
@@ -1719,8 +1741,8 @@ def test_accessibility_raiox_hero_and_lazy_loaders() -> None:
     parser.feed(html_text)
 
     assert len(parser.groups) == 5
-    assert len(parser.cards) == 26
-    assert len(parser.panels) == 26
+    assert len(parser.cards) == 27
+    assert len(parser.panels) == 27
 
     for card in parser.cards:
         tab_id = card.get("id") or ""
@@ -1849,7 +1871,7 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
             assert im.size == (1200, 630)
             assert im.mode == "RGB"
             og_digests.add(og_path.read_bytes())
-    assert len(og_digests) == 27
+    assert len(og_digests) == 28
 
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     icon_srcs = {entry["src"] for entry in manifest["icons"]}
@@ -2116,8 +2138,8 @@ Object.defineProperty(globalThis, "navigator", {
 });
 const ok = await registerWebMcpTools({}, {});
 assert.equal(ok, true);
-assert.equal(calls, 25);
-assert.equal(registered.length, 24);
+assert.equal(calls, 26);
+assert.equal(registered.length, 25);
 console.log(JSON.stringify({ ok: true }));
 """
         proc = subprocess.run(
@@ -2171,9 +2193,9 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
         r'href="https://vstiago\.github\.io/[^"]*"[^>]*target="_blank"', index_html
     )
 
-    # 3. Profile tabs (14 MEI / 12 ME) + no arbitrary 01..26 card numbers
+    # 3. Profile tabs (14 MEI / 13 ME) + no arbitrary 01..27 card numbers
     assert index_html.count('data-profile="mei"') == 14
-    assert index_html.count('data-profile="me"') == 12
+    assert index_html.count('data-profile="me"') == 13
     assert not re.search(r'<span class="hub-card-kicker">\d{2}\s*·', index_html)
     assert not re.search(r'<h2 class="card-title">\d+\.\s+', index_html)
 
@@ -2259,7 +2281,7 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert "Zero-PII" not in sub_xml and "zero-PII" not in sub_xml
     assert not re.search(r'class="related-tool-card"[^>]*>\s*<strong>\d{2}\s*·', sub_xml)
     built_pages = [p for p in tmp_path.rglob("index.html") if p.parent != tmp_path]
-    assert len(built_pages) == 26
+    assert len(built_pages) == 27
     for built_page in built_pages:
         page_txt = built_page.read_text(encoding="utf-8")
         for forbidden_sub in ("sem PII", "Zero-PII", "zero-PII", "Expurgo PII"):
@@ -2271,11 +2293,12 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
 import assert from "node:assert/strict";
 import { TOOL_PROFILES, getProfileForTool } from "./hub-ux.js";
 assert.equal(TOOL_PROFILES.mei.length, 14);
-assert.equal(TOOL_PROFILES.me.length, 12);
+assert.equal(TOOL_PROFILES.me.length, 13);
 const all = new Set([...TOOL_PROFILES.mei, ...TOOL_PROFILES.me]);
-assert.equal(all.size, 26);
+assert.equal(all.size, 27);
 assert.equal(getProfileForTool("cnae"), "mei");
 assert.equal(getProfileForTool("fator-r"), "me");
+assert.equal(getProfileForTool("importacao-produtos"), "me");
 console.log(JSON.stringify({ ok: true }));
 """
         proc = subprocess.run(
@@ -2551,7 +2574,7 @@ def test_wave3_r1_regressions() -> None:
     styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert ".eco-microbar {" not in styles
     sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r4"' in sw_text
+    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r5"' in sw_text
 
     app_text = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert "TOOL_KEYWORDS" in app_text
@@ -2741,6 +2764,121 @@ assert.ok(
   caughtMsg.startsWith("Solicitação bloqueada pela política zero-PII:"),
   `Prefixo inesperado: ${caughtMsg}`,
 );
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_comex_importacao_review_regressions(tmp_path: Path) -> None:
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert "loadNcmCatalog" in app_js
+    assert "needsNcmCatalog" in app_js
+    assert "ensureNcmCatalog" in app_js
+    assert "imp-ncm-datalist" in app_js
+    assert "de 26 ferramentas" not in app_js
+    assert "Exibindo 12 de" not in app_js
+    assert "Exibindo 26 de" not in app_js
+
+    page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
+    assert "27 calculadoras gratuitas e sem cadastro." in page_404
+    assert "26 calculadoras" not in page_404
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert "27 calculadoras MEI e ME" in manifest["description"]
+
+    webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
+    assert "27 ferramentas" in webmcp_js
+
+    build_site(tmp_path)
+    sub_imp = (tmp_path / "importacao-produtos" / "index.html").read_text(encoding="utf-8")
+    assert "Menu principal (27 ferramentas)" in sub_imp
+    assert "Menu principal (26 ferramentas)" not in sub_imp
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação JS de regressões Comex.")
+
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { esc } from "./app/dom.js";
+import { renderImportacaoProdutosResults } from "./app/render-operacional.js";
+import { evaluateImportacaoProdutos } from "./engine.js";
+
+assert.equal(esc("a'b\"c<d>e&f"), "a&#39;b&quot;c&lt;d&gt;e&amp;f");
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
+const ncmCatalog = JSON.parse(fs.readFileSync("./data/ncm_comex.json", "utf8"));
+
+// Sub-cent / zero FOB and zero EUR USD ref throw clear error instead of crashing or silent fallback
+assert.throws(
+  () =>
+    evaluateImportacaoProdutos(
+      { valor_fob_moeda: "0" },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+  /valor FOB/i,
+);
+assert.throws(
+  () =>
+    evaluateImportacaoProdutos(
+      { moeda: "EUR", cotacao_cambio: "6.20", cotacao_usd_referencia: "0" },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+  /USD/i,
+);
+
+// JS clamps negative II to >= 0
+const negRes = evaluateImportacaoProdutos(
+  { aliquota_ii_pct: "-5.00", via_transporte: "aereo" },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+assert.equal(negRes.aliquota_ii_aplicada_pct, "0.00");
+assert.equal(negRes.valor_ii_brl, "0.00");
+
+// Preset 2 (85183000 maritime) renders PT-BR US$, double-quoted handoff, scope="col", ANATEL
+const res = evaluateImportacaoProdutos(
+  {
+    regime_tributario: "me_simples_unificado",
+    via_transporte: "maritimo",
+    ncm_consulta: "85183000",
+    valor_fob_moeda: "10000.00",
+    frete_internacional_moeda: "1500.00",
+    seguro_internacional_moeda: "100.00",
+    operacoes_semestre_estimadas: 3,
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+assert.ok(res.orgaos_anuentes.includes("ANATEL"));
+const html = renderImportacaoProdutosResults(res);
+assert.ok(html.includes("US$ 34.800,00"), "Volume semestral deve usar formato PT-BR");
+assert.ok(html.includes("US$ 11.600,00"), "CIF USD deve usar formato PT-BR");
+assert.ok(html.includes('data-handoff-difal="'), "data-handoff-difal deve usar aspas duplas");
+assert.ok(html.includes('<th scope="col">'), "Cabeçalhos de tabela devem incluir scope='col'");
+assert.ok(!html.includes("+-R$"), "Badge não deve exibir sinal duplo +-R$");
+
+// Negative economia_vs_simples_unificado_brl renders +R$ without +-R$
+const fakeNeg = structuredClone(res);
+fakeNeg.comparativo_regimes[0].economia_vs_simples_unificado_brl = "-123.45";
+const negHtml = renderImportacaoProdutosResults(fakeNeg);
+assert.ok(negHtml.includes("+R$ 123,45"));
+assert.ok(!negHtml.includes("+-R$"));
+
 console.log(JSON.stringify({ ok: true }));
 """
     proc = subprocess.run(

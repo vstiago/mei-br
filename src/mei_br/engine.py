@@ -27,6 +27,8 @@ from mei_br.models import (
     FuncionarioMeiResult,
     GuiaOperacaoMeiInput,
     GuiaOperacaoMeiResult,
+    ImportacaoProdutosInput,
+    ImportacaoProdutosResult,
     IrpfMeiInput,
     IrpfMeiResult,
     NanoempreendedorInput,
@@ -56,7 +58,7 @@ from mei_br.models import (
     ValidadorXmlInput,
     ValidadorXmlResult,
 )
-from mei_br.params import load_anexo_xi_catalog, load_params
+from mei_br.params import load_anexo_xi_catalog, load_ncm_comex_catalog, load_params
 from mei_br.rules.calendario_obrigacoes import evaluate_calendario_obrigacoes
 from mei_br.rules.capital_giro_split import evaluate_capital_giro_split
 from mei_br.rules.cnae_anexo_xi import evaluate_cnae_mei
@@ -68,6 +70,7 @@ from mei_br.rules.exportacao_servicos import evaluate_exportacao_servicos
 from mei_br.rules.fator_r import evaluate_fator_r_me
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
 from mei_br.rules.guia_mei import evaluate_guia_operacao_mei
+from mei_br.rules.importacao_produtos import evaluate_importacao_produtos
 from mei_br.rules.irpf_mei import evaluate_irpf_mei
 from mei_br.rules.nanoempreendedor import evaluate_nanoempreendedor_mei_me
 from mei_br.rules.parcelamento import evaluate_parcelamento_dividas
@@ -312,6 +315,16 @@ def run_raio_x(
     return evaluate_raio_x(inp, params, catalog, reference_date=reference_date)
 
 
+def run_importacao_produtos(
+    inp: ImportacaoProdutosInput,
+    reference_date: date | None = None,
+) -> ImportacaoProdutosResult:
+    """Simula importação de produtos (RTS/DUIMP, NCM offline, Radar e 5 regimes)."""
+    params = load_params(reference_date)
+    catalog = load_ncm_comex_catalog()
+    return evaluate_importacao_produtos(inp, params, catalog)
+
+
 __all__ = [
     "run_calendario_obrigacoes",
     "run_capital_giro_split",
@@ -324,6 +337,7 @@ __all__ = [
     "run_fator_r_me",
     "run_funcionario_mei",
     "run_guia_operacao_mei",
+    "run_importacao_produtos",
     "run_irpf_mei",
     "run_nanoempreendedor_mei_me",
     "run_parcelamento_dividas",
