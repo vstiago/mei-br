@@ -2,7 +2,7 @@
   "id": "/mei-br/",
   "name": "mei-br — Calculadoras Gratuitas para MEI e Microempresa",
   "short_name": "mei-br",
-  "description": "Hub gratuito, 100% offline e sem cadastro com 27 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D, Importação NCM e Radar PNCP.",
+  "description": "Hub gratuito, 100% offline e sem cadastro com 28 calculadoras MEI e ME: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, IRPF, Fator R, PGDAS-D, Comex NCM e Radar PNCP.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

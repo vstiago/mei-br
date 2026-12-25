@@ -18,6 +18,7 @@ from mei_br.engine import (
     run_conflitos_mei,
     run_credito_oficial_mei,
     run_desenquadramento_mei,
+    run_exportacao_produtos,
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
@@ -47,6 +48,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    ExportacaoProdutosInput,
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
@@ -351,6 +353,16 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         ),
         ref_date,
     )
+    export_prod_res = run_exportacao_produtos(
+        ExportacaoProdutosInput(
+            regime_tributario="me_simples_unificado",
+            atividade="industria_anexo_2",
+            via_transporte="courier_expresso",
+            ncm_consulta="61091000",
+            uf_origem="SP",
+        ),
+        ref_date,
+    )
     payload = {
         "cnae_eletricista": cnae_res.model_dump(mode="json"),
         "desenquadramento": desenq_res.model_dump(mode="json"),
@@ -378,6 +390,7 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         "validador_xml": xml_res.model_dump(mode="json"),
         "raio_x": raiox_res.model_dump(mode="json"),
         "importacao_produtos": import_res.model_dump(mode="json"),
+        "exportacao_produtos": export_prod_res.model_dump(mode="json"),
     }
     if as_json:
         print_json(payload)
@@ -515,6 +528,13 @@ def demo(ref_date_str: str, as_json: bool) -> None:
         f"CIF={format_brl(import_res.valor_aduaneiro_brl)}, "
         f"tributos={format_brl(import_res.total_tributos_aduaneiros_brl)}, "
         f"unit.={format_brl(import_res.custo_efetivo_unitario_brl)}/un."
+    )
+    click.echo(
+        f"27) Exportação de Produtos ({export_prod_res.modalidade_efetiva}): "
+        f"FOB={format_brl(export_prod_res.valor_fob_brl)}, "
+        f"tributos={format_brl(export_prod_res.tributos_exportacao_brl)}, "
+        f"lucro={format_brl(export_prod_res.lucro_operacional_liquido_brl)} "
+        f"({export_prod_res.margem_liquida_pct}%)"
     )
 
 

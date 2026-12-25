@@ -13,6 +13,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    ExportacaoProdutosInput,
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
@@ -84,6 +85,7 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (ItemXmlNfeResumo, {"ncm": "61091000", pii_key: pii_value}),
         (ValidadorXmlInput, {"tipo_documento": "nfe", pii_key: pii_value}),
         (ImportacaoProdutosInput, {"ncm_consulta": "85171300", pii_key: pii_value}),
+        (ExportacaoProdutosInput, {"ncm_consulta": "09012100", pii_key: pii_value}),
         (RaioXInput, {"faturamento_12m": "95000", pii_key: pii_value}),
         (PncpBuscaInput, {"uf": "SP", "consulta": "eletricista", pii_key: pii_value}),
     ]

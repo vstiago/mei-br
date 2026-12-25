@@ -25,6 +25,7 @@ from mei_br.engine import (
     run_conflitos_mei,
     run_credito_oficial_mei,
     run_desenquadramento_mei,
+    run_exportacao_produtos,
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
@@ -53,6 +54,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    ExportacaoProdutosInput,
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
@@ -1844,6 +1846,10 @@ def _run_python_case(case: dict[str, Any]) -> dict[str, Any]:
         return run_importacao_produtos(
             ImportacaoProdutosInput.model_validate(inp), reference_date=ref
         ).model_dump(mode="json")
+    if tool == "exportacao-produtos":
+        return run_exportacao_produtos(
+            ExportacaoProdutosInput.model_validate(inp), reference_date=ref
+        ).model_dump(mode="json")
     raise ValueError(f"Ferramenta desconhecida: {tool}")
 
 
@@ -1956,8 +1962,146 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
             },
         },
     ]
-    all_cases = [*PARITY_CASES, *import_cases]
-    assert len(all_cases) >= 135
+    export_cases: list[dict[str, Any]] = [
+        {
+            "tool": "exportacao-produtos",
+            "date": "2026-10-25",
+            "input": {
+                "regime_tributario": "mei",
+                "atividade": "comercio_anexo_1",
+                "via_transporte": "postal_correios",
+                "valor_fob_moeda": "5000.00",
+                "cotacao_cambio": "5.50",
+                "operacoes_ano_estimadas": 4,
+                "faturamento_mercado_interno_12m": "30000.00",
+                "ncm_consulta": "61091000",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2026-10-25",
+            "input": {
+                "regime_tributario": "me_simples_unificado",
+                "atividade": "industria_anexo_2",
+                "via_transporte": "maritimo",
+                "valor_fob_moeda": "45000.00",
+                "cotacao_cambio": "5.73",
+                "custo_mercadoria_insumos_brl": "95000.00",
+                "despesas_exportacao_logistica_brl": "12500.00",
+                "rbt12_exportacao_atual": "4200000.00",
+                "possui_insumos_importados": True,
+                "custo_insumos_importados_brl": "32000.00",
+                "uf_origem": "SC",
+                "ncm_consulta": "09012100",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2026-10-25",
+            "input": {
+                "regime_tributario": "me_simples_hibrido",
+                "atividade": "industria_anexo_2",
+                "fase_reforma": "transicao_2027",
+                "moeda": "EUR",
+                "cotacao_cambio": "6.15",
+                "cotacao_usd_referencia": "5.60",
+                "valor_fob_moeda": "22000.00",
+                "via_transporte": "courier_expresso",
+                "aliquota_credito_insumos_pct": "18.50",
+                "tarifa_fechamento_cambio_brl": "120.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2027-01-15",
+            "input": {
+                "regime_tributario": "lucro_presumido",
+                "atividade": "comercio_anexo_1",
+                "via_transporte": "aereo",
+                "moeda": "GBP",
+                "cotacao_cambio": "7.25",
+                "valor_fob_moeda": "60000.00",
+                "custo_mercadoria_insumos_brl": "180000.00",
+                "despesas_exportacao_logistica_brl": "18000.00",
+                "spread_cambio_pct": "0.80",
+                "uf_origem": "MG",
+                "operacoes_ano_estimadas": 12,
+                "faturamento_mercado_interno_12m": "4900000.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2027-06-15",
+            "input": {
+                "regime_tributario": "lucro_real",
+                "atividade": "industria_anexo_2",
+                "modalidade": "exporta_facil",
+                "via_transporte": "maritimo",
+                "moeda": "CNY",
+                "cotacao_cambio": "0.79",
+                "valor_fob_moeda": "450000.00",
+                "custo_mercadoria_insumos_brl": "160000.00",
+                "despesas_exportacao_logistica_brl": "25000.00",
+                "quantidade_unidades": 2500,
+                "ncm_consulta": "calcado",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2028-02-01",
+            "input": {
+                "regime_tributario": "me_simples_hibrido",
+                "atividade": "industria_anexo_2",
+                "fase_reforma": "pleno_2033",
+                "via_transporte": "postal_correios",
+                "valor_fob_moeda": "50000.00",
+                "cotacao_cambio": "5.80",
+                "rbt12_exportacao_atual": "180000.00",
+                "custo_mercadoria_insumos_brl": "110000.00",
+                "despesas_exportacao_logistica_brl": "9500.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2026-10-25",
+            "input": {
+                "regime_tributario": "me_simples_unificado",
+                "atividade": "comercio_anexo_1",
+                "rbt12_exportacao_atual": "0.00",
+                "valor_fob_moeda": "100.00",
+                "cotacao_cambio": "5.00",
+                "aliquota_credito_insumos_pct": "15.00",
+                "spread_cambio_pct": "0.00",
+                "possui_insumos_importados": True,
+                "custo_insumos_importados_brl": "0.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2027-01-15",
+            "input": {
+                "regime_tributario": "lucro_real",
+                "atividade": "comercio_anexo_1",
+                "valor_fob_moeda": "1000.00",
+                "cotacao_cambio": "5.00",
+                "custo_mercadoria_insumos_brl": "12000.00",
+                "despesas_exportacao_logistica_brl": "2500.00",
+                "spread_cambio_pct": "20.00",
+                "tarifa_fechamento_cambio_brl": "6000.00",
+                "aliquota_credito_insumos_pct": "40.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2027-01-15",
+            "input": {
+                "valor_fob_moeda": "0.015",
+                "cotacao_cambio": "0.250",
+            },
+        },
+    ]
+    all_cases = [*PARITY_CASES, *import_cases, *export_cases]
+    assert len(all_cases) >= 144
 
     node_script = """
 import fs from "node:fs";
@@ -1989,6 +2133,7 @@ import {
   evaluateValidadorXml,
   evaluateRaioX,
   evaluateImportacaoProdutos,
+  evaluateExportacaoProdutos,
 } from "./engine.js";
 
 const webDir = process.cwd();
@@ -2061,6 +2206,9 @@ const outputs = cases.map((c) => {
   }
   if (c.tool === "importacao-produtos") {
     return evaluateImportacaoProdutos(c.input, paramsPayload, ncmCatalog, c.date);
+  }
+  if (c.tool === "exportacao-produtos") {
+    return evaluateExportacaoProdutos(c.input, paramsPayload, ncmCatalog, c.date);
   }
   throw new Error("Unknown tool: " + c.tool);
 });

@@ -5,17 +5,22 @@ from __future__ import annotations
 import click
 
 from mei_br.cli._common import (
+    ATIVIDADE_EXPORTACAO_PRODUTOS_OPTIONS,
     BASE_DIFAL_OPTIONS,
     DESTINACAO_IMPORTACAO_OPTIONS,
+    FASE_REFORMA_EXPORTACAO_OPTIONS,
     FASE_REFORMA_IMPORTACAO_OPTIONS,
     FASE_REFORMA_OPTIONS,
+    MODALIDADE_EXPORTACAO_OPTIONS,
     MODALIDADE_IMPORTACAO_OPTIONS,
+    MOEDA_EXPORTACAO_PRODUTOS_OPTIONS,
     MOEDA_IMPORTACAO_OPTIONS,
     OPERACAO_GUIA_OPTIONS,
     PORTE_CALENDARIO_OPTIONS,
     PORTE_CREDITO_OPTIONS,
     PORTE_UE_OPTIONS,
     REGIME_EMPREGADOR_OPTIONS,
+    REGIME_EXPORTACAO_PRODUTOS_OPTIONS,
     REGIME_IMPORTACAO_OPTIONS,
     REGIME_SPLIT_OPTIONS,
     SEXO_PREV_OPTIONS,
@@ -23,6 +28,7 @@ from mei_br.cli._common import (
     TIPO_DESLIGAMENTO_OPTIONS,
     TIPO_MEI_PREV_OPTIONS,
     UF_BRASIL_OPTIONS,
+    VIA_EXPORTACAO_OPTIONS,
     VIA_IMPORTACAO_OPTIONS,
     parse_choice,
     parse_date,
@@ -35,6 +41,7 @@ from mei_br.engine import (
     run_capital_giro_split,
     run_conflitos_mei,
     run_credito_oficial_mei,
+    run_exportacao_produtos,
     run_guia_operacao_mei,
     run_importacao_produtos,
     run_previdencia_mei,
@@ -46,6 +53,7 @@ from mei_br.models import (
     CapitalGiroSplitInput,
     ConflitosMeiInput,
     CreditoOficialInput,
+    ExportacaoProdutosInput,
     GuiaOperacaoMeiInput,
     ImportacaoProdutosInput,
     PrevidenciaMeiInput,
@@ -877,4 +885,130 @@ def importar(
         f"Custo Efetivo={format_brl(res.custo_efetivo_total_brl)} "
         f"({format_brl(res.custo_efetivo_unitario_brl)}/un.) | "
         f"Melhor={res.regime_menor_custo_efetivo}"
+    )
+
+
+@click.command(
+    name="exportar-produtos",
+    help=(
+        "Exportação de produtos (Exporta Fácil / DU-E, NCM, imunidades, "
+        "teto adicional Simples, Drawback e Reintegra)."
+    ),
+)
+@click.option(
+    "--regime",
+    default="me_simples_unificado",
+    help="mei | me_simples_unificado | me_simples_hibrido | lucro_presumido | lucro_real",
+)
+@click.option(
+    "--atividade", default="comercio_anexo_1", help="comercio_anexo_1 | industria_anexo_2"
+)
+@click.option("--modalidade", default="auto", help="auto | exporta_facil | formal_due")
+@click.option(
+    "--via",
+    default="courier_expresso",
+    help="aereo | maritimo | courier_expresso | postal_correios | rodoviario",
+)
+@click.option("--moeda", default="USD", help="USD | EUR | GBP | CNY")
+@click.option("--cotacao", default="5.80", help="Cotação da moeda estrangeira (R$).")
+@click.option("--cotacao-usd", default=None, help="Cotação USD de referência (se moeda != USD).")
+@click.option("--fob", default="5000.00", help="Valor FOB na moeda estrangeira.")
+@click.option("--qtd", default=100, type=int, help="Quantidade de unidades exportadas.")
+@click.option("--uf", default="SP", help="Sigla da UF de origem (ex: SP, SC, RJ).")
+@click.option("--ncm", default="", help="Código NCM (8 dígitos) ou palavra-chave do produto.")
+@click.option("--custo-insumos", default="12000.00", help="Custo mercadoria/insumos (R$).")
+@click.option("--despesas", default="1200.00", help="Despesas de exportação/logística (R$).")
+@click.option("--spread", default="1.00", help="Spread bancário de câmbio (%).")
+@click.option("--tarifa-cambio", default="0.00", help="Tarifa fixa fechamento de câmbio (R$).")
+@click.option("--operacoes-ano", default=6, type=int, help="Operações estimadas no ano.")
+@click.option("--fat-interno", default="120000.00", help="Faturamento interno 12m (R$).")
+@click.option("--rbt12-exp", default=None, help="RBT12 de exportação atual (R$).")
+@click.option(
+    "--insumos-importados/--sem-insumos-importados",
+    default=False,
+    help="Usa insumos importados elegíveis ao Drawback.",
+)
+@click.option("--custo-insumos-imp", default="0.00", help="Custo dos insumos importados (R$).")
+@click.option("--credito-insumos", default=None, help="Alíquota crédito insumos personalizada (%).")
+@click.option("--fase", default="atual_vigente", help="atual_vigente | transicao_2027 | pleno_2033")
+@click.option("--date", "ref_date_str", default=None, help="Data de referência YYYY-MM-DD.")
+@click.option("--json", "as_json", is_flag=True, help="Saída em JSON estruturado.")
+def exportar_produtos(
+    regime: str,
+    atividade: str,
+    modalidade: str,
+    via: str,
+    moeda: str,
+    cotacao: str,
+    cotacao_usd: str | None,
+    fob: str,
+    qtd: int,
+    uf: str,
+    ncm: str,
+    custo_insumos: str,
+    despesas: str,
+    spread: str,
+    tarifa_cambio: str,
+    operacoes_ano: int,
+    fat_interno: str,
+    rbt12_exp: str | None,
+    insumos_importados: bool,
+    custo_insumos_imp: str,
+    credito_insumos: str | None,
+    fase: str,
+    ref_date_str: str | None,
+    as_json: bool,
+) -> None:
+    parsed_regime = parse_choice(regime, REGIME_EXPORTACAO_PRODUTOS_OPTIONS, "Regime")
+    parsed_ativ = parse_choice(atividade, ATIVIDADE_EXPORTACAO_PRODUTOS_OPTIONS, "Atividade")
+    parsed_mod = parse_choice(modalidade, MODALIDADE_EXPORTACAO_OPTIONS, "Modalidade")
+    parsed_via = parse_choice(via, VIA_EXPORTACAO_OPTIONS, "Via")
+    parsed_moeda = parse_choice(moeda.upper(), MOEDA_EXPORTACAO_PRODUTOS_OPTIONS, "Moeda")
+    parsed_uf = parse_choice(uf.upper(), UF_BRASIL_OPTIONS, "UF")
+    parsed_fase = parse_choice(fase, FASE_REFORMA_EXPORTACAO_OPTIONS, "Fase")
+    res = run_exportacao_produtos(
+        ExportacaoProdutosInput(
+            regime_tributario=parsed_regime,
+            atividade=parsed_ativ,
+            modalidade=parsed_mod,
+            via_transporte=parsed_via,
+            moeda=parsed_moeda,
+            cotacao_cambio=parse_decimal(cotacao, "cotacao"),
+            cotacao_usd_referencia=(
+                parse_decimal(cotacao_usd, "cotacao_usd") if cotacao_usd is not None else None
+            ),
+            valor_fob_moeda=parse_decimal(fob, "fob"),
+            quantidade_unidades=qtd,
+            uf_origem=parsed_uf,
+            ncm_consulta=ncm,
+            custo_mercadoria_insumos_brl=parse_decimal(custo_insumos, "custo_insumos"),
+            despesas_exportacao_logistica_brl=parse_decimal(despesas, "despesas"),
+            spread_cambio_pct=parse_decimal(spread, "spread"),
+            tarifa_fechamento_cambio_brl=parse_decimal(tarifa_cambio, "tarifa_cambio"),
+            operacoes_ano_estimadas=operacoes_ano,
+            faturamento_mercado_interno_12m=parse_decimal(fat_interno, "fat_interno"),
+            rbt12_exportacao_atual=(
+                parse_decimal(rbt12_exp, "rbt12_exp") if rbt12_exp is not None else None
+            ),
+            possui_insumos_importados=insumos_importados,
+            custo_insumos_importados_brl=parse_decimal(custo_insumos_imp, "custo_insumos_imp"),
+            aliquota_credito_insumos_pct=(
+                parse_decimal(credito_insumos, "credito_insumos")
+                if credito_insumos is not None
+                else None
+            ),
+            fase_reforma=parsed_fase,
+        ),
+        reference_date=parse_date(ref_date_str),
+    )
+    if as_json:
+        print_json(res.model_dump(mode="json"))
+        return
+    click.echo(
+        f"Modalidade={res.modalidade_efetiva} | Radar={res.radar_status} | "
+        f"FOB={format_brl(res.valor_fob_brl)} | "
+        f"Tributos={format_brl(res.tributos_exportacao_brl)} | "
+        f"Lucro Líq.={format_brl(res.lucro_operacional_liquido_brl)} "
+        f"({res.margem_liquida_pct}%) | "
+        f"Melhor={res.regime_maior_margem}"
     )

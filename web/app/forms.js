@@ -416,6 +416,40 @@ export function readToolInput(toolId, hooks = {}) {
       destinacao: document.getElementById("imp-destinacao").value || "revenda",
     };
   }
+  if (toolId === "exportacao-produtos") {
+    const optNum = (id) => {
+      const raw = document.getElementById(id)?.value.trim() ?? "";
+      return raw !== "" ? raw : null;
+    };
+    const intOr = (id, fb) => {
+      const raw = document.getElementById(id)?.value ?? "";
+      return raw === "" ? fb : Number(raw);
+    };
+    return {
+      regime_tributario: document.getElementById("expp-regime").value || "me_simples_unificado",
+      atividade: document.getElementById("expp-atividade").value || "comercio_anexo_1",
+      modalidade: document.getElementById("expp-modalidade").value || "auto",
+      via_transporte: document.getElementById("expp-via").value || "courier_expresso",
+      moeda: document.getElementById("expp-moeda").value || "USD",
+      cotacao_cambio: document.getElementById("expp-cotacao").value || "5.80",
+      cotacao_usd_referencia: optNum("expp-cotacao-usd"),
+      valor_fob_moeda: document.getElementById("expp-fob").value || "5000.00",
+      quantidade_unidades: intOr("expp-qtd", 100),
+      uf_origem: document.getElementById("expp-uf").value || "SP",
+      ncm_consulta: document.getElementById("expp-ncm").value.trim(),
+      custo_mercadoria_insumos_brl: document.getElementById("expp-custo-insumos").value || "12000.00",
+      despesas_exportacao_logistica_brl: document.getElementById("expp-despesas").value || "1200.00",
+      spread_cambio_pct: document.getElementById("expp-spread").value || "1.00",
+      tarifa_fechamento_cambio_brl: document.getElementById("expp-tarifa-cambio").value || "0.00",
+      operacoes_ano_estimadas: intOr("expp-ops-ano", 6),
+      faturamento_mercado_interno_12m: document.getElementById("expp-fat-interno").value || "120000.00",
+      rbt12_exportacao_atual: optNum("expp-rbt12-exp"),
+      possui_insumos_importados: Boolean(document.getElementById("expp-insumos-imp").checked),
+      custo_insumos_importados_brl: document.getElementById("expp-custo-insumos-imp").value || "0.00",
+      aliquota_credito_insumos_pct: optNum("expp-cred-insumos"),
+      fase_reforma: document.getElementById("expp-fase").value || "atual_vigente",
+    };
+  }
   if (toolId === "raio-x") {
     const intOr = (id, fb) => {
       const raw = document.getElementById(id)?.value ?? "";
@@ -903,6 +937,29 @@ export function applyToolState(toolId, refDate, formState, callbacks = {}) {
     setVal("imp-compras-mei", formState.compras_ano_ja_realizadas_brl ?? "0.00");
     setVal("imp-ops-semestre", formState.operacoes_semestre_estimadas ?? 1);
     setVal("imp-destinacao", formState.destinacao ?? "revenda");
+  } else if (toolId === "exportacao-produtos") {
+    setVal("expp-regime", formState.regime_tributario ?? "me_simples_unificado");
+    setVal("expp-atividade", formState.atividade ?? "comercio_anexo_1");
+    setVal("expp-modalidade", formState.modalidade ?? "auto");
+    setVal("expp-via", formState.via_transporte ?? "courier_expresso");
+    setVal("expp-moeda", formState.moeda ?? "USD");
+    setVal("expp-cotacao", formState.cotacao_cambio ?? "5.80");
+    setVal("expp-cotacao-usd", formState.cotacao_usd_referencia ?? "");
+    setVal("expp-fob", formState.valor_fob_moeda ?? "5000.00");
+    setVal("expp-qtd", formState.quantidade_unidades ?? 100);
+    setVal("expp-uf", formState.uf_origem ?? "SP");
+    setVal("expp-ncm", formState.ncm_consulta ?? "");
+    setVal("expp-custo-insumos", formState.custo_mercadoria_insumos_brl ?? "12000.00");
+    setVal("expp-despesas", formState.despesas_exportacao_logistica_brl ?? "1200.00");
+    setVal("expp-spread", formState.spread_cambio_pct ?? "1.00");
+    setVal("expp-tarifa-cambio", formState.tarifa_fechamento_cambio_brl ?? "0.00");
+    setVal("expp-ops-ano", formState.operacoes_ano_estimadas ?? 6);
+    setVal("expp-fat-interno", formState.faturamento_mercado_interno_12m ?? "120000.00");
+    setVal("expp-rbt12-exp", formState.rbt12_exportacao_atual ?? "");
+    setChk("expp-insumos-imp", formState.possui_insumos_importados ?? false);
+    setVal("expp-custo-insumos-imp", formState.custo_insumos_importados_brl ?? "0.00");
+    setVal("expp-cred-insumos", formState.aliquota_credito_insumos_pct ?? "");
+    setVal("expp-fase", formState.fase_reforma ?? "atual_vigente");
   } else if (toolId === "raio-x") {
     setVal("rx-enquadramento", formState.enquadramento ?? "mei_geral");
     setVal("rx-atividade", formState.atividade_principal ?? "servicos_anexo_3");

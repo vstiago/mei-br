@@ -1,4 +1,4 @@
-"""Testes unitarios de MCP v2: 27 tools, 4 prompts guiados, 5 resources e cliente PNCP."""
+"""Testes unitarios de MCP v2: 28 tools, 4 prompts guiados, 5 resources e cliente PNCP."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def test_mcp_v2_tools_prompts_and_resources_inventory() -> None:
 
     async def _run() -> None:
         tools = await server.list_tools()
-        assert len(tools) == 27
+        assert len(tools) == 28
         assert [t.name for t in tools] == list(MCP_TOOL_NAMES)
         by_name = {t.name: t for t in tools}
         for t in tools:
@@ -108,6 +108,7 @@ def test_mcp_v2_tools_prompts_and_resources_inventory() -> None:
             assert t.annotations.open_world_hint is expected_open_world
         assert "buscar_editais_pncp" in by_name
         assert "simular_importacao_produtos" in by_name
+        assert "simular_exportacao_produtos" in by_name
 
         prompts = await server.list_prompts()
         assert [p.name for p in prompts] == list(MCP_PROMPT_NAMES)
@@ -211,6 +212,20 @@ def test_mcp_resources_anexo_xi_and_pncp_online_plus_validation() -> None:
         )
         assert res_imp is not None
         assert "85171300" in json.dumps(res_imp, default=str)
+
+        res_exp = await server.call_tool(
+            "simular_exportacao_produtos",
+            {
+                "entrada": {
+                    "ncm_consulta": "09012100",
+                    "via_transporte": "postal_correios",
+                    "valor_fob_moeda": "12000.00",
+                },
+                "data_referencia": "2027-01-15",
+            },
+        )
+        assert res_exp is not None
+        assert "09012100" in json.dumps(res_exp, default=str)
 
         idx_parts = await server.read_resource("mei-br://pncp-radar/index")
         idx_json = json.loads("".join(getattr(p, "content", str(p)) for p in idx_parts))

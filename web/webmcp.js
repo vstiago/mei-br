@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 27 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 27 ferramentas locais zero-PII no navegador.
  */
 
 import { loadNcmCatalog } from "./app/loaders.js";
@@ -12,6 +12,7 @@ import {
   evaluateConflitosMei,
   evaluateCreditoOficialMei,
   evaluateDesenquadramentoMei,
+  evaluateExportacaoProdutos,
   evaluateExportacaoServicos,
   evaluateFatorRMe,
   evaluateFuncionarioMei,
@@ -885,6 +886,71 @@ export async function registerWebMcpTools(paramsPayload, catalog) {
         assertZeroPii(args);
         const ncmCatalog = await loadNcmCatalog(getAssetPrefix());
         return evaluateImportacaoProdutos(
+          args,
+          paramsPayload,
+          ncmCatalog,
+          args?.data_referencia ?? null,
+        );
+      },
+    },
+    {
+      name: "simular_exportacao_produtos",
+      description:
+        "Simula exportação de produtos (Exporta Fácil até US$ 50k FOB vs. DU-E formal, imunidades constitucionais, IOF 0%, Reintegra, Drawback e comparativo em 5 regimes).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          regime_tributario: {
+            type: "string",
+            enum: [
+              "mei",
+              "me_simples_unificado",
+              "me_simples_hibrido",
+              "lucro_presumido",
+              "lucro_real",
+            ],
+          },
+          atividade: {
+            type: "string",
+            enum: ["comercio_anexo_1", "industria_anexo_2"],
+          },
+          modalidade: {
+            type: "string",
+            enum: ["auto", "exporta_facil", "formal_due"],
+          },
+          via_transporte: {
+            type: "string",
+            enum: ["aereo", "maritimo", "courier_expresso", "postal_correios", "rodoviario"],
+          },
+          moeda: { type: "string", enum: ["USD", "EUR", "GBP", "CNY"] },
+          cotacao_cambio: { type: "string" },
+          cotacao_usd_referencia: { type: ["string", "null"] },
+          valor_fob_moeda: { type: "string" },
+          quantidade_unidades: { type: "integer", minimum: 1, maximum: 10000000 },
+          uf_origem: { type: "string" },
+          ncm_consulta: { type: "string", maxLength: 120 },
+          custo_mercadoria_insumos_brl: { type: "string" },
+          despesas_exportacao_logistica_brl: { type: "string" },
+          spread_cambio_pct: { type: "string" },
+          tarifa_fechamento_cambio_brl: { type: "string" },
+          operacoes_ano_estimadas: { type: "integer", minimum: 1, maximum: 365 },
+          faturamento_mercado_interno_12m: { type: "string" },
+          rbt12_exportacao_atual: { type: ["string", "null"] },
+          possui_insumos_importados: { type: "boolean" },
+          custo_insumos_importados_brl: { type: "string" },
+          aliquota_credito_insumos_pct: { type: ["string", "null"] },
+          fase_reforma: {
+            type: "string",
+            enum: ["atual_vigente", "transicao_2027", "pleno_2033"],
+          },
+          data_referencia: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      execute: async (args) => {
+        assertZeroPii(args);
+        const ncmCatalog = await loadNcmCatalog(getAssetPrefix());
+        return evaluateExportacaoProdutos(
           args,
           paramsPayload,
           ncmCatalog,

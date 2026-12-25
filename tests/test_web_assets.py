@@ -344,7 +344,7 @@ import {
 
 const allGroup = HUB_GROUPS.find((g) => g.id === "all");
 assert.ok(allGroup);
-assert.equal(allGroup.tools.length, 27);
+assert.equal(allGroup.tools.length, 28);
 
 const stageGroups = HUB_GROUPS.filter((g) => g.id !== "all");
 assert.equal(stageGroups.length, 5);
@@ -357,8 +357,8 @@ for (const grp of stageGroups) {
     seen.push(tid);
   }
 }
-assert.equal(seen.length, 27);
-assert.equal(new Set(seen).size, 27);
+assert.equal(seen.length, 28);
+assert.equal(new Set(seen).size, 28);
 
 const validDates = new Set(["2026-10-25", "2027-01-15", "2028-01-15"]);
 assert.equal(TRIAGE_MOMENTS.length, 4);
@@ -373,7 +373,7 @@ for (const m of TRIAGE_MOMENTS) {
     assert.ok(validDates.has(rec.refDate), `Invalid refDate ${rec.refDate}`);
   }
 }
-assert.ok(totalNeeds >= 27);
+assert.ok(totalNeeds >= 28);
 assert.equal(resolveTriageRecommendation("nao_existe", "x"), null);
 
 console.log(JSON.stringify({ ok: true }));
@@ -403,6 +403,7 @@ import {
   evaluateFatorRMe,
   evaluateGuiaOperacaoMei,
   evaluateImportacaoProdutos,
+  evaluateExportacaoProdutos,
   evaluateIrpfMei,
   evaluateNanoempreendedor,
   evaluateParcelamentoDividas,
@@ -674,6 +675,25 @@ const scenarios = [
     mustContain: ["Modalidade:", "Valor Aduaneiro (CIF):", "Desembolso Total:"],
   },
   {
+    toolId: "exportacao-produtos",
+    res: evaluateExportacaoProdutos(
+      {
+        ncm_consulta: "09012100",
+        via_transporte: "postal_correios",
+        valor_fob_moeda: "12000.00",
+      },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+    mustContain: [
+      "Modalidade: Exporta Fácil / Remessa Expressa",
+      "Radar: Dispensado (Exporta Fácil)",
+      "Valor FOB",
+      "IOF",
+    ],
+  },
+  {
     toolId: "raio-x",
     res: evaluateRaioX(
       {
@@ -801,7 +821,7 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 assert.equal(VERIFIED_ESTUDANTE_BR_SLUGS.length, 8);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
-assert.equal(allTools.length, 27);
+assert.equal(allTools.length, 28);
 for (const toolId of allTools) {
   const links = getCompanionDireitosBrLinks(toolId);
   assert.ok(Array.isArray(links) && links.length >= 1, `Missing links for ${toolId}`);
@@ -1667,13 +1687,14 @@ const expectedEngineFns = [
   "evaluateCapitalGiroSplit",
   "evaluateValidadorXml",
   "evaluateImportacaoProdutos",
+  "evaluateExportacaoProdutos",
   "evaluateRaioX",
 ];
 for (const fnName of expectedEngineFns) {
   assert.equal(typeof engine[fnName], "function", `Missing export engine.${fnName}`);
 }
 assert.ok(Array.isArray(engine.DEFAULT_CANAIS_VENDA) && engine.DEFAULT_CANAIS_VENDA.length >= 7);
-assert.equal(stateMod.TOOL_IDS.length, 27);
+assert.equal(stateMod.TOOL_IDS.length, 28);
 assert.equal(typeof domMod.safeHttpsUrl, "function");
 assert.equal(typeof formsMod.readToolInput, "function");
 assert.equal(typeof formsMod.applyToolState, "function");
@@ -1741,8 +1762,8 @@ def test_accessibility_raiox_hero_and_lazy_loaders() -> None:
     parser.feed(html_text)
 
     assert len(parser.groups) == 5
-    assert len(parser.cards) == 27
-    assert len(parser.panels) == 27
+    assert len(parser.cards) == 28
+    assert len(parser.panels) == 28
 
     for card in parser.cards:
         tab_id = card.get("id") or ""
@@ -1871,7 +1892,7 @@ def test_social_cards_seo_icons_and_404(tmp_path: Path) -> None:
             assert im.size == (1200, 630)
             assert im.mode == "RGB"
             og_digests.add(og_path.read_bytes())
-    assert len(og_digests) == 28
+    assert len(og_digests) == 29
 
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     icon_srcs = {entry["src"] for entry in manifest["icons"]}
@@ -2138,8 +2159,8 @@ Object.defineProperty(globalThis, "navigator", {
 });
 const ok = await registerWebMcpTools({}, {});
 assert.equal(ok, true);
-assert.equal(calls, 26);
-assert.equal(registered.length, 25);
+assert.equal(calls, 27);
+assert.equal(registered.length, 26);
 console.log(JSON.stringify({ ok: true }));
 """
         proc = subprocess.run(
@@ -2193,9 +2214,9 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
         r'href="https://vstiago\.github\.io/[^"]*"[^>]*target="_blank"', index_html
     )
 
-    # 3. Profile tabs (14 MEI / 13 ME) + no arbitrary 01..27 card numbers
+    # 3. Profile tabs (14 MEI / 14 ME) + no arbitrary 01..28 card numbers
     assert index_html.count('data-profile="mei"') == 14
-    assert index_html.count('data-profile="me"') == 13
+    assert index_html.count('data-profile="me"') == 14
     assert not re.search(r'<span class="hub-card-kicker">\d{2}\s*·', index_html)
     assert not re.search(r'<h2 class="card-title">\d+\.\s+', index_html)
 
@@ -2281,7 +2302,7 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     assert "Zero-PII" not in sub_xml and "zero-PII" not in sub_xml
     assert not re.search(r'class="related-tool-card"[^>]*>\s*<strong>\d{2}\s*·', sub_xml)
     built_pages = [p for p in tmp_path.rglob("index.html") if p.parent != tmp_path]
-    assert len(built_pages) == 27
+    assert len(built_pages) == 28
     for built_page in built_pages:
         page_txt = built_page.read_text(encoding="utf-8")
         for forbidden_sub in ("sem PII", "Zero-PII", "zero-PII", "Expurgo PII"):
@@ -2293,12 +2314,13 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
 import assert from "node:assert/strict";
 import { TOOL_PROFILES, getProfileForTool } from "./hub-ux.js";
 assert.equal(TOOL_PROFILES.mei.length, 14);
-assert.equal(TOOL_PROFILES.me.length, 13);
+assert.equal(TOOL_PROFILES.me.length, 14);
 const all = new Set([...TOOL_PROFILES.mei, ...TOOL_PROFILES.me]);
-assert.equal(all.size, 27);
+assert.equal(all.size, 28);
 assert.equal(getProfileForTool("cnae"), "mei");
 assert.equal(getProfileForTool("fator-r"), "me");
 assert.equal(getProfileForTool("importacao-produtos"), "me");
+assert.equal(getProfileForTool("exportacao-produtos"), "me");
 console.log(JSON.stringify({ ok: true }));
 """
         proc = subprocess.run(
@@ -2574,7 +2596,7 @@ def test_wave3_r1_regressions() -> None:
     styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert ".eco-microbar {" not in styles
     sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r5"' in sw_text
+    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r6"' in sw_text
 
     app_text = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert "TOOL_KEYWORDS" in app_text
@@ -2787,19 +2809,19 @@ def test_comex_importacao_review_regressions(tmp_path: Path) -> None:
     assert "Exibindo 26 de" not in app_js
 
     page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
-    assert "27 calculadoras gratuitas e sem cadastro." in page_404
-    assert "26 calculadoras" not in page_404
+    assert "28 calculadoras gratuitas e sem cadastro." in page_404
+    assert "27 calculadoras" not in page_404
 
     manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
-    assert "27 calculadoras MEI e ME" in manifest["description"]
+    assert "28 calculadoras MEI e ME" in manifest["description"]
 
     webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
-    assert "27 ferramentas" in webmcp_js
+    assert "27 ferramentas locais" in webmcp_js
 
     build_site(tmp_path)
     sub_imp = (tmp_path / "importacao-produtos" / "index.html").read_text(encoding="utf-8")
-    assert "Menu principal (27 ferramentas)" in sub_imp
-    assert "Menu principal (26 ferramentas)" not in sub_imp
+    assert "Menu principal (28 ferramentas)" in sub_imp
+    assert "Menu principal (27 ferramentas)" not in sub_imp
 
     node = shutil.which("node")
     if node is None:
@@ -2878,6 +2900,169 @@ fakeNeg.comparativo_regimes[0].economia_vs_simples_unificado_brl = "-123.45";
 const negHtml = renderImportacaoProdutosResults(fakeNeg);
 assert.ok(negHtml.includes("+R$ 123,45"));
 assert.ok(!negHtml.includes("+-R$"));
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_comex_exportacao_review_regressions(tmp_path: Path) -> None:
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert "expp-ncm-datalist" in app_js
+    assert "evaluateExportacaoProdutos" in app_js
+    assert "renderExportacaoProdutosResults" in app_js
+
+    mcp_py = (ROOT_DIR / "src" / "mei_br" / "mcp_server.py").read_text(encoding="utf-8")
+    assert "registra 28 ferramentas" in mcp_py
+    assert "MCP v2 (28 ferramentas" in mcp_py
+    assert "27 ferramentas" not in mcp_py
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'id="expp-ncm-datalist"' in index_html
+    assert 'id="form-panel-exportacao-produtos"' in index_html
+    assert 'id="expp-ncm" type="search" maxlength="120"' in index_html
+    assert "€ 60.000" in index_html
+    assert "btn-secondary" not in index_html
+
+    build_site(tmp_path)
+    sub_exp = (tmp_path / "exportacao-produtos" / "index.html").read_text(encoding="utf-8")
+    assert "Menu principal (28 ferramentas)" in sub_exp
+    assert "Menu principal (27 ferramentas)" not in sub_exp
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação JS de regressões Exportação.")
+
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { PRESETS } from "./app/presets.js";
+import { renderExportacaoProdutosResults } from "./app/render-operacional.js";
+import { evaluateExportacaoProdutos } from "./engine.js";
+import { buildProtocolText } from "./report-tools.js";
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
+const ncmCatalog = JSON.parse(fs.readFileSync("./data/ncm_comex.json", "utf8"));
+
+// Strict JS validation mirrors Python Pydantic constraints
+assert.throws(
+  () =>
+    evaluateExportacaoProdutos(
+      { valor_fob_moeda: "0.01", cotacao_cambio: "0.01" },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+  /R\$ 0,01/,
+);
+for (const badInput of [
+  { aliquota_credito_insumos_pct: "-5.00" },
+  { aliquota_credito_insumos_pct: "50.00" },
+  { spread_cambio_pct: "25.00" },
+  { custo_mercadoria_insumos_brl: "-10.00" },
+  { regime_tributario: "bogus" },
+  { moeda: "JPY" },
+  { quantidade_unidades: 2.5 },
+]) {
+  assert.throws(
+    () => evaluateExportacaoProdutos(badInput, paramsPayload, ncmCatalog, "2027-01-15"),
+    Error,
+    `Expected validation error for ${JSON.stringify(badInput)}`,
+  );
+}
+
+// Both presets evaluate & render cleanly; EUR preset matches button label (~US$ 64k)
+const [, p1Date, p1Input] = PRESETS["exportacao-prod-exporta-facil"];
+const r1 = evaluateExportacaoProdutos(p1Input, paramsPayload, ncmCatalog, p1Date);
+assert.equal(r1.modalidade_efetiva, "exporta_facil");
+assert.ok(renderExportacaoProdutosResults(r1).includes("Constituição Federal de 1988"));
+
+const [, p2Date, p2Input] = PRESETS["exportacao-prod-due-industria"];
+const r2 = evaluateExportacaoProdutos(p2Input, paramsPayload, ncmCatalog, p2Date);
+assert.equal(r2.modalidade_efetiva, "formal_due");
+assert.equal(r2.valor_fob_usd, "64137.93");
+const html2 = renderExportacaoProdutosResults(r2);
+assert.ok(html2.includes("US$ 64.137,93"));
+assert.ok(html2.includes("Segregação DAS: N/A"));
+assert.ok(html2.includes("Alíquota zero"));
+assert.ok(!html2.includes("Teto adicional do Simples"));
+
+// Protocol briefing uses humanized PT-BR labels, comma decimals, and includes Reintegra/Drawback
+const proto = buildProtocolText({
+  toolId: "exportacao-produtos",
+  toolTitle: "Exportação de Produtos",
+  refDateLabel: "2027",
+  versionLabel: "2027-01",
+  result: r2,
+});
+assert.ok(proto.includes("DU-E Formal"));
+assert.ok(!proto.includes("formal_due"));
+assert.ok(!proto.includes("radar_sem_limite_exportacao"));
+assert.ok(!/\(\d+\.\d+%\)/.test(proto), "Margem no protocolo deve usar vírgula decimal");
+assert.ok(proto.includes("Incentivos potenciais separados:"));
+assert.ok(proto.includes("Reintegra:"));
+assert.ok(proto.includes("Drawback (est.):"));
+
+// Non-zero-only incentives: industrial without imported inputs hides Drawback
+const res = evaluateExportacaoProdutos(
+  {
+    regime_tributario: "me_simples_unificado",
+    atividade: "industria_anexo_2",
+    via_transporte: "postal_correios",
+    ncm_consulta: "09012100",
+    valor_fob_moeda: "12000.00",
+    cotacao_cambio: "5.80",
+    possui_insumos_importados: false,
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+assert.ok(Array.isArray(res.fundamento_legal) && res.fundamento_legal.length >= 4);
+assert.equal("referencias_legais" in res, false);
+const html = renderExportacaoProdutosResults(res);
+assert.ok(html.includes("US$ 12.000,00"), "FOB USD deve usar formato PT-BR");
+assert.ok(html.includes('<th scope="col">'), "Cabeçalhos devem incluir scope='col'");
+assert.ok(html.includes("Constituição Federal de 1988"), "Fundamento legal deve renderizar");
+assert.ok(html.includes("LC nº 123/2006"), "Fundamento legal deve listar LC 123");
+assert.ok(html.includes("Reintegra (0,1% industrial)"));
+assert.ok(!html.includes("Drawback (estimativa"));
+assert.ok(!html.includes("+-R$"));
+assert.ok(!html.includes("--R$"));
+assert.ok(!html.includes('badge-green">-R$'), "Economia positiva não deve ter sinal negativo");
+
+// Lucro Presumido above R$ 4.8M suppresses Simples cap banner & alerts
+const resLp = evaluateExportacaoProdutos(
+  {
+    regime_tributario: "lucro_presumido",
+    faturamento_mercado_interno_12m: "5000000.00",
+    valor_fob_moeda: "10000.00",
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+const htmlLp = renderExportacaoProdutosResults(resLp);
+assert.ok(htmlLp.includes("limite anual de R$ 78 mi"));
+assert.ok(!htmlLp.includes("Teto adicional do Simples"));
+assert.ok(htmlLp.includes("Segregação DAS: N/A"));
+
+// Negative economy & profit render cleanly without double signs
+const fakeNeg = structuredClone(res);
+fakeNeg.comparativo_regimes[0].economia_vs_venda_interna_brl = "-123.45";
+fakeNeg.lucro_operacional_liquido_brl = "-456.78";
+const negHtml = renderExportacaoProdutosResults(fakeNeg);
+assert.ok(negHtml.includes("-R$ 123,45"));
+assert.ok(negHtml.includes("-R$ 456,78"));
+assert.ok(!negHtml.includes("+-R$"));
+assert.ok(!negHtml.includes("--R$"));
 
 console.log(JSON.stringify({ ok: true }));
 """

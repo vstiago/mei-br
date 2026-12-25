@@ -67,17 +67,17 @@ class OgCardSpec:
 
 HOME_OG_SPEC = OgCardSpec(
     slug="home",
-    headline="27 Calculadoras Gratuitas para MEI e ME",
+    headline="28 Calculadoras Gratuitas para MEI e ME",
     description=(
         "Hub gratuito e 100% offline: Raio-X 60s, CNAE Anexo XI, teto LC 238/2026, "
-        "IRPF, Fator R, PGDAS-D, Importação NCM, XML 2027 e Radar PNCP."
+        "IRPF, Fator R, PGDAS-D, Comex NCM, XML 2027 e Radar PNCP."
     ),
-    badge="27 FERRAMENTAS · 2026-2028",
+    badge="28 FERRAMENTAS · 2026-2028",
     group="home",
     path_label="vstiago.github.io/mei-br/",
     highlights=("Privado (Sem CNPJ/CPF)", "100% Offline", "Cálculo em Centavo Exato"),
     stat_eyebrow="HUB COMPLETO",
-    stat_value="27",
+    stat_value="28",
     stat_caption="Calculadoras MEI & ME",
     stat_subnote="LC 238/2026 + CGSN 198",
 )
@@ -530,12 +530,12 @@ def generate_og_images(og_dir: Path, specs: Sequence[OgCardSpec]) -> list[Path]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Gera ícones PNG, favicon.ico e todos os 27 cartões OG em web/."
+        description="Gera ícones PNG, favicon.ico e todos os 28 cartões OG em web/."
     )
     parser.add_argument(
         "--write-static",
         action="store_true",
-        help="Escreve os ícones em web/icons/, web/favicon.ico e os 27 OG cards em web/og/.",
+        help="Escreve os ícones em web/icons/, web/favicon.ico e os 28 OG cards em web/og/.",
     )
     args = parser.parse_args()
 

@@ -516,6 +516,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito confirmação da NCM e eventuais Ex-Tarifários/LPCO, habilitação gratuita no Radar (se formal), conferência do regime com menor custo efetivo e emissão da NF-e de entrada (CFOP 3101/3102).",
       };
+    case "exportacao-produtos":
+      return {
+        destino: "Contabilidade / Despacho Aduaneiro & Portal Único Siscomex (.gov.br)",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Despachante Aduaneiro — [ESCRITÓRIO]",
+        assuntoPadrao:
+          "Briefing de Exportação de Produtos (Exporta Fácil / DU-E, Imunidades & Drawback)",
+        referenciaLegal:
+          "CF/1988 arts. 149 § 2º I, 153 § 3º III e 155 § 2º X 'a'; LC nº 123/2006 art. 3º § 14; IN RFB nº 1.702/2017 (DU-E) e nº 1.984/2020 art. 17; LC nº 214/2025; Lei nº 11.945/2009; Decreto nº 9.393/2018",
+        pedidoObjetivo:
+          "Solicito confirmação da NCM, emissão da NF-e de exportação (CFOP 7101/7102), habilitação gratuita no Radar (se DU-E), segregação no PGDAS-D ou créditos de insumos e análise de Reintegra/Drawback.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -550,6 +561,17 @@ const MEI_ENUM_LABELS = Object.freeze({
   ativo_em_dia: "Ativo e em dia",
   nao_aplicavel: "Não aplicável",
   obrigatorio: "Obrigatório",
+  exporta_facil: "Exporta Fácil / Remessa Expressa",
+  formal_due: "DU-E Formal (Portal Único Siscomex)",
+  dispensado_exporta_facil: "Dispensado (Exporta Fácil)",
+  radar_sem_limite_exportacao: "Obrigatório (sem limite de valor)",
+  legado_2026: "Legado 2026",
+  transicao_2027: "Transição 2027+",
+  pleno_2033: "Pleno 2033+",
+  mei: "MEI (SIMEI)",
+  me_simples_unificado: "Simples Nacional Unificado",
+  me_simples_hibrido: "Simples Nacional Híbrido",
+  lucro_real: "Lucro Real",
 });
 
 function humanizeMeiValue(raw) {
@@ -683,6 +705,22 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_modalidade)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
     rows.push(`Valor Aduaneiro (CIF): ${fmtBrl(res.valor_aduaneiro_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.total_tributos_aduaneiros_brl)}`);
     rows.push(`Desembolso Total: ${fmtBrl(res.desembolso_total_brl)} | Custo Efetivo: ${fmtBrl(res.custo_efetivo_total_brl)} (${fmtBrl(res.custo_efetivo_unitario_brl)}/un.) | Menor custo: ${humanizeMeiValue(res.regime_menor_custo_efetivo)}`);
+  } else if (toolId === "exportacao-produtos") {
+    const usdStr = fmtBrl(res.valor_fob_usd).replace(/^(-?)R\$\s*/, "$1US$ ");
+    const margemStr = String(res.margem_liquida_pct ?? "0.00").replace(".", ",");
+    rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_status)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
+    rows.push(`Valor FOB: ${fmtBrl(res.valor_fob_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.tributos_exportacao_brl)} | Economia imunidades: ${fmtBrl(res.economia_imunidades_operacao_brl)}`);
+    rows.push(`Lucro Líquido: ${fmtBrl(res.lucro_operacional_liquido_brl)} (${margemStr}%) | Maior margem: ${humanizeMeiValue(res.regime_maior_margem)}`);
+    const incParts = [];
+    if (String(res.estimativa_reintegra_brl ?? "0.00") !== "0.00") {
+      incParts.push(`Reintegra: ${fmtBrl(res.estimativa_reintegra_brl)}`);
+    }
+    if (String(res.estimativa_economia_drawback_brl ?? "0.00") !== "0.00") {
+      incParts.push(`Drawback (est.): ${fmtBrl(res.estimativa_economia_drawback_brl)}`);
+    }
+    if (incParts.length > 0) {
+      rows.push(`Incentivos potenciais separados: ${incParts.join(" | ")}`);
+    }
   }
   return rows;
 }

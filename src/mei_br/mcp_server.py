@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_conflitos_mei,
     run_credito_oficial_mei,
     run_desenquadramento_mei,
+    run_exportacao_produtos,
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
@@ -57,6 +58,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    ExportacaoProdutosInput,
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
@@ -128,6 +130,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "auditar_resumo_xml_fiscal",
     "diagnostico_completo_mei_me",
     "simular_importacao_produtos",
+    "simular_exportacao_produtos",
     "buscar_editais_pncp",
 )
 
@@ -179,16 +182,16 @@ def _ensure_zero_pii_arg(name: str, value: str) -> None:
 
 
 def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
-    """Constrói e registra 27 ferramentas, 4 prompts guiados e 5 resources no `MCPServer` v2."""
+    """Constrói e registra 28 ferramentas, 4 prompts guiados e 5 resources no `MCPServer` v2."""
     server = MCPServer(
         name="mei-br",
         title="MEI Brasil (Zero-PII) - LC 238/2026, Lei 15.270/2025 & CGSN 190/196/198",
         description=(
-            "Motor determinístico, zero-PII e MCP v2 (27 ferramentas, 4 prompts guiados e 5 "
+            "Motor determinístico, zero-PII e MCP v2 (28 ferramentas, 4 prompts guiados e 5 "
             "resources) para MEI e Microempresa (ME): Raio-X Completo, Anexo XI + art. 18-B, "
             "teto/80% compras, perdão LC 238, 1-2 empregados, NFS-e 2027, Contrata+Brasil & Radar "
             "PNCP, IRPF, Fator R, PGDAS-D, Presumido, Reforma IBS/CBS, Split Payment, XML, "
-            "importação de produtos/NCM e calendário .ics."
+            "importação e exportação de produtos/NCM e calendário .ics."
         ),
         instructions=_INSTRUCTIONS,
         version=__version__,
@@ -598,6 +601,21 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_importacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Exportação de Produtos (Exporta Fácil / DU-E & 5 Regimes)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_exportacao_produtos(
+        entrada: ExportacaoProdutosInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Simula imunidades, créditos, tetos MEI/Simples, Radar, Drawback e Reintegra."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_exportacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

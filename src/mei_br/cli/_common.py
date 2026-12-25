@@ -12,6 +12,7 @@ import click
 from mei_br.models import (
     AnexoSimplesMe,
     AnexoSimplesTodos,
+    AtividadeExportacaoProdutos,
     AtividadeNanoMeiMe,
     AtividadeRaioX,
     AtividadeSimplesVsPresumido,
@@ -21,12 +22,15 @@ from mei_br.models import (
     CategoriaMei,
     DestinacaoImportacao,
     EnquadramentoRaioX,
+    FaseReformaExportacao,
     FaseReformaImportacao,
     FaseReformaTributaria,
     IrpfAtividadeMei,
+    ModalidadeExportacao,
     ModalidadeImportacao,
     ModalidadeLicitacao,
     MoedaExportacao,
+    MoedaExportacaoProdutos,
     MoedaImportacao,
     ObjetoLicitacao,
     OperacaoGuiaMei,
@@ -39,6 +43,7 @@ from mei_br.models import (
     PorteUnitEconomics,
     RegimeEmitenteXml,
     RegimeEmpregadorEquipe,
+    RegimeExportacaoProdutos,
     RegimeImportacao,
     RegimeSplitPayment,
     SexoPrevidencia,
@@ -51,6 +56,7 @@ from mei_br.models import (
     TipoMeiPrevidencia,
     TipoOperacaoNf,
     UfBrasil,
+    ViaTransporteExportacao,
     ViaTransporteImportacao,
 )
 
@@ -264,6 +270,40 @@ DESTINACAO_IMPORTACAO_OPTIONS: tuple[DestinacaoImportacao, ...] = (
     "uso_consumo_ativo",
 )
 FASE_REFORMA_IMPORTACAO_OPTIONS: tuple[FaseReformaImportacao, ...] = (
+    "atual_vigente",
+    "transicao_2027",
+    "pleno_2033",
+)
+REGIME_EXPORTACAO_PRODUTOS_OPTIONS: tuple[RegimeExportacaoProdutos, ...] = (
+    "mei",
+    "me_simples_unificado",
+    "me_simples_hibrido",
+    "lucro_presumido",
+    "lucro_real",
+)
+ATIVIDADE_EXPORTACAO_PRODUTOS_OPTIONS: tuple[AtividadeExportacaoProdutos, ...] = (
+    "comercio_anexo_1",
+    "industria_anexo_2",
+)
+MODALIDADE_EXPORTACAO_OPTIONS: tuple[ModalidadeExportacao, ...] = (
+    "auto",
+    "exporta_facil",
+    "formal_due",
+)
+VIA_EXPORTACAO_OPTIONS: tuple[ViaTransporteExportacao, ...] = (
+    "aereo",
+    "maritimo",
+    "courier_expresso",
+    "postal_correios",
+    "rodoviario",
+)
+MOEDA_EXPORTACAO_PRODUTOS_OPTIONS: tuple[MoedaExportacaoProdutos, ...] = (
+    "USD",
+    "EUR",
+    "GBP",
+    "CNY",
+)
+FASE_REFORMA_EXPORTACAO_OPTIONS: tuple[FaseReformaExportacao, ...] = (
     "atual_vigente",
     "transicao_2027",
     "pleno_2033",

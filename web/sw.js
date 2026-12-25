@@ -1,6 +1,6 @@
 importScripts("./vendor/ecobr/sw-runtime.js");
 
-const CACHE_NAME = "mei-br-v0.11.0-eco3r5";
+const CACHE_NAME = "mei-br-v0.11.0-eco3r6";
 const PNCP_CACHE_NAME = "mei-br-pncp-runtime";
 const PRECACHE_URLS = [
   "./",
