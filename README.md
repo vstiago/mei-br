@@ -6,7 +6,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 
 > **Web App gratuito & offline:** [vstiago.github.io/mei-br](https://vstiago.github.io/mei-br/) · **Ecossistema Aberto BR:** [Portal Central](https://vstiago.github.io/) · [Hub Dev / MCP](https://vstiago.github.io/dev/)
 
-## 28 Ferramentas Integradas (`v0.11.0`)
+## 28 Ferramentas Integradas (`v0.12.0`)
 
 1. **Buscador de Ocupações & CNAE MEI (Anexo XI Completo):** 471 ocupações oficiais (467 Tabela A + 4 Tabela B Caminhoneiro) + ocupações vedadas comuns, com cálculo exato de DAS, alerta do **art. 18-B da LC nº 123/2006 (20% INSS patronal)** e atenção a alvará (`/cnae-mei/`).
 2. **Termômetro de Desenquadramento & MEI → ME:** Teto proporcional, tolerância de 20% e **DAS do excesso** (Manual DASN-SIMEI), trava de **80% de compras** (Res. CGSN 140 art. 105, III), transição **art. 144-G (Res. CGSN 198/2026)** e comparativo líquido MEI × ME (`/desenquadramento/`).
@@ -37,7 +37,7 @@ Motor determinístico, **100% offline**, **zero-PII** (sem CPF, CNPJ, NIS ou nom
 27. **Importação de Produtos (RTS/Importa Fácil, DUIMP, NCM Offline & 5 Regimes):** Catálogo offline com 50 NCMs comerciais (imunidade de livros, adicional 1% COFINS, ANATEL/INMETRO/ANVISA/MAPA), Importa Fácil até US\$ 3.000 CIF sem Radar vs. DUIMP formal (II, IPI, PIS/COFINS, CBS/IBS 2027+, AFRMM 8% + TUM R\$ 20, Taxa Siscomex escalonada, ICMS por dentro), Radar Siscomex gratuito, trava MEI 80% e comparativo completo entre MEI, Simples Unificado, Simples Híbrido, Lucro Presumido e Lucro Real com atalho 1 clique para DIFAL 4% (`/importacao-produtos/`).
 28. **Exportação de Produtos (Exporta Fácil, DU-E, Imunidades & 5 Regimes):** Exporta Fácil / Remessa Expressa até US\$ 50.000 FOB sem Radar vs. DU-E formal sem limite de valor (IN RFB nº 1.984/2020 art. 17), imunidades constitucionais (ICMS/IPI/PIS/COFINS), IOF de câmbio 0%, segregação PGDAS-D (Anexo I e Anexo II com repartição de IPI), teto adicional de R\$ 4,8 milhões do Simples vs. teto global MEI, estimativas separadas de Reintegra e Drawback, e comparativo completo nos 5 regimes (`exportar-produtos`, `POST /api/v1/exportacao-produtos`, `simular_exportacao_produtos`) (`/exportacao-produtos/`).
 
-## Recursos do Hub & Dossiês (`v0.11.0`)
+## Recursos do Hub & Dossiês (`v0.12.0`)
 
 - **Hub em 5 Áreas Temáticas, Busca, Triagem Guiada & Barra de Retorno:** Menu principal agrupado em 5 áreas (*Abertura, CNAE & Rotina MEI*, *Preços, Notas, Canais & Governo*, *Equipe, IRPF, Dívidas & Conflitos*, *Diagnóstico & Transição MEI → ME* e *Estratégia Tributária & Caixa ME*), busca instantânea, filtros por área, triagem em 2 cliques, barra fixa `← Menu principal (28)` com seletor rápido e rotas estáticas SEO/FAQ (`/<slug>/`) preservando deep-links `#s=`.
 - **Texto Pronto para Contador / Protocolo (Zero-PII):** Minutas técnicas copiáveis com placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`) direcionadas a contador, PGMEI/PGFN, Meu INSS, MTE, CRAS ou bancos.

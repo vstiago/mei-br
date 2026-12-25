@@ -2596,7 +2596,7 @@ def test_wave3_r1_regressions() -> None:
     styles = (WEB_DIR / "styles.css").read_text(encoding="utf-8")
     assert ".eco-microbar {" not in styles
     sw_text = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert 'CACHE_NAME = "mei-br-v0.11.0-eco3r6"' in sw_text
+    assert 'CACHE_NAME = "mei-br-v0.12.0"' in sw_text
 
     app_text = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert "TOOL_KEYWORDS" in app_text

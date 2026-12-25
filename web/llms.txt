@@ -54,12 +54,12 @@
 28. `buscar_editais_pncp` — Read-only external MCP tool querying the public UF-sharded PNCP radar index (`meta.json` / `{UF}.json`) with CNAE/Anexo XI adherence scoring and graceful offline fallback.
 29. **Web-Only Tool (`#livro-caixa` / `/livro-caixa/`):** Adaptive 12-month Anexo X (Res. CGSN nº 140/2018 art. 106) cash ledger v2 with **100% client-side zero-PII `.ofx`/`.csv` bank statement import** (Nubank, Inter, Itaú, BB, Cora, generic), Excel (`.xlsx`) & Google Sheets copy-paste roundtrip, JSON backup, 80% purchase-rule alert, and direct hand-off to Tools 2 and 7.
 
-## MCP v2 Guided Prompts & Live Resources (`v0.11.0`)
+## MCP v2 Guided Prompts & Live Resources (`v0.12.0`)
 
 - **4 Guided Prompts:** `diagnostico-completo-mei`, `planejar-migracao-mei-para-me`, `checklist-virada-2027`, and `avaliar-edital-pncp` (strict zero-PII argument validation).
 - **5 Resources / Templates:** `mei-br://params/{version}`, `mei-br://anexo-xi` (all 471 Anexo XI occupations + barred terms), `mei-br://ncm-comex` (offline NCM import catalog), `mei-br://pncp-radar/index`, and `mei-br://pncp-radar/{uf}`.
 
-## Hub UX, Briefing & Comparison Architecture (`v0.11.0`)
+## Hub UX, Briefing & Comparison Architecture (`v0.12.0`)
 
 - **Hub-First Grouped UI, 2-Click Guided Triage & Sticky Navigation Bar:** Instant search and filtering across 5 thematic areas (*Abertura, CNAE & Rotina MEI*, *Preços, Notas, Canais & Governo*, *Equipe, IRPF, Dívidas & Conflitos*, *Diagnóstico & Transição MEI -> ME*, and *Estratégia Tributária & Caixa ME*), with a sticky active-tool bar (`← Menu principal (28)`, group breadcrumb, quick-switcher) and dedicated pruned SEO/FAQ landing pages on all 28 static subroutes (`/<slug>/`) preserving zero-PII URL fragment state (`#s=`).
 - **Zero-PII Accountant / Protocol Briefing Generator:** Generates copy-ready technical briefings addressed to accountants, PGFN/PGMEI, Meu INSS, MTE (Seguro-Desemprego), CRAS, or e-CAC/Banks using explicit placeholders (`[NOME DO TITULAR]`, `[CNPJ DO MEI]`, `[CPF DO TITULAR]`).
