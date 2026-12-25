@@ -1,9 +1,31 @@
+// @ts-check
 /**
  * Estado compartilhado de sessão entre calculadoras do `mei-br` (apenas em memória/sessionStorage, sem envio a servidores).
  */
 
 import { createSharedStateStore } from "./vendor/ecobr/shared-state-core.js";
 
+/**
+ * @typedef {object} MeiSharedFieldLink
+ * @property {"money" | "int" | "bool" | "uf" | "text"} type
+ * @property {string} label
+ * @property {readonly string[]} controls
+ */
+
+/**
+ * @typedef {object} MeiSharedControlLike
+ * @property {string} [id]
+ * @property {string} [type]
+ * @property {boolean} [checked]
+ * @property {string} [value]
+ */
+
+/**
+ * @typedef {object} MeiApplyOptions
+ * @property {string} [sourceControlId]
+ */
+
+/** @type {Readonly<Record<string, MeiSharedFieldLink>>} */
 export const MEI_SHARED_FIELD_LINKS = Object.freeze({
   faturamento_anual: {
     type: "money",
@@ -96,10 +118,20 @@ export const sharedStateStore = createSharedStateStore({
   fieldLinks: MEI_SHARED_FIELD_LINKS,
 });
 
+/**
+ * @param {Document | null | undefined} doc
+ * @param {MeiApplyOptions} [options]
+ * @returns {string[]}
+ */
 export function applySharedMeiProfile(doc, options = {}) {
   return sharedStateStore.applyToDocument(doc, options);
 }
 
+/**
+ * @param {MeiSharedControlLike | null | undefined} control
+ * @param {Document | null} [doc]
+ * @returns {string[]}
+ */
 export function syncMeiControlToShared(control, doc = null) {
   if (!control || !control.id) return [];
   if (!sharedStateStore.findKeyForControl(control.id)) return [];
@@ -111,6 +143,7 @@ export function syncMeiControlToShared(control, doc = null) {
   return sharedStateStore.applyToDocument(doc, { sourceControlId: control.id });
 }
 
+/** @returns {void} */
 export function clearSharedMeiProfile() {
   sharedStateStore.clear();
 }

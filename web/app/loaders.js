@@ -1,22 +1,35 @@
+// @ts-check
 /**
  * Carregadores dinâmicos memoizados sob demanda para reduzir payload inicial de rede/JS.
  */
 
+/** @typedef {Record<string, unknown>} DynamicModule */
+
+/** @type {Map<string, Promise<unknown>>} */
 const cache = new Map();
 
+/**
+ * @template T
+ * @param {string} key
+ * @param {() => Promise<T>} loaderFn
+ * @returns {Promise<T>}
+ */
 function memoize(key, loaderFn) {
-  if (!cache.has(key)) {
-    const p = Promise.resolve()
-      .then(loaderFn)
-      .catch((err) => {
-        cache.delete(key);
-        throw err;
-      });
-    cache.set(key, p);
+  const existing = cache.get(key);
+  if (existing) {
+    return /** @type {Promise<T>} */ (existing);
   }
-  return cache.get(key);
+  const p = Promise.resolve()
+    .then(loaderFn)
+    .catch((err) => {
+      cache.delete(key);
+      throw err;
+    });
+  cache.set(key, p);
+  return p;
 }
 
+/** @type {Record<string, () => Promise<DynamicModule>>} */
 const ENGINE_LOADERS = {
   core: () => import("../engine/core.js"),
   "mei-core": () => import("../engine/mei-core.js"),
@@ -29,6 +42,7 @@ const ENGINE_LOADERS = {
   "livro-caixa": () => import("./livro-caixa-ui.js"),
 };
 
+/** @type {Record<string, () => Promise<DynamicModule>>} */
 const RENDER_LOADERS = {
   "mei-core": () => import("./render-mei-core.js"),
   tributario: () => import("./render-tributario.js"),
@@ -36,6 +50,7 @@ const RENDER_LOADERS = {
   auditoria: () => import("./render-auditoria.js"),
 };
 
+/** @type {Record<string, readonly [string, string]>} */
 const TOOL_SPECS = {
   cnae: ["core", "mei-core"],
   desenquadramento: ["mei-core", "mei-core"],
@@ -65,20 +80,32 @@ const TOOL_SPECS = {
   "raio-x": ["raio-x", "auditoria"],
 };
 
+/**
+ * @param {string} toolId
+ * @returns {boolean}
+ */
 export function needsAnexoCatalog(toolId) {
   return toolId === "cnae" || toolId === "exportacao-servicos" || toolId === "raio-x";
 }
 
+/**
+ * @param {string} [assetPrefix]
+ * @returns {Promise<Record<string, unknown>>}
+ */
 export async function loadAnexoCatalog(assetPrefix = "./") {
   return memoize(`anexo:${assetPrefix}`, async () => {
     const resp = await fetch(`${assetPrefix}data/anexo_xi.json`);
     if (!resp.ok) {
       throw new Error(`Falha ao carregar Anexo XI (${resp.status}).`);
     }
-    return resp.json();
+    return /** @type {Promise<Record<string, unknown>>} */ (resp.json());
   });
 }
 
+/**
+ * @param {string} toolId
+ * @returns {Promise<{ engine: DynamicModule, render: DynamicModule }>}
+ */
 export async function loadToolBundle(toolId) {
   const pair = TOOL_SPECS[toolId];
   if (!pair) {
@@ -92,26 +119,32 @@ export async function loadToolBundle(toolId) {
   return { engine, render };
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadLivroCaixaUi() {
   return memoize("ui:livro-caixa", () => import("./livro-caixa-ui.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadPncpUi() {
   return memoize("ui:pncp", () => import("./pncp-ui.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadXmlSanitizer() {
   return memoize("mod:xml-sanitizer", () => import("../xml-sanitizer.js"));
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadReportTools() {
   return memoize("mod:report-tools", () => import("../report-tools.js"));
 }
 
+/** @returns {boolean} */
 export function isReportToolsLoaded() {
   return cache.has("mod:report-tools");
 }
 
+/** @returns {Promise<DynamicModule>} */
 export function loadWebMcp() {
   return memoize("mod:webmcp", () => import("../webmcp.js"));
 }

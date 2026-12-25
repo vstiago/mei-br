@@ -289,8 +289,8 @@ wheels = [
 
 [[package]]
 name = "ecobr-kit"
-version = "0.2.3"
-source = { git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.3#f8f9f680c19d41430a9ddfd29d62338c04ac66b3" }
+version = "0.2.5"
+source = { git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.5#9355bcd315fc564e694d0e65174d8633f4e7ef83" }
 
 [package.optional-dependencies]
 graphics = [
@@ -598,7 +598,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.3" },
+    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.5" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pillow", specifier = ">=11.0" },
@@ -607,7 +607,7 @@ dev = [
     { name = "ruff", specifier = ">=0.8" },
 ]
 web = [
-    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.3" },
+    { name = "ecobr-kit", extras = ["graphics"], git = "https://github.com/vstiago/ecobr-kit.git?rev=v0.2.5" },
     { name = "pillow", specifier = ">=11.0" },
 ]
 

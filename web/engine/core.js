@@ -1,7 +1,127 @@
+// @ts-check
 /**
  * Motor determinístico, zero-PII e em aritmética exata de centavos (BigInt) do `mei-br`.
  * Espelha campo a campo e centavo a centavo o motor Python (`Decimal` + `ROUND_HALF_UP`).
  */
+
+/** @typedef {string | number | bigint | null | undefined} DecimalInput */
+/** @typedef {{ sign: bigint, intVal: bigint, scale: number }} DecimalParts */
+/** @typedef {{ version: string, effective_from: string, provisional?: boolean }} MeiParamMeta */
+/** @typedef {{ limite: DecimalInput, aliquota?: DecimalInput, deducao?: DecimalInput, [key: string]: unknown }} SimplesBracket */
+/**
+ * @typedef {object} MeiParamsVersion
+ * @property {MeiParamMeta} meta
+ * @property {{ valor: DecimalInput }} salario_minimo
+ * @property {{
+ *   inss_aliquota_geral: DecimalInput,
+ *   inss_aliquota_caminhoneiro: DecimalInput,
+ *   icms_fixo: DecimalInput,
+ *   iss_fixo: DecimalInput,
+ *   limite_anual_geral: DecimalInput,
+ *   limite_anual_caminhoneiro: DecimalInput,
+ *   das_excesso_geral_sem_icms_iss: DecimalInput,
+ *   das_excesso_geral_icms: DecimalInput,
+ *   das_excesso_geral_iss: DecimalInput,
+ *   das_excesso_caminhoneiro_icms: DecimalInput,
+ *   das_excesso_caminhoneiro_iss: DecimalInput,
+ * }} mei
+ * @property {{
+ *   anexo_1_faixas: SimplesBracket[],
+ *   anexo_2_faixas: SimplesBracket[],
+ *   anexo_3_faixas: SimplesBracket[],
+ *   anexo_4_faixas: SimplesBracket[],
+ *   anexo_5_faixas: SimplesBracket[],
+ * }} simples_nacional
+ */
+/** @typedef {{ versions: MeiParamsVersion[] }} MeiParamsPayload */
+/**
+ * @typedef {object} CnaeOcupacao
+ * @property {string} ocupacao
+ * @property {string} cnae
+ * @property {string} descricao_cnae
+ * @property {string} tabela
+ * @property {boolean} [iss]
+ * @property {boolean} [icms]
+ * @property {boolean} [art_18b_inss_20]
+ * @property {string} [simples_anexo_referencia]
+ * @property {string} [alvara_atencao]
+ */
+/**
+ * @typedef {object} CnaeVedada
+ * @property {string} termo
+ * @property {string} motivo_vedacao
+ * @property {string} alternativa_legal
+ * @property {readonly string[]} [aliases]
+ */
+/**
+ * @typedef {object} AnexoCatalog
+ * @property {number} total_ocupacoes
+ * @property {readonly CnaeOcupacao[]} ocupacoes
+ * @property {readonly CnaeVedada[]} [ocupacoes_vedadas]
+ */
+/**
+ * @typedef {object} CnaeSearchInput
+ * @property {string} [consulta]
+ * @property {number | string} [limite_resultados]
+ */
+/**
+ * @typedef {object} CnaeResultItem
+ * @property {string} ocupacao
+ * @property {string} cnae
+ * @property {string} descricao_cnae
+ * @property {string} tabela
+ * @property {boolean} iss
+ * @property {boolean} icms
+ * @property {boolean} art_18b_inss_20
+ * @property {string | undefined} simples_anexo_referencia
+ * @property {string | undefined} alvara_atencao
+ * @property {string} das_mensal_estimado
+ * @property {string} das_inss
+ * @property {string} das_icms
+ * @property {string} das_iss
+ * @property {string} teto_anual_aplicavel
+ * @property {number} relevancia_score
+ */
+/**
+ * @typedef {object} CnaeVedadaResultItem
+ * @property {string} termo
+ * @property {string} motivo_vedacao
+ * @property {string} alternativa_legal
+ * @property {number} relevancia_score
+ */
+/**
+ * @typedef {object} LegalCitation
+ * @property {string} norma
+ * @property {string} dispositivo
+ * @property {string} url_oficial
+ * @property {string} resumo
+ */
+/**
+ * @typedef {object} CnaeEvaluationResult
+ * @property {string} versao_tabela
+ * @property {boolean} provisorio
+ * @property {string} consulta
+ * @property {number} total_catalogo_oficial
+ * @property {number} total_encontrados
+ * @property {CnaeResultItem[]} resultados
+ * @property {CnaeVedadaResultItem[]} vedadas_relacionadas
+ * @property {boolean} provavel_vedado
+ * @property {string[]} alertas
+ * @property {LegalCitation[]} fundamento_legal
+ * @property {string} aviso_legal
+ */
+/**
+ * @typedef {object} CanalVendaSpec
+ * @property {string} codigo
+ * @property {string | null} rotulo
+ * @property {string} comissao_pct
+ * @property {string} taxa_fixa_por_item
+ * @property {string} frete_subsidiado_unitario
+ * @property {string} cupom_desconto_pct
+ * @property {string} taxa_antecipacao_pct
+ */
+/** @typedef {"sem_icms_iss" | "comercio_industria" | "servicos" | "comercio_e_servicos" | "caminhoneiro_icms" | "caminhoneiro_iss" | "caminhoneiro_ambos"} MeiCategoria */
+/** @typedef {"anexo_1" | "anexo_2" | "anexo_3" | "anexo_4" | "anexo_5"} SimplesAnexoKey */
 
 export const AVISO_LEGAL_MEI =
   "Resultado informativo baseado exclusivamente na legislação federal vigente aplicável ao MEI " +
@@ -13,6 +133,10 @@ export const AVISO_LEGAL_MEI =
   "Empreendedor, Receita Federal/PGMEI, PGFN Regularize, eSocial, Sebrae ou PNCP). Não " +
   "constitui parecer contábil nem jurídico.";
 
+/**
+ * @param {DecimalInput} raw
+ * @returns {DecimalParts}
+ */
 export function parseDecimalParts(raw) {
   const str = String(raw ?? "0").trim().replace(",", ".");
   const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(str);
@@ -29,6 +153,11 @@ export function parseDecimalParts(raw) {
   };
 }
 
+/**
+ * @param {bigint} numerator
+ * @param {bigint} denominator
+ * @returns {bigint}
+ */
 export function divHalfUpBigInt(numerator, denominator) {
   if (denominator <= 0n) {
     throw new Error("Divisor deve ser positivo.");
@@ -44,6 +173,10 @@ export function divHalfUpBigInt(numerator, denominator) {
   return negative ? -rounded : rounded;
 }
 
+/**
+ * @param {DecimalInput} raw
+ * @returns {bigint}
+ */
 export function toCents(raw) {
   if (typeof raw === "bigint") {
     return raw;
@@ -59,12 +192,21 @@ export function toCents(raw) {
   return sign * divHalfUpBigInt(intVal, denom);
 }
 
+/**
+ * @param {bigint} cents
+ * @param {DecimalInput} rawDecimal
+ * @returns {bigint}
+ */
 export function mulScaledHalfUp(cents, rawDecimal) {
   const { sign, intVal, scale } = parseDecimalParts(rawDecimal);
   const denom = 10n ** BigInt(scale);
   return divHalfUpBigInt(cents * sign * intVal, denom);
 }
 
+/**
+ * @param {bigint} cents
+ * @returns {string}
+ */
 export function centsToFixed(cents) {
   const negative = cents < 0n;
   const abs = negative ? -cents : cents;
@@ -74,6 +216,10 @@ export function centsToFixed(cents) {
   return `${negative ? "-" : ""}${intPart}.${fracStr}`;
 }
 
+/**
+ * @param {bigint} cents
+ * @returns {string}
+ */
 export function formatBrlFromCents(cents) {
   const negative = cents < 0n;
   const abs = negative ? -cents : cents;
@@ -82,6 +228,13 @@ export function formatBrlFromCents(cents) {
   return `${negative ? "-" : ""}R$ ${intStr},${fracStr}`;
 }
 
+/**
+ * @param {unknown} val
+ * @param {number} fallback
+ * @param {number} minVal
+ * @param {number} maxVal
+ * @returns {number}
+ */
 export function clampInt(val, fallback, minVal, maxVal) {
   if (val === undefined || val === null || val === "") {
     return fallback;
@@ -93,6 +246,11 @@ export function clampInt(val, fallback, minVal, maxVal) {
   return Math.max(minVal, Math.min(maxVal, parsed));
 }
 
+/**
+ * @param {DecimalInput} val
+ * @param {string} [fallbackStr]
+ * @returns {bigint}
+ */
 export function normalizeNonNegCents(val, fallbackStr = "0.00") {
   if (val === undefined || val === null || val === "") {
     return toCents(fallbackStr);
@@ -101,6 +259,7 @@ export function normalizeNonNegCents(val, fallbackStr = "0.00") {
   return c < 0n ? 0n : c;
 }
 
+/** @returns {string} */
 function todayIso() {
   const now = new Date();
   const y = now.getFullYear();
@@ -109,6 +268,10 @@ function todayIso() {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * @param {string | null | undefined} referenceDate
+ * @returns {string}
+ */
 export function resolveRefIso(referenceDate) {
   if (!referenceDate) {
     return todayIso();
@@ -120,6 +283,11 @@ export function resolveRefIso(referenceDate) {
   return s;
 }
 
+/**
+ * @param {MeiParamsPayload} paramsPayload
+ * @param {string | null} [referenceDate]
+ * @returns {MeiParamsVersion}
+ */
 export function selectParams(paramsPayload, referenceDate = null) {
   const refIso = resolveRefIso(referenceDate);
   const versions = [...(paramsPayload?.versions ?? [])].sort((a, b) =>
@@ -137,6 +305,10 @@ export function selectParams(paramsPayload, referenceDate = null) {
   return selected;
 }
 
+/**
+ * @param {unknown} text
+ * @returns {string}
+ */
 export function normalizeSearchText(text) {
   return String(text ?? "")
     .normalize("NFD")
@@ -146,6 +318,15 @@ export function normalizeSearchText(text) {
     .trim();
 }
 
+/**
+ * @param {string} qNorm
+ * @param {string} qCompact
+ * @param {readonly string[]} qTokens
+ * @param {string} ocupacao
+ * @param {string} cnae
+ * @param {string} descricaoCnae
+ * @returns {number}
+ */
 function scorePermitted(qNorm, qCompact, qTokens, ocupacao, cnae, descricaoCnae) {
   const cnaeCompact = normalizeSearchText(cnae).replace(/\s+/g, "");
   if (qCompact.length >= 4 && qCompact === cnaeCompact) {
@@ -179,6 +360,13 @@ function scorePermitted(qNorm, qCompact, qTokens, ocupacao, cnae, descricaoCnae)
   return 0;
 }
 
+/**
+ * @param {string} qNorm
+ * @param {readonly string[]} qTokens
+ * @param {string} termo
+ * @param {readonly string[]} aliases
+ * @returns {number}
+ */
 function scoreVedada(qNorm, qTokens, termo, aliases) {
   const termNorm = normalizeSearchText(termo);
   const aliasNorms = aliases.map((a) => normalizeSearchText(a));
@@ -209,6 +397,13 @@ function scoreVedada(qNorm, qTokens, termo, aliases) {
 // ---------------------------------------------------------------------------
 // Ferramenta 1: Buscador CNAE & Anexo XI
 // ---------------------------------------------------------------------------
+/**
+ * @param {CnaeSearchInput | null | undefined} input
+ * @param {MeiParamsPayload} paramsPayload
+ * @param {AnexoCatalog} catalog
+ * @param {string | null} [referenceDate]
+ * @returns {CnaeEvaluationResult}
+ */
 export function evaluateCnaeMei(input, paramsPayload, catalog, referenceDate = null) {
   const params = selectParams(paramsPayload, referenceDate);
   const consulta = String(input?.consulta ?? "").trim();
@@ -226,6 +421,7 @@ export function evaluateCnaeMei(input, paramsPayload, catalog, referenceDate = n
   const tetoGeral = centsToFixed(toCents(params.mei.limite_anual_geral));
   const tetoCam = centsToFixed(toCents(params.mei.limite_anual_caminhoneiro));
 
+  /** @type {Array<{ score: number, item: CnaeResultItem }>} */
   const scoredRows = [];
   if (qNorm) {
     for (const row of catalog.ocupacoes) {
@@ -275,6 +471,7 @@ export function evaluateCnaeMei(input, paramsPayload, catalog, referenceDate = n
 
   const topResultados = scoredRows.slice(0, limiteResultados).map((pair) => pair.item);
 
+  /** @type {Array<{ score: number, item: CnaeVedadaResultItem }>} */
   const scoredVedadas = [];
   if (qNorm) {
     for (const v of catalog.ocupacoes_vedadas ?? []) {
@@ -302,6 +499,7 @@ export function evaluateCnaeMei(input, paramsPayload, catalog, referenceDate = n
   const topVedScore = scoredVedadas.length > 0 ? scoredVedadas[0].score : 0;
   const provavelVedado = topVedadas.length > 0 && (topResultados.length === 0 || topVedScore > topPermScore);
 
+  /** @type {string[]} */
   const alertas = [];
   if (params.meta.provisional) {
     alertas.push(
@@ -373,6 +571,11 @@ export function evaluateCnaeMei(input, paramsPayload, catalog, referenceDate = n
 // ---------------------------------------------------------------------------
 // Auxiliares compartilhados: DAS mensal MEI
 // ---------------------------------------------------------------------------
+/**
+ * @param {MeiCategoria | string} categoria
+ * @param {MeiParamsVersion} params
+ * @returns {bigint}
+ */
 export function computeMeiMonthlyDasCents(categoria, params) {
   const isCam = String(categoria).startsWith("caminhoneiro_");
   const smCents = toCents(params.salario_minimo.valor);
@@ -395,10 +598,21 @@ export function computeMeiMonthlyDasCents(categoria, params) {
   return inssCents + icms + iss;
 }
 
+/**
+ * @param {MeiCategoria | string} categoria
+ * @param {MeiParamsVersion} params
+ * @returns {string}
+ */
 export function computeMeiMonthlyDas(categoria, params) {
   return centsToFixed(computeMeiMonthlyDasCents(categoria, params));
 }
 
+/**
+ * @param {bigint} rbt12Cents
+ * @param {SimplesAnexoKey} anexo
+ * @param {MeiParamsVersion} params
+ * @returns {SimplesBracket}
+ */
 export function selectSimplesBracket(rbt12Cents, anexo, params) {
   const sn = params.simples_nacional;
   const map = {
@@ -417,6 +631,12 @@ export function selectSimplesBracket(rbt12Cents, anexo, params) {
   return brackets[brackets.length - 1];
 }
 
+/**
+ * @param {bigint} excedenteCents
+ * @param {MeiCategoria | string} categoria
+ * @param {MeiParamsVersion} params
+ * @returns {bigint}
+ */
 export function computeDasExcessoCents(excedenteCents, categoria, params) {
   if (excedenteCents <= 0n) return 0n;
   const mei = params.mei;
@@ -449,6 +669,12 @@ export function computeDasExcessoCents(excedenteCents, categoria, params) {
   return pIcms + pIss;
 }
 
+/**
+ * @param {bigint} capCents
+ * @param {bigint} paceCents
+ * @param {number} maxMonths
+ * @returns {number | null}
+ */
 export function firstExceedMonth(capCents, paceCents, maxMonths) {
   if (paceCents <= 0n) return null;
   const months = Number(capCents / paceCents) + 1;
@@ -456,6 +682,7 @@ export function firstExceedMonth(capCents, paceCents, maxMonths) {
 }
 
 
+/** @type {CanalVendaSpec[]} */
 export const DEFAULT_CANAIS_VENDA = [
   {
     codigo: "pix_balcao",

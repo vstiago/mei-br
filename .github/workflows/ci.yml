@@ -54,6 +54,9 @@ jobs:
       - name: Check JS syntax with Node
         run: find web -name '*.js' -print0 | xargs -0 -n1 node --check
 
+      - name: JS type check (tsc)
+        run: npx --yes -p typescript@5.8.3 tsc -p jsconfig.json --noEmit
+
       - name: Pytest suite (unit, CLI, HTTP, JS parity, and MCP integration)
         run: uv run pytest -v
 

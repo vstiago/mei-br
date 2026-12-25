@@ -1,3 +1,30 @@
+// @ts-check
+
+/**
+ * @typedef {object} MeiAppState
+ * @property {Record<string, unknown> | null} paramsPayload
+ * @property {Record<string, unknown> | null} anexoCatalog
+ * @property {string} viewMode
+ * @property {string} activeTool
+ * @property {string} activeProfile
+ * @property {string} activeGroup
+ * @property {Record<string, unknown> | null} lastResult
+ * @property {ReturnType<typeof setTimeout> | null} searchTimer
+ * @property {Map<string, unknown>} pinnedScenarios
+ * @property {Record<string, unknown> | null} livroCaixaState
+ * @property {Record<string, unknown> | null} pendingLivroCaixaShare
+ * @property {unknown[] | null} xmlLoadedItems
+ * @property {Map<string, unknown>} pncpUfCache
+ * @property {Record<string, unknown> | null} pncpMeta
+ * @property {boolean} pncpBootstrapped
+ * @property {ReturnType<typeof setTimeout> | null} pncpQueryTimer
+ * @property {number} pncpVisibleLimit
+ * @property {string} pncpActiveNoticeId
+ * @property {boolean} pncpWired
+ * @property {boolean} lcWired
+ * @property {number} runSeq
+ */
+
 export const TOOL_IDS = [
   "cnae",
   "desenquadramento",
@@ -27,6 +54,7 @@ export const TOOL_IDS = [
   "raio-x",
 ];
 
+/** @type {Record<string, string>} */
 export const TOOL_TITLES = {
   cnae: "Buscador CNAE & Anexo XI (Art. 18-B)",
   desenquadramento: "Termômetro de Desenquadramento & MEI → ME",
@@ -56,6 +84,7 @@ export const TOOL_TITLES = {
   "raio-x": "Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias)",
 };
 
+/** @type {Record<string, string>} */
 export const TOOL_SLUGS = {
   cnae: "cnae-mei",
   desenquadramento: "desenquadramento",
@@ -85,10 +114,12 @@ export const TOOL_SLUGS = {
   "raio-x": "raio-x",
 };
 
+/** @type {Record<string, string>} */
 const SLUG_TO_TOOL_ID = Object.fromEntries(
   Object.entries(TOOL_SLUGS).map(([toolId, slug]) => [slug, toolId]),
 );
 
+/** @type {Record<string, string>} */
 export const PNCP_TAG_LABELS = {
   contratamais: "Contrata+Brasil",
   excl_mei_2027: "Excl. MEI 2027",
@@ -97,6 +128,7 @@ export const PNCP_TAG_LABELS = {
   srp: "SRP",
 };
 
+/** @type {MeiAppState} */
 export const appState = {
   paramsPayload: null,
   anexoCatalog: null,
@@ -121,6 +153,10 @@ export const appState = {
   runSeq: 0,
 };
 
+/**
+ * @param {string | null | undefined} rawValue
+ * @returns {string}
+ */
 export function getToolIdFromSlugOrId(rawValue) {
   const cleaned = String(rawValue || "")
     .trim()
@@ -130,18 +166,24 @@ export function getToolIdFromSlugOrId(rawValue) {
   return SLUG_TO_TOOL_ID[cleaned] || "";
 }
 
+/** @returns {string} */
 export function getInitialToolId() {
   return (
     document.body?.dataset?.initialTool ||
-    (typeof window !== "undefined" ? window.__MEI_BR_INITIAL_TOOL__ : "") ||
+    (typeof window !== "undefined"
+      ? /** @type {Window & { __MEI_BR_INITIAL_TOOL__?: string }} */ (window).__MEI_BR_INITIAL_TOOL__
+      : "") ||
     ""
   );
 }
 
+/** @returns {string} */
 export function getAssetPrefix() {
   return getInitialToolId() ? "../" : "./";
 }
 
+/** @returns {string} */
 export function getRefDate() {
-  return document.getElementById("ref-date-select")?.value || "2027-01-15";
+  const select = /** @type {HTMLSelectElement | null} */ (document.getElementById("ref-date-select"));
+  return select?.value || "2027-01-15";
 }

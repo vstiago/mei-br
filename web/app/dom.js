@@ -1,5 +1,32 @@
+// @ts-check
 import { formatBrlFromCents, toCents } from "../engine/core.js";
 
+/**
+ * @typedef {object} PracticalStep
+ * @property {string} canal
+ * @property {string} acao
+ * @property {string | null} [url_oficial]
+ */
+
+/**
+ * @typedef {object} LegalCitation
+ * @property {string} norma
+ * @property {string} dispositivo
+ * @property {string | null} [resumo]
+ */
+
+/**
+ * @typedef {object} RenderFooterResult
+ * @property {readonly string[]} [alertas]
+ * @property {readonly PracticalStep[]} [passos_praticos]
+ * @property {readonly LegalCitation[]} [fundamento_legal]
+ * @property {string} [aviso_legal]
+ */
+
+/**
+ * @param {unknown} str
+ * @returns {string}
+ */
 export function esc(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -8,6 +35,10 @@ export function esc(str) {
     .replace(/"/g, "&quot;");
 }
 
+/**
+ * @param {unknown} rawUrl
+ * @returns {string}
+ */
 export function safeHttpsUrl(rawUrl) {
   const s = String(rawUrl ?? "").trim();
   if (!s) return "";
@@ -19,11 +50,18 @@ export function safeHttpsUrl(rawUrl) {
   }
 }
 
+/**
+ * @param {string | number | bigint | null | undefined} val
+ * @returns {string}
+ */
 export function money(val) {
   return formatBrlFromCents(toCents(val ?? "0.00"));
 }
 
-
+/**
+ * @param {RenderFooterResult} res
+ * @returns {string}
+ */
 export function renderAlertsAndFooter(res) {
   const alertsHtml = (res.alertas ?? [])
     .map((a) => {
