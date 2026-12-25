@@ -79,7 +79,10 @@ def lookup_ncm_comex(
     if not query_norm:
         return None, []
     query_digits = "".join(ch for ch in consulta if ch.isdigit())
-    query_tokens = [tok for tok in query_norm.split(" ") if tok]
+    stop_words = {"a", "o", "as", "os", "e", "de", "da", "do", "das", "dos", "em", "para", "com"}
+    query_tokens = [
+        tok for tok in query_norm.split(" ") if tok and (tok not in stop_words and len(tok) >= 2)
+    ]
 
     scored: list[tuple[int, str, NcmComexItem]] = []
     for item in catalog.itens:
@@ -95,9 +98,9 @@ def lookup_ncm_comex(
             haystack = f"{desc_norm} {cat_norm} {' '.join(aliases_norm)}"
             if query_norm in aliases_norm:
                 score = 450
-            elif any(query_norm in alias for alias in aliases_norm):
+            elif len(query_norm) >= 2 and any(query_norm in alias for alias in aliases_norm):
                 score = 300
-            elif query_norm in desc_norm or query_norm in cat_norm:
+            elif len(query_norm) >= 2 and (query_norm in desc_norm or query_norm in cat_norm):
                 score = 220
             elif query_tokens:
                 hits = sum(1 for tok in query_tokens if tok in haystack)
@@ -220,7 +223,7 @@ def evaluate_importacao_produtos(
     cif_usd = (
         quantize_brl(fob_moeda + frete_moeda + seguro_moeda)
         if inp.moeda == "USD"
-        else quantize_brl(cif_brl / cotacao_usd_efetiva)
+        else (quantize_brl(cif_brl / cotacao_usd_efetiva) if cotacao_usd_efetiva > ZERO else ZERO)
     )
 
     spread_pct = quantize_brl(inp.spread_cambio_pct)
@@ -268,8 +271,15 @@ def evaluate_importacao_produtos(
     aliq_ii_pct = (
         quantize_brl(inp.aliquota_ii_pct) if inp.aliquota_ii_pct is not None else base_ii_pct
     )
+    ipi_zerado_ec132 = (
+        modalidade_efetiva == "formal_duimp"
+        and fase_efetiva in ("transicao_2027", "pleno_2033")
+        and inp.aliquota_ipi_pct is None
+    )
     aliq_ipi_pct = (
-        quantize_brl(inp.aliquota_ipi_pct) if inp.aliquota_ipi_pct is not None else base_ipi_pct
+        quantize_brl(inp.aliquota_ipi_pct)
+        if inp.aliquota_ipi_pct is not None
+        else (ZERO if ipi_zerado_ec132 else base_ipi_pct)
     )
     aliq_pis_pct = (
         quantize_brl(inp.aliquota_pis_importacao_pct)
@@ -290,13 +300,19 @@ def evaluate_importacao_produtos(
     imune_livros = bool(
         ncm_match is not None
         and ncm_match.imune_livros
-        and not (inp.aliquota_ii_pct is not None and quantize_brl(inp.aliquota_ii_pct) > ZERO)
+        and not (
+            modalidade_efetiva != "rts_importa_facil"
+            and inp.aliquota_ii_pct is not None
+            and quantize_brl(inp.aliquota_ii_pct) > ZERO
+        )
     )
     orgaos_anuentes = list(ncm_match.orgaos_anuentes) if ncm_match is not None else []
 
     icms_interna_rate = dcfg.aliquotas_internas_uf[inp.uf_destino]
     fecp_rate = dcfg.fecp_padrao_uf.get(inp.uf_destino, ZERO) if inp.incluir_fecp_destino else ZERO
     icms_total_rate = icms_interna_rate + fecp_rate
+    if icms_total_rate >= Decimal("1"):
+        raise ValueError("Alíquota total de ICMS + FECP deve ser inferior a 100%.")
 
     aliq_icms_interna_pct = quantize_brl(icms_interna_rate * CEM)
     aliq_fecp_pct = quantize_brl(fecp_rate * CEM)
@@ -384,11 +400,21 @@ def evaluate_importacao_produtos(
             valor_pis = ZERO
             valor_cofins = ZERO
             valor_cofins_adic = ZERO
-            base_ibs_cbs = quantize_brl(
-                cif_brl + valor_ii + valor_siscomex + valor_afrmm + valor_tum + despesas_aduaneiras
-            )
-            valor_cbs = ZERO if imune_livros else quantize_brl(base_ibs_cbs * cbs_rate)
-            valor_ibs = ZERO if imune_livros else quantize_brl(base_ibs_cbs * ibs_rate)
+            if imune_livros:
+                base_ibs_cbs = ZERO
+                valor_cbs = ZERO
+                valor_ibs = ZERO
+            else:
+                base_ibs_cbs = quantize_brl(
+                    cif_brl
+                    + valor_ii
+                    + valor_siscomex
+                    + valor_afrmm
+                    + valor_tum
+                    + despesas_aduaneiras
+                )
+                valor_cbs = quantize_brl(base_ibs_cbs * cbs_rate)
+                valor_ibs = quantize_brl(base_ibs_cbs * ibs_rate)
 
         if fase_efetiva == "pleno_2033" or imune_livros:
             base_icms = ZERO
@@ -452,11 +478,26 @@ def evaluate_importacao_produtos(
     creditos_regime = selected_comp.creditos_totais_brl
     custo_efetivo_total = selected_comp.custo_efetivo_total_brl
     custo_efetivo_unitario = selected_comp.custo_efetivo_unitario_brl
-    multiplicador = quantize_brl(custo_efetivo_total / fob_brl)
+    multiplicador = quantize_brl(custo_efetivo_total / fob_brl) if fob_brl > ZERO else ZERO
     carga_sobre_cif_pct = quantize_brl((total_tributos * CEM) / cif_brl) if cif_brl > ZERO else ZERO
 
     volume_semestral_usd = quantize_brl(cif_usd * Decimal(inp.operacoes_semestre_estimadas))
-    if modalidade_efetiva == "rts_importa_facil":
+    rts_acima_teto = (
+        modalidade_efetiva == "rts_importa_facil" and cif_usd > cfg.limite_importa_facil_usd
+    )
+    rts_modal_incompativel = (
+        modalidade_efetiva == "rts_importa_facil"
+        and inp.via_transporte
+        not in (
+            "postal_correios",
+            "courier_expresso",
+        )
+    )
+    if (
+        modalidade_efetiva == "rts_importa_facil"
+        and not rts_acima_teto
+        and not rts_modal_incompativel
+    ):
         radar_modalidade: RadarSiscomexModalidade = "dispensado_importa_facil"
         exige_radar = False
     elif volume_semestral_usd <= cfg.radar_limitada_1_usd:
@@ -490,25 +531,70 @@ def evaluate_importacao_produtos(
     if imune_livros:
         alertas.append(
             "IMUNIDADE CONSTITUCIONAL (CF art. 150, VI, 'd'): livros, jornais e periódicos "
-            "são imunes a II, IPI, ICMS e IBS/CBS na importação."
+            "são imunes a II, IPI, ICMS e IBS/CBS (e alíquota zero de PIS/COFINS-Imp., "
+            "Lei nº 10.865/2004 art. 8º § 12, XII)."
         )
     if modalidade_efetiva == "rts_importa_facil":
-        if cif_usd > cfg.limite_importa_facil_usd:
+        if rts_modal_incompativel:
+            alertas.append(
+                "MODAL INCOMPATÍVEL COM IMPORTA FÁCIL / RTS: remessa simplificada (DL 1.804/1980, "
+                "IN RFB 1.737/2017) vale apenas para Correios ou courier expresso. Carga "
+                "marítima, aérea ou rodoviária exige DUIMP formal e Radar Siscomex."
+            )
+        if rts_acima_teto:
             alertas.append(
                 f"ACIMA DO TETO DO IMPORTA FÁCIL (US$ {cfg.limite_importa_facil_usd}): "
                 f"valor aduaneiro estimado em US$ {cif_usd} exige migrar para importação formal "
                 "(DUIMP no Portal Único Siscomex com Radar)."
             )
-        else:
+        elif not rts_modal_incompativel:
             alertas.append(
                 "IMPORTA FÁCIL / RTS (ISENTO DE RADAR): até US$ 3.000,00 CIF via Correios/courier, "
                 "o CNPJ dispensa habilitação no Radar Siscomex, mas paga II fixo de 60% sem a "
                 "faixa de US$ 50 de sites certificados."
             )
+        if any(
+            v is not None
+            for v in (
+                inp.aliquota_ii_pct,
+                inp.aliquota_ipi_pct,
+                inp.aliquota_pis_importacao_pct,
+                inp.aliquota_cofins_importacao_pct,
+                inp.aliquota_cofins_adicional_pct,
+            )
+        ):
+            alertas.append(
+                "ALÍQUOTAS PERSONALIZADAS IGNORADAS NO RTS: a tributação simplificada aplica "
+                "II fixo de 60% (ou 0% para livros imunes) sem IPI/PIS/COFINS."
+            )
     else:
         alertas.append(
             f"RADAR SISCOMEX OBRIGATÓRIO ({radar_modalidade}): volume semestral estimado de "
             f"US$ {volume_semestral_usd}. Habilitação GRATUITA no Portal Único Siscomex (.gov.br)."
+        )
+        if ipi_zerado_ec132:
+            alertas.append(
+                "IPI ZERADO NA REFORMA (EC nº 132/2023, ADCT art. 126, III, 'a'): a partir de "
+                "2027, o IPI cai a zero exceto para produtos com industrialização na Zona Franca "
+                "de Manaus (informe uma alíquota de IPI personalizada caso aplicável)."
+            )
+        if fase_efetiva != "legado_2026" and any(
+            v is not None
+            for v in (
+                inp.aliquota_pis_importacao_pct,
+                inp.aliquota_cofins_importacao_pct,
+                inp.aliquota_cofins_adicional_pct,
+            )
+        ):
+            alertas.append(
+                "PIS/COFINS-IMPORTAÇÃO IGNORADOS EM 2027+: nesta fase da reforma, PIS e COFINS "
+                "foram substituídos pela CBS/IBS-Importação."
+            )
+    if fase_efetiva == "transicao_2027" and not cfg.ibs_cbs_importacao_vigente:
+        alertas.append(
+            f"TABELA {params.meta.version} PARA CENÁRIO 2027: simulação usou CBS de "
+            f"{aliq_cbs_pct}%; altere a data de referência para 2027-01-15 para aplicar a "
+            "alíquota de 10,40% (Res. Senado nº 61/2026)."
         )
     if inp.regime_tributario == "mei":
         alertas.append(
@@ -563,7 +649,7 @@ def evaluate_importacao_produtos(
             descricao="Habilitação gratuita no Radar Siscomex (importação formal DUIMP)",
             prazo_quantidade=15,
             unidade="dias_corridos",
-            base_legal="IN RFB nº 1.984/2020 (Expressa/Limitada/Ilimitada)",
+            base_legal="IN RFB nº 1.984/2020 (Limitada/Ilimitada)",
         ),
         StatutoryDeadline(
             descricao="Guarda obrigatória da DI/DUIMP, Commercial Invoice, BL/AWB e comprovantes",

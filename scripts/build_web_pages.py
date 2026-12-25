@@ -1625,7 +1625,7 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
     # Dedicated subroute header H1 & back link to Main Menu
     brand_replacement = (
         '<a class="brand-back-link" href="../">'
-        "← mei-br · Menu principal (26 ferramentas)</a>\n"
+        "← mei-br · Menu principal (27 ferramentas)</a>\n"
         '            <h1 id="subroute-heading" class="brand-title brand-title-subroute">'
         f"{safe_short}</h1>\n"
         f'            <p class="brand-sub">{safe_desc}</p>'
@@ -1735,7 +1735,7 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
 
 
 def build_og_specs() -> tuple[OgCardSpec, ...]:
-    """Monta a lista completa de cartões Open Graph (Home + 26 ferramentas)."""
+    """Monta a lista completa de cartões Open Graph (Home + 27 ferramentas)."""
     cards: list[OgCardSpec] = [HOME_OG_SPEC]
     for spec in TOOL_SPECS:
         cards.append(

@@ -898,6 +898,15 @@ export function renderImportacaoProdutosResults(res) {
   const anuentesBadges = (res.orgaos_anuentes ?? [])
     .map((org) => `<span class="badge badge-amber">${esc(org)}</span>`)
     .join(" ");
+  const usdFmt = (val) => money(val).replace(/^(-?)R\$\s*/, "$1US$ ");
+  const ncmSugestoes = Array.isArray(res.ncm_sugestoes) ? res.ncm_sugestoes : [];
+  const sugestoesHtml =
+    ncmSugestoes.length > 0
+      ? `<div style="margin-top:0.25rem;font-size:0.84rem;">Sugestões próximas: ${ncmSugestoes
+          .slice(0, 3)
+          .map((s) => `<span class="mono">${esc(s.ncm_formatado)}</span> (${esc(s.descricao)})`)
+          .join(" · ")}</div>`
+      : "";
   const ncmBanner = res.ncm_encontrado
     ? `<div class="alert-box blue">
         <strong>NCM aplicada:</strong> <span class="mono">${esc(res.ncm_encontrado.ncm_formatado)}</span>
@@ -907,8 +916,9 @@ export function renderImportacaoProdutosResults(res) {
         <div style="margin-top:0.25rem;font-size:0.86rem;">${esc(res.ncm_encontrado.observacao)}</div>
       </div>`
     : `<div class="alert-box amber">
-        <strong>Sem NCM selecionada:</strong> usando alíquotas genéricas (ou personalizadas).
+        <strong>NCM não encontrada no catálogo offline (50 NCMs):</strong> usando alíquotas genéricas (ou personalizadas).
         Busque por código ou palavra-chave (ex.: <code>85171300</code>, <code>camiseta</code>, <code>brinquedo</code>, <code>livro</code>) para preencher II, IPI, PIS/COFINS e anuentes.
+        ${sugestoesHtml}
       </div>`;
 
   const bannerCls = res.excede_trava_80_mei && res.regime_tributario === "mei" ? "red" : res.imune_livros ? "green" : "blue";
@@ -918,11 +928,12 @@ export function renderImportacaoProdutosResults(res) {
       const isSelected = row.regime === res.regime_tributario;
       const isBest = row.regime === res.regime_menor_custo_efetivo;
       const econC = toCents(row.economia_vs_simples_unificado_brl);
+      const absEconStr = econC < 0n ? money(String((-econC / 100n)) + "." + String((-econC % 100n)).padStart(2, "0")) : money(row.economia_vs_simples_unificado_brl);
       const econLabel =
         econC > 0n
-          ? `<span class="badge badge-green">-${money(row.economia_vs_simples_unificado_brl)}</span>`
+          ? `<span class="badge badge-green">-${absEconStr}</span>`
           : econC < 0n
-            ? `<span class="badge badge-amber">+${money(row.economia_vs_simples_unificado_brl)}</span>`
+            ? `<span class="badge badge-amber">+${absEconStr}</span>`
             : "Base";
       return `
         <tr${isSelected ? ' style="background:var(--civic-green-soft);"' : ""}>
@@ -932,7 +943,7 @@ export function renderImportacaoProdutosResults(res) {
             ${isBest ? '<br/><span class="badge badge-green">Menor custo</span>' : ""}
           </td>
           <td class="mono">${money(row.desembolso_desembaraco_brl)}</td>
-          <td class="mono">${money(row.creditos_totais_brl)}<br/><span style="font-size:0.75rem;">ICMS ${money(row.credito_icms_brl)} · IPI ${money(row.credito_ipi_brl)} · PIS/COF ${money(row.credito_pis_cofins_brl)} · IVA ${money(row.credito_ibs_cbs_brl)}</span></td>
+          <td class="mono">${money(row.creditos_totais_brl)}<br/><span style="font-size:0.75rem;">ICMS ${money(row.credito_icms_brl)} · IPI ${money(row.credito_ipi_brl)} · PIS/COFINS ${money(row.credito_pis_cofins_brl)} · IBS/CBS ${money(row.credito_ibs_cbs_brl)}</span></td>
           <td class="mono"><strong>${money(row.custo_efetivo_total_brl)}</strong><br/>${money(row.custo_efetivo_unitario_brl)}/un.</td>
           <td>${econLabel}</td>
           <td style="font-size:0.84rem;">${esc(row.observacao)}</td>
@@ -964,21 +975,21 @@ export function renderImportacaoProdutosResults(res) {
       <strong>Modalidade:</strong> ${esc(modLabel)} ·
       <strong>Radar Siscomex:</strong> ${esc(radarLabels[res.radar_modalidade] || res.radar_modalidade)} ·
       <strong>Fase:</strong> ${esc(faseLabels[res.fase_reforma_efetiva] || res.fase_reforma_efetiva)} ·
-      <strong>Volume semestral:</strong> <span class="mono">US$ ${esc(res.volume_semestral_usd)}</span>
+      <strong>Volume semestral:</strong> <span class="mono">${usdFmt(res.volume_semestral_usd)}</span>
     </div>
     ${ncmBanner}
     ${meiBlock}
     <div class="metrics-grid">
-      <div class="metric-box"><span class="metric-label">Valor Aduaneiro (CIF)</span><span class="metric-val">${money(res.valor_aduaneiro_brl)}</span><span class="metric-sub">US$ ${esc(res.valor_aduaneiro_usd)}</span></div>
+      <div class="metric-box"><span class="metric-label">Valor Aduaneiro (CIF)</span><span class="metric-val">${money(res.valor_aduaneiro_brl)}</span><span class="metric-sub">${usdFmt(res.valor_aduaneiro_usd)}</span></div>
       <div class="metric-box"><span class="metric-label">Total de Tributos</span><span class="metric-val">${money(res.total_tributos_aduaneiros_brl)}</span><span class="metric-sub">${esc(pctFmt(res.carga_tributaria_sobre_cif_pct))} do CIF</span></div>
       <div class="metric-box"><span class="metric-label">Desembolso Total</span><span class="metric-val">${money(res.desembolso_total_brl)}</span><span class="metric-sub">${money(res.desembolso_unitario_brl)}/un.</span></div>
-      <div class="metric-box"><span class="metric-label">Créditos do Regime</span><span class="metric-val">${money(res.creditos_recuperaveis_regime_brl)}</span><span class="metric-sub">ICMS/IPI/PIS/COF/IVA</span></div>
+      <div class="metric-box"><span class="metric-label">Créditos do Regime</span><span class="metric-val">${money(res.creditos_recuperaveis_regime_brl)}</span><span class="metric-sub">ICMS/IPI/PIS/COFINS/IBS/CBS</span></div>
       <div class="metric-box"><span class="metric-label">Custo Efetivo Líquido</span><span class="metric-val">${money(res.custo_efetivo_total_brl)}</span><span class="metric-sub">${esc(String(res.multiplicador_sobre_fob).replace(".", ","))}× sobre FOB</span></div>
       <div class="metric-box"><span class="metric-label">Custo Unitário Efetivo</span><span class="metric-val">${money(res.custo_efetivo_unitario_brl)}/un.</span><span class="metric-sub">UF destino: ${esc(res.uf_destino)}</span></div>
     </div>
 
     <div style="margin:0.75rem 0;display:flex;gap:0.6rem;flex-wrap:wrap;">
-      <button type="button" class="btn" data-handoff-difal='${esc(handoffPayload)}'>
+      <button type="button" class="btn" data-handoff-difal="${esc(handoffPayload)}">
         Simular Margem de Revenda e DIFAL 4% →
       </button>
     </div>
@@ -988,16 +999,16 @@ export function renderImportacaoProdutosResults(res) {
       <table class="data-table">
         <thead>
           <tr>
-            <th>Rubrica</th>
-            <th>Base / Alíquota</th>
-            <th>Valor (R$)</th>
+            <th scope="col">Rubrica</th>
+            <th scope="col">Base / Alíquota</th>
+            <th scope="col">Valor (R$)</th>
           </tr>
         </thead>
         <tbody>
           <tr><td>Valor FOB (${esc(res.moeda)})</td><td>Produto na origem</td><td class="mono">${money(res.valor_fob_brl)}</td></tr>
           <tr><td>(+) Frete Internacional</td><td>Incluso no valor aduaneiro</td><td class="mono">${money(res.frete_internacional_brl)}</td></tr>
           <tr><td>(+) Seguro Internacional</td><td>Incluso no valor aduaneiro</td><td class="mono">${money(res.seguro_internacional_brl)}</td></tr>
-          <tr><td><strong>(=) Valor Aduaneiro (CIF)</strong></td><td>US$ ${esc(res.valor_aduaneiro_usd)}</td><td class="mono"><strong>${money(res.valor_aduaneiro_brl)}</strong></td></tr>
+          <tr><td><strong>(=) Valor Aduaneiro (CIF)</strong></td><td>${usdFmt(res.valor_aduaneiro_usd)}</td><td class="mono"><strong>${money(res.valor_aduaneiro_brl)}</strong></td></tr>
           <tr><td>Spread &amp; IOF de Câmbio</td><td>Câmbio comercial no CNPJ</td><td class="mono">${money(res.custo_cambio_total_brl)} (Spread ${money(res.custo_spread_cambio_brl)} · IOF ${money(res.custo_iof_cambio_brl)})</td></tr>
           <tr><td>II — Imposto de Importação</td><td>${esc(pctFmt(res.aliquota_ii_aplicada_pct))} sobre CIF</td><td class="mono">${money(res.valor_ii_brl)}</td></tr>
           <tr><td>IPI — Produtos Industrializados</td><td>${esc(pctFmt(res.aliquota_ipi_aplicada_pct))} sobre (CIF + II)</td><td class="mono">${money(res.valor_ipi_brl)}</td></tr>
@@ -1017,12 +1028,12 @@ export function renderImportacaoProdutosResults(res) {
       <table class="data-table">
         <thead>
           <tr>
-            <th>Regime</th>
-            <th>Desembolso</th>
-            <th>Créditos na Entrada</th>
-            <th>Custo Efetivo</th>
-            <th>vs. Unificado</th>
-            <th>Observação</th>
+            <th scope="col">Regime</th>
+            <th scope="col">Desembolso</th>
+            <th scope="col">Créditos na Entrada</th>
+            <th scope="col">Custo Efetivo</th>
+            <th scope="col">vs. Unificado</th>
+            <th scope="col">Observação</th>
           </tr>
         </thead>
         <tbody>

@@ -755,14 +755,21 @@ def capital_giro(
 )
 @click.option("--moeda", default="USD", help="USD | EUR | CNY | GBP")
 @click.option("--cotacao", default="5.80", help="Cotação da moeda estrangeira (R$).")
+@click.option("--cotacao-usd", default=None, help="Cotação USD de referência (se moeda != USD).")
 @click.option("--fob", default="2000.00", help="Valor FOB na moeda estrangeira.")
 @click.option("--frete", default="300.00", help="Frete internacional na moeda estrangeira.")
 @click.option("--seguro", default="20.00", help="Seguro internacional na moeda estrangeira.")
 @click.option("--qtd", default=100, type=int, help="Quantidade de unidades importadas.")
 @click.option("--uf", default="SP", help="Sigla da UF de destino (ex: SP, SC, RJ).")
+@click.option("--incluir-fecp/--sem-fecp", default=True, help="Incluir FECP padrão da UF destino.")
 @click.option("--ncm", default="", help="Código NCM (8 dígitos) ou palavra-chave do produto.")
 @click.option("--ii", default=None, help="Alíquota II personalizada (%).")
 @click.option("--ipi", default=None, help="Alíquota IPI personalizada (%).")
+@click.option("--pis", default=None, help="Alíquota PIS-Importação personalizada (%).")
+@click.option("--cofins", default=None, help="Alíquota COFINS-Importação personalizada (%).")
+@click.option("--cofins-adic", default=None, help="Adicional COFINS-Importação (%).")
+@click.option("--iof", default="0.38", help="IOF de câmbio (%).")
+@click.option("--spread", default="1.50", help="Spread bancário de câmbio (%).")
 @click.option("--fase", default="atual_vigente", help="atual_vigente | transicao_2027 | pleno_2033")
 @click.option("--adicoes", default=1, type=int, help="Quantidade de adições na DI/DUIMP.")
 @click.option("--despesas", default="0.00", help="Despesas aduaneiras / armazenagem (R$).")
@@ -783,14 +790,21 @@ def importar(
     via: str,
     moeda: str,
     cotacao: str,
+    cotacao_usd: str | None,
     fob: str,
     frete: str,
     seguro: str,
     qtd: int,
     uf: str,
+    incluir_fecp: bool,
     ncm: str,
     ii: str | None,
     ipi: str | None,
+    pis: str | None,
+    cofins: str | None,
+    cofins_adic: str | None,
+    iof: str,
+    spread: str,
     fase: str,
     adicoes: int,
     despesas: str,
@@ -816,14 +830,27 @@ def importar(
             via_transporte=parsed_via,
             moeda=parsed_moeda,
             cotacao_cambio=parse_decimal(cotacao, "cotacao"),
+            cotacao_usd_referencia=(
+                parse_decimal(cotacao_usd, "cotacao_usd") if cotacao_usd is not None else None
+            ),
             valor_fob_moeda=parse_decimal(fob, "fob"),
             frete_internacional_moeda=parse_decimal(frete, "frete"),
             seguro_internacional_moeda=parse_decimal(seguro, "seguro"),
             quantidade_unidades=qtd,
             uf_destino=parsed_uf,
+            incluir_fecp_destino=incluir_fecp,
             ncm_consulta=ncm,
             aliquota_ii_pct=parse_decimal(ii, "ii") if ii is not None else None,
             aliquota_ipi_pct=parse_decimal(ipi, "ipi") if ipi is not None else None,
+            aliquota_pis_importacao_pct=parse_decimal(pis, "pis") if pis is not None else None,
+            aliquota_cofins_importacao_pct=(
+                parse_decimal(cofins, "cofins") if cofins is not None else None
+            ),
+            aliquota_cofins_adicional_pct=(
+                parse_decimal(cofins_adic, "cofins_adic") if cofins_adic is not None else None
+            ),
+            iof_cambio_pct=parse_decimal(iof, "iof"),
+            spread_cambio_pct=parse_decimal(spread, "spread"),
             fase_reforma=parsed_fase,
             quantidade_adicoes_duimp=adicoes,
             despesas_aduaneiras_brl=parse_decimal(despesas, "despesas"),

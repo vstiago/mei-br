@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -808,9 +808,13 @@ class ImportacaoProdutosInput(StrictZeroPIIModel):
     modalidade: ModalidadeImportacao = "auto"
     via_transporte: ViaTransporteImportacao = "aereo"
     moeda: MoedaImportacao = "USD"
-    cotacao_cambio: Decimal = Field(default=Decimal("5.80"), gt=ZERO, le=Decimal("50.00"))
-    cotacao_usd_referencia: Decimal | None = Field(default=None, gt=ZERO, le=Decimal("50.00"))
-    valor_fob_moeda: Decimal = Field(default=Decimal("2000.00"), gt=ZERO)
+    cotacao_cambio: Decimal = Field(
+        default=Decimal("5.80"), ge=Decimal("0.01"), le=Decimal("50.00")
+    )
+    cotacao_usd_referencia: Decimal | None = Field(
+        default=None, ge=Decimal("0.01"), le=Decimal("50.00")
+    )
+    valor_fob_moeda: Decimal = Field(default=Decimal("2000.00"), ge=Decimal("0.01"))
     frete_internacional_moeda: Decimal = Field(default=Decimal("300.00"), ge=ZERO)
     seguro_internacional_moeda: Decimal = Field(default=Decimal("20.00"), ge=ZERO)
     quantidade_unidades: int = Field(default=100, ge=1, le=10_000_000)
@@ -836,6 +840,18 @@ class ImportacaoProdutosInput(StrictZeroPIIModel):
     compras_ano_ja_realizadas_brl: Decimal = Field(default=ZERO, ge=ZERO)
     operacoes_semestre_estimadas: int = Field(default=1, ge=1, le=100)
     destinacao: DestinacaoImportacao = "revenda"
+
+    @model_validator(mode="after")
+    def _validate_positive_fob_brl(self) -> ImportacaoProdutosInput:
+        fob_brl = (self.valor_fob_moeda * self.cotacao_cambio).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if fob_brl < Decimal("0.01"):
+            raise ValueError(
+                "Valor FOB convertido em reais (valor_fob_moeda * cotacao_cambio) "
+                "deve ser pelo menos R$ 0,01."
+            )
+        return self
 
 
 class ImportacaoProdutosResult(BaseModel):

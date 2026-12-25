@@ -259,7 +259,7 @@ def _make_tool_endpoint[InputT: BaseModel, OutputT: BaseModel](
                 {"error": "validation_error", "detail": _sanitize_validation_errors(exc)},
                 status_code=422,
             )
-        except ValueError as exc:
+        except (ValueError, ArithmeticError) as exc:
             return JSONResponse({"error": "bad_request", "detail": str(exc)}, status_code=400)
 
     return _endpoint

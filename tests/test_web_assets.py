@@ -2774,3 +2774,118 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_comex_importacao_review_regressions(tmp_path: Path) -> None:
+    app_js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert "loadNcmCatalog" in app_js
+    assert "needsNcmCatalog" in app_js
+    assert "ensureNcmCatalog" in app_js
+    assert "imp-ncm-datalist" in app_js
+    assert "de 26 ferramentas" not in app_js
+    assert "Exibindo 12 de" not in app_js
+    assert "Exibindo 26 de" not in app_js
+
+    page_404 = (WEB_DIR / "404.html").read_text(encoding="utf-8")
+    assert "27 calculadoras gratuitas e sem cadastro." in page_404
+    assert "26 calculadoras" not in page_404
+
+    manifest = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert "27 calculadoras MEI e ME" in manifest["description"]
+
+    webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
+    assert "27 ferramentas" in webmcp_js
+
+    build_site(tmp_path)
+    sub_imp = (tmp_path / "importacao-produtos" / "index.html").read_text(encoding="utf-8")
+    assert "Menu principal (27 ferramentas)" in sub_imp
+    assert "Menu principal (26 ferramentas)" not in sub_imp
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação JS de regressões Comex.")
+
+    script = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { esc } from "./app/dom.js";
+import { renderImportacaoProdutosResults } from "./app/render-operacional.js";
+import { evaluateImportacaoProdutos } from "./engine.js";
+
+assert.equal(esc("a'b\"c<d>e&f"), "a&#39;b&quot;c&lt;d&gt;e&amp;f");
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
+const ncmCatalog = JSON.parse(fs.readFileSync("./data/ncm_comex.json", "utf8"));
+
+// Sub-cent / zero FOB and zero EUR USD ref throw clear error instead of crashing or silent fallback
+assert.throws(
+  () =>
+    evaluateImportacaoProdutos(
+      { valor_fob_moeda: "0" },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+  /valor FOB/i,
+);
+assert.throws(
+  () =>
+    evaluateImportacaoProdutos(
+      { moeda: "EUR", cotacao_cambio: "6.20", cotacao_usd_referencia: "0" },
+      paramsPayload,
+      ncmCatalog,
+      "2027-01-15",
+    ),
+  /USD/i,
+);
+
+// JS clamps negative II to >= 0
+const negRes = evaluateImportacaoProdutos(
+  { aliquota_ii_pct: "-5.00", via_transporte: "aereo" },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+assert.equal(negRes.aliquota_ii_aplicada_pct, "0.00");
+assert.equal(negRes.valor_ii_brl, "0.00");
+
+// Preset 2 (85183000 maritime) renders PT-BR US$, double-quoted handoff, scope="col", ANATEL
+const res = evaluateImportacaoProdutos(
+  {
+    regime_tributario: "me_simples_unificado",
+    via_transporte: "maritimo",
+    ncm_consulta: "85183000",
+    valor_fob_moeda: "10000.00",
+    frete_internacional_moeda: "1500.00",
+    seguro_internacional_moeda: "100.00",
+    operacoes_semestre_estimadas: 3,
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+assert.ok(res.orgaos_anuentes.includes("ANATEL"));
+const html = renderImportacaoProdutosResults(res);
+assert.ok(html.includes("US$ 34.800,00"), "Volume semestral deve usar formato PT-BR");
+assert.ok(html.includes("US$ 11.600,00"), "CIF USD deve usar formato PT-BR");
+assert.ok(html.includes('data-handoff-difal="'), "data-handoff-difal deve usar aspas duplas");
+assert.ok(html.includes('<th scope="col">'), "Cabeçalhos de tabela devem incluir scope='col'");
+assert.ok(!html.includes("+-R$"), "Badge não deve exibir sinal duplo +-R$");
+
+// Negative economia_vs_simples_unificado_brl renders +R$ without +-R$
+const fakeNeg = structuredClone(res);
+fakeNeg.comparativo_regimes[0].economia_vs_simples_unificado_brl = "-123.45";
+const negHtml = renderImportacaoProdutosResults(fakeNeg);
+assert.ok(negHtml.includes("+R$ 123,45"));
+assert.ok(!negHtml.includes("+-R$"));
+
+console.log(JSON.stringify({ ok: true }));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

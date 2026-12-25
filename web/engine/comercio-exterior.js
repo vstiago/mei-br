@@ -107,7 +107,24 @@ export function lookupNcmComex(consulta, catalog, limit = 5) {
     return { match: null, suggestions: [] };
   }
   const queryDigits = rawQuery.replace(/\D+/g, "");
-  const queryTokens = queryNorm.split(" ").filter(Boolean);
+  const stopWords = new Set([
+    "a",
+    "o",
+    "as",
+    "os",
+    "e",
+    "de",
+    "da",
+    "do",
+    "das",
+    "dos",
+    "em",
+    "para",
+    "com",
+  ]);
+  const queryTokens = queryNorm
+    .split(" ")
+    .filter((tok) => tok && !stopWords.has(tok) && tok.length >= 2);
   const items = Array.isArray(catalog?.itens) ? catalog.itens : [];
 
   const scored = [];
@@ -127,9 +144,12 @@ export function lookupNcmComex(consulta, catalog, limit = 5) {
       const haystack = `${descNorm} ${catNorm} ${aliasesNorm.join(" ")}`;
       if (aliasesNorm.includes(queryNorm)) {
         score = 450;
-      } else if (aliasesNorm.some((a) => a.includes(queryNorm))) {
+      } else if (queryNorm.length >= 2 && aliasesNorm.some((a) => a.includes(queryNorm))) {
         score = 300;
-      } else if (descNorm.includes(queryNorm) || catNorm.includes(queryNorm)) {
+      } else if (
+        queryNorm.length >= 2 &&
+        (descNorm.includes(queryNorm) || catNorm.includes(queryNorm))
+      ) {
         score = 220;
       } else if (queryTokens.length > 0) {
         let hits = 0;
@@ -257,33 +277,60 @@ export function evaluateImportacaoProdutos(
   const faseRaw = String(rawInput?.fase_reforma ?? "atual_vigente");
   const faseReforma = VALID_FASES.has(faseRaw) ? faseRaw : "atual_vigente";
 
-  let cotacaoC = normalizeNonNegCents(rawInput?.cotacao_cambio, "5.80");
-  if (cotacaoC <= 0n) cotacaoC = DEFAULT_USD_REF_CENTS;
-  const cotacaoUsdEfetivaC =
-    moeda === "USD"
-      ? cotacaoC
-      : hasOverrideValue(rawInput?.cotacao_usd_referencia)
-        ? toCents(rawInput.cotacao_usd_referencia)
-        : DEFAULT_USD_REF_CENTS;
+  const clampCents = (valC, minC, maxC) => (valC < minC ? minC : valC > maxC ? maxC : valC);
 
-  let fobMoedaC = normalizeNonNegCents(rawInput?.valor_fob_moeda, "2000.00");
-  if (fobMoedaC <= 0n) fobMoedaC = 200000n;
+  const cotacaoRawC =
+    rawInput?.cotacao_cambio === undefined || rawInput?.cotacao_cambio === null || rawInput?.cotacao_cambio === ""
+      ? 580n
+      : toCents(rawInput.cotacao_cambio);
+  if (cotacaoRawC < 1n || cotacaoRawC > 5000n) {
+    throw new Error("A cotação de câmbio deve estar entre R$ 0,01 e R$ 50,00.");
+  }
+  const cotacaoC = cotacaoRawC;
+  let cotacaoUsdEfetivaC = cotacaoC;
+  if (moeda !== "USD") {
+    if (hasOverrideValue(rawInput?.cotacao_usd_referencia)) {
+      const refC = toCents(rawInput.cotacao_usd_referencia);
+      if (refC < 1n || refC > 5000n) {
+        throw new Error("A cotação USD de referência deve estar entre R$ 0,01 e R$ 50,00.");
+      }
+      cotacaoUsdEfetivaC = refC;
+    } else {
+      cotacaoUsdEfetivaC = DEFAULT_USD_REF_CENTS;
+    }
+  }
+
+  const fobRawC =
+    rawInput?.valor_fob_moeda === undefined || rawInput?.valor_fob_moeda === null || rawInput?.valor_fob_moeda === ""
+      ? 200000n
+      : toCents(rawInput.valor_fob_moeda);
+  if (fobRawC < 1n) {
+    throw new Error("O valor FOB deve ser de pelo menos 0,01 na moeda informada.");
+  }
+  const fobMoedaC = fobRawC;
   const freteMoedaC = normalizeNonNegCents(rawInput?.frete_internacional_moeda, "300.00");
   const seguroMoedaC = normalizeNonNegCents(rawInput?.seguro_internacional_moeda, "20.00");
   const qtd = clampInt(rawInput?.quantidade_unidades, 100, 1, 10000000);
   const qtdBig = BigInt(qtd);
 
   const fobBrlC = divHalfUpBigInt(fobMoedaC * cotacaoC, 100n);
+  if (fobBrlC < 1n) {
+    throw new Error(
+      "Valor FOB convertido em reais (valor_fob_moeda * cotacao_cambio) deve ser pelo menos R$ 0,01.",
+    );
+  }
   const freteBrlC = divHalfUpBigInt(freteMoedaC * cotacaoC, 100n);
   const seguroBrlC = divHalfUpBigInt(seguroMoedaC * cotacaoC, 100n);
   const cifBrlC = fobBrlC + freteBrlC + seguroBrlC;
   const cifUsdC =
     moeda === "USD"
       ? fobMoedaC + freteMoedaC + seguroMoedaC
-      : divHalfUpBigInt(cifBrlC * 100n, cotacaoUsdEfetivaC);
+      : cotacaoUsdEfetivaC > 0n
+        ? divHalfUpBigInt(cifBrlC * 100n, cotacaoUsdEfetivaC)
+        : 0n;
 
-  const spreadPctC = normalizeNonNegCents(rawInput?.spread_cambio_pct, "1.50");
-  const iofPctC = normalizeNonNegCents(rawInput?.iof_cambio_pct, "0.38");
+  const spreadPctC = clampCents(normalizeNonNegCents(rawInput?.spread_cambio_pct, "1.50"), 0n, 2000n);
+  const iofPctC = clampCents(normalizeNonNegCents(rawInput?.iof_cambio_pct, "0.38"), 0n, 1000n);
   const custoSpreadC = divHalfUpBigInt(cifBrlC * spreadPctC, 10000n);
   const custoIofC = divHalfUpBigInt(cifBrlC * iofPctC, 10000n);
   const custoCambioC = custoSpreadC + custoIofC;
@@ -321,22 +368,36 @@ export function evaluateImportacaoProdutos(
   const baseCofinsAdicPctC = ncmMatch ? toCents(ncmMatch.cofins_adicional_pct) : 0n;
 
   const hasIiOverride = hasOverrideValue(rawInput?.aliquota_ii_pct);
-  const aliqIiPctC = hasIiOverride ? toCents(rawInput.aliquota_ii_pct) : baseIiPctC;
-  const aliqIpiPctC = hasOverrideValue(rawInput?.aliquota_ipi_pct)
-    ? toCents(rawInput.aliquota_ipi_pct)
-    : baseIpiPctC;
-  const aliqPisPctC = hasOverrideValue(rawInput?.aliquota_pis_importacao_pct)
-    ? toCents(rawInput.aliquota_pis_importacao_pct)
+  const hasIpiOverride = hasOverrideValue(rawInput?.aliquota_ipi_pct);
+  const hasPisOverride = hasOverrideValue(rawInput?.aliquota_pis_importacao_pct);
+  const hasCofinsOverride = hasOverrideValue(rawInput?.aliquota_cofins_importacao_pct);
+  const hasCofinsAdicOverride = hasOverrideValue(rawInput?.aliquota_cofins_adicional_pct);
+  const aliqIiPctC = hasIiOverride
+    ? clampCents(toCents(rawInput.aliquota_ii_pct), 0n, 10000n)
+    : baseIiPctC;
+  const ipiZeradoEc132 =
+    modalidadeEfetiva === "formal_duimp" &&
+    (faseEfetiva === "transicao_2027" || faseEfetiva === "pleno_2033") &&
+    !hasIpiOverride;
+  const aliqIpiPctC = hasIpiOverride
+    ? clampCents(toCents(rawInput.aliquota_ipi_pct), 0n, 10000n)
+    : ipiZeradoEc132
+      ? 0n
+      : baseIpiPctC;
+  const aliqPisPctC = hasPisOverride
+    ? clampCents(toCents(rawInput.aliquota_pis_importacao_pct), 0n, 5000n)
     : basePisPctC;
-  const aliqCofinsPctC = hasOverrideValue(rawInput?.aliquota_cofins_importacao_pct)
-    ? toCents(rawInput.aliquota_cofins_importacao_pct)
+  const aliqCofinsPctC = hasCofinsOverride
+    ? clampCents(toCents(rawInput.aliquota_cofins_importacao_pct), 0n, 5000n)
     : baseCofinsPctC;
-  const aliqCofinsAdicPctC = hasOverrideValue(rawInput?.aliquota_cofins_adicional_pct)
-    ? toCents(rawInput.aliquota_cofins_adicional_pct)
+  const aliqCofinsAdicPctC = hasCofinsAdicOverride
+    ? clampCents(toCents(rawInput.aliquota_cofins_adicional_pct), 0n, 2000n)
     : baseCofinsAdicPctC;
 
   const imuneLivros = Boolean(
-    ncmMatch && ncmMatch.imune_livros && !(hasIiOverride && aliqIiPctC > 0n),
+    ncmMatch &&
+      ncmMatch.imune_livros &&
+      !(modalidadeEfetiva !== "rts_importa_facil" && hasIiOverride && aliqIiPctC > 0n),
   );
   const orgaosAnuentes = ncmMatch ? [...ncmMatch.orgaos_anuentes] : [];
 
@@ -347,6 +408,9 @@ export function evaluateImportacaoProdutos(
       : "0.000";
   const fecpS = toScaledRate6(fecpRaw);
   const icmsTotalS = icmsInternaS + fecpS;
+  if (icmsTotalS >= SCALE_6) {
+    throw new Error("Alíquota total de ICMS + FECP deve ser inferior a 100%.");
+  }
 
   const aliqIcmsInternaPctC = rateScaled6ToPctCents(icmsInternaS);
   const aliqFecpPctC = rateScaled6ToPctCents(fecpS);
@@ -431,10 +495,14 @@ export function evaluateImportacaoProdutos(
       valorCofinsAdicC = imuneLivros
         ? 0n
         : divHalfUpBigInt(cifBrlC * pctCentsToScaled6(aliqCofinsAdicPctC), SCALE_6);
+    } else if (imuneLivros) {
+      baseIbsCbsC = 0n;
+      valorCbsC = 0n;
+      valorIbsC = 0n;
     } else {
       baseIbsCbsC = cifBrlC + valorIiC + valorSiscomexC + valorAfrmmC + valorTumC + despesasC;
-      valorCbsC = imuneLivros ? 0n : divHalfUpBigInt(baseIbsCbsC * cbsS, SCALE_6);
-      valorIbsC = imuneLivros ? 0n : divHalfUpBigInt(baseIbsCbsC * ibsS, SCALE_6);
+      valorCbsC = divHalfUpBigInt(baseIbsCbsC * cbsS, SCALE_6);
+      valorIbsC = divHalfUpBigInt(baseIbsCbsC * ibsS, SCALE_6);
     }
 
     if (faseEfetiva !== "pleno_2033" && !imuneLivros) {
@@ -501,7 +569,7 @@ export function evaluateImportacaoProdutos(
   const creditosRegimeC = selectedComp._creditosTotaisC;
   const custoEfetivoTotalC = selectedComp._custoEfetivoC;
   const custoEfetivoUnitC = selectedComp._custoUnitC;
-  const multiplicadorC = divHalfUpBigInt(custoEfetivoTotalC * 100n, fobBrlC);
+  const multiplicadorC = fobBrlC > 0n ? divHalfUpBigInt(custoEfetivoTotalC * 100n, fobBrlC) : 0n;
   const cargaSobreCifPctC = cifBrlC > 0n ? divHalfUpBigInt(totalTributosC * 10000n, cifBrlC) : 0n;
 
   const opsSemestre = clampInt(rawInput?.operacoes_semestre_estimadas, 1, 1, 100);
@@ -509,9 +577,16 @@ export function evaluateImportacaoProdutos(
   const radar1UsdC = toCents(cfg.radar_limitada_1_usd);
   const radar2UsdC = toCents(cfg.radar_limitada_2_usd);
 
+  const rtsAcimaTeto =
+    modalidadeEfetiva === "rts_importa_facil" && cifUsdC > limiteImportaFacilUsdC;
+  const rtsModalIncompativel =
+    modalidadeEfetiva === "rts_importa_facil" &&
+    via !== "postal_correios" &&
+    via !== "courier_expresso";
+
   let radarModalidade;
   let exigeRadar;
-  if (modalidadeEfetiva === "rts_importa_facil") {
+  if (modalidadeEfetiva === "rts_importa_facil" && !rtsAcimaTeto && !rtsModalIncompativel) {
     radarModalidade = "dispensado_importa_facil";
     exigeRadar = false;
   } else if (volumeSemestralUsdC <= radar1UsdC) {
@@ -526,7 +601,7 @@ export function evaluateImportacaoProdutos(
   }
 
   const fatMeiC = hasOverrideValue(rawInput?.faturamento_anual_mei_estimado)
-    ? toCents(rawInput.faturamento_anual_mei_estimado)
+    ? normalizeNonNegCents(rawInput.faturamento_anual_mei_estimado, mei.limite_anual_geral)
     : toCents(mei.limite_anual_geral);
   const comprasJaC = normalizeNonNegCents(rawInput?.compras_ano_ja_realizadas_brl, "0.00");
   const comprasProjetadasC = comprasJaC + desembolsoTotalC;
@@ -545,27 +620,70 @@ export function evaluateImportacaoProdutos(
   if (imuneLivros) {
     alertas.push(
       "IMUNIDADE CONSTITUCIONAL (CF art. 150, VI, 'd'): livros, jornais e periódicos " +
-        "são imunes a II, IPI, ICMS e IBS/CBS na importação.",
+        "são imunes a II, IPI, ICMS e IBS/CBS (e alíquota zero de PIS/COFINS-Imp., " +
+        "Lei nº 10.865/2004 art. 8º § 12, XII).",
     );
   }
   if (modalidadeEfetiva === "rts_importa_facil") {
-    if (cifUsdC > limiteImportaFacilUsdC) {
+    if (rtsModalIncompativel) {
+      alertas.push(
+        "MODAL INCOMPATÍVEL COM IMPORTA FÁCIL / RTS: remessa simplificada (DL 1.804/1980, " +
+          "IN RFB 1.737/2017) vale apenas para Correios ou courier expresso. Carga " +
+          "marítima, aérea ou rodoviária exige DUIMP formal e Radar Siscomex.",
+      );
+    }
+    if (rtsAcimaTeto) {
       alertas.push(
         `ACIMA DO TETO DO IMPORTA FÁCIL (US$ ${centsToFixed(limiteImportaFacilUsdC)}): ` +
           `valor aduaneiro estimado em US$ ${centsToFixed(cifUsdC)} exige migrar para importação formal ` +
           "(DUIMP no Portal Único Siscomex com Radar).",
       );
-    } else {
+    } else if (!rtsModalIncompativel) {
       alertas.push(
         "IMPORTA FÁCIL / RTS (ISENTO DE RADAR): até US$ 3.000,00 CIF via Correios/courier, " +
           "o CNPJ dispensa habilitação no Radar Siscomex, mas paga II fixo de 60% sem a " +
           "faixa de US$ 50 de sites certificados.",
       );
     }
+    if (
+      hasIiOverride ||
+      hasIpiOverride ||
+      hasPisOverride ||
+      hasCofinsOverride ||
+      hasCofinsAdicOverride
+    ) {
+      alertas.push(
+        "ALÍQUOTAS PERSONALIZADAS IGNORADAS NO RTS: a tributação simplificada aplica " +
+          "II fixo de 60% (ou 0% para livros imunes) sem IPI/PIS/COFINS.",
+      );
+    }
   } else {
     alertas.push(
       `RADAR SISCOMEX OBRIGATÓRIO (${radarModalidade}): volume semestral estimado de ` +
         `US$ ${centsToFixed(volumeSemestralUsdC)}. Habilitação GRATUITA no Portal Único Siscomex (.gov.br).`,
+    );
+    if (ipiZeradoEc132) {
+      alertas.push(
+        "IPI ZERADO NA REFORMA (EC nº 132/2023, ADCT art. 126, III, 'a'): a partir de " +
+          "2027, o IPI cai a zero exceto para produtos com industrialização na Zona Franca " +
+          "de Manaus (informe uma alíquota de IPI personalizada caso aplicável).",
+      );
+    }
+    if (
+      faseEfetiva !== "legado_2026" &&
+      (hasPisOverride || hasCofinsOverride || hasCofinsAdicOverride)
+    ) {
+      alertas.push(
+        "PIS/COFINS-IMPORTAÇÃO IGNORADOS EM 2027+: nesta fase da reforma, PIS e COFINS " +
+          "foram substituídos pela CBS/IBS-Importação.",
+      );
+    }
+  }
+  if (faseEfetiva === "transicao_2027" && !cfg.ibs_cbs_importacao_vigente) {
+    alertas.push(
+      `TABELA ${params.meta.version} PARA CENÁRIO 2027: simulação usou CBS de ` +
+        `${centsToFixed(aliqCbsPctC)}%; altere a data de referência para 2027-01-15 para aplicar a ` +
+        "alíquota de 10,40% (Res. Senado nº 61/2026).",
     );
   }
   if (regime === "mei") {
@@ -696,7 +814,7 @@ export function evaluateImportacaoProdutos(
         prazo_quantidade: 15,
         unidade: "dias_corridos",
         data_limite: null,
-        base_legal: "IN RFB nº 1.984/2020 (Expressa/Limitada/Ilimitada)",
+        base_legal: "IN RFB nº 1.984/2020 (Limitada/Ilimitada)",
       },
       {
         descricao: "Guarda obrigatória da DI/DUIMP, Commercial Invoice, BL/AWB e comprovantes",

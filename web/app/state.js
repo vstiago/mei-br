@@ -4,6 +4,7 @@
  * @typedef {object} MeiAppState
  * @property {Record<string, unknown> | null} paramsPayload
  * @property {Record<string, unknown> | null} anexoCatalog
+ * @property {Record<string, unknown> | null} ncmCatalog
  * @property {string} viewMode
  * @property {string} activeTool
  * @property {string} activeProfile

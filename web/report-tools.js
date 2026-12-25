@@ -679,8 +679,9 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Riscos identificados: ${res.total_riscos_identificados} (Top 3 exposição: ${fmtBrl(res.risco_financeiro_anual_top3)})`);
     rows.push(`Economias identificadas: ${res.total_economias_identificadas} (Top 3 ganho anual: ${fmtBrl(res.economia_potencial_anual_top3)})`);
   } else if (toolId === "importacao-produtos") {
+    const usdStr = fmtBrl(res.valor_aduaneiro_usd).replace(/^(-?)R\$\s*/, "$1US$ ");
     rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_modalidade)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
-    rows.push(`Valor Aduaneiro (CIF): ${fmtBrl(res.valor_aduaneiro_brl)} (US$ ${res.valor_aduaneiro_usd}) | Tributos: ${fmtBrl(res.total_tributos_aduaneiros_brl)}`);
+    rows.push(`Valor Aduaneiro (CIF): ${fmtBrl(res.valor_aduaneiro_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.total_tributos_aduaneiros_brl)}`);
     rows.push(`Desembolso Total: ${fmtBrl(res.desembolso_total_brl)} | Custo Efetivo: ${fmtBrl(res.custo_efetivo_total_brl)} (${fmtBrl(res.custo_efetivo_unitario_brl)}/un.) | Menor custo: ${humanizeMeiValue(res.regime_menor_custo_efetivo)}`);
   }
   return rows;
