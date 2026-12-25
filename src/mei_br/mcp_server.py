@@ -29,6 +29,7 @@ from mei_br.engine import (
     run_conflitos_mei,
     run_credito_oficial_mei,
     run_desenquadramento_mei,
+    run_exportacao_produtos,
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
@@ -57,6 +58,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    ExportacaoProdutosInput,
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
@@ -128,6 +130,7 @@ MCP_TOOL_NAMES: tuple[str, ...] = (
     "auditar_resumo_xml_fiscal",
     "diagnostico_completo_mei_me",
     "simular_importacao_produtos",
+    "simular_exportacao_produtos",
     "buscar_editais_pncp",
 )
 
@@ -598,6 +601,21 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_importacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
+        except (ValueError, ValidationError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool(
+        title="Simular Exportação de Produtos (Exporta Fácil / DU-E & 5 Regimes)",
+        annotations=READ_ONLY_ANNOTATIONS,
+    )
+    def simular_exportacao_produtos(
+        entrada: ExportacaoProdutosInput,
+        data_referencia: str | None = None,
+    ) -> dict[str, Any]:
+        """Simula imunidades, créditos, tetos MEI/Simples, Radar, Drawback e Reintegra."""
+        try:
+            ref_date = _parse_reference_date(data_referencia)
+            return run_exportacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
             raise ToolError(str(exc)) from exc
 

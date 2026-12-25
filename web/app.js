@@ -70,18 +70,20 @@ async function ensureAnexoCatalog() {
 
 function populateNcmDatalist(catalog) {
   if (typeof document === "undefined") return;
-  const datalist = document.getElementById("imp-ncm-datalist");
-  if (!datalist || datalist.childElementCount > 0) return;
   const itens = Array.isArray(catalog?.itens) ? catalog.itens : [];
-  for (const item of itens) {
-    const opt = document.createElement("option");
-    opt.value = String(item.ncm || "");
-    const anuentes =
-      Array.isArray(item.orgaos_anuentes) && item.orgaos_anuentes.length > 0
-        ? ` [${item.orgaos_anuentes.join(", ")}]`
-        : "";
-    opt.textContent = `${item.ncm_formatado || item.ncm} — ${item.descricao || ""}${anuentes}`;
-    datalist.appendChild(opt);
+  for (const listId of ["imp-ncm-datalist", "expp-ncm-datalist"]) {
+    const datalist = document.getElementById(listId);
+    if (!datalist || datalist.childElementCount > 0) continue;
+    for (const item of itens) {
+      const opt = document.createElement("option");
+      opt.value = String(item.ncm || "");
+      const anuentes =
+        Array.isArray(item.orgaos_anuentes) && item.orgaos_anuentes.length > 0
+          ? ` [${item.orgaos_anuentes.join(", ")}]`
+          : "";
+      opt.textContent = `${item.ncm_formatado || item.ncm} — ${item.descricao || ""}${anuentes}`;
+      datalist.appendChild(opt);
+    }
   }
 }
 
@@ -175,6 +177,8 @@ const TOOL_KEYWORDS = {
   "capital-de-giro-split": "capital de giro ncg pme pmr pmp split payment lc 214 pix cartao",
   "importacao-produtos":
     "importacao produtos china eua ncm ii ipi pis cofins icms rts importa facil duimp siscomex radar afrmm landing cost",
+  "exportacao-produtos":
+    "exportacao produtos mercadorias exporta facil due du-e ncm imunidade pis cofins icms ipi teto adicional simples drawback reintegra iof 0",
 };
 
 function initMeiCommandPalette() {
@@ -1032,6 +1036,14 @@ async function runActiveToolInner(root, seq) {
         // Ignora payload malformado de botão local.
       }
     });
+  } else if (tool === "exportacao-produtos") {
+    appState.lastResult = engine.evaluateExportacaoProdutos(
+      input,
+      paramsPayload,
+      appState.ncmCatalog,
+      refDate,
+    );
+    root.innerHTML = render.renderExportacaoProdutosResults(appState.lastResult);
   } else if (tool === "validador-xml") {
     appState.lastResult = engine.evaluateValidadorXml(input, paramsPayload, refDate);
     root.innerHTML = render.renderValidadorXmlResults(appState.lastResult);

@@ -19,6 +19,8 @@ from mei_br.models import (
     CreditoOficialResult,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    ExportacaoProdutosInput,
+    ExportacaoProdutosResult,
     ExportacaoServicosInput,
     ExportacaoServicosResult,
     FatorRInput,
@@ -66,6 +68,7 @@ from mei_br.rules.compras_publicas import evaluate_compras_publicas_mei
 from mei_br.rules.conflitos_mei import evaluate_conflitos_mei
 from mei_br.rules.credito_mei import evaluate_credito_oficial_mei
 from mei_br.rules.desenquadramento import evaluate_desenquadramento_mei
+from mei_br.rules.exportacao_produtos import evaluate_exportacao_produtos
 from mei_br.rules.exportacao_servicos import evaluate_exportacao_servicos
 from mei_br.rules.fator_r import evaluate_fator_r_me
 from mei_br.rules.funcionario_mei import evaluate_funcionario_mei
@@ -325,6 +328,16 @@ def run_importacao_produtos(
     return evaluate_importacao_produtos(inp, params, catalog)
 
 
+def run_exportacao_produtos(
+    inp: ExportacaoProdutosInput,
+    reference_date: date | None = None,
+) -> ExportacaoProdutosResult:
+    """Simula exportação de produtos (Exporta Fácil / DU-E, NCM, imunidades e 5 regimes)."""
+    params = load_params(reference_date)
+    catalog = load_ncm_comex_catalog()
+    return evaluate_exportacao_produtos(inp, params, catalog)
+
+
 __all__ = [
     "run_calendario_obrigacoes",
     "run_capital_giro_split",
@@ -333,6 +346,7 @@ __all__ = [
     "run_conflitos_mei",
     "run_credito_oficial_mei",
     "run_desenquadramento_mei",
+    "run_exportacao_produtos",
     "run_exportacao_servicos",
     "run_fator_r_me",
     "run_funcionario_mei",

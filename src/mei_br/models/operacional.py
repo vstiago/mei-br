@@ -925,3 +925,139 @@ class ImportacaoProdutosResult(BaseModel):
     passos_praticos: list[ActionStep]
     fundamento_legal: list[LegalCitation]
     aviso_legal: str
+
+
+# ---------------------------------------------------------------------------
+# Tool 28: Exportação de Produtos (Exporta Fácil / DU-E, NCM & 5 Regimes)
+# ---------------------------------------------------------------------------
+RegimeExportacaoProdutos = Literal[
+    "mei",
+    "me_simples_unificado",
+    "me_simples_hibrido",
+    "lucro_presumido",
+    "lucro_real",
+]
+AtividadeExportacaoProdutos = Literal["comercio_anexo_1", "industria_anexo_2"]
+ModalidadeExportacao = Literal["auto", "exporta_facil", "formal_due"]
+ModalidadeExportacaoEfetiva = Literal["exporta_facil", "formal_due"]
+ViaTransporteExportacao = Literal[
+    "aereo",
+    "maritimo",
+    "courier_expresso",
+    "postal_correios",
+    "rodoviario",
+]
+MoedaExportacaoProdutos = Literal["USD", "EUR", "GBP", "CNY"]
+FaseReformaExportacao = Literal["atual_vigente", "transicao_2027", "pleno_2033"]
+FaseReformaExportacaoEfetiva = Literal["legado_2026", "transicao_2027", "pleno_2033"]
+RadarExportacaoStatus = Literal["dispensado_exporta_facil", "radar_sem_limite_exportacao"]
+
+
+class ComparativoRegimeExportacao(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    regime: RegimeExportacaoProdutos
+    rotulo: str
+    tributos_exportacao_brl: Decimal
+    creditos_insumos_recuperaveis_brl: Decimal
+    receita_liquida_operacao_brl: Decimal
+    margem_liquida_operacao_pct: Decimal
+    carga_tributaria_efetiva_pct: Decimal
+    economia_vs_venda_interna_brl: Decimal
+    observacao: str
+
+
+class ExportacaoProdutosInput(StrictZeroPIIModel):
+    """Entrada anônima para simulação de exportação de produtos (Exporta Fácil / DU-E)."""
+
+    regime_tributario: RegimeExportacaoProdutos = "me_simples_unificado"
+    atividade: AtividadeExportacaoProdutos = "comercio_anexo_1"
+    modalidade: ModalidadeExportacao = "auto"
+    via_transporte: ViaTransporteExportacao = "courier_expresso"
+    moeda: MoedaExportacaoProdutos = "USD"
+    cotacao_cambio: Decimal = Field(
+        default=Decimal("5.80"), ge=Decimal("0.01"), le=Decimal("50.00")
+    )
+    cotacao_usd_referencia: Decimal | None = Field(
+        default=None, ge=Decimal("0.01"), le=Decimal("50.00")
+    )
+    valor_fob_moeda: Decimal = Field(default=Decimal("5000.00"), ge=Decimal("0.01"))
+    quantidade_unidades: int = Field(default=100, ge=1, le=10_000_000)
+    uf_origem: UfBrasil = "SP"
+    ncm_consulta: str = Field(default="", max_length=120)
+    custo_mercadoria_insumos_brl: Decimal = Field(default=Decimal("12000.00"), ge=ZERO)
+    despesas_exportacao_logistica_brl: Decimal = Field(default=Decimal("1200.00"), ge=ZERO)
+    spread_cambio_pct: Decimal = Field(default=Decimal("1.00"), ge=ZERO, le=Decimal("20.00"))
+    tarifa_fechamento_cambio_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    operacoes_ano_estimadas: int = Field(default=6, ge=1, le=365)
+    faturamento_mercado_interno_12m: Decimal = Field(default=Decimal("120000.00"), ge=ZERO)
+    rbt12_exportacao_atual: Decimal | None = Field(default=None, ge=ZERO)
+    possui_insumos_importados: bool = False
+    custo_insumos_importados_brl: Decimal = Field(default=ZERO, ge=ZERO)
+    aliquota_credito_insumos_pct: Decimal | None = Field(default=None, ge=ZERO, le=Decimal("40.00"))
+    fase_reforma: FaseReformaExportacao = "atual_vigente"
+
+    @model_validator(mode="after")
+    def _validate_positive_fob_brl(self) -> ExportacaoProdutosInput:
+        fob_brl = (self.valor_fob_moeda * self.cotacao_cambio).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if fob_brl < Decimal("0.01"):
+            raise ValueError(
+                "Valor FOB convertido em reais (valor_fob_moeda * cotacao_cambio) "
+                "deve ser pelo menos R$ 0,01."
+            )
+        return self
+
+
+class ExportacaoProdutosResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    versao_tabela: str
+    provisorio: bool
+    regime_tributario: RegimeExportacaoProdutos
+    atividade: AtividadeExportacaoProdutos
+    modalidade_efetiva: ModalidadeExportacaoEfetiva
+    via_transporte: ViaTransporteExportacao
+    moeda: MoedaExportacaoProdutos
+    uf_origem: UfBrasil
+    fase_reforma_efetiva: FaseReformaExportacaoEfetiva
+    ncm_encontrado: NcmMatchResumo | None
+    ncm_sugestoes: list[NcmMatchResumo]
+    orgaos_anuentes: list[str]
+    valor_fob_brl: Decimal
+    valor_fob_usd: Decimal
+    custo_spread_cambio_brl: Decimal
+    custo_iof_cambio_brl: Decimal
+    tarifa_fechamento_cambio_brl: Decimal
+    custo_cambio_total_brl: Decimal
+    valor_liquido_cambio_brl: Decimal
+    tributos_venda_interna_equivalente_brl: Decimal
+    tributos_exportacao_brl: Decimal
+    economia_imunidades_operacao_brl: Decimal
+    fracao_segregada_pgdas_pct: Decimal
+    creditos_insumos_recuperaveis_brl: Decimal
+    estimativa_reintegra_brl: Decimal
+    estimativa_economia_drawback_brl: Decimal
+    custo_mercadoria_insumos_brl: Decimal
+    despesas_exportacao_logistica_brl: Decimal
+    lucro_operacional_liquido_brl: Decimal
+    lucro_unitario_brl: Decimal
+    margem_liquida_pct: Decimal
+    carga_tributaria_efetiva_pct: Decimal
+    radar_status: RadarExportacaoStatus
+    exige_radar_siscomex: bool
+    receita_exportacao_anual_projetada_brl: Decimal
+    faturamento_mercado_interno_12m_brl: Decimal
+    faturamento_global_anual_projetado_brl: Decimal
+    teto_adicional_exportacao_simples_brl: Decimal
+    excede_teto_mei: bool
+    excede_teto_interno_simples: bool
+    excede_teto_exportacao_simples: bool
+    comparativo_regimes: list[ComparativoRegimeExportacao]
+    regime_maior_margem: RegimeExportacaoProdutos
+    alertas: list[str]
+    prazos: list[StatutoryDeadline]
+    passos_praticos: list[ActionStep]
+    fundamento_legal: list[LegalCitation]
+    aviso_legal: str

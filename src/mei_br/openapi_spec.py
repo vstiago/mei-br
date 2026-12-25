@@ -17,6 +17,7 @@ from mei_br.models import (
     CnaeLookupInput,
     CnaeLookupResult,
     ComparativoRegimeEquipe,
+    ComparativoRegimeExportacao,
     ComparativoRegimeImportacao,
     ComprasPublicasInput,
     ComprasPublicasResult,
@@ -27,6 +28,8 @@ from mei_br.models import (
     DesenquadramentoInput,
     DesenquadramentoResult,
     DiagnosticoXmlItem,
+    ExportacaoProdutosInput,
+    ExportacaoProdutosResult,
     ExportacaoServicosInput,
     ExportacaoServicosResult,
     FatorRInput,
@@ -144,6 +147,9 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
         ComparativoRegimeImportacao,
         ImportacaoProdutosInput,
         ImportacaoProdutosResult,
+        ComparativoRegimeExportacao,
+        ExportacaoProdutosInput,
+        ExportacaoProdutosResult,
     ]
     schemas: dict[str, Any] = {}
     for model in models:
@@ -398,6 +404,13 @@ def build_openapi_schema(version: str) -> dict[str, Any]:
                     "ImportacaoProdutosResult",
                 )
             },
+            "/api/v1/exportacao-produtos": {
+                "post": _post_op(
+                    "Simular Exportacao de Produtos (Exporta Facil/DU-E, Imunidades e 5 Regimes)",
+                    "ExportacaoProdutosInput",
+                    "ExportacaoProdutosResult",
+                )
+            },
         },
         "components": {"schemas": schemas},
     }
@@ -491,6 +504,10 @@ def render_docs_html(version: str) -> str:
       <li>
         <code>POST /api/v1/importacao-produtos</code> — Importação de Produtos
         (RTS/DUIMP, NCM offline, Radar &amp; 5 Regimes)
+      </li>
+      <li>
+        <code>POST /api/v1/exportacao-produtos</code> — Exportação de Produtos
+        (Exporta Fácil / DU-E, Imunidades, Drawback, Reintegra &amp; 5 Regimes)
       </li>
       <li><code>POST /mcp</code> — Endpoint MCP Streamable HTTP</li>
       <li><code>GET /openapi.json</code> — Especificação OpenAPI 3.1</li>

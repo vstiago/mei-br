@@ -1422,6 +1422,65 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         og_stat_caption="Regimes Comparados",
         og_stat_subnote="MEI · Simples · Presumido · Real",
     ),
+    ToolPageSpec(
+        slug="exportacao-produtos",
+        tool_id="exportacao-produtos",
+        num="28",
+        group="estrategia_me",
+        ui_group="vendas_notas",
+        category="Preços, Notas, Canais & Governo",
+        badge="COMEX · EXPORTAÇÃO",
+        short_name="Exportação de Produtos: Exporta Fácil, DU-E & 5 Regimes",
+        title="Exportação de Produtos: Exporta Fácil e DU-E — mei-br",
+        description=(
+            "Simule exportação de produtos: Exporta Fácil até US$ 50 mil vs. DU-E formal, "
+            "imunidades, IOF zero, Reintegra, Drawback e comparativo em 5 regimes."
+        ),
+        seo_intro=(
+            "Planeje embarques internacionais pela via postal (Exporta Fácil até US$ 50.000 "
+            "sem exigir habilitação prévia) ou pela Declaração Única de Exportação (DU-E), "
+            "que não impõe teto semestral de faturamento externo. Apure a imunidade "
+            "constitucional nas saídas (CFOP 7101 produção própria ou 7102 revenda), "
+            "contrato de câmbio comercial com IOF zerado, segregação no PGDAS-D para "
+            "empresas do Anexo I ou Anexo II, receita adicional exclusiva de R$ 4,8 milhões, "
+            "incentivo Reintegra (0,1% industrial e menção ao Acredita Exportação), suspensão "
+            "Drawback sobre matérias-primas trazidas do exterior e margem operacional real."
+        ),
+        legal_summary=(
+            "Constituição Federal (imunidades na saída), LC 123/2006 (receita externa "
+            "separada e apuração no PGDAS-D), IN RFB 1.702/2017 (DU-E), IN RFB 1.984/2020 "
+            "art. 17 (habilitação exportadora sem teto), Decreto 6.306/2007 (câmbio isento), "
+            "Decreto 9.393/2018 (Reintegra) e Lei 11.945/2009 (Drawback suspensão/isenção)."
+        ),
+        faqs=(
+            (
+                "Como funciona o Exporta Fácil dos Correios e quando passar para DU-E?",
+                "Remessas postais ou expressas de mercadorias vendidas ao comprador estrangeiro "
+                "até US$ 50.000 seguem pelo Exporta Fácil sem habilitação prévia. Embarques "
+                "marítimos, aéreos convencionais, rodoviários ou acima desse patamar utilizam "
+                "a DU-E vinculada à NF-e (CFOP 7101/7102), liberada sem teto semestral.",
+            ),
+            (
+                "Microempreendedor individual aproveita o limite extra de R$ 4,8 milhões?",
+                "Não. Apenas microempresas e EPPs optantes pelo Simples dispõem de faixa "
+                "exclusiva para faturamento obtido com clientes no exterior. No MEI, cada "
+                "venda embarcada soma integralmente ao teto anual permitido no país.",
+            ),
+            (
+                "Qual a diferença entre Reintegra, Acredita Exportação e Drawback?",
+                "Reintegra devolve crédito residual (0,1% vigente) ao fabricante exportador; "
+                "Acredita Exportação prevê incentivo ampliado (até 3%) a pequenas indústrias "
+                "elegíveis; já o Drawback suspende ou isenta encargos sobre matérias-primas "
+                "estrangeiras incorporadas ao lote vendido para fora.",
+            ),
+        ),
+        related_slugs=("importacao-produtos", "exportacao-servicos", "desenquadramento"),
+        og_highlights=("Exporta Fácil US$ 50k", "DU-E Sem Limite Valor", "Comparativo 5 Regimes"),
+        og_stat_eyebrow="COMEX · EXPORTAÇÃO",
+        og_stat_value="0%",
+        og_stat_caption="IOF & Impostos Saída",
+        og_stat_subnote="Reintegra · Drawback · 5 Regimes",
+    ),
 )
 
 SPEC_BY_SLUG: dict[str, ToolPageSpec] = {spec.slug: spec for spec in TOOL_SPECS}
@@ -1625,7 +1684,7 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
     # Dedicated subroute header H1 & back link to Main Menu
     brand_replacement = (
         '<a class="brand-back-link" href="../">'
-        "← mei-br · Menu principal (27 ferramentas)</a>\n"
+        "← mei-br · Menu principal (28 ferramentas)</a>\n"
         '            <h1 id="subroute-heading" class="brand-title brand-title-subroute">'
         f"{safe_short}</h1>\n"
         f'            <p class="brand-sub">{safe_desc}</p>'
@@ -1735,7 +1794,7 @@ def _rewrite_for_subroute(index_html: str, spec: ToolPageSpec) -> str:
 
 
 def build_og_specs() -> tuple[OgCardSpec, ...]:
-    """Monta a lista completa de cartões Open Graph (Home + 27 ferramentas)."""
+    """Monta a lista completa de cartões Open Graph (Home + 28 ferramentas)."""
     cards: list[OgCardSpec] = [HOME_OG_SPEC]
     for spec in TOOL_SPECS:
         cards.append(

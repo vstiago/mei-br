@@ -63,6 +63,7 @@ export { evaluateValidadorXml } from "./engine/validador-xml.js";
 export { evaluateRaioX } from "./engine/raio-x.js";
 export {
   computeTaxaSiscomexCents,
+  evaluateExportacaoProdutos,
   evaluateImportacaoProdutos,
   lookupNcmComex,
 } from "./engine/comercio-exterior.js";

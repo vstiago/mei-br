@@ -33,6 +33,7 @@ from mei_br.engine import (
     run_conflitos_mei,
     run_credito_oficial_mei,
     run_desenquadramento_mei,
+    run_exportacao_produtos,
     run_exportacao_servicos,
     run_fator_r_me,
     run_funcionario_mei,
@@ -62,6 +63,7 @@ from mei_br.models import (
     ConflitosMeiInput,
     CreditoOficialInput,
     DesenquadramentoInput,
+    ExportacaoProdutosInput,
     ExportacaoServicosInput,
     FatorRInput,
     FuncionarioMeiInput,
@@ -388,6 +390,7 @@ def create_http_app(
                     "validador_xml": "/api/v1/validador-xml",
                     "raio_x": "/api/v1/raio-x",
                     "importacao_produtos": "/api/v1/importacao-produtos",
+                    "exportacao_produtos": "/api/v1/exportacao-produtos",
                 },
             }
         )
@@ -525,6 +528,11 @@ def create_http_app(
         Route(
             "/api/v1/importacao-produtos",
             endpoint=_make_tool_endpoint(ImportacaoProdutosInput, run_importacao_produtos),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/v1/exportacao-produtos",
+            endpoint=_make_tool_endpoint(ExportacaoProdutosInput, run_exportacao_produtos),
             methods=["POST"],
         ),
     ]

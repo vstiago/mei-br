@@ -54,6 +54,7 @@ export const TOOL_IDS = [
   "validador-xml",
   "raio-x",
   "importacao-produtos",
+  "exportacao-produtos",
 ];
 
 /** @type {Record<string, string>} */
@@ -85,6 +86,7 @@ export const TOOL_TITLES = {
   "validador-xml": "Validador Offline de XML (NFS-e Padrão Nacional & NF-e 2027)",
   "raio-x": "Raio-X Completo MEI/ME em 1 Tela (Top 3 Riscos + Top 3 Economias)",
   "importacao-produtos": "Importação de Produtos (RTS/DUIMP, NCM & 5 Regimes)",
+  "exportacao-produtos": "Exportação de Produtos (Exporta Fácil / DU-E & 5 Regimes)",
 };
 
 /** @type {Record<string, string>} */
@@ -116,6 +118,7 @@ export const TOOL_SLUGS = {
   "validador-xml": "validador-xml",
   "raio-x": "raio-x",
   "importacao-produtos": "importacao-produtos",
+  "exportacao-produtos": "exportacao-produtos",
 };
 
 /** @type {Record<string, string>} */

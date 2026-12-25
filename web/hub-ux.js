@@ -20,8 +20,8 @@ export const HUB_GROUP_LABELS = {
 export const HUB_GROUPS = [
   {
     id: "all",
-    label: "Todas (27)",
-    description: "Visão completa das 27 ferramentas MEI & ME",
+    label: "Todas (28)",
+    description: "Visão completa das 28 ferramentas MEI & ME",
     tools: [
       "cnae",
       "desenquadramento",
@@ -50,6 +50,7 @@ export const HUB_GROUPS = [
       "validador-xml",
       "raio-x",
       "importacao-produtos",
+      "exportacao-produtos",
     ],
   },
   {
@@ -61,9 +62,9 @@ export const HUB_GROUPS = [
   },
   {
     id: "vendas_notas",
-    label: "Preços, Notas, Canais & Governo (6)",
+    label: "Preços, Notas, Canais & Governo (7)",
     description:
-      "Formação de preço/NFS-e 2027, auditor XML offline de notas fiscais, margem por canal + DIFAL, Radar PNCP, importação de produtos/NCM e exportação em USD/EUR",
+      "Formação de preço/NFS-e 2027, auditor XML offline de notas fiscais, margem por canal + DIFAL, Radar PNCP, importação e exportação de produtos/NCM e serviços em USD/EUR",
     tools: [
       "preco-nfse",
       "validador-xml",
@@ -71,6 +72,7 @@ export const HUB_GROUPS = [
       "compras-publicas",
       "exportacao-servicos",
       "importacao-produtos",
+      "exportacao-produtos",
     ],
   },
   {
@@ -141,6 +143,7 @@ export const TOOL_PROFILES = {
     "capital-de-giro-split",
     "validador-xml",
     "importacao-produtos",
+    "exportacao-produtos",
   ],
 };
 
@@ -396,6 +399,13 @@ export const TRIAGE_MOMENTS = [
         toolId: "importacao-produtos",
         refDate: "2027-01-15",
         hint: "Calcula II, IPI, PIS/COFINS, CBS/IBS, AFRMM, Taxa Siscomex, ICMS por dentro, Radar gratuito e créditos em 5 regimes.",
+      },
+      {
+        id: "jame-exportacao-produtos",
+        label: "Simular Exportação de Produtos (Exporta Fácil / DU-E & 5 Regimes)",
+        toolId: "exportacao-produtos",
+        refDate: "2027-01-15",
+        hint: "Calcula imunidades constitucionais, IOF 0%, segregação PGDAS-D, teto adicional de R$ 4,8 mi, Reintegra, Drawback e 5 regimes.",
       },
     ],
   },
@@ -790,6 +800,14 @@ export function extractComparableMetrics(toolId, result) {
         makeMetric("custo_efetivo_total_brl", "Custo Efetivo Líquido", result.custo_efetivo_total_brl, "money", "lower"),
         makeMetric("custo_efetivo_unitario_brl", "Custo Unitário Efetivo", result.custo_efetivo_unitario_brl, "money", "lower"),
       ];
+    case "exportacao-produtos":
+      return [
+        makeMetric("valor_fob_brl", "Valor FOB (BRL)", result.valor_fob_brl, "money", "neutral"),
+        makeMetric("tributos_exportacao_brl", "Tributos na Exportação", result.tributos_exportacao_brl, "money", "lower"),
+        makeMetric("economia_imunidades_operacao_brl", "Economia vs. Mercado Interno", result.economia_imunidades_operacao_brl, "money", "higher"),
+        makeMetric("creditos_insumos_recuperaveis_brl", "Créditos de Insumos", result.creditos_insumos_recuperaveis_brl, "money", "higher"),
+        makeMetric("lucro_operacional_liquido_brl", "Lucro Líquido da Operação", result.lucro_operacional_liquido_brl, "money", "higher"),
+      ];
     default:
       return [];
   }
@@ -882,6 +900,7 @@ const COMPANION_BY_TOOL = {
   "validador-xml": ["mei", "irpf-anual"],
   "raio-x": ["mei", "irpf-anual", "inss", "acredita"],
   "importacao-produtos": ["mei", "irpf-anual", "acredita"],
+  "exportacao-produtos": ["mei", "irpf-anual", "acredita"],
 };
 
 export function getCompanionDireitosBrLinks(toolId) {

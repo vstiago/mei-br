@@ -516,6 +516,17 @@ export function detectMeiProtocolChannel(toolId, result = null) {
         pedidoObjetivo:
           "Solicito confirmação da NCM e eventuais Ex-Tarifários/LPCO, habilitação gratuita no Radar (se formal), conferência do regime com menor custo efetivo e emissão da NF-e de entrada (CFOP 3101/3102).",
       };
+    case "exportacao-produtos":
+      return {
+        destino: "Contabilidade / Despacho Aduaneiro & Portal Único Siscomex (.gov.br)",
+        destinatarioPlaceholder: "Ao(À) Contador(a) / Despachante Aduaneiro — [ESCRITÓRIO]",
+        assuntoPadrao:
+          "Briefing de Exportação de Produtos (Exporta Fácil / DU-E, Imunidades & Drawback)",
+        referenciaLegal:
+          "CF/1988 arts. 149 § 2º I, 153 § 3º III e 155 § 2º X 'a'; LC nº 123/2006 art. 3º § 14; IN RFB nº 1.702/2017 (DU-E) e nº 1.984/2020 art. 17; LC nº 214/2025; Lei nº 11.945/2009; Decreto nº 9.393/2018",
+        pedidoObjetivo:
+          "Solicito confirmação da NCM, emissão da NF-e de exportação (CFOP 7101/7102), habilitação gratuita no Radar (se DU-E), segregação no PGDAS-D ou créditos de insumos e análise de Reintegra/Drawback.",
+      };
     default:
       return {
         destino: "Contador(a) / Atendimento Oficial MEI (.gov.br / Prefeitura / SEFAZ)",
@@ -683,6 +694,11 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_modalidade)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
     rows.push(`Valor Aduaneiro (CIF): ${fmtBrl(res.valor_aduaneiro_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.total_tributos_aduaneiros_brl)}`);
     rows.push(`Desembolso Total: ${fmtBrl(res.desembolso_total_brl)} | Custo Efetivo: ${fmtBrl(res.custo_efetivo_total_brl)} (${fmtBrl(res.custo_efetivo_unitario_brl)}/un.) | Menor custo: ${humanizeMeiValue(res.regime_menor_custo_efetivo)}`);
+  } else if (toolId === "exportacao-produtos") {
+    const usdStr = fmtBrl(res.valor_fob_usd).replace(/^(-?)R\$\s*/, "$1US$ ");
+    rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_status)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
+    rows.push(`Valor FOB: ${fmtBrl(res.valor_fob_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.tributos_exportacao_brl)} | Economia imunidades: ${fmtBrl(res.economia_imunidades_operacao_brl)}`);
+    rows.push(`Lucro Líquido: ${fmtBrl(res.lucro_operacional_liquido_brl)} (${res.margem_liquida_pct}%) | Maior margem: ${humanizeMeiValue(res.regime_maior_margem)}`);
   }
   return rows;
 }

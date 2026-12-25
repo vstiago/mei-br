@@ -21,6 +21,7 @@ from mei_br.cli.operacional import (
     capital_giro,
     conflitos,
     credito,
+    exportar_produtos,
     guia,
     importar,
     previdencia,
@@ -74,6 +75,7 @@ for _command in (
     validar_xml,
     raio_x,
     importar,
+    exportar_produtos,
     serve,
 ):
     main.add_command(_command)

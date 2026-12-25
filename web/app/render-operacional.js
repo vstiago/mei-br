@@ -1045,3 +1045,170 @@ export function renderImportacaoProdutosResults(res) {
   `;
 }
 
+export function renderExportacaoProdutosResults(res) {
+  const pctFmt = (val) => `${String(val ?? "0.00").replace(".", ",")}%`;
+  const usdFmt = (val) => money(val).replace(/^(-?)R\$\s*/, "$1US$ ");
+  const modLabel =
+    res.modalidade_efetiva === "exporta_facil"
+      ? "Exporta Fácil / Remessa Expressa"
+      : "DU-E Formal (Portal Único Siscomex)";
+  const radarLabel =
+    res.radar_status === "dispensado_exporta_facil"
+      ? "Dispensado (Exporta Fácil até US$ 50 mil)"
+      : "Obrigatório — Sem limite de valor para exportar";
+  const faseLabels = {
+    legado_2026: "Legado 2026 (ICMS/IPI/PIS/COFINS)",
+    transicao_2027: "Transição 2027 (IBS/CBS alíquota zero na saída)",
+    pleno_2033: "Pleno 2033 (Dual-IVA alíquota zero)",
+  };
+  const anuentesBadges = (res.orgaos_anuentes ?? [])
+    .map((org) => `<span class="badge badge-amber">${esc(org)}</span>`)
+    .join(" ");
+  const ncmSugestoes = Array.isArray(res.ncm_sugestoes) ? res.ncm_sugestoes : [];
+  const sugestoesHtml =
+    ncmSugestoes.length > 0
+      ? `<div style="margin-top:0.25rem;font-size:0.84rem;">Sugestões próximas: ${ncmSugestoes
+          .slice(0, 3)
+          .map((s) => `<span class="mono">${esc(s.ncm_formatado)}</span> (${esc(s.descricao)})`)
+          .join(" · ")}</div>`
+      : "";
+  const ncmBanner = res.ncm_encontrado
+    ? `<div class="alert-box blue">
+        <strong>NCM identificada:</strong> <span class="mono">${esc(res.ncm_encontrado.ncm_formatado)}</span>
+        — ${esc(res.ncm_encontrado.descricao)} ${anuentesBadges}
+        <div style="margin-top:0.25rem;font-size:0.86rem;">${esc(res.ncm_encontrado.observacao)}</div>
+      </div>`
+    : `<div class="alert-box amber">
+        <strong>Sem NCM selecionada no catálogo offline (50 NCMs):</strong> simulando imunidades e créditos sem alertas específicos de LPCO/anuentes.
+        ${sugestoesHtml}
+      </div>`;
+
+  const tetoBannerCls =
+    res.regime_tributario === "mei" && res.excede_teto_mei
+      ? "red"
+      : res.excede_teto_interno_simples || res.excede_teto_exportacao_simples
+        ? "amber"
+        : "green";
+  const tetoBlock =
+    res.regime_tributario === "mei"
+      ? `<div class="alert-box ${tetoBannerCls}">
+          <strong>Teto global do MEI (sem adicional de exportação):</strong>
+          Interno (${money(res.faturamento_mercado_interno_12m_brl)}) + Exportação projetada (${money(res.receita_exportacao_anual_projetada_brl)})
+          = <strong class="mono">${money(res.faturamento_global_anual_projetado_brl)}</strong>.
+        </div>`
+      : `<div class="alert-box ${tetoBannerCls}">
+          <strong>Teto adicional do Simples para exportação (LC 123 art. 3º § 14):</strong>
+          Interno <span class="mono">${money(res.faturamento_mercado_interno_12m_brl)}</span> +
+          Exportação <span class="mono">${money(res.receita_exportacao_anual_projetada_brl)}</span>
+          (teto adicional exclusivo de <span class="mono">${money(res.teto_adicional_exportacao_simples_brl)}</span>).
+        </div>`;
+
+  const incC =
+    toCents(res.estimativa_reintegra_brl ?? "0.00") +
+    toCents(res.estimativa_economia_drawback_brl ?? "0.00");
+  const incentivosBlock =
+    incC > 0n
+      ? `<div class="alert-box green">
+          <strong>Incentivos potenciais separados (fora da margem base):</strong>
+          Reintegra (0,1% industrial): <strong class="mono">${money(res.estimativa_reintegra_brl)}</strong> ·
+          Drawback (estimativa ~35% sobre insumos importados): <strong class="mono">${money(res.estimativa_economia_drawback_brl)}</strong>.
+        </div>`
+      : "";
+
+  const regimeRows = (res.comparativo_regimes ?? [])
+    .map((row) => {
+      const isSelected = row.regime === res.regime_tributario;
+      const isBest = row.regime === res.regime_maior_margem;
+      const econC = toCents(row.economia_vs_venda_interna_brl);
+      const absEconStr =
+        econC < 0n
+          ? money(`${-econC / 100n}.${String(-econC % 100n).padStart(2, "0")}`)
+          : money(row.economia_vs_venda_interna_brl);
+      const econLabel =
+        econC > 0n
+          ? `<span class="badge badge-green">${absEconStr}</span>`
+          : econC < 0n
+            ? `<span class="badge badge-amber">-${absEconStr}</span>`
+            : "R$ 0,00";
+      return `
+        <tr${isSelected ? ' style="background:var(--civic-green-soft);"' : ""}>
+          <td>
+            <strong>${esc(row.rotulo)}</strong>
+            ${isSelected ? '<br/><span class="badge badge-blue">Selecionado</span>' : ""}
+            ${isBest ? '<br/><span class="badge badge-green">Maior margem</span>' : ""}
+          </td>
+          <td class="mono">${money(row.tributos_exportacao_brl)}<br/><span style="font-size:0.75rem;">${esc(pctFmt(row.carga_tributaria_efetiva_pct))} sobre FOB</span></td>
+          <td class="mono">${money(row.creditos_insumos_recuperaveis_brl)}</td>
+          <td class="mono"><strong>${money(row.receita_liquida_operacao_brl)}</strong><br/>${esc(pctFmt(row.margem_liquida_operacao_pct))}</td>
+          <td>${econLabel}</td>
+          <td style="font-size:0.84rem;">${esc(row.observacao)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <h2 class="card-title">Simulação de Exportação de Produtos</h2>
+    <div class="alert-box blue">
+      <strong>Modalidade:</strong> ${esc(modLabel)} ·
+      <strong>Radar Siscomex:</strong> ${esc(radarLabel)} ·
+      <strong>Fase:</strong> ${esc(faseLabels[res.fase_reforma_efetiva] || res.fase_reforma_efetiva)} ·
+      <strong>IOF Câmbio:</strong> <span class="badge badge-green">0% (Isento)</span>
+    </div>
+    ${ncmBanner}
+    ${tetoBlock}
+    ${incentivosBlock}
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="metric-label">Valor FOB (${esc(res.moeda)})</span><span class="metric-val">${money(res.valor_fob_brl)}</span><span class="metric-sub">${usdFmt(res.valor_fob_usd)}</span></div>
+      <div class="metric-box"><span class="metric-label">Recebimento Líquido Câmbio</span><span class="metric-val">${money(res.valor_liquido_cambio_brl)}</span><span class="metric-sub">Custo câmbio: ${money(res.custo_cambio_total_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Tributos na Exportação</span><span class="metric-val">${money(res.tributos_exportacao_brl)}</span><span class="metric-sub">${esc(pctFmt(res.carga_tributaria_efetiva_pct))} do FOB</span></div>
+      <div class="metric-box"><span class="metric-label">Economia vs. Mercado Interno</span><span class="metric-val">${money(res.economia_imunidades_operacao_brl)}</span><span class="metric-sub">Interno eq.: ${money(res.tributos_venda_interna_equivalente_brl)}</span></div>
+      <div class="metric-box"><span class="metric-label">Créditos de Insumos</span><span class="metric-val">${money(res.creditos_insumos_recuperaveis_brl)}</span><span class="metric-sub">Segregação DAS: ${esc(pctFmt(res.fracao_segregada_pgdas_pct))}</span></div>
+      <div class="metric-box"><span class="metric-label">Lucro Líquido da Operação</span><span class="metric-val">${money(res.lucro_operacional_liquido_brl)}</span><span class="metric-sub">${esc(pctFmt(res.margem_liquida_pct))} · ${money(res.lucro_unitario_brl)}/un.</span></div>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Demonstrativo Financeiro da Exportação</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Rubrica</th>
+            <th scope="col">Detalhe</th>
+            <th scope="col">Valor (R$)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Valor FOB (${esc(res.moeda)})</td><td>${usdFmt(res.valor_fob_usd)}</td><td class="mono">${money(res.valor_fob_brl)}</td></tr>
+          <tr><td>(-) Spread &amp; Tarifa de Câmbio</td><td>IOF de câmbio = R$ 0,00 (isenção legal)</td><td class="mono">${money(res.custo_cambio_total_brl)} (Spread ${money(res.custo_spread_cambio_brl)} · Tarifa ${money(res.tarifa_fechamento_cambio_brl)})</td></tr>
+          <tr><td>(=) Líquido Fechado no Câmbio</td><td>Recebido na conta PJ</td><td class="mono"><strong>${money(res.valor_liquido_cambio_brl)}</strong></td></tr>
+          <tr><td>(-) Custo Mercadoria / Insumos</td><td>Base para créditos do regime</td><td class="mono">${money(res.custo_mercadoria_insumos_brl)}</td></tr>
+          <tr><td>(-) Logística &amp; Despacho</td><td>Frete/embalagem/despachante</td><td class="mono">${money(res.despesas_exportacao_logistica_brl)}</td></tr>
+          <tr><td>(-) Tributos Devidos na Exportação</td><td>IRPJ/CSLL ou DAS segregado</td><td class="mono">${money(res.tributos_exportacao_brl)}</td></tr>
+          <tr><td>(+) Créditos de Insumos Recuperáveis</td><td>Mantidos mesmo na saída imune</td><td class="mono">${money(res.creditos_insumos_recuperaveis_brl)}</td></tr>
+          <tr><td><strong>(=) Lucro Operacional Líquido</strong></td><td>Margem ${esc(pctFmt(res.margem_liquida_pct))} (${money(res.lucro_unitario_brl)}/un.)</td><td class="mono"><strong>${money(res.lucro_operacional_liquido_brl)}</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Comparativo nos 5 Regimes Tributários</h3>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Regime</th>
+            <th scope="col">Tributos Exp.</th>
+            <th scope="col">Créditos Insumos</th>
+            <th scope="col">Lucro Líquido</th>
+            <th scope="col">Econ. vs. Interno</th>
+            <th scope="col">Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${regimeRows}
+        </tbody>
+      </table>
+    </div>
+    ${renderAlertsAndFooter(res)}
+  `;
+}
+

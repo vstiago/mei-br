@@ -55,6 +55,7 @@ def test_cli_commands_and_json_output(tmp_path: Path) -> None:
         "capital_de_giro_split",
         "validador_xml",
         "importacao_produtos",
+        "exportacao_produtos",
         "raio_x",
     }
 
@@ -279,6 +280,23 @@ def test_cli_commands_and_json_output(tmp_path: Path) -> None:
             "85171300",
             "--via",
             "aereo",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+        [
+            "exportar-produtos",
+            "--ncm",
+            "09012100",
+            "--via",
+            "postal_correios",
+            "--fob",
+            "12000",
+            "--atividade",
+            "industria_anexo_2",
+            "--insumos-importados",
+            "--custo-insumos-imp",
+            "3000",
             "--date",
             "2027-01-15",
             "--json",
@@ -620,7 +638,8 @@ def test_mcp_server_v2_tools_and_resources() -> None:
         assert res_imp is not None
         assert "buscar_editais_pncp" in names
         assert "simular_importacao_produtos" in names
-        assert len(names) == 27
+        assert "simular_exportacao_produtos" in names
+        assert len(names) == 28
 
         resource_data = await server.read_resource("mei-br://params/2027-01")
         text = "".join(getattr(part, "content", str(part)) for part in resource_data)
@@ -650,6 +669,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         )
         assert r_disc.json()["endpoints"]["validador_xml"] == "/api/v1/validador-xml"
         assert r_disc.json()["endpoints"]["importacao_produtos"] == "/api/v1/importacao-produtos"
+        assert r_disc.json()["endpoints"]["exportacao_produtos"] == "/api/v1/exportacao-produtos"
         assert r_disc.json()["endpoints"]["raio_x"] == "/api/v1/raio-x"
 
     app = create_http_app(serve_web=True)
@@ -681,6 +701,7 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
         assert "/api/v1/capital-de-giro-split" in r_openapi.json()["paths"]
         assert "/api/v1/validador-xml" in r_openapi.json()["paths"]
         assert "/api/v1/importacao-produtos" in r_openapi.json()["paths"]
+        assert "/api/v1/exportacao-produtos" in r_openapi.json()["paths"]
         assert "/api/v1/raio-x" in r_openapi.json()["paths"]
 
         r_docs = client.get("/docs")
@@ -845,6 +866,17 @@ def test_http_app_rest_openapi_pii_redaction_and_mcp_streamable() -> None:
                     "ncm_consulta": "85171300",
                     "via_transporte": "aereo",
                     "valor_fob_moeda": "1500.00",
+                },
+            ),
+            (
+                "/api/v1/exportacao-produtos",
+                {
+                    "ncm_consulta": "09012100",
+                    "via_transporte": "postal_correios",
+                    "valor_fob_moeda": "12000.00",
+                    "atividade": "industria_anexo_2",
+                    "possui_insumos_importados": True,
+                    "custo_insumos_importados_brl": "3000.00",
                 },
             ),
             (

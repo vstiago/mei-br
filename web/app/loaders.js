@@ -80,6 +80,7 @@ const TOOL_SPECS = {
   "validador-xml": ["validador-xml", "auditoria"],
   "raio-x": ["raio-x", "auditoria"],
   "importacao-produtos": ["comercio-exterior", "operacional"],
+  "exportacao-produtos": ["comercio-exterior", "operacional"],
 };
 
 /**
@@ -95,7 +96,7 @@ export function needsAnexoCatalog(toolId) {
  * @returns {boolean}
  */
 export function needsNcmCatalog(toolId) {
-  return toolId === "importacao-produtos";
+  return toolId === "importacao-produtos" || toolId === "exportacao-produtos";
 }
 
 /**
