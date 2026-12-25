@@ -561,6 +561,17 @@ const MEI_ENUM_LABELS = Object.freeze({
   ativo_em_dia: "Ativo e em dia",
   nao_aplicavel: "Não aplicável",
   obrigatorio: "Obrigatório",
+  exporta_facil: "Exporta Fácil / Remessa Expressa",
+  formal_due: "DU-E Formal (Portal Único Siscomex)",
+  dispensado_exporta_facil: "Dispensado (Exporta Fácil)",
+  radar_sem_limite_exportacao: "Obrigatório (sem limite de valor)",
+  legado_2026: "Legado 2026",
+  transicao_2027: "Transição 2027+",
+  pleno_2033: "Pleno 2033+",
+  mei: "MEI (SIMEI)",
+  me_simples_unificado: "Simples Nacional Unificado",
+  me_simples_hibrido: "Simples Nacional Híbrido",
+  lucro_real: "Lucro Real",
 });
 
 function humanizeMeiValue(raw) {
@@ -696,9 +707,20 @@ function extractProtocolHighlights(toolId, res) {
     rows.push(`Desembolso Total: ${fmtBrl(res.desembolso_total_brl)} | Custo Efetivo: ${fmtBrl(res.custo_efetivo_total_brl)} (${fmtBrl(res.custo_efetivo_unitario_brl)}/un.) | Menor custo: ${humanizeMeiValue(res.regime_menor_custo_efetivo)}`);
   } else if (toolId === "exportacao-produtos") {
     const usdStr = fmtBrl(res.valor_fob_usd).replace(/^(-?)R\$\s*/, "$1US$ ");
+    const margemStr = String(res.margem_liquida_pct ?? "0.00").replace(".", ",");
     rows.push(`Modalidade: ${humanizeMeiValue(res.modalidade_efetiva)} | Radar: ${humanizeMeiValue(res.radar_status)} | Fase: ${humanizeMeiValue(res.fase_reforma_efetiva)}`);
     rows.push(`Valor FOB: ${fmtBrl(res.valor_fob_brl)} (${usdStr}) | Tributos: ${fmtBrl(res.tributos_exportacao_brl)} | Economia imunidades: ${fmtBrl(res.economia_imunidades_operacao_brl)}`);
-    rows.push(`Lucro Líquido: ${fmtBrl(res.lucro_operacional_liquido_brl)} (${res.margem_liquida_pct}%) | Maior margem: ${humanizeMeiValue(res.regime_maior_margem)}`);
+    rows.push(`Lucro Líquido: ${fmtBrl(res.lucro_operacional_liquido_brl)} (${margemStr}%) | Maior margem: ${humanizeMeiValue(res.regime_maior_margem)}`);
+    const incParts = [];
+    if (String(res.estimativa_reintegra_brl ?? "0.00") !== "0.00") {
+      incParts.push(`Reintegra: ${fmtBrl(res.estimativa_reintegra_brl)}`);
+    }
+    if (String(res.estimativa_economia_drawback_brl ?? "0.00") !== "0.00") {
+      incParts.push(`Drawback (est.): ${fmtBrl(res.estimativa_economia_drawback_brl)}`);
+    }
+    if (incParts.length > 0) {
+      rows.push(`Incentivos potenciais separados: ${incParts.join(" | ")}`);
+    }
   }
   return rows;
 }

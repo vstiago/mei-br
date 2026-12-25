@@ -1046,15 +1046,18 @@ export function renderImportacaoProdutosResults(res) {
 }
 
 export function renderExportacaoProdutosResults(res) {
-  const pctFmt = (val) => `${String(val ?? "0.00").replace(".", ",")}%`;
+  const pctFmt = (val) => `${money(val ?? "0.00").replace(/^(-?)R\$\s*/, "$1")}%`;
   const usdFmt = (val) => money(val).replace(/^(-?)R\$\s*/, "$1US$ ");
+  const isSimples =
+    res.regime_tributario === "me_simples_unificado" ||
+    res.regime_tributario === "me_simples_hibrido";
   const modLabel =
     res.modalidade_efetiva === "exporta_facil"
       ? "Exporta Fácil / Remessa Expressa"
       : "DU-E Formal (Portal Único Siscomex)";
   const radarLabel =
     res.radar_status === "dispensado_exporta_facil"
-      ? "Dispensado (Exporta Fácil até US$ 50 mil)"
+      ? "Dispensado (Exporta Fácil / Remessa Expressa)"
       : "Obrigatório — Sem limite de valor para exportar";
   const faseLabels = {
     legado_2026: "Legado 2026 (ICMS/IPI/PIS/COFINS)",
@@ -1083,35 +1086,53 @@ export function renderExportacaoProdutosResults(res) {
         ${sugestoesHtml}
       </div>`;
 
-  const tetoBannerCls =
-    res.regime_tributario === "mei" && res.excede_teto_mei
-      ? "red"
-      : res.excede_teto_interno_simples || res.excede_teto_exportacao_simples
-        ? "amber"
-        : "green";
-  const tetoBlock =
-    res.regime_tributario === "mei"
-      ? `<div class="alert-box ${tetoBannerCls}">
-          <strong>Teto global do MEI (sem adicional de exportação):</strong>
-          Interno (${money(res.faturamento_mercado_interno_12m_brl)}) + Exportação projetada (${money(res.receita_exportacao_anual_projetada_brl)})
-          = <strong class="mono">${money(res.faturamento_global_anual_projetado_brl)}</strong>.
-        </div>`
-      : `<div class="alert-box ${tetoBannerCls}">
-          <strong>Teto adicional do Simples para exportação (LC 123 art. 3º § 14):</strong>
-          Interno <span class="mono">${money(res.faturamento_mercado_interno_12m_brl)}</span> +
-          Exportação <span class="mono">${money(res.receita_exportacao_anual_projetada_brl)}</span>
-          (teto adicional exclusivo de <span class="mono">${money(res.teto_adicional_exportacao_simples_brl)}</span>).
-        </div>`;
+  let tetoBlock = "";
+  if (res.regime_tributario === "mei") {
+    const tetoBannerCls = res.excede_teto_mei ? "red" : "green";
+    tetoBlock = `<div class="alert-box ${tetoBannerCls}">
+        <strong>Teto global do MEI (sem adicional de exportação):</strong>
+        Interno (${money(res.faturamento_mercado_interno_12m_brl)}) + Exportação projetada (${money(res.receita_exportacao_anual_projetada_brl)})
+        = <strong class="mono">${money(res.faturamento_global_anual_projetado_brl)}</strong>.
+      </div>`;
+  } else if (isSimples) {
+    const tetoBannerCls =
+      res.excede_teto_interno_simples || res.excede_teto_exportacao_simples ? "amber" : "green";
+    tetoBlock = `<div class="alert-box ${tetoBannerCls}">
+        <strong>Teto adicional do Simples para exportação (LC 123 art. 3º § 14):</strong>
+        Interno <span class="mono">${money(res.faturamento_mercado_interno_12m_brl)}</span> +
+        Exportação <span class="mono">${money(res.receita_exportacao_anual_projetada_brl)}</span>
+        (teto adicional exclusivo de <span class="mono">${money(res.teto_adicional_exportacao_simples_brl)}</span>).
+      </div>`;
+  } else {
+    const limiteRegime =
+      res.regime_tributario === "lucro_presumido"
+        ? "limite anual de R$ 78 mi (interno + exportação)"
+        : "sem teto legal de faturamento anual";
+    tetoBlock = `<div class="alert-box blue">
+        <strong>Limite do regime selecionado (${res.regime_tributario === "lucro_presumido" ? "Lucro Presumido" : "Lucro Real"}):</strong>
+        Receita global projetada de <strong class="mono">${money(res.faturamento_global_anual_projetado_brl)}</strong>
+        (${limiteRegime}; não se aplica o teto de R$ 4,8 mi do Simples Nacional).
+      </div>`;
+  }
 
-  const incC =
-    toCents(res.estimativa_reintegra_brl ?? "0.00") +
-    toCents(res.estimativa_economia_drawback_brl ?? "0.00");
+  const reintegraC = toCents(res.estimativa_reintegra_brl ?? "0.00");
+  const drawbackC = toCents(res.estimativa_economia_drawback_brl ?? "0.00");
+  const incItems = [];
+  if (reintegraC > 0n) {
+    incItems.push(
+      `Reintegra (0,1% industrial): <strong class="mono">${money(res.estimativa_reintegra_brl)}</strong>`,
+    );
+  }
+  if (drawbackC > 0n) {
+    incItems.push(
+      `Drawback (estimativa ~35% sobre insumos importados): <strong class="mono">${money(res.estimativa_economia_drawback_brl)}</strong>`,
+    );
+  }
   const incentivosBlock =
-    incC > 0n
+    incItems.length > 0
       ? `<div class="alert-box green">
           <strong>Incentivos potenciais separados (fora da margem base):</strong>
-          Reintegra (0,1% industrial): <strong class="mono">${money(res.estimativa_reintegra_brl)}</strong> ·
-          Drawback (estimativa ~35% sobre insumos importados): <strong class="mono">${money(res.estimativa_economia_drawback_brl)}</strong>.
+          ${incItems.join(" · ")}.
         </div>`
       : "";
 
@@ -1153,7 +1174,7 @@ export function renderExportacaoProdutosResults(res) {
       <strong>Modalidade:</strong> ${esc(modLabel)} ·
       <strong>Radar Siscomex:</strong> ${esc(radarLabel)} ·
       <strong>Fase:</strong> ${esc(faseLabels[res.fase_reforma_efetiva] || res.fase_reforma_efetiva)} ·
-      <strong>IOF Câmbio:</strong> <span class="badge badge-green">0% (Isento)</span>
+      <strong>IOF Câmbio:</strong> <span class="badge badge-green">0% (Alíquota zero)</span>
     </div>
     ${ncmBanner}
     ${tetoBlock}
@@ -1163,7 +1184,7 @@ export function renderExportacaoProdutosResults(res) {
       <div class="metric-box"><span class="metric-label">Recebimento Líquido Câmbio</span><span class="metric-val">${money(res.valor_liquido_cambio_brl)}</span><span class="metric-sub">Custo câmbio: ${money(res.custo_cambio_total_brl)}</span></div>
       <div class="metric-box"><span class="metric-label">Tributos na Exportação</span><span class="metric-val">${money(res.tributos_exportacao_brl)}</span><span class="metric-sub">${esc(pctFmt(res.carga_tributaria_efetiva_pct))} do FOB</span></div>
       <div class="metric-box"><span class="metric-label">Economia vs. Mercado Interno</span><span class="metric-val">${money(res.economia_imunidades_operacao_brl)}</span><span class="metric-sub">Interno eq.: ${money(res.tributos_venda_interna_equivalente_brl)}</span></div>
-      <div class="metric-box"><span class="metric-label">Créditos de Insumos</span><span class="metric-val">${money(res.creditos_insumos_recuperaveis_brl)}</span><span class="metric-sub">Segregação DAS: ${esc(pctFmt(res.fracao_segregada_pgdas_pct))}</span></div>
+      <div class="metric-box"><span class="metric-label">Créditos de Insumos</span><span class="metric-val">${money(res.creditos_insumos_recuperaveis_brl)}</span><span class="metric-sub">Segregação DAS: ${isSimples ? esc(pctFmt(res.fracao_segregada_pgdas_pct)) : "N/A"}</span></div>
       <div class="metric-box"><span class="metric-label">Lucro Líquido da Operação</span><span class="metric-val">${money(res.lucro_operacional_liquido_brl)}</span><span class="metric-sub">${esc(pctFmt(res.margem_liquida_pct))} · ${money(res.lucro_unitario_brl)}/un.</span></div>
     </div>
 
@@ -1179,7 +1200,7 @@ export function renderExportacaoProdutosResults(res) {
         </thead>
         <tbody>
           <tr><td>Valor FOB (${esc(res.moeda)})</td><td>${usdFmt(res.valor_fob_usd)}</td><td class="mono">${money(res.valor_fob_brl)}</td></tr>
-          <tr><td>(-) Spread &amp; Tarifa de Câmbio</td><td>IOF de câmbio = R$ 0,00 (isenção legal)</td><td class="mono">${money(res.custo_cambio_total_brl)} (Spread ${money(res.custo_spread_cambio_brl)} · Tarifa ${money(res.tarifa_fechamento_cambio_brl)})</td></tr>
+          <tr><td>(-) Spread &amp; Tarifa de Câmbio</td><td>IOF de câmbio = R$ 0,00 (alíquota zero) · Spread ${money(res.custo_spread_cambio_brl)} · Tarifa ${money(res.tarifa_fechamento_cambio_brl)}</td><td class="mono">${money(res.custo_cambio_total_brl)}</td></tr>
           <tr><td>(=) Líquido Fechado no Câmbio</td><td>Recebido na conta PJ</td><td class="mono"><strong>${money(res.valor_liquido_cambio_brl)}</strong></td></tr>
           <tr><td>(-) Custo Mercadoria / Insumos</td><td>Base para créditos do regime</td><td class="mono">${money(res.custo_mercadoria_insumos_brl)}</td></tr>
           <tr><td>(-) Logística &amp; Despacho</td><td>Frete/embalagem/despachante</td><td class="mono">${money(res.despesas_exportacao_logistica_brl)}</td></tr>

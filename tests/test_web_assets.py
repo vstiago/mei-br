@@ -686,7 +686,12 @@ const scenarios = [
       ncmCatalog,
       "2027-01-15",
     ),
-    mustContain: ["Modalidade:", "Valor FOB", "IOF"],
+    mustContain: [
+      "Modalidade: Exporta Fácil / Remessa Expressa",
+      "Radar: Dispensado (Exporta Fácil)",
+      "Valor FOB",
+      "IOF",
+    ],
   },
   {
     toolId: "raio-x",
@@ -2811,7 +2816,7 @@ def test_comex_importacao_review_regressions(tmp_path: Path) -> None:
     assert "28 calculadoras MEI e ME" in manifest["description"]
 
     webmcp_js = (WEB_DIR / "webmcp.js").read_text(encoding="utf-8")
-    assert "28 ferramentas" in webmcp_js
+    assert "27 ferramentas locais" in webmcp_js
 
     build_site(tmp_path)
     sub_imp = (tmp_path / "importacao-produtos" / "index.html").read_text(encoding="utf-8")
@@ -2914,9 +2919,16 @@ def test_comex_exportacao_review_regressions(tmp_path: Path) -> None:
     assert "evaluateExportacaoProdutos" in app_js
     assert "renderExportacaoProdutosResults" in app_js
 
+    mcp_py = (ROOT_DIR / "src" / "mei_br" / "mcp_server.py").read_text(encoding="utf-8")
+    assert "registra 28 ferramentas" in mcp_py
+    assert "MCP v2 (28 ferramentas" in mcp_py
+    assert "27 ferramentas" not in mcp_py
+
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert 'id="expp-ncm-datalist"' in index_html
     assert 'id="form-panel-exportacao-produtos"' in index_html
+    assert 'id="expp-ncm" type="search" maxlength="120"' in index_html
+    assert "€ 60.000" in index_html
     assert "btn-secondary" not in index_html
 
     build_site(tmp_path)
@@ -2931,12 +2943,15 @@ def test_comex_exportacao_review_regressions(tmp_path: Path) -> None:
     script = r"""
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { PRESETS } from "./app/presets.js";
 import { renderExportacaoProdutosResults } from "./app/render-operacional.js";
 import { evaluateExportacaoProdutos } from "./engine.js";
+import { buildProtocolText } from "./report-tools.js";
 
 const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
 const ncmCatalog = JSON.parse(fs.readFileSync("./data/ncm_comex.json", "utf8"));
 
+// Strict JS validation mirrors Python Pydantic constraints
 assert.throws(
   () =>
     evaluateExportacaoProdutos(
@@ -2947,7 +2962,55 @@ assert.throws(
     ),
   /R\$ 0,01/,
 );
+for (const badInput of [
+  { aliquota_credito_insumos_pct: "-5.00" },
+  { aliquota_credito_insumos_pct: "50.00" },
+  { spread_cambio_pct: "25.00" },
+  { custo_mercadoria_insumos_brl: "-10.00" },
+  { regime_tributario: "bogus" },
+  { moeda: "JPY" },
+  { quantidade_unidades: 2.5 },
+]) {
+  assert.throws(
+    () => evaluateExportacaoProdutos(badInput, paramsPayload, ncmCatalog, "2027-01-15"),
+    Error,
+    `Expected validation error for ${JSON.stringify(badInput)}`,
+  );
+}
 
+// Both presets evaluate & render cleanly; EUR preset matches button label (~US$ 64k)
+const [, p1Date, p1Input] = PRESETS["exportacao-prod-exporta-facil"];
+const r1 = evaluateExportacaoProdutos(p1Input, paramsPayload, ncmCatalog, p1Date);
+assert.equal(r1.modalidade_efetiva, "exporta_facil");
+assert.ok(renderExportacaoProdutosResults(r1).includes("Constituição Federal de 1988"));
+
+const [, p2Date, p2Input] = PRESETS["exportacao-prod-due-industria"];
+const r2 = evaluateExportacaoProdutos(p2Input, paramsPayload, ncmCatalog, p2Date);
+assert.equal(r2.modalidade_efetiva, "formal_due");
+assert.equal(r2.valor_fob_usd, "64137.93");
+const html2 = renderExportacaoProdutosResults(r2);
+assert.ok(html2.includes("US$ 64.137,93"));
+assert.ok(html2.includes("Segregação DAS: N/A"));
+assert.ok(html2.includes("Alíquota zero"));
+assert.ok(!html2.includes("Teto adicional do Simples"));
+
+// Protocol briefing uses humanized PT-BR labels, comma decimals, and includes Reintegra/Drawback
+const proto = buildProtocolText({
+  toolId: "exportacao-produtos",
+  toolTitle: "Exportação de Produtos",
+  refDateLabel: "2027",
+  versionLabel: "2027-01",
+  result: r2,
+});
+assert.ok(proto.includes("DU-E Formal"));
+assert.ok(!proto.includes("formal_due"));
+assert.ok(!proto.includes("radar_sem_limite_exportacao"));
+assert.ok(!/\(\d+\.\d+%\)/.test(proto), "Margem no protocolo deve usar vírgula decimal");
+assert.ok(proto.includes("Incentivos potenciais separados:"));
+assert.ok(proto.includes("Reintegra:"));
+assert.ok(proto.includes("Drawback (est.):"));
+
+// Non-zero-only incentives: industrial without imported inputs hides Drawback
 const res = evaluateExportacaoProdutos(
   {
     regime_tributario: "me_simples_unificado",
@@ -2956,8 +3019,7 @@ const res = evaluateExportacaoProdutos(
     ncm_consulta: "09012100",
     valor_fob_moeda: "12000.00",
     cotacao_cambio: "5.80",
-    possui_insumos_importados: true,
-    custo_insumos_importados_brl: "3000.00",
+    possui_insumos_importados: false,
   },
   paramsPayload,
   ncmCatalog,
@@ -2970,8 +3032,37 @@ assert.ok(html.includes("US$ 12.000,00"), "FOB USD deve usar formato PT-BR");
 assert.ok(html.includes('<th scope="col">'), "Cabeçalhos devem incluir scope='col'");
 assert.ok(html.includes("Constituição Federal de 1988"), "Fundamento legal deve renderizar");
 assert.ok(html.includes("LC nº 123/2006"), "Fundamento legal deve listar LC 123");
-assert.ok(!html.includes("+-R$"), "Badge não deve exibir sinal duplo +-R$");
+assert.ok(html.includes("Reintegra (0,1% industrial)"));
+assert.ok(!html.includes("Drawback (estimativa"));
+assert.ok(!html.includes("+-R$"));
+assert.ok(!html.includes("--R$"));
 assert.ok(!html.includes('badge-green">-R$'), "Economia positiva não deve ter sinal negativo");
+
+// Lucro Presumido above R$ 4.8M suppresses Simples cap banner & alerts
+const resLp = evaluateExportacaoProdutos(
+  {
+    regime_tributario: "lucro_presumido",
+    faturamento_mercado_interno_12m: "5000000.00",
+    valor_fob_moeda: "10000.00",
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+const htmlLp = renderExportacaoProdutosResults(resLp);
+assert.ok(htmlLp.includes("limite anual de R$ 78 mi"));
+assert.ok(!htmlLp.includes("Teto adicional do Simples"));
+assert.ok(htmlLp.includes("Segregação DAS: N/A"));
+
+// Negative economy & profit render cleanly without double signs
+const fakeNeg = structuredClone(res);
+fakeNeg.comparativo_regimes[0].economia_vs_venda_interna_brl = "-123.45";
+fakeNeg.lucro_operacional_liquido_brl = "-456.78";
+const negHtml = renderExportacaoProdutosResults(fakeNeg);
+assert.ok(negHtml.includes("-R$ 123,45"));
+assert.ok(negHtml.includes("-R$ 456,78"));
+assert.ok(!negHtml.includes("+-R$"));
+assert.ok(!negHtml.includes("--R$"));
 
 console.log(JSON.stringify({ ok: true }));
 """

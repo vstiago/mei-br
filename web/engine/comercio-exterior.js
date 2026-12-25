@@ -934,20 +934,107 @@ function selectBracketWithIndex(rbt12C, brackets) {
   return { idx: brackets.length - 1, faixa: brackets[brackets.length - 1] };
 }
 
-function defaultExportCreditRateS(regime, faseEfetiva, icmsUfS, cbsS, ibsS) {
+function formatUsdFromCents(cents) {
+  return formatBrlFromCents(cents).replace("R$ ", "US$ ");
+}
+
+function parseStrictNonNegCents(raw, fallback, fieldLabel) {
+  if (raw === undefined || raw === null || raw === "") {
+    return toCents(fallback);
+  }
+  const c = toCents(raw);
+  if (c < 0n) {
+    throw new Error(`O campo '${fieldLabel}' não pode ser negativo.`);
+  }
+  return c;
+}
+
+function parseStrictInt(raw, fallback, minVal, maxVal, fieldLabel) {
+  if (raw === undefined || raw === null || raw === "") {
+    return fallback;
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < minVal || num > maxVal) {
+    throw new Error(
+      `O campo '${fieldLabel}' deve ser um número inteiro entre ${minVal} e ${maxVal}.`,
+    );
+  }
+  return num;
+}
+
+function parseStrictEnum(raw, validSet, fallback, fieldLabel, { upper = false } = {}) {
+  if (raw === undefined || raw === null || raw === "") {
+    return fallback;
+  }
+  const val = upper ? String(raw).trim().toUpperCase() : String(raw).trim();
+  if (!validSet.has(val)) {
+    throw new Error(`Valor inválido para '${fieldLabel}': ${val}.`);
+  }
+  return val;
+}
+
+function computeEmbeddedIvaCents(baseC, ivaS, icmsUfS, faseEfetiva) {
+  if (ivaS <= 0n || baseC <= 0n) return 0n;
+  let ivaBaseC = baseC;
+  if (faseEfetiva === "transicao_2027") {
+    const icmsC = divHalfUpBigInt(baseC * icmsUfS, SCALE_6);
+    ivaBaseC = baseC > icmsC ? baseC - icmsC : 0n;
+  }
+  return divHalfUpBigInt(ivaBaseC * ivaS, SCALE_6 + ivaS);
+}
+
+function computeNonSimplesIndirectTaxCents(
+  baseC,
+  faseEfetiva,
+  icmsUfS,
+  cbsS,
+  ibsS,
+  pisCofinsS,
+) {
+  if (baseC <= 0n) return 0n;
+  if (faseEfetiva === "legado_2026") {
+    const icmsC = divHalfUpBigInt(baseC * icmsUfS, SCALE_6);
+    const pisCofinsBaseC = baseC > icmsC ? baseC - icmsC : 0n;
+    const pisCofinsC = divHalfUpBigInt(pisCofinsBaseC * pisCofinsS, SCALE_6);
+    return icmsC + pisCofinsC;
+  }
+  const ivaS = cbsS + ibsS;
+  const ivaC = computeEmbeddedIvaCents(baseC, ivaS, icmsUfS, faseEfetiva);
+  if (faseEfetiva === "transicao_2027") {
+    const icmsC = divHalfUpBigInt(baseC * icmsUfS, SCALE_6);
+    return icmsC + ivaC;
+  }
+  return ivaC;
+}
+
+function defaultExportCreditCents(regime, custoInsumosC, faseEfetiva, icmsUfS, cbsS, ibsS) {
   if (regime === "mei" || regime === "me_simples_unificado") return 0n;
   if (regime === "me_simples_hibrido") {
-    return faseEfetiva === "legado_2026" ? 0n : cbsS + ibsS;
+    if (faseEfetiva === "legado_2026") return 0n;
+    return computeEmbeddedIvaCents(custoInsumosC, cbsS + ibsS, icmsUfS, faseEfetiva);
   }
   if (regime === "lucro_presumido") {
-    if (faseEfetiva === "legado_2026") return icmsUfS;
-    if (faseEfetiva === "transicao_2027") return icmsUfS + cbsS + ibsS;
-    return cbsS + ibsS;
+    if (faseEfetiva === "legado_2026") {
+      return divHalfUpBigInt(custoInsumosC * icmsUfS, SCALE_6);
+    }
+    return computeNonSimplesIndirectTaxCents(
+      custoInsumosC,
+      faseEfetiva,
+      icmsUfS,
+      cbsS,
+      ibsS,
+      0n,
+    );
   }
   // lucro_real
-  if (faseEfetiva === "legado_2026") return icmsUfS + 92500n;
-  if (faseEfetiva === "transicao_2027") return icmsUfS + cbsS + ibsS;
-  return cbsS + ibsS;
+  return computeNonSimplesIndirectTaxCents(
+    custoInsumosC,
+    faseEfetiva,
+    icmsUfS,
+    cbsS,
+    ibsS,
+    92500n,
+  );
 }
 
 export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, referenceDate) {
@@ -960,22 +1047,46 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
   const lp = params.lucro_presumido;
   const smC = toCents(params.salario_minimo.valor);
 
-  const clampCents = (valC, minC, maxC) => (valC < minC ? minC : valC > maxC ? maxC : valC);
-
-  const regRaw = String(rawInput?.regime_tributario ?? "me_simples_unificado");
-  const regime = EXP_VALID_REGIMES.has(regRaw) ? regRaw : "me_simples_unificado";
-  const ativRaw = String(rawInput?.atividade ?? "comercio_anexo_1");
-  const atividade = EXP_VALID_ATIVIDADES.has(ativRaw) ? ativRaw : "comercio_anexo_1";
-  const modRaw = String(rawInput?.modalidade ?? "auto");
-  const modalidade = EXP_VALID_MODALIDADES.has(modRaw) ? modRaw : "auto";
-  const viaRaw = String(rawInput?.via_transporte ?? "courier_expresso");
-  const via = EXP_VALID_VIAS.has(viaRaw) ? viaRaw : "courier_expresso";
-  const moedaRaw = String(rawInput?.moeda ?? "USD").toUpperCase();
-  const moeda = EXP_VALID_MOEDAS.has(moedaRaw) ? moedaRaw : "USD";
-  const ufRaw = String(rawInput?.uf_origem ?? "SP").toUpperCase();
-  const ufOrigem = Object.hasOwn(dcfg.aliquotas_internas_uf, ufRaw) ? ufRaw : "SP";
-  const faseRaw = String(rawInput?.fase_reforma ?? "atual_vigente");
-  const faseReforma = EXP_VALID_FASES.has(faseRaw) ? faseRaw : "atual_vigente";
+  const regime = parseStrictEnum(
+    rawInput?.regime_tributario,
+    EXP_VALID_REGIMES,
+    "me_simples_unificado",
+    "regime_tributario",
+  );
+  const atividade = parseStrictEnum(
+    rawInput?.atividade,
+    EXP_VALID_ATIVIDADES,
+    "comercio_anexo_1",
+    "atividade",
+  );
+  const modalidade = parseStrictEnum(
+    rawInput?.modalidade,
+    EXP_VALID_MODALIDADES,
+    "auto",
+    "modalidade",
+  );
+  const via = parseStrictEnum(
+    rawInput?.via_transporte,
+    EXP_VALID_VIAS,
+    "courier_expresso",
+    "via_transporte",
+  );
+  const moeda = parseStrictEnum(rawInput?.moeda, EXP_VALID_MOEDAS, "USD", "moeda", {
+    upper: true,
+  });
+  const ufOrigem = parseStrictEnum(
+    rawInput?.uf_origem,
+    new Set(Object.keys(dcfg.aliquotas_internas_uf)),
+    "SP",
+    "uf_origem",
+    { upper: true },
+  );
+  const faseReforma = parseStrictEnum(
+    rawInput?.fase_reforma,
+    EXP_VALID_FASES,
+    "atual_vigente",
+    "fase_reforma",
+  );
 
   const cotacaoRawC =
     rawInput?.cotacao_cambio === undefined ||
@@ -1023,18 +1134,47 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
         ? divHalfUpBigInt(fobBrlC * 100n, cotacaoUsdEfetivaC)
         : 0n;
 
-  const qtd = clampInt(rawInput?.quantidade_unidades, 100, 1, 10000000);
+  const qtd = parseStrictInt(
+    rawInput?.quantidade_unidades,
+    100,
+    1,
+    10000000,
+    "quantidade_unidades",
+  );
   const qtdBig = BigInt(qtd);
-  const spreadPctC = clampCents(normalizeNonNegCents(rawInput?.spread_cambio_pct, "1.00"), 0n, 2000n);
-  const tarifaFxC = normalizeNonNegCents(rawInput?.tarifa_fechamento_cambio_brl, "0.00");
+  const spreadPctC = parseStrictNonNegCents(
+    rawInput?.spread_cambio_pct,
+    "1.00",
+    "spread_cambio_pct",
+  );
+  if (spreadPctC > 2000n) {
+    throw new Error("O spread de câmbio deve estar entre 0,00% e 20,00%.");
+  }
+  const tarifaFxC = parseStrictNonNegCents(
+    rawInput?.tarifa_fechamento_cambio_brl,
+    "0.00",
+    "tarifa_fechamento_cambio_brl",
+  );
   const custoSpreadC = divHalfUpBigInt(fobBrlC * spreadPctC, 10000n);
   const custoIofC = 0n;
   const custoCambioC = custoSpreadC + tarifaFxC;
   const valorLiquidoCambioC = fobBrlC > custoCambioC ? fobBrlC - custoCambioC : 0n;
 
-  const custoInsumosC = normalizeNonNegCents(rawInput?.custo_mercadoria_insumos_brl, "12000.00");
-  const despesasLogC = normalizeNonNegCents(rawInput?.despesas_exportacao_logistica_brl, "1200.00");
-  const custoInsumosImpC = normalizeNonNegCents(rawInput?.custo_insumos_importados_brl, "0.00");
+  const custoInsumosC = parseStrictNonNegCents(
+    rawInput?.custo_mercadoria_insumos_brl,
+    "12000.00",
+    "custo_mercadoria_insumos_brl",
+  );
+  const despesasLogC = parseStrictNonNegCents(
+    rawInput?.despesas_exportacao_logistica_brl,
+    "1200.00",
+    "despesas_exportacao_logistica_brl",
+  );
+  const custoInsumosImpC = parseStrictNonNegCents(
+    rawInput?.custo_insumos_importados_brl,
+    "0.00",
+    "custo_insumos_importados_brl",
+  );
   const possuiInsumosImp = Boolean(rawInput?.possui_insumos_importados);
 
   const { match: ncmMatch, suggestions: ncmSugestoes } = lookupNcmComex(
@@ -1070,16 +1210,30 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
     !(modalidadeEfetiva === "exporta_facil" && !efAcimaTeto && !efModalIncompativel);
   const radarStatus = exigeRadar ? "radar_sem_limite_exportacao" : "dispensado_exporta_facil";
 
-  const opsAno = clampInt(rawInput?.operacoes_ano_estimadas, 6, 1, 365);
+  const opsAno = parseStrictInt(
+    rawInput?.operacoes_ano_estimadas,
+    6,
+    1,
+    365,
+    "operacoes_ano_estimadas",
+  );
   const receitaExpAnualC = fobBrlC * BigInt(opsAno);
-  const fatInternoC = normalizeNonNegCents(rawInput?.faturamento_mercado_interno_12m, "120000.00");
+  const fatInternoC = parseStrictNonNegCents(
+    rawInput?.faturamento_mercado_interno_12m,
+    "120000.00",
+    "faturamento_mercado_interno_12m",
+  );
   const fatGlobalC = fatInternoC + receitaExpAnualC;
   const tetoMeiC = toCents(mei.limite_anual_geral);
   const tetoInternoSimplesC = toCents(sn.teto_anual_simples);
   const tetoExpSimplesC = toCents(sn.teto_exportacao_adicional_simples);
+  const sublimiteC = toCents(sn.sublimite_iss_icms);
   const excedeTetoMei = fatGlobalC > tetoMeiC;
   const excedeTetoInternoSimples = fatInternoC > tetoInternoSimplesC;
   const excedeTetoExpSimples = receitaExpAnualC > tetoExpSimplesC;
+  const comprasAnuaisMeiC = custoInsumosC * BigInt(opsAno);
+  const tetoCompras80MeiC = mulScaledHalfUp(fatGlobalC, mei.limite_compras_pct);
+  const excedeTrava80Mei = fatGlobalC > 0n && comprasAnuaisMeiC > tetoCompras80MeiC;
 
   let cbsS = 0n;
   let ibsS = 0n;
@@ -1092,37 +1246,53 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
   }
   const icmsUfS = toScaledRate6(dcfg.aliquotas_internas_uf[ufOrigem]);
 
-  let rbt12ExpC = hasOverrideValue(rawInput?.rbt12_exportacao_atual)
-    ? normalizeNonNegCents(rawInput.rbt12_exportacao_atual, "0.00")
-    : receitaExpAnualC;
-  if (rbt12ExpC <= 0n) rbt12ExpC = 1n;
+  const rbt12ExpC = hasOverrideValue(rawInput?.rbt12_exportacao_atual)
+    ? parseStrictNonNegCents(
+        rawInput.rbt12_exportacao_atual,
+        "0.00",
+        "rbt12_exportacao_atual",
+      )
+    : fatGlobalC;
 
   const brackets = atividade === "comercio_anexo_1" ? sn.anexo_1_faixas : sn.anexo_2_faixas;
   const { idx: faixaIdx, faixa } = selectBracketWithIndex(rbt12ExpC, brackets);
-  const dasAnualBrutoC = mulScaledHalfUp(rbt12ExpC, faixa.aliquota);
-  const deducaoC = toCents(faixa.deducao);
-  const dasAnualC = dasAnualBrutoC > deducaoC ? dasAnualBrutoC - deducaoC : 0n;
-  const dasInternoEqC = divHalfUpBigInt(fobBrlC * dasAnualC, rbt12ExpC);
+  let dasInternoEqC = 0n;
+  if (rbt12ExpC <= 0n) {
+    dasInternoEqC = mulScaledHalfUp(fobBrlC, faixa.aliquota);
+  } else {
+    const dasAnualBrutoC = mulScaledHalfUp(rbt12ExpC, faixa.aliquota);
+    const deducaoC = toCents(faixa.deducao);
+    const dasAnualC = dasAnualBrutoC > deducaoC ? dasAnualBrutoC - deducaoC : 0n;
+    dasInternoEqC = divHalfUpBigInt(fobBrlC * dasAnualC, rbt12ExpC);
+  }
 
+  // As tabelas anexo_2_faixas vigentes (2026-2028) ainda trazem alíquotas nominais
+  // inclusivas de IPI; manter a repartição estatutária de IPI evita salto artificial em 2027+.
   const ipiRepartS =
-    atividade === "industria_anexo_2" && faseEfetiva === "legado_2026"
-      ? faixaIdx < 5
-        ? 75000n
-        : 350000n
-      : 0n;
+    atividade === "industria_anexo_2" ? (faixaIdx < 5 ? 75000n : 350000n) : 0n;
   const fracaoSegregadaS =
     toScaledRate6(faixa.pis_cofins_reparticao) +
     toScaledRate6(faixa.icms_iss_reparticao) +
     ipiRepartS;
   const fracaoSegregadaPctC = rateScaled6ToPctCents(fracaoSegregadaS);
   const dasExportacaoC = divHalfUpBigInt(dasInternoEqC * (SCALE_6 - fracaoSegregadaS), SCALE_6);
+  const icmsForaDasIntEqC =
+    rbt12ExpC > sublimiteC && faseEfetiva !== "pleno_2033"
+      ? divHalfUpBigInt(fobBrlC * icmsUfS, SCALE_6)
+      : 0n;
+  const dasInternoEqCompC = dasInternoEqC + icmsForaDasIntEqC;
 
   const dasMeiC = mulScaledHalfUp(smC, mei.inss_aliquota_geral) + toCents(mei.icms_fixo);
 
   const hasUserCredit = hasOverrideValue(rawInput?.aliquota_credito_insumos_pct);
-  const userCreditS = hasUserCredit
-    ? pctCentsToScaled6(clampCents(toCents(rawInput.aliquota_credito_insumos_pct), 0n, 4000n))
-    : null;
+  let userCreditS = null;
+  if (hasUserCredit) {
+    const userCreditPctC = toCents(rawInput.aliquota_credito_insumos_pct);
+    if (userCreditPctC < 0n || userCreditPctC > 4000n) {
+      throw new Error("A alíquota de crédito sobre insumos deve estar entre 0,00% e 40,00%.");
+    }
+    userCreditS = pctCentsToScaled6(userCreditPctC);
+  }
 
   const lpPresIrpjS = toScaledRate6(lp.presuncao_irpj_comercio);
   const lpPresCsllS = toScaledRate6(lp.presuncao_csll_comercio);
@@ -1130,19 +1300,17 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
   const lpAliqAdicS = toScaledRate6(lp.adicional_irpj_aliquota);
   const lpLimAdicC = toCents(lp.adicional_irpj_limite_mensal);
   const lpAliqCsllS = toScaledRate6(lp.aliquota_csll);
-  const lpPisS = toScaledRate6(lp.aliquota_pis);
-  const lpCofinsS = toScaledRate6(lp.aliquota_cofins);
+  const lpPisCofinsS = toScaledRate6(lp.aliquota_pis) + toScaledRate6(lp.aliquota_cofins);
 
   const compWithInternals = EXP_REGIME_ORDER.map((reg) => {
     const eligibleCredit =
       reg === "lucro_presumido" ||
       reg === "lucro_real" ||
       (reg === "me_simples_hibrido" && faseEfetiva !== "legado_2026");
-    const creditS =
+    const creditosC =
       userCreditS !== null && eligibleCredit
-        ? userCreditS
-        : defaultExportCreditRateS(reg, faseEfetiva, icmsUfS, cbsS, ibsS);
-    const creditosC = divHalfUpBigInt(custoInsumosC * creditS, SCALE_6);
+        ? divHalfUpBigInt(custoInsumosC * userCreditS, SCALE_6)
+        : defaultExportCreditCents(reg, custoInsumosC, faseEfetiva, icmsUfS, cbsS, ibsS);
 
     let tributosExpC = 0n;
     let tributosIntEqC = 0n;
@@ -1152,20 +1320,23 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
       tributosExpC = dasMeiC;
       tributosIntEqC = dasMeiC;
       obs =
-        "DAS fixo mensal; sem crédito de insumos e sem teto adicional de R$ 4,8 mi " +
-        "(exportação soma no teto global do MEI).";
+        "DAS fixo mensal integral (referência da operação); sem crédito de insumos e sem " +
+        "teto adicional de R$ 4,8 mi (exportação soma no teto global do MEI).";
     } else if (reg === "me_simples_unificado") {
       tributosExpC = dasExportacaoC;
-      tributosIntEqC = dasInternoEqC;
+      tributosIntEqC = dasInternoEqCompC;
+      const sublimiteTxt =
+        icmsForaDasIntEqC > 0n ? " + ICMS por fora no comparativo interno" : "";
       obs =
         `Segregação PGDAS-D (${centsToFixed(fracaoSegregadaPctC)}% isento: PIS/COFINS/ICMS` +
-        `${ipiRepartS > 0n ? "/IPI" : ""}); teto adicional de R$ 4,8 mi.`;
+        `${ipiRepartS > 0n ? "/IPI" : ""})${sublimiteTxt}; teto adicional de R$ 4,8 mi.`;
     } else if (reg === "me_simples_hibrido") {
       tributosExpC = dasExportacaoC;
-      tributosIntEqC = dasInternoEqC;
+      tributosIntEqC = dasInternoEqCompC;
       obs =
         faseEfetiva !== "legado_2026"
-          ? "Mantém segregação do DAS e recupera créditos de IBS/CBS em 2027+ sobre insumos."
+          ? "Mantém segregação do DAS e recupera IBS/CBS em 2027+ (extraído 'por fora' dos " +
+            "insumos, sem ICMS na base)."
           : "Opção híbrida IBS/CBS indisponível na tabela 2026 (entra em vigor em 2027+).";
     } else if (reg === "lucro_presumido") {
       const baseIrpjC = divHalfUpBigInt(fobBrlC * lpPresIrpjS, SCALE_6);
@@ -1175,16 +1346,18 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
       const baseCsllC = divHalfUpBigInt(fobBrlC * lpPresCsllS, SCALE_6);
       const csllC = divHalfUpBigInt(baseCsllC * lpAliqCsllS, SCALE_6);
       tributosExpC = irpjC + csllC;
-      const domS =
-        faseEfetiva === "legado_2026"
-          ? icmsUfS + lpPisS + lpCofinsS
-          : faseEfetiva === "transicao_2027"
-            ? icmsUfS + cbsS + ibsS
-            : cbsS + ibsS;
-      tributosIntEqC = tributosExpC + divHalfUpBigInt(fobBrlC * domS, SCALE_6);
+      const domIndirectC = computeNonSimplesIndirectTaxCents(
+        fobBrlC,
+        faseEfetiva,
+        icmsUfS,
+        cbsS,
+        ibsS,
+        lpPisCofinsS,
+      );
+      tributosIntEqC = tributosExpC + domIndirectC;
       obs =
-        "Imunidade de ICMS/IPI/PIS/COFINS/IBS/CBS na saída; paga apenas IRPJ/CSLL " +
-        "e credita insumos elegíveis.";
+        "Imunidade de ICMS/IPI/PIS/COFINS/IBS/CBS na saída; IRPJ/CSLL (adicional sobre " +
+        "a operação isolada vs. R$ 20k/mês). Interno exclui ICMS da base PIS/COFINS (Tema 69).";
     } else {
       const lairRawC = valorLiquidoCambioC - custoInsumosC - despesasLogC + creditosC;
       const lairC = lairRawC > 0n ? lairRawC : 0n;
@@ -1193,16 +1366,18 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
       const irpjC = divHalfUpBigInt(lairC * lpAliqIrpjS, SCALE_6) + adicIrpjC;
       const csllC = divHalfUpBigInt(lairC * lpAliqCsllS, SCALE_6);
       tributosExpC = irpjC + csllC;
-      const domS =
-        faseEfetiva === "legado_2026"
-          ? icmsUfS + 92500n
-          : faseEfetiva === "transicao_2027"
-            ? icmsUfS + cbsS + ibsS
-            : cbsS + ibsS;
-      tributosIntEqC = tributosExpC + divHalfUpBigInt(fobBrlC * domS, SCALE_6);
+      const domIndirectC = computeNonSimplesIndirectTaxCents(
+        fobBrlC,
+        faseEfetiva,
+        icmsUfS,
+        cbsS,
+        ibsS,
+        92500n,
+      );
+      tributosIntEqC = tributosExpC + domIndirectC;
       obs =
-        "Crédito amplo na cadeia (ICMS/PIS/COFINS ou IBS/CBS); IRPJ/CSLL sobre lucro " +
-        "efetivo da operação.";
+        "Crédito amplo na cadeia (ICMS + PIS/COFINS Tema 69 ou IBS/CBS 'por fora'); " +
+        "IRPJ/CSLL sobre lucro efetivo da operação isolada.";
     }
 
     const receitaLiqC = valorLiquidoCambioC - custoInsumosC - despesasLogC - tributosExpC + creditosC;
@@ -1263,38 +1438,57 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
         "alíquota de 10,40% (Res. Senado nº 61/2026).",
     );
   }
+  if (atividade === "industria_anexo_2" && faseEfetiva !== "legado_2026") {
+    alertas.push(
+      "NOTA ANEXO II (2027+): a tabela de faixas vigente mantém alíquotas nominais " +
+        "inclusivas de IPI; a repartição estatutária de IPI foi preservada para evitar " +
+        "distorção na segregação de exportação.",
+    );
+  }
   if (modalidadeEfetiva === "exporta_facil") {
     if (efModalIncompativel) {
       alertas.push(
-        "MODAL INCOMPATÍVEL COM EXPORTA FÁCIL: remessa simplificada (IN RFB nº 1.702/2017) " +
+        "MODAL INCOMPATÍVEL COM EXPORTA FÁCIL: remessa simplificada (IN RFB nº 1.737/2017) " +
           "vale apenas para Correios ou courier expresso. Carga marítima, aérea ou " +
-          "rodoviária exige DU-E formal e Radar Siscomex.",
+          "rodoviária exige DU-E formal (IN RFB nº 1.702/2017) e Radar Siscomex.",
       );
     }
     if (efAcimaTeto) {
       alertas.push(
-        `ACIMA DO TETO DO EXPORTA FÁCIL (US$ ${centsToFixed(limiteExportaFacilUsdC)}): ` +
-          `valor FOB estimado em US$ ${centsToFixed(fobUsdC)} exige migrar para DU-E formal no Portal ` +
-          "Único Siscomex com Radar.",
+        `ACIMA DO TETO DO EXPORTA FÁCIL (${formatUsdFromCents(limiteExportaFacilUsdC)}): ` +
+          `valor FOB estimado em ${formatUsdFromCents(fobUsdC)} exige migrar para DU-E formal no ` +
+          "Portal Único Siscomex com Radar.",
       );
     } else if (!efModalIncompativel) {
       alertas.push(
-        "EXPORTA FÁCIL / REMESSA EXPRESSA (DISPENSA RADAR): até US$ 50.000,00 FOB via " +
-          "Correios ou courier expresso, com registro simplificado de exportação.",
+        `EXPORTA FÁCIL / REMESSA EXPRESSA (DISPENSA RADAR): até ` +
+          `${formatUsdFromCents(limiteExportaFacilUsdC)} FOB via Correios ou courier ` +
+          "expresso (IN RFB nº 1.737/2017), com registro simplificado de exportação.",
       );
     }
   } else {
     alertas.push(
       "RADAR EXPORTAÇÃO SEM LIMITE DE VALOR (IN RFB nº 1.984/2020 art. 17): para DU-E " +
-        "formal, a habilitação é GRATUITA no Portal Único Siscomex (.gov.br) e não possui " +
-        "teto semestral para exportar mercadorias.",
+        "formal (IN RFB nº 1.702/2017), a habilitação é GRATUITA no Portal Único Siscomex " +
+        "(.gov.br) e dispensa teto semestral para exportar mercadorias.",
     );
   }
   alertas.push(
-    "IOF DE CÂMBIO ZERO NA EXPORTAÇÃO (Decreto nº 6.306/2007 art. 15-B, I): o recebimento " +
-      "de receitas de exportação de mercadorias no CNPJ é isento de IOF — incide apenas o " +
+    "IOF DE CÂMBIO COM ALÍQUOTA ZERO (Decreto nº 6.306/2007 art. 15-B, I): o recebimento " +
+      "de receitas de exportação de mercadorias no CNPJ tem IOF 0,00% — incide apenas o " +
       "spread/tarifa da instituição de câmbio.",
   );
+  if (
+    userCreditS !== null &&
+    (regime === "mei" ||
+      regime === "me_simples_unificado" ||
+      (regime === "me_simples_hibrido" && faseEfetiva === "legado_2026"))
+  ) {
+    alertas.push(
+      "CRÉDITO PERSONALIZADO IGNORADO: MEI, Simples Unificado e Simples Híbrido (na " +
+        "tabela 2026) não aproveitam créditos de insumos na entrada.",
+    );
+  }
   if (regime === "mei") {
     if (excedeTetoMei) {
       alertas.push(
@@ -1308,19 +1502,29 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
           "de mercadorias soma no limite anual global do MEI.",
       );
     }
+    if (excedeTrava80Mei) {
+      alertas.push(
+        `ALERTA TRAVA DE 80% DO MEI (Res. CGSN 140 art. 105, III): compras anuais ` +
+          `projetadas (${formatBrlFromCents(comprasAnuaisMeiC)}) superam 80% da receita global ` +
+          `(${formatBrlFromCents(tetoCompras80MeiC)}), com risco de desenquadramento do SIMEI.`,
+      );
+    }
   }
-  if (excedeTetoInternoSimples) {
-    alertas.push(
-      `ACIMA DO TETO INTERNO DO SIMPLES (R$ 4,8 mi): receita no mercado interno ` +
-        `(${formatBrlFromCents(fatInternoC)}) excede o limite de ${formatBrlFromCents(tetoInternoSimplesC)}.`,
-    );
-  }
-  if (excedeTetoExpSimples) {
-    alertas.push(
-      `ACIMA DO TETO ADICIONAL DE EXPORTAÇÃO DO SIMPLES (LC 123 art. 3º § 14): receita ` +
-        `de exportação projetada (${formatBrlFromCents(receitaExpAnualC)}) supera ` +
-        `${formatBrlFromCents(tetoExpSimplesC)}.`,
-    );
+  if (regime === "me_simples_unificado" || regime === "me_simples_hibrido") {
+    if (excedeTetoInternoSimples) {
+      alertas.push(
+        `ACIMA DO TETO INTERNO DO SIMPLES (R$ 4,8 mi): receita no mercado interno ` +
+          `(${formatBrlFromCents(fatInternoC)}) excede o limite de ` +
+          `${formatBrlFromCents(tetoInternoSimplesC)}.`,
+      );
+    }
+    if (excedeTetoExpSimples) {
+      alertas.push(
+        `ACIMA DO TETO ADICIONAL DE EXPORTAÇÃO DO SIMPLES (LC 123 art. 3º § 14): receita ` +
+          `de exportação projetada (${formatBrlFromCents(receitaExpAnualC)}) supera ` +
+          `${formatBrlFromCents(tetoExpSimplesC)}.`,
+      );
+    }
   }
   if (orgaosAnuentes.length > 0) {
     alertas.push(
@@ -1329,10 +1533,14 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
     );
   }
   if (atividade === "industria_anexo_2") {
+    const meiReintNote =
+      regime === "mei"
+        ? " (MEI/SIMEI exige conferir elegibilidade prática junto à Receita Federal)"
+        : "";
     alertas.push(
       `REINTEGRA (Decreto nº 9.393/2018): estimativa de ${formatBrlFromCents(estimativaReintegraC)} ` +
-        "(0,1% vigente sobre FOB industrial). Verifique também o programa Acredita Exportação " +
-        "(LC nº 214/2025, potencial de até 3% para ME/EPP industriais elegíveis).",
+        "(0,1% vigente sobre FOB industrial). Verifique também o programa federal Acredita " +
+        `Exportação para ME/EPP industriais elegíveis${meiReintNote}.`,
     );
   }
   if (possuiInsumosImp && estimativaDrawbackC > 0n) {
@@ -1404,7 +1612,7 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
         prazo_quantidade: 15,
         unidade: "dias_corridos",
         data_limite: null,
-        base_legal: "IN RFB nº 1.984/2020 art. 17 (sem limite de valor para exportar)",
+        base_legal: "IN RFB nº 1.984/2020 art. 17 (dispensa teto semestral na exportação)",
       },
       {
         descricao: "Guarda obrigatória da DU-E, NF-e de exportação (CFOP 7101/7102) e câmbio",
@@ -1437,7 +1645,7 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
         ordem: 3,
         canal: "Banco / PGDAS-D",
         acao:
-          "Receba o pagamento em conta PJ com contrato de câmbio (IOF 0%) e separe a " +
+          "Receba o pagamento em conta PJ com contrato de câmbio (IOF 0,00%) e separe a " +
           "receita de exportação no PGDAS-D (ou apure créditos no regime normal).",
         documentos_sugeridos: [],
         url_oficial: "https://www8.receita.fazenda.gov.br/SimplesNacional/",
@@ -1457,10 +1665,10 @@ export function evaluateExportacaoProdutos(rawInput, paramsPayload, ncmCatalog, 
         resumo: "Teto adicional de R$ 4,8 mi e segregação de exportação no Simples Nacional.",
       },
       {
-        norma: "IN RFB nº 1.702/2017 e IN RFB nº 1.984/2020",
-        dispositivo: "DU-E e art. 17 (Radar Exportação)",
+        norma: "IN RFB nº 1.737/2017, IN RFB nº 1.702/2017 e IN RFB nº 1.984/2020",
+        dispositivo: "Remessa expressa, DU-E e art. 17 (Radar Exportação)",
         url_oficial: "https://www.gov.br/receitafederal/pt-br",
-        resumo: "DU-E e habilitação Radar sem limite de valor para exportação.",
+        resumo: "Remessa simplificada postal/courier, DU-E e Radar sem teto para exportar.",
       },
       {
         norma: "LC nº 214/2025, Lei nº 11.945/2009 e Decreto nº 9.393/2018",

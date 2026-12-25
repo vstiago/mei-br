@@ -2061,9 +2061,47 @@ def test_python_and_js_engine_exact_centavo_parity() -> None:
                 "despesas_exportacao_logistica_brl": "9500.00",
             },
         },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2026-10-25",
+            "input": {
+                "regime_tributario": "me_simples_unificado",
+                "atividade": "comercio_anexo_1",
+                "rbt12_exportacao_atual": "0.00",
+                "valor_fob_moeda": "100.00",
+                "cotacao_cambio": "5.00",
+                "aliquota_credito_insumos_pct": "15.00",
+                "spread_cambio_pct": "0.00",
+                "possui_insumos_importados": True,
+                "custo_insumos_importados_brl": "0.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2027-01-15",
+            "input": {
+                "regime_tributario": "lucro_real",
+                "atividade": "comercio_anexo_1",
+                "valor_fob_moeda": "1000.00",
+                "cotacao_cambio": "5.00",
+                "custo_mercadoria_insumos_brl": "12000.00",
+                "despesas_exportacao_logistica_brl": "2500.00",
+                "spread_cambio_pct": "20.00",
+                "tarifa_fechamento_cambio_brl": "6000.00",
+                "aliquota_credito_insumos_pct": "40.00",
+            },
+        },
+        {
+            "tool": "exportacao-produtos",
+            "date": "2027-01-15",
+            "input": {
+                "valor_fob_moeda": "0.015",
+                "cotacao_cambio": "0.250",
+            },
+        },
     ]
     all_cases = [*PARITY_CASES, *import_cases, *export_cases]
-    assert len(all_cases) >= 141
+    assert len(all_cases) >= 144
 
     node_script = """
 import fs from "node:fs";

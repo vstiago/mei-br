@@ -999,9 +999,9 @@ class ExportacaoProdutosInput(StrictZeroPIIModel):
 
     @model_validator(mode="after")
     def _validate_positive_fob_brl(self) -> ExportacaoProdutosInput:
-        fob_brl = (self.valor_fob_moeda * self.cotacao_cambio).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+        fob_moeda = self.valor_fob_moeda.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        cotacao = self.cotacao_cambio.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        fob_brl = (fob_moeda * cotacao).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if fob_brl < Decimal("0.01"):
             raise ValueError(
                 "Valor FOB convertido em reais (valor_fob_moeda * cotacao_cambio) "

@@ -1,5 +1,5 @@
 /**
- * Integração WebMCP (`navigator.modelContext`) expondo as 28 ferramentas zero-PII no navegador.
+ * Integração WebMCP (`navigator.modelContext`) expondo as 27 ferramentas locais zero-PII no navegador.
  */
 
 import { loadNcmCatalog } from "./app/loaders.js";
