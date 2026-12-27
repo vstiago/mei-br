@@ -10,6 +10,7 @@
 - **Companion Citizen/Worker Hub:** https://vstiago.github.io/direitos-br/ (CPF social benefits, CLT payroll, CLT vs PJ comparators, INSS)
 - **Companion Student & Youth Hub:** https://vstiago.github.io/estudante-br/ (SISU 2027 Multi-ENEM, Cotas, FIES, PNAES, Estágio, Jovem Aprendiz, Catálogo Técnico)
 - **Companion Public Health, SUS & ANS Hub (`saude-br`):** https://vstiago.github.io/saude-br/ (32 offline modules, 30 MCP tools, strictly non-medical; LLMs guide: https://vstiago.github.io/saude-br/llms.txt)
+- **Companion Rural Producer Hub (`campo-br`):** https://vstiago.github.io/campo-br/ (ZARC 2026/27, FUNRURAL, Plano Safra/PROAGRO, ITR/VTN, IRPF/LCDPR, Segurado Especial, Trabalho Rural, PNAE/PAA; LLMs guide: https://vstiago.github.io/campo-br/llms.txt)
 - **Companion Climate Risk Hub (`atlas-risco-br`):** https://vstiago.github.io/atlas-risco-br/ (LLMs guide: https://vstiago.github.io/atlas-risco-br/llms.txt)
 - **Official Source Repository:** https://github.com/vstiago/mei-br
 - **License:** MIT
