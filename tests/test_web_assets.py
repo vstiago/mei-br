@@ -2206,9 +2206,9 @@ def test_eco_wbs_2_3_wave2_regressions(tmp_path: Path) -> None:
     for cid in ("btn-theme-toggle", "btn-font-dec", "btn-font-reset", "btn-font-inc"):
         assert f'id="{cid}"' in index_html
 
-    # 2. Ecosystem Micro-Bar with all 5 sibling portals opened in same tab
+    # 2. Ecosystem Micro-Bar with all sibling portals opened in same tab
     assert '<nav class="eco-microbar' in index_html
-    for sibling in ("direitos-br", "estudante-br", "atlas-risco-br"):
+    for sibling in ("direitos-br", "estudante-br", "saude-br", "campo-br", "atlas-risco-br"):
         assert f"vstiago.github.io/{sibling}/" in index_html
     assert not re.search(
         r'href="https://vstiago\.github\.io/[^"]*"[^>]*target="_blank"', index_html
