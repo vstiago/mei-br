@@ -991,6 +991,139 @@ export function getCompanionEstudanteBrLinks(toolId) {
     }));
 }
 
+export const CAMPO_BR_BASE_URL = "https://vstiago.github.io/campo-br";
+
+export const VERIFIED_CAMPO_BR_SLUGS = [
+  "pf-vs-pj-rural",
+  "reforma-rural",
+  "funrural",
+  "compras-publicas",
+  "segurado-especial",
+  "irpf-lcdpr",
+  "trabalho-rural",
+  "credito-safra",
+  "renegociacao-credito",
+];
+
+const CAMPO_BR_CATALOG = {
+  "pf-vs-pj-rural": {
+    title: "PF vs. PJ Rural 2027 (campo-br)",
+    subtitle: "Compare operar ou exportar produção agro como produtor PF vs. PJ (Presumido/Real)",
+  },
+  "reforma-rural": {
+    title: "Reforma Tributária no Campo — LC 214 (campo-br)",
+    subtitle: "Corte de R$ 3,6 mi para produtor não contribuinte, IBS/CBS e exportação rural",
+  },
+  funrural: {
+    title: "FUNRURAL 2027: Comercialização × Folha (campo-br)",
+    subtitle: "Compare recolhimento sobre receita bruta vs. folha de pagamento rural",
+  },
+  "compras-publicas": {
+    title: "PNAE 45%, PAA & Radar PNCP Rural (campo-br)",
+    subtitle: "Chamadas públicas sem licitação para agricultura familiar (CAF) e +30% orgânicos",
+  },
+  "segurado-especial": {
+    title: "Segurado Especial INSS (campo-br)",
+    subtitle: "Impacto de abrir MEI ou renda urbana na aposentadoria rural (regra dos 120 dias)",
+  },
+  "irpf-lcdpr": {
+    title: "IRPF Atividade Rural & LCDPR (campo-br)",
+    subtitle: "Resultado real vs. presunção de 20% e obrigatoriedade de Livro Caixa Rural",
+  },
+  "trabalho-rural": {
+    title: "Trabalho Rural & Safra — Lei 5.889/73 (campo-br)",
+    subtitle: "Adicional noturno rural de 25% (agrícola/pecuária), descontos e contrato de safra",
+  },
+  "credito-safra": {
+    title: "Plano Safra 26/27 & PROAGRO (campo-br)",
+    subtitle: "Linhas PRONAF/PRONAMP, parcelas SAC/Price e enquadramento PROAGRO",
+  },
+  "renegociacao-credito": {
+    title: "Renegociação Rural — MCR 2-6-4 (campo-br)",
+    subtitle: "Alongamento obrigatório de crédito rural por frustração de safra (Súmula 298 STJ)",
+  },
+};
+
+const CAMPO_COMPANION_BY_TOOL = {
+  "exportacao-produtos": ["pf-vs-pj-rural", "reforma-rural", "funrural"],
+  "compras-publicas": ["compras-publicas"],
+  "previdencia-mei": ["segurado-especial"],
+  "conflitos-mei": ["segurado-especial"],
+  "simples-vs-presumido": ["pf-vs-pj-rural"],
+  "reforma-tributaria": ["reforma-rural"],
+  "irpf-mei": ["irpf-lcdpr"],
+  funcionario: ["trabalho-rural"],
+  "rescisao-equipe": ["trabalho-rural"],
+  "credito-mei": ["credito-safra"],
+  "parcelamento-dividas": ["renegociacao-credito"],
+};
+
+export function getCompanionCampoBrLinks(toolId) {
+  const slugs = CAMPO_COMPANION_BY_TOOL[toolId] || [];
+  return slugs
+    .filter((slug) => VERIFIED_CAMPO_BR_SLUGS.includes(slug))
+    .map((slug) => ({
+      slug,
+      portal: "campo-br",
+      title: CAMPO_BR_CATALOG[slug].title,
+      subtitle: CAMPO_BR_CATALOG[slug].subtitle,
+      url: `${CAMPO_BR_BASE_URL}/${slug}/`,
+    }));
+}
+
+export const SAUDE_BR_BASE_URL = "https://vstiago.github.io/saude-br";
+
+export const VERIFIED_SAUDE_BR_SLUGS = [
+  "importacao-pf",
+  "manutencao-demitido-aposentado-ans",
+  "inadimplencia-rescisao-ans",
+  "plano-saude",
+];
+
+const SAUDE_BR_CATALOG = {
+  "importacao-pf": {
+    title: "Importação Excepcional PF — ANVISA (saude-br)",
+    subtitle: "Regras e isenções para importar medicamentos em nome de Pessoa Física (RDC ANVISA)",
+  },
+  "manutencao-demitido-aposentado-ans": {
+    title: "Manutenção de Plano ANS pós-Demissão (saude-br)",
+    subtitle: "Prazo de 30 dias para manter o plano empresarial após rescisão (Arts. 30–31 Lei 9.656)",
+  },
+  "inadimplencia-rescisao-ans": {
+    title: "Rescisão e Regras de Plano via CNPJ/MEI (saude-br)",
+    subtitle: "Cuidados de carência e rescisão em planos coletivos empresariais (RN 593 ANS)",
+  },
+  "plano-saude": {
+    title: "Planos de Saúde ANS & Reajustes (saude-br)",
+    subtitle: "Reajuste anual, faixa etária e diferenças entre plano individual e coletivo MEI",
+  },
+};
+
+const SAUDE_COMPANION_BY_TOOL = {
+  "importacao-produtos": ["importacao-pf"],
+  "rescisao-equipe": ["manutencao-demitido-aposentado-ans"],
+  "conflitos-mei": ["inadimplencia-rescisao-ans"],
+  cnae: ["plano-saude"],
+};
+
+export function getCompanionSaudeBrLinks(toolId) {
+  const slugs = SAUDE_COMPANION_BY_TOOL[toolId] || [];
+  return slugs
+    .filter((slug) => VERIFIED_SAUDE_BR_SLUGS.includes(slug))
+    .map((slug) => ({
+      slug,
+      portal: "saude-br",
+      title: SAUDE_BR_CATALOG[slug].title,
+      subtitle: SAUDE_BR_CATALOG[slug].subtitle,
+      url: `${SAUDE_BR_BASE_URL}/${slug}/`,
+    }));
+}
+
 export function getCompanionEcosystemLinks(toolId) {
-  return [...getCompanionDireitosBrLinks(toolId), ...getCompanionEstudanteBrLinks(toolId)];
+  return [
+    ...getCompanionDireitosBrLinks(toolId),
+    ...getCompanionEstudanteBrLinks(toolId),
+    ...getCompanionCampoBrLinks(toolId),
+    ...getCompanionSaudeBrLinks(toolId),
+  ];
 }

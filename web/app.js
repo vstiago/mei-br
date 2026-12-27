@@ -702,10 +702,11 @@ function renderCompanionLinks(toolId) {
     slot.hidden = true;
     return;
   }
-  const hasEstudante = links.some((l) => l.url.includes("/estudante-br/"));
-  const stripTitle = hasEstudante
-    ? "Simuladores Complementares nos Portais Irmãos (direitos-br & estudante-br):"
-    : "Simuladores Complementares no Portal Irmão (direitos-br):";
+  const portals = [...new Set(links.map((l) => l.portal).filter(Boolean))];
+  const stripTitle =
+    portals.length > 1
+      ? `Simuladores Complementares nos Portais Irmãos (${portals.join(", ")}):`
+      : `Simuladores Complementares no Portal Irmão (${portals[0] || "direitos-br"}):`;
   slot.hidden = false;
   slot.innerHTML = `
     <div class="companion-strip-title">${esc(stripTitle)}</div>

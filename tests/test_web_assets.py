@@ -753,16 +753,22 @@ import {
   evaluateFuncionarioMei,
 } from "./engine.js";
 import {
+  CAMPO_BR_BASE_URL,
   DIREITOS_BR_BASE_URL,
   ESTUDANTE_BR_BASE_URL,
   HUB_GROUPS,
+  SAUDE_BR_BASE_URL,
+  VERIFIED_CAMPO_BR_SLUGS,
   VERIFIED_DIREITOS_BR_SLUGS,
   VERIFIED_ESTUDANTE_BR_SLUGS,
+  VERIFIED_SAUDE_BR_SLUGS,
   comparePinnedScenario,
   extractComparableMetrics,
+  getCompanionCampoBrLinks,
   getCompanionDireitosBrLinks,
   getCompanionEcosystemLinks,
   getCompanionEstudanteBrLinks,
+  getCompanionSaudeBrLinks,
 } from "./hub-ux.js";
 
 const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf-8"));
@@ -820,6 +826,8 @@ assert.ok(cmpFator.rows.some((r) => r.deltaFormatted.startsWith("+R$")));
 
 assert.equal(VERIFIED_DIREITOS_BR_SLUGS.length, 8);
 assert.equal(VERIFIED_ESTUDANTE_BR_SLUGS.length, 8);
+assert.ok(VERIFIED_CAMPO_BR_SLUGS.length >= 9);
+assert.ok(VERIFIED_SAUDE_BR_SLUGS.length >= 4);
 const allTools = HUB_GROUPS.find((g) => g.id === "all").tools;
 assert.equal(allTools.length, 28);
 for (const toolId of allTools) {
@@ -839,13 +847,61 @@ for (const toolId of allTools) {
     assert.ok(!lnk.url.includes("?") && !lnk.url.includes("#"));
     assert.ok(lnk.title.length > 0 && lnk.subtitle.length > 0);
   }
+  const campoLinks = getCompanionCampoBrLinks(toolId);
+  assert.ok(Array.isArray(campoLinks));
+  for (const lnk of campoLinks) {
+    assert.ok(VERIFIED_CAMPO_BR_SLUGS.includes(lnk.slug), `Invalid campo slug ${lnk.slug}`);
+    assert.equal(lnk.url, `${CAMPO_BR_BASE_URL}/${lnk.slug}/`);
+    assert.ok(!lnk.url.includes("?") && !lnk.url.includes("#"));
+    assert.ok(lnk.title.length > 0 && lnk.subtitle.length > 0);
+  }
+  const saudeLinks = getCompanionSaudeBrLinks(toolId);
+  assert.ok(Array.isArray(saudeLinks));
+  for (const lnk of saudeLinks) {
+    assert.ok(VERIFIED_SAUDE_BR_SLUGS.includes(lnk.slug), `Invalid saude slug ${lnk.slug}`);
+    assert.equal(lnk.url, `${SAUDE_BR_BASE_URL}/${lnk.slug}/`);
+    assert.ok(!lnk.url.includes("?") && !lnk.url.includes("#"));
+    assert.ok(lnk.title.length > 0 && lnk.subtitle.length > 0);
+  }
   const ecoLinks = getCompanionEcosystemLinks(toolId);
-  assert.equal(ecoLinks.length, links.length + estLinks.length);
+  assert.equal(
+    ecoLinks.length,
+    links.length + estLinks.length + campoLinks.length + saudeLinks.length,
+  );
 }
 for (const requiredTool of ["cnae", "funcionario", "rescisao-equipe", "conflitos-mei", "raio-x"]) {
   assert.ok(
     getCompanionEstudanteBrLinks(requiredTool).length >= 1,
     `Expected estudante-br companion links for ${requiredTool}`,
+  );
+}
+for (const requiredCampoTool of [
+  "exportacao-produtos",
+  "compras-publicas",
+  "previdencia-mei",
+  "conflitos-mei",
+  "simples-vs-presumido",
+  "reforma-tributaria",
+  "irpf-mei",
+  "funcionario",
+  "rescisao-equipe",
+  "credito-mei",
+  "parcelamento-dividas",
+]) {
+  assert.ok(
+    getCompanionCampoBrLinks(requiredCampoTool).length >= 1,
+    `Expected campo-br companion links for ${requiredCampoTool}`,
+  );
+}
+for (const requiredSaudeTool of [
+  "importacao-produtos",
+  "rescisao-equipe",
+  "conflitos-mei",
+  "cnae",
+]) {
+  assert.ok(
+    getCompanionSaudeBrLinks(requiredSaudeTool).length >= 1,
+    `Expected saude-br companion links for ${requiredSaudeTool}`,
   );
 }
 
@@ -3063,6 +3119,36 @@ assert.ok(negHtml.includes("-R$ 123,45"));
 assert.ok(negHtml.includes("-R$ 456,78"));
 assert.ok(!negHtml.includes("+-R$"));
 assert.ok(!negHtml.includes("--R$"));
+
+// Conditional agro-NCM (Cap. 01-24) cross-link banner to campo-br
+const resCafe = evaluateExportacaoProdutos(
+  {
+    regime_tributario: "me_simples_unificado",
+    valor_fob_moeda: "8000.00",
+    ncm_consulta: "09012100",
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+const htmlCafe = renderExportacaoProdutosResults(resCafe);
+assert.ok(htmlCafe.includes("https://vstiago.github.io/campo-br/pf-vs-pj-rural/"));
+assert.ok(htmlCafe.includes("https://vstiago.github.io/campo-br/reforma-rural/"));
+assert.ok(htmlCafe.includes("https://vstiago.github.io/campo-br/funrural/"));
+assert.ok(!/href="https:\/\/vstiago\.github\.io\/[^"]*"[^>]*target="_blank"/.test(htmlCafe));
+
+const resCamiseta = evaluateExportacaoProdutos(
+  {
+    regime_tributario: "me_simples_unificado",
+    valor_fob_moeda: "8000.00",
+    ncm_consulta: "61091000",
+  },
+  paramsPayload,
+  ncmCatalog,
+  "2027-01-15",
+);
+const htmlCamiseta = renderExportacaoProdutosResults(resCamiseta);
+assert.ok(!htmlCamiseta.includes("https://vstiago.github.io/campo-br/pf-vs-pj-rural/"));
 
 console.log(JSON.stringify({ ok: true }));
 """

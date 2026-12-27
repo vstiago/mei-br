@@ -1045,6 +1045,18 @@ export function renderImportacaoProdutosResults(res) {
   `;
 }
 
+/**
+ * Retorna true quando o código NCM informado pertence aos capítulos agroalimentares (01–24).
+ * @param {string | null | undefined} ncmRaw
+ * @returns {boolean}
+ */
+export function isAgroNcm(ncmRaw) {
+  const digits = String(ncmRaw ?? "").replace(/\D/g, "");
+  if (digits.length < 2) return false;
+  const chapter = Number.parseInt(digits.slice(0, 2), 10);
+  return Number.isFinite(chapter) && chapter >= 1 && chapter <= 24;
+}
+
 export function renderExportacaoProdutosResults(res) {
   const pctFmt = (val) => `${money(val ?? "0.00").replace(/^(-?)R\$\s*/, "$1")}%`;
   const usdFmt = (val) => money(val).replace(/^(-?)R\$\s*/, "$1US$ ");
@@ -1085,6 +1097,18 @@ export function renderExportacaoProdutosResults(res) {
         <strong>Sem NCM selecionada no catálogo offline (50 NCMs):</strong> simulando imunidades e créditos sem alertas específicos de LPCO/anuentes.
         ${sugestoesHtml}
       </div>`;
+
+  const ncmRef = res.ncm_encontrado?.ncm ?? res.ncm_consultado ?? "";
+  const agroCrossLinkBanner = isAgroNcm(ncmRef)
+    ? `<div class="alert-box green">
+        <strong>Produto agroalimentar (NCM Cap. 01–24) — Produtor Rural ou Agroindústria?</strong>
+        Compare operar ou exportar como produtor Pessoa Física vs. PJ rural no
+        <a href="https://vstiago.github.io/campo-br/pf-vs-pj-rural/">PF vs. PJ Rural</a>,
+        confira o corte de R$ 3,6 mi na
+        <a href="https://vstiago.github.io/campo-br/reforma-rural/">Reforma Rural (LC 214)</a>
+        e avalie o <a href="https://vstiago.github.io/campo-br/funrural/">FUNRURAL 2027 (campo-br) →</a>
+      </div>`
+    : "";
 
   let tetoBlock = "";
   if (res.regime_tributario === "mei") {
@@ -1177,6 +1201,7 @@ export function renderExportacaoProdutosResults(res) {
       <strong>IOF Câmbio:</strong> <span class="badge badge-green">0% (Alíquota zero)</span>
     </div>
     ${ncmBanner}
+    ${agroCrossLinkBanner}
     ${tetoBlock}
     ${incentivosBlock}
     <div class="metrics-grid">
