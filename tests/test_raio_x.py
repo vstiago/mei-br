@@ -11,7 +11,7 @@ import pytest
 
 from mei_br.core.zero_pii import detect_pii_in_string
 from mei_br.engine import run_raio_x
-from mei_br.models import RaioXInput, RaioXResult
+from mei_br.models import PrecoNfseInput, RaioXInput, RaioXResult
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.raio_x import (
     _build_context,
@@ -289,6 +289,55 @@ def test_raio_x_nf_pf_2027_alerta_deeplink_e_guardrails() -> None:
         "tipo_operacao": "transporte_intermunicipal_cargas",
         "tipo_cliente": "misto_pf_pj",
     }
+    assert decoded_c["d"] == res_cam.data_referencia_utilizada
+    PrecoNfseInput.model_validate(decoded_c["f"])
+
+    # 4b) Caminhoneiro + transporte_passageiros -> caminhoneiro_iss + servicos_iss
+    res_cam_pass = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_caminhoneiro",
+            atividade_principal="transporte_passageiros",
+            faturamento_12m=Decimal("120000.00"),
+            pct_vendas_b2b=Decimal("20.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert any("CT-e OS" in a for a in res_cam_pass.alertas)
+    cp_step = next(s for s in res_cam_pass.passos_praticos if "Roteador Preço & NF" in s.canal)
+    assert cp_step.url_oficial is not None
+    decoded_cp = _decode_fragment("#s=" + cp_step.url_oficial.split("#s=", 1)[1])
+    assert decoded_cp["d"] == res_cam_pass.data_referencia_utilizada
+    assert decoded_cp["f"] == {
+        "categoria_mei": "caminhoneiro_iss",
+        "tipo_operacao": "servicos_iss",
+        "tipo_cliente": "misto_pf_pj",
+    }
+    PrecoNfseInput.model_validate(decoded_cp["f"])
+
+    # 4c) 2028 + industria + saturacao do teto de 10 passos + ordem sequencial
+    res_2028 = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="industria",
+            consulta_cnae_ou_ocupacao="programador",
+            faturamento_12m=Decimal("135000.00"),
+            compras_mercadorias_ano=Decimal("115000.00"),
+            quantidade_empregados=3,
+            folha_empregados_mensal=Decimal("5100.00"),
+            valor_divida_das_atraso=Decimal("6000.00"),
+            recebe_bolsa_familia=True,
+            pct_vendas_b2b=Decimal("0.00"),
+        ),
+        reference_date=date(2028, 1, 15),
+    )
+    assert any("Correios/transportadora" in a for a in res_2028.alertas)
+    assert len(res_2028.passos_praticos) == 10
+    assert [s.ordem for s in res_2028.passos_praticos] == list(
+        range(1, len(res_2028.passos_praticos) + 1)
+    )
+    assert [s.ordem for s in res_pf.passos_praticos] == list(
+        range(1, len(res_pf.passos_praticos) + 1)
+    )
 
     # 5) Guardrails: 2026 e me_simples NAO disparam
     res_2026 = run_raio_x(

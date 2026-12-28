@@ -161,6 +161,10 @@ def test_mcp_prompts_execution_and_zero_pii_guard() -> None:
         assert "misto_pf_pj" in p3_text
         assert "manuais/NTs operacionais pendentes" in p3_text
         assert "2028" in p3_text
+        assert "último dia" in p3_text
+        assert "Nanoempreendedor" in p3_text
+        assert "cliente_pf_solicitou_nf" in p3_text
+        assert "volume_vendas_pf" in p3_text
 
         p4 = await server.get_prompt(
             "avaliar-edital-pncp",
@@ -174,6 +178,12 @@ def test_mcp_prompts_execution_and_zero_pii_guard() -> None:
             await server.get_prompt(
                 "diagnostico-completo-mei",
                 {"cnae_ou_ocupacao": "12345678900"},
+            )
+
+        with pytest.raises((ToolError, ValueError), match=r"Error rendering prompt|zero-PII"):
+            await server.get_prompt(
+                "checklist-virada-2027",
+                {"enquadramento": "12345678900"},
             )
 
         with pytest.raises((ToolError, ValueError), match=r"Error rendering prompt|UF invalida"):

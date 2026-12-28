@@ -1833,7 +1833,7 @@ PARITY_CASES: list[dict[str, Any]] = [
             ],
         },
     },
-    # Tool 26: Raio-X Completo MEI/ME (6 cases covering 2026/2027/2028, MEI & ME)
+    # Tool 26: Raio-X Completo MEI/ME (12 cases covering 2026/2027/2028, MEI & ME)
     {
         "tool": "raio-x",
         "date": "2026-10-25",
@@ -1975,6 +1975,16 @@ PARITY_CASES: list[dict[str, Any]] = [
             "atividade_principal": "comercio",
             "faturamento_12m": "60000.00",
             "pct_vendas_b2b": "0.00",
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_caminhoneiro",
+            "atividade_principal": "transporte_passageiros",
+            "faturamento_12m": "120000.00",
+            "pct_vendas_b2b": "20.00",
         },
     },
 ]
