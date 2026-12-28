@@ -44,10 +44,12 @@ export function readLivroCaixaInput() {
   const cur = ensureLivroCaixaState();
   const anoEl = document.getElementById("lc-ano");
   const catEl = document.getElementById("lc-categoria");
+  const estEl = document.getElementById("lc-estrategia-nf-pf");
   appState.livroCaixaState = normalizeLivroCaixaState({
     ...cur,
     ano: Number(anoEl?.value || cur?.ano || 2027),
     categoria_mei: catEl?.value || cur?.categoria_mei || "servicos",
+    estrategia_nf_pf_2027: estEl?.value || cur?.estrategia_nf_pf_2027 || "nao_informada",
   });
   return appState.livroCaixaState;
 }
@@ -64,7 +66,13 @@ export function applyLivroCaixaFormState(formState, runCallback = null) {
   if (runCallback) onRunActiveTool = runCallback;
   if (formState?.__presetExample) {
     const ex = formState.__presetExample;
-    renderLivroCaixaGrid(createExampleLivroCaixaState(ex.ano || 2027, ex.categoria_mei || "servicos"));
+    renderLivroCaixaGrid(
+      createExampleLivroCaixaState(
+        ex.ano || 2027,
+        ex.categoria_mei || "servicos",
+        ex.estrategia_nf_pf_2027 || "nao_informada",
+      ),
+    );
     return;
   }
   renderLivroCaixaGrid(expandLivroCaixaFromShare(formState));
@@ -111,12 +119,31 @@ export function refreshLcHiddenWarning(cols) {
   });
 }
 
+export function refreshLcSimplifiedWarning(state) {
+  const box = document.getElementById("lc-simplified-2027-warning");
+  if (!box) return;
+  const view = getLcViewOptions();
+  const show = Boolean(view.simplified && Number(state?.ano) >= 2027);
+  if (!show) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<div class="alert-box amber">
+    <strong>Modo simplificado em 2027+:</strong> este modo funde as colunas &ldquo;PF s/ NF indiv.&rdquo; e &ldquo;Com NF indiv.&rdquo; em uma única coluna de receita, impedindo separar PJ &times; PF e apurar a base da nota consolidada mensal ou da DASN 2027+.
+  </div>`;
+}
+
 export function renderLivroCaixaGrid(state) {
   appState.livroCaixaState = normalizeLivroCaixaState(state);
   const anoEl = document.getElementById("lc-ano");
   const catEl = document.getElementById("lc-categoria");
+  const estEl = document.getElementById("lc-estrategia-nf-pf");
   if (anoEl) anoEl.value = String(appState.livroCaixaState.ano);
   if (catEl) catEl.value = String(appState.livroCaixaState.categoria_mei);
+  if (estEl) estEl.value = String(appState.livroCaixaState.estrategia_nf_pf_2027 || "nao_informada");
+  refreshLcSimplifiedWarning(appState.livroCaixaState);
 
   const container = document.getElementById("lc-grid-container");
   if (!container) return;
@@ -210,6 +237,16 @@ export function initLivroCaixaUi(callbacks = {}) {
       ...readLivroCaixaInput(),
       categoria_mei: nextCat,
     });
+    onRunActiveTool();
+  });
+
+  document.getElementById("lc-ano")?.addEventListener("change", () => {
+    renderLivroCaixaGrid(readLivroCaixaInput());
+    onRunActiveTool();
+  });
+
+  document.getElementById("lc-estrategia-nf-pf")?.addEventListener("change", () => {
+    renderLivroCaixaGrid(readLivroCaixaInput());
     onRunActiveTool();
   });
 
@@ -332,7 +369,8 @@ export function initLivroCaixaUi(callbacks = {}) {
   document.getElementById("btn-lc-example")?.addEventListener("click", () => {
     const ano = Number(document.getElementById("lc-ano")?.value || 2027);
     const cat = document.getElementById("lc-categoria")?.value || "servicos";
-    renderLivroCaixaGrid(createExampleLivroCaixaState(ano, cat));
+    const est = document.getElementById("lc-estrategia-nf-pf")?.value || "nao_informada";
+    renderLivroCaixaGrid(createExampleLivroCaixaState(ano, cat, est));
     setLcFeedback("Exemplo realista de 12 meses preenchido para o Enquadramento selecionado.", "blue");
     onRunActiveTool();
   });
@@ -340,7 +378,8 @@ export function initLivroCaixaUi(callbacks = {}) {
   document.getElementById("btn-lc-clear")?.addEventListener("click", () => {
     const ano = Number(document.getElementById("lc-ano")?.value || 2027);
     const cat = document.getElementById("lc-categoria")?.value || "servicos";
-    renderLivroCaixaGrid(createDefaultLivroCaixaState(ano, cat));
+    const est = document.getElementById("lc-estrategia-nf-pf")?.value || "nao_informada";
+    renderLivroCaixaGrid(createDefaultLivroCaixaState(ano, cat, est));
     setLcFeedback("Planilha zerada.", "blue");
     onRunActiveTool();
   });
@@ -491,27 +530,60 @@ export function initLivroCaixaUi(callbacks = {}) {
         Number(pii.descricoes_originais_descartadas || 0);
       lcBankPrivacyBadge.textContent = `Proteção ativa · ${removedTotal} campos e descrições descartados no aparelho`;
     }
-    lcBankSummaryEl.innerHTML = `
-      <div class="metric-box"><span class="metric-label">Receitas (Serv + Com)</span><span class="metric-val">${money(sum.total_receitas_brl)}</span></div>
-      <div class="metric-box"><span class="metric-label">Compras Mercadorias</span><span class="metric-val">${money(sum.total_compras_brl)}</span></div>
-      <div class="metric-box"><span class="metric-label">Despesas Operac.</span><span class="metric-val">${money(sum.total_despesas_brl)}</span></div>
-      <div class="metric-box"><span class="metric-label">Lançamentos Válidos / Ign.</span><span class="metric-val">${esc(sum.itens_validos)} / ${esc(sum.itens_ignorados)}</span></div>
-    `;
+    const renderSummaryBoxes = (sum) => {
+      lcBankSummaryEl.innerHTML = `
+        <div class="metric-box"><span class="metric-label">Receitas (Serv + Com)</span><span class="metric-val">${money(sum.total_receitas_brl)}</span></div>
+        <div class="metric-box"><span class="metric-label">Com NF indiv. (PJ / pedido)</span><span class="metric-val">${money(sum.total_com_nf_individual_brl)}</span></div>
+        <div class="metric-box"><span class="metric-label">PF s/ NF indiv. (Cons./DASN)</span><span class="metric-val">${money(sum.total_pf_sem_nf_individual_brl)}</span></div>
+        <div class="metric-box"><span class="metric-label">Perfil PJ / PF / Revisar</span><span class="metric-val">${esc(sum.qtd_pj)} / ${esc(sum.qtd_pf)} / ${esc(sum.qtd_indeterminado)}</span></div>
+        <div class="metric-box"><span class="metric-label">Compras Mercadorias</span><span class="metric-val">${money(sum.total_compras_brl)}</span></div>
+        <div class="metric-box"><span class="metric-label">Despesas Operac.</span><span class="metric-val">${money(sum.total_despesas_brl)}</span></div>
+        <div class="metric-box"><span class="metric-label">Lançamentos Válidos / Ign.</span><span class="metric-val">${esc(sum.itens_validos)} / ${esc(sum.itens_ignorados)}</span></div>
+      `;
+    };
+    renderSummaryBoxes(sum);
+
+    const getDefaultIndetNf = () => {
+      const selEl = document.getElementById("lc-bank-default-indet-nf");
+      return selEl?.value === "pf_sem_nf_individual" ? "pf_sem_nf_individual" : "com_nf_individual";
+    };
 
     lcBankTbody.innerHTML = lcBankBatch.itens
       .slice(0, 120)
       .map((it) => {
         const mesStr = `${String(it.mes).padStart(2, "0")}/${it.ano}`;
         const dirLabel = it.direcao === "credito" ? "Crédito" : "Débito";
+        const isRev = it.categoria === "receita_servicos" || it.categoria === "receita_comercio";
         const optsHtml = BANK_BATCH_CATEGORIES.map(
           (c) => `<option value="${esc(c.id)}"${it.categoria === c.id ? " selected" : ""}>${esc(c.label)}</option>`,
         ).join("");
+        let nfCellHtml = `<span style="color:var(--ink-muted);font-size:0.76rem;">—</span>`;
+        if (isRev) {
+          const badgeHtml =
+            it.perfil_cliente === "pj"
+              ? '<span class="badge badge-blue">PJ</span>'
+              : it.perfil_cliente === "pf"
+                ? '<span class="badge badge-green">PF</span>'
+                : '<span class="badge badge-amber">Revisar PJ/PF</span>';
+          const curDest =
+            it.destino_nf === "pf_sem_nf_individual"
+              ? "pf_sem_nf_individual"
+              : "com_nf_individual";
+          nfCellHtml = `<div style="display:flex;flex-direction:column;gap:0.2rem;">
+            ${badgeHtml}
+            <select data-lc-bank-nf-item-id="${esc(it.id)}" aria-label="Destino NF lançamento ${esc(it.id)}" style="font-size:0.76rem;max-width:170px;">
+              <option value="com_nf_individual"${curDest === "com_nf_individual" ? " selected" : ""}>Com NF indiv.</option>
+              <option value="pf_sem_nf_individual"${curDest === "pf_sem_nf_individual" ? " selected" : ""}>PF s/ NF indiv.</option>
+            </select>
+          </div>`;
+        }
         return `
           <tr>
             <td class="mono">${esc(mesStr)}</td>
             <td><span class="badge ${it.direcao === "credito" ? "badge-green" : "badge-amber"}">${esc(dirLabel)}</span></td>
             <td class="mono">${money(it.valor)}</td>
             <td><select data-lc-bank-item-id="${esc(it.id)}" style="font-size:0.78rem;max-width:220px;">${optsHtml}</select></td>
+            <td>${nfCellHtml}</td>
             <td><small>${esc(it.motivo_anonimo)}</small></td>
           </tr>
         `;
@@ -524,18 +596,43 @@ export function initLivroCaixaUi(callbacks = {}) {
         const item = lcBankBatch?.itens?.find((x) => x.id === targetId);
         if (item) {
           item.categoria = sel.value;
-          const nextSum = summarizeBankBatch(lcBankBatch.itens);
-          lcBankSummaryEl.innerHTML = `
-            <div class="metric-box"><span class="metric-label">Receitas (Serv + Com)</span><span class="metric-val">${money(nextSum.total_receitas_brl)}</span></div>
-            <div class="metric-box"><span class="metric-label">Compras Mercadorias</span><span class="metric-val">${money(nextSum.total_compras_brl)}</span></div>
-            <div class="metric-box"><span class="metric-label">Despesas Operac.</span><span class="metric-val">${money(nextSum.total_despesas_brl)}</span></div>
-            <div class="metric-box"><span class="metric-label">Lançamentos Válidos / Ign.</span><span class="metric-val">${esc(nextSum.itens_validos)} / ${esc(nextSum.itens_ignorados)}</span></div>
-          `;
+          const isRev = item.categoria === "receita_servicos" || item.categoria === "receita_comercio";
+          if (!isRev) {
+            item.destino_nf = null;
+          } else if (!item.destino_nf) {
+            item.destino_nf =
+              item.perfil_cliente === "pf" ? "pf_sem_nf_individual" : getDefaultIndetNf();
+          }
+          renderLcBankPreview();
+        }
+      });
+    }
+    for (const sel of lcBankTbody.querySelectorAll("[data-lc-bank-nf-item-id]")) {
+      sel.addEventListener("change", () => {
+        const targetId = Number(sel.getAttribute("data-lc-bank-nf-item-id"));
+        const item = lcBankBatch?.itens?.find((x) => x.id === targetId);
+        if (item) {
+          item.destino_nf =
+            sel.value === "pf_sem_nf_individual" ? "pf_sem_nf_individual" : "com_nf_individual";
+          renderSummaryBoxes(summarizeBankBatch(lcBankBatch.itens));
         }
       });
     }
     lcBankPreviewPanel.hidden = false;
   };
+
+  document.getElementById("lc-bank-default-indet-nf")?.addEventListener("change", (evt) => {
+    const nextDefault =
+      evt.target?.value === "pf_sem_nf_individual" ? "pf_sem_nf_individual" : "com_nf_individual";
+    if (!lcBankBatch?.itens) return;
+    for (const it of lcBankBatch.itens) {
+      const isRev = it.categoria === "receita_servicos" || it.categoria === "receita_comercio";
+      if (isRev && it.perfil_cliente === "indeterminado") {
+        it.destino_nf = nextDefault;
+      }
+    }
+    renderLcBankPreview();
+  });
 
   document.getElementById("btn-lc-import-bank")?.addEventListener("click", () => {
     lcBankFileInput?.click();
@@ -551,9 +648,15 @@ export function initLivroCaixaUi(callbacks = {}) {
       const defaultRevCat =
         curState.categoria_mei === "comercio" ? "receita_comercio" : "receita_servicos";
       const preset = document.getElementById("lc-bank-preset")?.value || "auto";
+      const defaultIndetEl = document.getElementById("lc-bank-default-indet-nf");
+      const defaultIndeterminadoNf =
+        defaultIndetEl?.value === "pf_sem_nf_individual"
+          ? "pf_sem_nf_individual"
+          : "com_nf_individual";
       lcBankBatch = parseBankStatementZeroPii(rawText, {
         preset,
         defaultRevenueCategory: defaultRevCat,
+        defaultIndeterminadoNf,
       });
       renderLcBankPreview();
       if (lcBankBatch.total_itens === 0) {
@@ -578,7 +681,8 @@ export function initLivroCaixaUi(callbacks = {}) {
     try {
       const curState = readLivroCaixaInput();
       const mergeMode = document.getElementById("lc-bank-merge-mode")?.value || "somar";
-      const useComNf = Boolean(document.getElementById("lc-bank-nf-mode")?.checked ?? true);
+      const defaultIndetEl = document.getElementById("lc-bank-default-indet-nf");
+      const useComNf = defaultIndetEl?.value !== "pf_sem_nf_individual";
       const res = applyBankBatchToLivroCaixa(curState, lcBankBatch.itens, {
         mergeMode,
         useComNf,

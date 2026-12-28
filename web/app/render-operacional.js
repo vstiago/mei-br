@@ -223,11 +223,23 @@ export function renderLivroCaixaResults(res) {
     res.categoria_mei === "transporte_passageiros";
   const showPur = hasPur || res.categoria_mei === "comercio" || res.categoria_mei === "misto";
 
-  const comHeader = res.categoria_mei === "caminhoneiro" ? "Frete s/ CT-e / c/ CT-e" : "Comércio Sem/Com NF";
+  const is2027Plus = Number(res.ano) >= 2027;
+  const comHeader =
+    res.categoria_mei === "caminhoneiro"
+      ? is2027Plus
+        ? "Frete PF s/ NF / c/ CT-e/NF indiv."
+        : "Frete s/ CT-e / c/ CT-e"
+      : is2027Plus
+        ? "Comércio PF s/ NF / c/ NF indiv."
+        : "Comércio Sem/Com NF";
   const servHeader =
     res.categoria_mei === "transporte_passageiros"
-      ? "Transporte Sem/Com NF"
-      : "Serviços Sem/Com NF";
+      ? is2027Plus
+        ? "Transp. PF s/ NF / c/ NF indiv."
+        : "Transporte Sem/Com NF"
+      : is2027Plus
+        ? "Serviços PF s/ NF / c/ NF indiv."
+        : "Serviços Sem/Com NF";
 
   const rowsHtml = (res.meses ?? [])
     .map(
@@ -246,6 +258,61 @@ export function renderLivroCaixaResults(res) {
     )
     .join("");
 
+  const fech27 = res.fechamento_nf_pf_2027;
+  const estLabelMap = {
+    nao_informada: "Não informada",
+    dasn_anual: "DASN-SIMEI anual (CGSN 195 — ano-base 2027+)",
+    consolidada_mensal: "Nota consolidada mensal (CGSN 196)",
+    individual_por_operacao: "Nota individual por operação",
+  };
+  let fech27CardHtml = "";
+  if (fech27?.vigente) {
+    const estLabel = estLabelMap[fech27.estrategia_nf_pf_2027] || fech27.estrategia_nf_pf_2027;
+    const fechRowsHtml = (fech27.meses ?? [])
+      .map(
+        (m) => `
+        <tr>
+          <td>${esc(m.label)}</td>
+          <td class="mono">${money(m.servicos_base_pf)}</td>
+          <td class="mono">${money(m.comercio_industria_base_pf)}</td>
+          <td class="mono"><strong>${money(m.total_base_pf)}</strong></td>
+        </tr>`,
+      )
+      .join("");
+    fech27CardHtml = `
+      <div class="relatorio-mensal-print" style="margin:0.85rem 0;">
+        <h3 style="margin:0 0 0.35rem;font-size:0.96rem;">Resumo Mensal de Fechamento NF PF 2027</h3>
+        <div style="margin-bottom:0.45rem;">
+          <span class="badge badge-blue">${esc(estLabel)}</span>
+        </div>
+        <div class="metrics-grid" style="margin-bottom:0.55rem;">
+          <div class="metric-box"><span class="metric-label">Serviços (Emissor Nacional NFS-e)</span><span class="metric-val">${money(fech27.total_servicos_base_pf)}</span></div>
+          <div class="metric-box"><span class="metric-label">Comércio/Indústria (SEFAZ estadual)</span><span class="metric-val">${money(fech27.total_comercio_industria_base_pf)}</span></div>
+          <div class="metric-box"><span class="metric-label">Total Base PF s/ NF indiv.</span><span class="metric-val">${money(fech27.total_base_pf)}</span></div>
+        </div>
+        <div class="alert-box amber" style="margin-bottom:0.55rem;">
+          <strong>Regra anti-duplicidade:</strong> Após emitir a Nota Consolidada do mês, <strong>NÃO mova</strong> o valor de &ldquo;PF s/ NF indiv.&rdquo; para &ldquo;Com NF indiv.&rdquo; — essa coluna é a trilha do que foi acobertado por consolidada/DASN. Prazo legal: último dia do próprio mês da operação (não dia 20 do mês seguinte). Se um cliente PF pedir nota individual, lance em &ldquo;Com NF indiv.&rdquo;.
+        </div>
+        <p style="font-size:0.79rem;color:var(--ink-muted);margin:0 0 0.45rem;">
+          Ressalva: manuais/notas técnicas operacionais da DASN como DF-e e da consolidada dependem de orientação oficial da RFB/CGSN/SEFAZs. A DASN entregue em maio/2027 refere-se ao ano-base 2026 (quando PF ainda era dispensada).
+        </p>
+        <div class="ledger-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mês</th>
+                <th>Serviços (NFS-e)</th>
+                <th>Comércio/Indústria (SEFAZ)</th>
+                <th>Total Base PF s/ NF indiv.</th>
+              </tr>
+            </thead>
+            <tbody>${fechRowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
   return `
     <h2 class="card-title">Livro-Caixa &amp; Relatório Mensal Consolidado — ${esc(res.ano)} (Anexo X)</h2>
     <div class="alert-box ${stCls}"><strong>Termômetro do Ano:</strong> ${esc(stMsg)}</div>
@@ -259,7 +326,7 @@ export function renderLivroCaixaResults(res) {
       }
       <div class="metric-box"><span class="metric-label">Despesas comprovadas</span><span class="metric-val">${money(res.despesas_comprovadas_total)}</span></div>
       <div class="metric-box"><span class="metric-label">Lucro líquido anual</span><span class="metric-val">${money(res.lucro_liquido_anual)}</span></div>
-      <div class="metric-box"><span class="metric-label">Receita Sem NF</span><span class="metric-val">${money(res.receita_sem_nf_total)} (${esc(res.percentual_sem_nf_pct)}%)</span></div>
+      <div class="metric-box"><span class="metric-label">${is2027Plus ? "PF s/ NF indiv." : "Receita Sem NF"}</span><span class="metric-val">${money(res.receita_sem_nf_total)} (${esc(res.percentual_sem_nf_pct)}%)</span></div>
     </div>
 
     <h3 style="margin:0.85rem 0 0.25rem;font-size:0.96rem;">Espelho DASN-SIMEI (Campos Oficiais da Declaração Anual)</h3>
@@ -277,6 +344,8 @@ export function renderLivroCaixaResults(res) {
         <span class="dasn-mirror-value">${money(res.parcela_isenta_estimada)} / ${money(res.parcela_tributavel_sem_contabilidade)}</span>
       </div>
     </div>
+
+    ${fech27CardHtml}
 
     <div class="ledger-toolbar" style="margin-bottom:0.75rem;">
       <button type="button" id="btn-lc-send-desenq" class="btn btn-sm">Enviar totais p/ Termômetro Desenquadramento →</button>
