@@ -223,9 +223,7 @@ def preco_nfse(
     parsed_cat = parse_choice(categoria, CATEGORIA_MEI_OPTIONS, "Categoria MEI")
     parsed_op = parse_choice(operacao, TIPO_OPERACAO_NF_OPTIONS, "Operação NF")
     parsed_cliente = parse_choice(cliente, TIPO_CLIENTE_NF_OPTIONS, "Tipo cliente")
-    parsed_volume_pf = parse_choice(
-        volume_vendas_pf, VOLUME_VENDAS_PF_OPTIONS, "Volume vendas PF"
-    )
+    parsed_volume_pf = parse_choice(volume_vendas_pf, VOLUME_VENDAS_PF_OPTIONS, "Volume vendas PF")
     res = run_preco_nfse_mei(
         PrecoNfseInput(
             categoria_mei=parsed_cat,

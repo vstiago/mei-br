@@ -273,7 +273,7 @@ def evaluate_preco_nfse_mei(
             alertas.append(
                 "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual obrigatória; "
                 "para as vendas PF sem pedido, recomenda-se fechar por nota consolidada mensal "
-                "(quando disponível) junto ao extrato para separar claramente PJ × PF no próprio "
+                "(quando disponível) junto ao extrato para separar claramente PJ x PF no próprio "
                 "mês e evitar duplicidade."
             )
     if params.nf_regras.obriga_nf_pf and inp.tipo_cliente in {"pessoa_fisica", "misto_pf_pj"}:

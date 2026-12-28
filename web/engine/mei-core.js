@@ -858,7 +858,7 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
       );
     } else {
       alertas.push(
-        "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual obrigatória; para as vendas PF sem pedido, recomenda-se fechar por nota consolidada mensal (quando disponível) junto ao extrato para separar claramente PJ × PF no próprio mês e evitar duplicidade.",
+        "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual obrigatória; para as vendas PF sem pedido, recomenda-se fechar por nota consolidada mensal (quando disponível) junto ao extrato para separar claramente PJ x PF no próprio mês e evitar duplicidade.",
       );
     }
   }
