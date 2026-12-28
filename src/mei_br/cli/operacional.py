@@ -8,6 +8,7 @@ from mei_br.cli._common import (
     ATIVIDADE_EXPORTACAO_PRODUTOS_OPTIONS,
     BASE_DIFAL_OPTIONS,
     DESTINACAO_IMPORTACAO_OPTIONS,
+    ESTRATEGIA_NF_PF_OPTIONS,
     FASE_REFORMA_EXPORTACAO_OPTIONS,
     FASE_REFORMA_IMPORTACAO_OPTIONS,
     FASE_REFORMA_OPTIONS,
@@ -602,6 +603,17 @@ def rescisao(
     default=True,
     help="Inclui lembrete adicional na véspera (1 dia antes).",
 )
+@click.option(
+    "--estrategia-nf-pf",
+    default="nao_informada",
+    help="nao_informada | dasn_anual | consolidada_mensal | individual_por_operacao",
+)
+@click.option(
+    "--dia-fechamento-nf-consolidada",
+    default=None,
+    type=int,
+    help="Dia alvo de fechamento mensal da NF consolidada PF (1-28, padrão 26).",
+)
 @click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")
 @click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
 @click.option("--ics", "as_ics", is_flag=True, help="Emite apenas o conteúdo bruto .ics RFC 5545.")
@@ -617,11 +629,16 @@ def calendario(
     perdao_lc238: bool,
     antecedencia: int,
     vespera: bool,
+    estrategia_nf_pf: str,
+    dia_fechamento_nf_consolidada: int | None,
     ref_date_str: str | None,
     as_json: bool,
     as_ics: bool,
 ) -> None:
     parsed_porte = parse_choice(porte, PORTE_CALENDARIO_OPTIONS, "Porte")
+    parsed_estrategia = parse_choice(
+        estrategia_nf_pf, ESTRATEGIA_NF_PF_OPTIONS, "Estratégia NF PF 2027"
+    )
     res = run_calendario_obrigacoes(
         CalendarioObrigacoesInput(
             porte_perfil=parsed_porte,
@@ -635,6 +652,8 @@ def calendario(
             possui_perdao_lc238=perdao_lc238,
             dias_antecedencia_alerta=antecedencia,
             incluir_alerta_vespera=vespera,
+            estrategia_nf_pf_2027=parsed_estrategia,
+            dia_fechamento_nf_consolidada=dia_fechamento_nf_consolidada,
         ),
         reference_date=parse_date(ref_date_str),
     )

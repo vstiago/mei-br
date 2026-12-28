@@ -975,7 +975,10 @@ async function runActiveToolInner(root, seq) {
     root.innerHTML = render.renderRescisaoEquipeResults(appState.lastResult);
   } else if (tool === "calendario-obrigacoes") {
     appState.lastResult = engine.evaluateCalendarioObrigacoes(input, paramsPayload, refDate);
-    root.innerHTML = render.renderCalendarioObrigacoesResults(appState.lastResult);
+    root.innerHTML = render.renderCalendarioObrigacoesResults(
+      appState.lastResult,
+      input.estrategia_nf_pf_2027,
+    );
     document.getElementById("btn-download-calendario-ics")?.addEventListener("click", async () => {
       const rep = await ensureReportTools();
       rep.triggerIcsDownload(appState.lastResult.ics_nome_arquivo, appState.lastResult.ics_conteudo);

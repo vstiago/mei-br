@@ -341,6 +341,7 @@ export function readToolInput(toolId, hooks = {}) {
     };
   }
   if (toolId === "calendario-obrigacoes") {
+    const calDiaRaw = document.getElementById("cal-dia-nf-consolidada")?.value.trim() ?? "";
     return {
       porte_perfil: document.getElementById("cal-porte").value,
       ano_calendario: Number(document.getElementById("cal-ano").value || 2027),
@@ -353,6 +354,8 @@ export function readToolInput(toolId, hooks = {}) {
       possui_perdao_lc238: Boolean(document.getElementById("cal-perdao-lc238").checked),
       dias_antecedencia_alerta: Number(document.getElementById("cal-antecedencia").value || 0),
       incluir_alerta_vespera: Boolean(document.getElementById("cal-vespera").checked),
+      estrategia_nf_pf_2027: document.getElementById("cal-estrategia-nf-pf")?.value || "nao_informada",
+      dia_fechamento_nf_consolidada: calDiaRaw !== "" ? Number(calDiaRaw) : null,
     };
   }
   if (toolId === "capital-de-giro-split") {
@@ -856,6 +859,8 @@ export function applyToolState(toolId, refDate, formState, callbacks = {}) {
     setChk("cal-governo", formState.vende_para_governo ?? false);
     setChk("cal-fator-r", formState.sujeito_fator_r ?? false);
     setChk("cal-perdao-lc238", formState.possui_perdao_lc238 ?? false);
+    setVal("cal-estrategia-nf-pf", formState.estrategia_nf_pf_2027 ?? "nao_informada");
+    setVal("cal-dia-nf-consolidada", formState.dia_fechamento_nf_consolidada ?? "");
   } else if (toolId === "capital-de-giro-split") {
     setVal("cg-regime", formState.regime_tributario ?? "me_simples_hibrido");
     setVal("cg-fase", formState.fase_reforma ?? "vigente_2027_2028");

@@ -622,7 +622,28 @@ export function renderRescisaoEquipeResults(res) {
   `;
 }
 
-export function renderCalendarioObrigacoesResults(res) {
+export function renderCalendarioObrigacoesResults(res, estrategiaOverride = null) {
+  const estrategiaLabelMap = {
+    consolidada_mensal: "PF 2027+: Consolidada mensal (CGSN 196)",
+    dasn_anual: "PF 2027+: DASN-SIMEI anual (CGSN 195)",
+    individual_por_operacao: "PF 2027+: Individual por operação",
+  };
+  let estrategiaKey = estrategiaOverride || "";
+  if (!estrategiaKey || estrategiaKey === "nao_informada") {
+    if ((res.eventos ?? []).some((e) => String(e.codigo || "").startsWith("nf-consolidada-pf-"))) {
+      estrategiaKey = "consolidada_mensal";
+    } else if ((res.alertas ?? []).some((a) => String(a).includes("ESTRATEGIA DASN ANUAL PF"))) {
+      estrategiaKey = "dasn_anual";
+    } else if (
+      (res.alertas ?? []).some((a) => String(a).includes("ESTRATEGIA NF INDIVIDUAL POR OPERACAO"))
+    ) {
+      estrategiaKey = "individual_por_operacao";
+    }
+  }
+  const estrategiaBadge =
+    estrategiaKey && estrategiaLabelMap[estrategiaKey]
+      ? `<span class="badge badge-blue">${esc(estrategiaLabelMap[estrategiaKey])}</span>`
+      : "";
   const porteLabelMap = {
     mei_geral: "MEI Geral",
     mei_caminhoneiro: "MEI Caminhoneiro",
@@ -693,6 +714,7 @@ export function renderCalendarioObrigacoesResults(res) {
       <span class="badge badge-blue">${esc(porteTitle)}</span>
       <span class="badge badge-amber">${esc(res.total_eventos)} eventos (${esc(res.eventos_criticos)} críticos)</span>
       <span class="badge badge-green">Alarme .ics: ${esc(res.dias_antecedencia_alerta)}d${res.incluir_alerta_vespera ? " + véspera" : ""}</span>
+      ${estrategiaBadge}
     </div>
 
     <div class="ledger-toolbar no-print" style="margin-bottom:0.85rem;">
