@@ -3366,3 +3366,277 @@ console.log(JSON.stringify({{ ok: true }}));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_livro_caixa_nf_pf_2027_and_bank_classifier(tmp_path: Path) -> None:
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    for token in (
+        'id="lc-estrategia-nf-pf"',
+        'id="lc-simplified-2027-warning"',
+        'id="lc-bank-default-indet-nf"',
+        "Perfil / Destino NF",
+    ):
+        assert token in index_html, f"Missing {token} in web/index.html"
+
+    lc_ui_js = (WEB_DIR / "app" / "livro-caixa-ui.js").read_text(encoding="utf-8")
+    assert "Revisar PJ/PF" in lc_ui_js
+    assert "data-lc-bank-nf-item-id" in lc_ui_js
+    assert "refreshLcSimplifiedWarning" in lc_ui_js
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para testes PF 2027 do Livro-Caixa.")
+
+    xlsx_2027 = tmp_path / "lc_2027.xlsx"
+    xlsx_2026 = tmp_path / "lc_2026.xlsx"
+    script = f"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {{
+  LIVRO_CAIXA_FIELDS,
+  LIVRO_CAIXA_SCHEMA,
+  buildLivroCaixaCsv,
+  buildLivroCaixaXlsx,
+  compactLivroCaixaForShare,
+  computeLivroCaixaSummary,
+  createDefaultLivroCaixaState,
+  createExampleLivroCaixaState,
+  expandLivroCaixaFromShare,
+  getActiveLivroCaixaColumns,
+  parseLivroCaixaCsvOrTsv,
+  parseLivroCaixaXlsx,
+}} from "./livro-caixa.js";
+import {{
+  applyBankBatchToLivroCaixa,
+  inferCounterpartyProfileEphemeral,
+  isValidCnpjDigits,
+  isValidCpfDigits,
+  parseBankStatementZeroPii,
+  summarizeBankBatch,
+}} from "./bank-import.js";
+import {{ renderLivroCaixaResults }} from "./app/render-operacional.js";
+import {{ containsPiiInInput }} from "./share-state.js";
+
+const params = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
+
+// 1) Schema v1 e 8 campos posicionais intactos
+assert.equal(LIVRO_CAIXA_SCHEMA, "mei-br-livro-caixa-v1");
+assert.deepEqual(LIVRO_CAIXA_FIELDS, [
+  "comercio_sem_nf",
+  "comercio_com_nf",
+  "industria_sem_nf",
+  "industria_com_nf",
+  "servicos_sem_nf",
+  "servicos_com_nf",
+  "compras_mercadorias",
+  "despesas_comprovadas",
+]);
+
+// 2) Retrocompatibilidade #s= (sem 'e' quando nao_informada; com 'e' quando definida)
+const stDefault = createExampleLivroCaixaState(2027, "misto");
+const compDefault = compactLivroCaixaForShare(stDefault);
+assert.equal("e" in compDefault, false);
+assert.equal(expandLivroCaixaFromShare(compDefault).estrategia_nf_pf_2027, "nao_informada");
+
+const stCons = createExampleLivroCaixaState(2027, "misto", "consolidada_mensal");
+const compCons = compactLivroCaixaForShare(stCons);
+assert.equal(compCons.e, "consolidada_mensal");
+assert.equal(expandLivroCaixaFromShare(compCons).estrategia_nf_pf_2027, "consolidada_mensal");
+
+// 3) Rotulos contextuais 2027+ vs legado 2026 e round-trip CSV/XLSX
+const cols27 = getActiveLivroCaixaColumns(
+  "servicos",
+  createDefaultLivroCaixaState(2027, "servicos"),
+);
+assert.ok(cols27[0].shortLabel.includes("PF s/ NF"));
+assert.ok(cols27[1].shortLabel.includes("c/ NF indiv."));
+const cols26 = getActiveLivroCaixaColumns(
+  "servicos",
+  createDefaultLivroCaixaState(2026, "servicos"),
+);
+assert.equal(cols26[0].shortLabel, "Serv. s/ NF");
+assert.equal(cols26[1].shortLabel, "Serv. c/ NF");
+
+const sum27 = computeLivroCaixaSummary(stCons, params, "2027-01-15");
+assert.equal(sum27.fechamento_nf_pf_2027.vigente, true);
+assert.equal(sum27.fechamento_nf_pf_2027.estrategia_nf_pf_2027, "consolidada_mensal");
+assert.equal(sum27.fechamento_nf_pf_2027.total_servicos_base_pf, sum27.servicos_sem_nf_total);
+assert.equal(
+  sum27.fechamento_nf_pf_2027.total_comercio_industria_base_pf,
+  sum27.comercio_sem_nf_total,
+);
+assert.equal(sum27.fechamento_nf_pf_2027.meses.length, 12);
+assert.ok(sum27.alertas.some((a) => a.includes("NÃO mova")));
+
+const csv27 = buildLivroCaixaCsv(sum27, stCons);
+assert.ok(csv27.includes("PF s/ NF indiv."));
+const csv27Back = parseLivroCaixaCsvOrTsv(csv27);
+assert.equal(csv27Back.state.meses[0].servicos_sem_nf, stCons.meses[0].servicos_sem_nf);
+assert.equal(csv27Back.state.meses[0].comercio_com_nf, stCons.meses[0].comercio_com_nf);
+
+const csvLegacy = [
+  "Mes;Revenda Sem NF;Revenda Com NF;Servicos Sem NF;Servicos Com NF",
+  "Jan;100;200;300;400",
+].join("\\n");
+const legacyBack = parseLivroCaixaCsvOrTsv(csvLegacy, createDefaultLivroCaixaState(2026, "misto"));
+assert.equal(legacyBack.state.meses[0].comercio_sem_nf, "100.00");
+assert.equal(legacyBack.state.meses[0].servicos_com_nf, "400.00");
+
+// Alertas para individual_por_operacao e dasn_anual
+const sumInd = computeLivroCaixaSummary(
+  createExampleLivroCaixaState(2027, "servicos", "individual_por_operacao"),
+  params,
+  "2027-01-15",
+);
+assert.ok(sumInd.alertas.some((a) => a.includes("individual por operação")));
+const sumDasn = computeLivroCaixaSummary(
+  createExampleLivroCaixaState(2027, "comercio", "dasn_anual"),
+  params,
+  "2027-01-15",
+);
+assert.ok(sumDasn.alertas.some((a) => a.includes("maio/2027")));
+
+// 4) XLSX 2027 (bloco na linha 15+) vs 2026 (sem bloco)
+const xlsx27 = buildLivroCaixaXlsx(sum27, stCons);
+fs.writeFileSync({json.dumps(str(xlsx_2027))}, xlsx27);
+const xlsx27Back = await parseLivroCaixaXlsx(xlsx27);
+assert.equal(xlsx27Back.state.meses[0].servicos_sem_nf, stCons.meses[0].servicos_sem_nf);
+
+const st26 = createExampleLivroCaixaState(2026, "misto", "consolidada_mensal");
+const sum26 = computeLivroCaixaSummary(st26, params, "2026-10-25");
+assert.equal(sum26.fechamento_nf_pf_2027.vigente, false);
+fs.writeFileSync({json.dumps(str(xlsx_2026))}, buildLivroCaixaXlsx(sum26, st26));
+
+// 5) UI Card 2027 vs 2026
+const html27 = renderLivroCaixaResults(sum27);
+assert.ok(html27.includes("Resumo Mensal de Fechamento NF PF 2027"));
+assert.ok(html27.includes("NÃO mova"));
+const html26 = renderLivroCaixaResults(sum26);
+assert.ok(!html26.includes("Resumo Mensal de Fechamento NF PF 2027"));
+
+// 6) Mod-11 CPF/CNPJ e classificador efemero
+assert.equal(isValidCpfDigits("52998224725"), true);
+assert.equal(isValidCpfDigits("52998224726"), false);
+assert.equal(isValidCpfDigits("00000000000"), false);
+assert.equal(isValidCpfDigits("11987654321"), false); // celular 11 digitos
+assert.equal(isValidCpfDigits("12345678900"), false);
+assert.equal(isValidCnpjDigits("11222333000181"), true);
+assert.equal(isValidCnpjDigits("11222333000182"), false);
+assert.equal(isValidCnpjDigits("11111111111111"), false);
+
+assert.equal(inferCounterpartyProfileEphemeral("Pix recebido", "529.982.247-25"), "pf");
+assert.equal(inferCounterpartyProfileEphemeral("TED", "11.222.333/0001-81"), "pj");
+assert.equal(inferCounterpartyProfileEphemeral("Pix 52998224725"), "pf");
+assert.equal(inferCounterpartyProfileEphemeral("TED 11222333000181"), "pj");
+assert.equal(inferCounterpartyProfileEphemeral("ACME COMERCIO LTDA"), "pj");
+assert.equal(inferCounterpartyProfileEphemeral("Prefeitura Municipal"), "pj");
+assert.equal(inferCounterpartyProfileEphemeral("OFICINA DO JOAO - ME"), "pj");
+assert.equal(
+  inferCounterpartyProfileEphemeral("Pix recebido para me pagar servico"),
+  "indeterminado",
+);
+assert.equal(inferCounterpartyProfileEphemeral("STONE PAGAMENTOS LTDA"), "indeterminado");
+assert.equal(inferCounterpartyProfileEphemeral("MERCADO LIVRE VENDAS"), "indeterminado");
+assert.equal(inferCounterpartyProfileEphemeral("Pix 11987654321"), "indeterminado");
+
+// 7) CSV com coluna CPF/CNPJ (descarta 100% e contabiliza piiColsCount) + OFX zero-PII
+const csvBank = [
+  "Data;Descrição;CPF/CNPJ;Valor",
+  "05/03/2027;Pix cliente PF;529.982.247-25;300,00",
+  "06/03/2027;Honorarios empresa;11.222.333/0001-81;1500,00",
+  "07/03/2027;Pix recebido;11987654321;200,00",
+].join("\\n");
+const csvParsed = parseBankStatementZeroPii(csvBank, {{
+  defaultIndeterminadoNf: "pf_sem_nf_individual",
+}});
+assert.ok(csvParsed.pii_descartados_resumo.campos_conta_cabecalho >= 1);
+assert.equal(csvParsed.qtd_pf, 1);
+assert.equal(csvParsed.qtd_pj, 1);
+assert.equal(csvParsed.qtd_indeterminado, 1);
+assert.equal(csvParsed.itens[0].perfil_cliente, "pf");
+assert.equal(csvParsed.itens[0].destino_nf, "pf_sem_nf_individual");
+assert.equal(csvParsed.itens[1].perfil_cliente, "pj");
+assert.equal(csvParsed.itens[1].destino_nf, "com_nf_individual");
+assert.equal(csvParsed.itens[2].perfil_cliente, "indeterminado");
+assert.equal(csvParsed.itens[2].confianca, "revisar");
+assert.equal(csvParsed.itens[2].destino_nf, "pf_sem_nf_individual");
+assert.equal(containsPiiInInput(csvParsed), null);
+const csvRawOut = JSON.stringify(csvParsed);
+const leakedList = [
+  "529.982.247-25",
+  "52998224725",
+  "11.222.333/0001-81",
+  "11222333000181",
+  "11987654321",
+];
+for (const leaked of leakedList) {{
+  assert.ok(!csvRawOut.includes(leaked), `Vazamento PII: ${{leaked}}`);
+}}
+
+const ofxBank = [
+  "<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>",
+  "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20270410120000<TRNAMT>400.00" +
+    "<NAME>FULANO DE TAL<MEMO>PIX CPF 529.982.247-25",
+  "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20270411120000<TRNAMT>900.00" +
+    "<NAME>BETA TECH S.A.<MEMO>TED CNPJ 11.222.333/0001-81",
+  "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>",
+].join("\\n");
+const ofxParsed = parseBankStatementZeroPii(ofxBank);
+assert.equal(ofxParsed.itens[0].perfil_cliente, "pf");
+assert.equal(ofxParsed.itens[1].perfil_cliente, "pj");
+assert.equal(containsPiiInInput(ofxParsed), null);
+assert.ok(!JSON.stringify(ofxParsed).includes("FULANO DE TAL"));
+assert.ok(!JSON.stringify(ofxParsed).includes("BETA TECH"));
+
+// 8) Override manual de PF que pediu nota + roteamento misto no mesmo mes + fallback legado
+csvParsed.itens[0].destino_nf = "com_nf_individual"; // PF pediu nota
+const batchSum27 = summarizeBankBatch(csvParsed.itens);
+assert.equal(batchSum27.total_com_nf_individual_brl, "1800.00");
+assert.equal(batchSum27.total_pf_sem_nf_individual_brl, "200.00");
+
+const applied = applyBankBatchToLivroCaixa(
+  createDefaultLivroCaixaState(2027, "servicos"),
+  csvParsed.itens,
+  {{ mergeMode: "somar", targetYear: 2027 }},
+);
+assert.equal(applied.state.meses[2].servicos_com_nf, "1800.00");
+assert.equal(applied.state.meses[2].servicos_sem_nf, "200.00");
+
+const legacyApplied = applyBankBatchToLivroCaixa(
+  createDefaultLivroCaixaState(2027, "servicos"),
+  [{{ id: 1, ano: 2027, mes: 5, categoria: "receita_servicos", valor_cents: 50000 }}],
+  {{ useComNf: false, targetYear: 2027 }},
+);
+assert.equal(legacyApplied.state.meses[4].servicos_sem_nf, "500.00");
+
+console.log(JSON.stringify({{ ok: true }}));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True
+
+    # Inspect XLSX sheet2 rows 1-13 intact + row 15+ block in 2027 and absent in 2026
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(xlsx_2027, "r") as zf:
+        root = ET.fromstring(zf.read("xl/worksheets/sheet2.xml"))
+        formulas_by_ref = {
+            c.attrib["r"]: (c.find(f"{ns}f").text if c.find(f"{ns}f") is not None else "")  # type: ignore[union-attr]
+            for c in root.findall(f".//{ns}c")
+            if c.find(f"{ns}f") is not None
+        }
+        assert formulas_by_ref["B5"] == "SUM(B3:B4)"
+        assert formulas_by_ref["B7"] == "IF(B6>0,B5/B6,0)"
+        assert formulas_by_ref["B9"] == "IF(B5>0,B8/B5,0)"
+        assert formulas_by_ref["B11"] == "B5-B8-B10"
+        sheet2_xml = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        assert 'r="15"' in sheet2_xml
+        assert "Fechamento NF PF 2027" in sheet2_xml
+
+    with zipfile.ZipFile(xlsx_2026, "r") as zf:
+        sheet2_xml_26 = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        assert "Fechamento NF PF 2027" not in sheet2_xml_26
