@@ -66,11 +66,12 @@ export function applyLivroCaixaFormState(formState, runCallback = null) {
   if (runCallback) onRunActiveTool = runCallback;
   if (formState?.__presetExample) {
     const ex = formState.__presetExample;
+    const curEst = ensureLivroCaixaState().estrategia_nf_pf_2027 || "nao_informada";
     renderLivroCaixaGrid(
       createExampleLivroCaixaState(
         ex.ano || 2027,
         ex.categoria_mei || "servicos",
-        ex.estrategia_nf_pf_2027 || "nao_informada",
+        ex.estrategia_nf_pf_2027 || curEst,
       ),
     );
     return;
@@ -131,7 +132,7 @@ export function refreshLcSimplifiedWarning(state) {
   }
   box.hidden = false;
   box.innerHTML = `<div class="alert-box amber">
-    <strong>Modo simplificado em 2027+:</strong> este modo funde as colunas &ldquo;PF s/ NF indiv.&rdquo; e &ldquo;Com NF indiv.&rdquo; em uma única coluna de receita, impedindo separar PJ &times; PF e apurar a base da nota consolidada mensal ou da DASN 2027+.
+    <strong>Modo simplificado em 2027+:</strong> este modo funde as colunas &ldquo;PF s/ NF indiv.&rdquo; e &ldquo;Com NF indiv.&rdquo; em uma única coluna de receita (editar no modo simplificado consolida o valor em <code>com_nf</code> e zera <code>sem_nf</code>), impedindo separar PJ &times; PF e apurar a base da nota consolidada mensal ou da DASN 2027+.
   </div>`;
 }
 
@@ -599,9 +600,15 @@ export function initLivroCaixaUi(callbacks = {}) {
           const isRev = item.categoria === "receita_servicos" || item.categoria === "receita_comercio";
           if (!isRev) {
             item.destino_nf = null;
-          } else if (!item.destino_nf) {
-            item.destino_nf =
-              item.perfil_cliente === "pf" ? "pf_sem_nf_individual" : getDefaultIndetNf();
+            item.destino_nf_manual = false;
+          } else {
+            if (!item.perfil_cliente) {
+              item.perfil_cliente = "indeterminado";
+            }
+            if (!item.destino_nf) {
+              item.destino_nf =
+                item.perfil_cliente === "pf" ? "pf_sem_nf_individual" : getDefaultIndetNf();
+            }
           }
           renderLcBankPreview();
         }
@@ -614,9 +621,15 @@ export function initLivroCaixaUi(callbacks = {}) {
         if (item) {
           item.destino_nf =
             sel.value === "pf_sem_nf_individual" ? "pf_sem_nf_individual" : "com_nf_individual";
+          item.destino_nf_manual = true;
           renderSummaryBoxes(summarizeBankBatch(lcBankBatch.itens));
         }
       });
+    }
+    if (lcBankBatch.itens.length > 120) {
+      const warnRow = document.createElement("tr");
+      warnRow.innerHTML = `<td colspan="6"><small style="color:var(--ink-muted);">Exibindo os primeiros 120 lançamentos de ${esc(lcBankBatch.itens.length)} — todos os ${esc(lcBankBatch.itens.length)} serão aplicados ao confirmar.</small></td>`;
+      lcBankTbody.appendChild(warnRow);
     }
     lcBankPreviewPanel.hidden = false;
   };
@@ -627,7 +640,7 @@ export function initLivroCaixaUi(callbacks = {}) {
     if (!lcBankBatch?.itens) return;
     for (const it of lcBankBatch.itens) {
       const isRev = it.categoria === "receita_servicos" || it.categoria === "receita_comercio";
-      if (isRev && it.perfil_cliente === "indeterminado") {
+      if (isRev && it.perfil_cliente === "indeterminado" && !it.destino_nf_manual) {
         it.destino_nf = nextDefault;
       }
     }
@@ -646,7 +659,9 @@ export function initLivroCaixaUi(callbacks = {}) {
       const rawText = decodeBankBuffer(buf);
       const curState = readLivroCaixaInput();
       const defaultRevCat =
-        curState.categoria_mei === "comercio" ? "receita_comercio" : "receita_servicos";
+        curState.categoria_mei === "comercio" || curState.categoria_mei === "caminhoneiro"
+          ? "receita_comercio"
+          : "receita_servicos";
       const preset = document.getElementById("lc-bank-preset")?.value || "auto";
       const defaultIndetEl = document.getElementById("lc-bank-default-indet-nf");
       const defaultIndeterminadoNf =

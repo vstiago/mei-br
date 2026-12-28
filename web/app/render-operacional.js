@@ -1,4 +1,5 @@
 import { toCents } from "../engine/core.js";
+import { ESTRATEGIA_NF_PF_LABELS, getFechamentoPfCategoryMeta } from "../livro-caixa.js";
 import { esc, money, renderAlertsAndFooter, safeHttpsUrl } from "./dom.js";
 
 export function renderConflitosMeiResults(res) {
@@ -259,15 +260,21 @@ export function renderLivroCaixaResults(res) {
     .join("");
 
   const fech27 = res.fechamento_nf_pf_2027;
-  const estLabelMap = {
-    nao_informada: "Não informada",
-    dasn_anual: "DASN-SIMEI anual (CGSN 195 — ano-base 2027+)",
-    consolidada_mensal: "Nota consolidada mensal (CGSN 196)",
-    individual_por_operacao: "Nota individual por operação",
-  };
   let fech27CardHtml = "";
   if (fech27?.vigente) {
-    const estLabel = estLabelMap[fech27.estrategia_nf_pf_2027] || fech27.estrategia_nf_pf_2027;
+    const estLabel =
+      ESTRATEGIA_NF_PF_LABELS[fech27.estrategia_nf_pf_2027] || fech27.estrategia_nf_pf_2027;
+    const catMeta27 = getFechamentoPfCategoryMeta(res.categoria_mei);
+    const showTransitCard =
+      toCents(fech27.total_comercio_industria_base_pf) > 0n ||
+      ["comercio", "misto", "caminhoneiro", "transporte_passageiros"].includes(res.categoria_mei);
+    const prazoFrase =
+      fech27.estrategia_nf_pf_2027 === "consolidada_mensal"
+        ? "Prazo legal: último dia do próprio mês da operação (não dia 20 do mês seguinte)."
+        : "Na Nota Consolidada Mensal (CGSN 196), o prazo legal é até o último dia do próprio mês da operação (não dia 20 do mês seguinte).";
+    const transitHtml = showTransitCard
+      ? `<p style="font-size:0.79rem;color:var(--ink-secondary);margin:0 0 0.45rem;"><strong>Trânsito físico / SEFAZ:</strong> ${esc(catMeta27.transitNote)}</p>`
+      : "";
     const fechRowsHtml = (fech27.meses ?? [])
       .map(
         (m) => `
@@ -286,13 +293,14 @@ export function renderLivroCaixaResults(res) {
           <span class="badge badge-blue">${esc(estLabel)}</span>
         </div>
         <div class="metrics-grid" style="margin-bottom:0.55rem;">
-          <div class="metric-box"><span class="metric-label">Serviços (Emissor Nacional NFS-e)</span><span class="metric-val">${money(fech27.total_servicos_base_pf)}</span></div>
-          <div class="metric-box"><span class="metric-label">Comércio/Indústria (SEFAZ estadual)</span><span class="metric-val">${money(fech27.total_comercio_industria_base_pf)}</span></div>
+          <div class="metric-box"><span class="metric-label">${esc(catMeta27.servLabel)}</span><span class="metric-val">${money(fech27.total_servicos_base_pf)}</span></div>
+          <div class="metric-box"><span class="metric-label">${esc(catMeta27.comIndLabel)}</span><span class="metric-val">${money(fech27.total_comercio_industria_base_pf)}</span></div>
           <div class="metric-box"><span class="metric-label">Total Base PF s/ NF indiv.</span><span class="metric-val">${money(fech27.total_base_pf)}</span></div>
         </div>
         <div class="alert-box amber" style="margin-bottom:0.55rem;">
-          <strong>Regra anti-duplicidade:</strong> Após emitir a Nota Consolidada do mês, <strong>NÃO mova</strong> o valor de &ldquo;PF s/ NF indiv.&rdquo; para &ldquo;Com NF indiv.&rdquo; — essa coluna é a trilha do que foi acobertado por consolidada/DASN. Prazo legal: último dia do próprio mês da operação (não dia 20 do mês seguinte). Se um cliente PF pedir nota individual, lance em &ldquo;Com NF indiv.&rdquo;.
+          <strong>Regra anti-duplicidade:</strong> Após emitir a Nota Consolidada do mês, <strong>NÃO mova</strong> o valor de &ldquo;PF s/ NF indiv.&rdquo; para &ldquo;Com NF indiv.&rdquo; — essa coluna é a trilha do que foi acobertado por consolidada/DASN. ${esc(prazoFrase)} Se um cliente PF pedir nota individual, lance em &ldquo;Com NF indiv.&rdquo;.
         </div>
+        ${transitHtml}
         <p style="font-size:0.79rem;color:var(--ink-muted);margin:0 0 0.45rem;">
           Ressalva: manuais/notas técnicas operacionais da DASN como DF-e e da consolidada dependem de orientação oficial da RFB/CGSN/SEFAZs. A DASN entregue em maio/2027 refere-se ao ano-base 2026 (quando PF ainda era dispensada).
         </p>
@@ -301,8 +309,8 @@ export function renderLivroCaixaResults(res) {
             <thead>
               <tr>
                 <th>Mês</th>
-                <th>Serviços (NFS-e)</th>
-                <th>Comércio/Indústria (SEFAZ)</th>
+                <th>${esc(catMeta27.servLabel)}</th>
+                <th>${esc(catMeta27.comIndLabel)}</th>
                 <th>Total Base PF s/ NF indiv.</th>
               </tr>
             </thead>
@@ -359,7 +367,7 @@ export function renderLivroCaixaResults(res) {
           <tr>
             <th>Mês</th>
             ${showCom ? `<th>${esc(comHeader)}</th>` : ""}
-            ${showInd ? "<th>Indústria Sem/Com NF</th>" : ""}
+            ${showInd ? `<th>${is2027Plus ? "Indústria PF s/ NF / c/ NF indiv." : "Indústria Sem/Com NF"}</th>` : ""}
             ${showServ ? `<th>${esc(servHeader)}</th>` : ""}
             <th>Total Mês</th>
             ${showPur ? "<th>Compras</th>" : ""}
