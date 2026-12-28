@@ -18,10 +18,29 @@ from mei_br.params import NfRegrasParams, StatutoryParams
 from mei_br.rules.desenquadramento import compute_mei_monthly_das
 
 
+def _join_pt(items: list[str], conjuncao: str = "ou") -> str:
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} {conjuncao} {items[1]}"
+    return ", ".join(items[:-1]) + f" {conjuncao} {items[-1]}"
+
+
 def _build_opcoes_pf_2027(
     tipo_operacao: TipoOperacaoNf,
     nf_regras: NfRegrasParams,
 ) -> list[str]:
+    dasn_nota = (
+        "aplicável às operações de 2027+, declaradas a partir da DASN entregue em 2028; "
+        "a DASN entregue em maio/2027 refere-se ao ano-base 2026, quando PF ainda era dispensada"
+    )
+    cons_escopo = (
+        "até o último dia do próprio mês da operação sem identificar cada comprador PF — "
+        "somente para vendas PF sem nota individual — NÃO incluir vendas PJ nem PF com nota "
+        "individual"
+    )
     opcoes: list[str] = []
     if tipo_operacao == "servicos_iss":
         opcoes.append(
@@ -32,13 +51,14 @@ def _build_opcoes_pf_2027(
         if nf_regras.permite_dasn_como_nf_pf:
             opcoes.append(
                 f"Opção {len(opcoes) + 1} (serviços ISS): utilizar a própria DASN-SIMEI anual como "
-                "documento fiscal nas vendas a PF sem CNPJ (art. 106-C, Res. CGSN nº 195/2026)."
+                f"documento fiscal nas vendas a PF sem CNPJ (art. 106-C, Res. CGSN nº 195/2026 — "
+                f"{dasn_nota})."
             )
         if nf_regras.permite_nf_consolidada_mensal_pf:
             opcoes.append(
                 f"Opção {len(opcoes) + 1} (serviços ISS): emitir NFS-e consolidada mensal no "
-                "Emissor Nacional até o último dia do mês sem identificar cada comprador PF "
-                "(art. 106-C, parágrafo único, Res. CGSN nº 196/2026)."
+                f"Emissor Nacional {cons_escopo} (art. 106-C, parágrafo único, "
+                "Res. CGSN nº 196/2026)."
             )
     elif tipo_operacao == "comercio_industria_icms":
         opcoes.append(
@@ -50,14 +70,13 @@ def _build_opcoes_pf_2027(
             opcoes.append(
                 f"Opção {len(opcoes) + 1} (comércio/indústria ICMS): utilizar a própria DASN-SIMEI "
                 "anual como documento fiscal apenas nas vendas presenciais sem trânsito físico de "
-                "mercadoria exigido pela SEFAZ (art. 106-C, Res. CGSN nº 195/2026)."
+                f"mercadoria exigido pela SEFAZ (art. 106-C, Res. CGSN nº 195/2026 — {dasn_nota})."
             )
         if nf_regras.permite_nf_consolidada_mensal_pf:
             opcoes.append(
                 f"Opção {len(opcoes) + 1} (comércio/indústria ICMS): emitir NF-e / NFA-e "
-                "consolidada mensal via SEFAZ estadual até o último dia do mês sem identificar "
-                "cada comprador PF, exceto remessas que exijam nota em trânsito (art. 106-C, "
-                "parágrafo único, Res. CGSN nº 196/2026)."
+                f"consolidada mensal via SEFAZ estadual {cons_escopo}, nem remessas que exijam "
+                "nota em trânsito (art. 106-C, parágrafo único, Res. CGSN nº 196/2026)."
             )
     else:
         opcoes.append(
@@ -68,14 +87,17 @@ def _build_opcoes_pf_2027(
             opcoes.append(
                 f"Opção {len(opcoes) + 1} (transporte intermunicipal de cargas): utilizar a "
                 "própria DASN-SIMEI anual como documento fiscal nas operações PF em que a SEFAZ "
-                "não exigir documento fiscal em trânsito (art. 106-C, Res. CGSN nº 195/2026)."
+                f"não exigir documento fiscal em trânsito (art. 106-C, Res. CGSN nº 195/2026 — "
+                f"{dasn_nota})."
             )
         if nf_regras.permite_nf_consolidada_mensal_pf:
             opcoes.append(
                 f"Opção {len(opcoes) + 1} (transporte intermunicipal de cargas): emitir documento "
-                "fiscal consolidado mensal na SEFAZ estadual até o último dia do mês sem "
-                "identificar cada contratante PF, respeitando exigências estaduais de CT-e/MDF-e "
-                "em trânsito (art. 106-C, parágrafo único, Res. CGSN nº 196/2026)."
+                "fiscal consolidado mensal na SEFAZ estadual até o último dia do próprio mês da "
+                "operação sem identificar cada contratante PF — somente para vendas PF sem nota "
+                "individual — NÃO incluir vendas PJ nem PF com nota individual, respeitando "
+                "exigências estaduais de CT-e/MDF-e em trânsito (art. 106-C, parágrafo único, "
+                "Res. CGSN nº 196/2026)."
             )
     return opcoes
 
@@ -241,19 +263,41 @@ def evaluate_preco_nfse_mei(
         and params.nf_regras.obriga_nf_pf
         and inp.cliente_pf_solicitou_nf
     ):
-        alertas.append(
-            "Anti-duplicidade (PF com nota solicitada em 2027+): a operação em que o cliente PF "
-            "pediu nota exige emissão individual obrigatória. NÃO some essa venda na nota fiscal "
-            "consolidada mensal nem na apuração simplificada de PF sem nota, para evitar receita "
-            "em duplicidade."
-        )
+        nao_somar: list[str] = []
+        if params.nf_regras.permite_nf_consolidada_mensal_pf:
+            nao_somar.append("na nota fiscal consolidada mensal")
+        if params.nf_regras.permite_dasn_como_nf_pf:
+            nao_somar.append("na apuração simplificada pela DASN-SIMEI")
+        if nao_somar:
+            alertas.append(
+                "Atenção (anti-duplicidade — PF com nota solicitada em 2027+): a operação em que "
+                "o cliente PF pediu nota exige emissão individual obrigatória. NÃO some essa venda "
+                f"{_join_pt(nao_somar, 'nem')}, para evitar receita em duplicidade."
+            )
+        else:
+            alertas.append(
+                "Atenção (anti-duplicidade — PF com nota solicitada em 2027+): a operação em que "
+                "o cliente PF pediu nota exige emissão individual obrigatória; registre apenas uma "
+                "nota por operação para evitar receita em duplicidade."
+            )
     elif modalidade_nf == "obrigatoria_com_opcoes_simplificadas_2027":
-        alertas.append(
-            "Regra 2027 para Pessoa Física (Res. CGSN nº 190/195/196/2026, arts. 106 e 106-C): "
-            "passa a ser exigido documento fiscal em todas as operações, porém o MEI pode optar "
-            "por nota individual, nota mensal consolidada sem CPF do comprador ou uso da "
-            "DASN-SIMEI."
-        )
+        alts_pf = ["nota individual"]
+        if params.nf_regras.permite_nf_consolidada_mensal_pf:
+            alts_pf.append("nota mensal consolidada sem CPF do comprador")
+        if params.nf_regras.permite_dasn_como_nf_pf:
+            alts_pf.append("uso da DASN-SIMEI")
+        if len(alts_pf) == 1:
+            alertas.append(
+                "Regra 2027 para Pessoa Física (Res. CGSN nº 190/195/196/2026, arts. 106 e 106-C): "
+                "passa a ser exigido documento fiscal em todas as operações, apenas via nota "
+                "individual."
+            )
+        else:
+            alertas.append(
+                "Regra 2027 para Pessoa Física (Res. CGSN nº 190/195/196/2026, arts. 106 e 106-C): "
+                "passa a ser exigido documento fiscal em todas as operações, porém o MEI pode "
+                f"optar por {_join_pt(alts_pf)}."
+            )
     elif modalidade_nf == "mista_pj_individual_e_pf_dispensada_2026":
         alertas.append(
             "Carteira mista PF + PJ (regra 2026): as vendas para Pessoa Jurídica (e PF que "
@@ -262,26 +306,73 @@ def evaluate_preco_nfse_mei(
             "de Receitas Brutas."
         )
     elif modalidade_nf == "mista_pj_individual_e_pf_simplificada_2027":
-        if inp.cliente_pf_solicitou_nf:
-            alertas.append(
-                "Carteira mista PF + PJ (2027+, anti-duplicidade): operações PJ e vendas PF em "
-                "que o cliente pediu nota exigem emissão individual obrigatória; as demais vendas "
-                "PF sem pedido podem usar nota consolidada mensal ou DASN-SIMEI, SEM somar/"
-                "duplicar o que já teve nota individual."
+        if inp.tipo_operacao == "comercio_industria_icms":
+            transito_mista = (
+                " Remessas com trânsito físico (Correios/transportadora) exigem documento fiscal "
+                "em trânsito mesmo sem pedido PF."
+            )
+        elif inp.tipo_operacao == "transporte_intermunicipal_cargas":
+            transito_mista = (
+                " Fretes com trânsito físico intermunicipal/interestadual exigem documento fiscal "
+                "em trânsito (CT-e/MDF-e/NFA-e) mesmo sem pedido PF."
             )
         else:
-            alertas.append(
-                "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual obrigatória; "
-                "para as vendas PF sem pedido, recomenda-se fechar por nota consolidada mensal "
-                "(quando disponível) junto ao extrato para separar claramente PJ x PF no próprio "
-                "mês e evitar duplicidade."
-            )
+            transito_mista = ""
+        simplificadas: list[str] = []
+        if params.nf_regras.permite_nf_consolidada_mensal_pf:
+            simplificadas.append("nota consolidada mensal")
+        if params.nf_regras.permite_dasn_como_nf_pf:
+            simplificadas.append("DASN-SIMEI")
+        if inp.cliente_pf_solicitou_nf:
+            if simplificadas:
+                alertas.append(
+                    "Atenção (carteira mista PF + PJ 2027+, anti-duplicidade): operações PJ e "
+                    "vendas PF em que o cliente pediu nota exigem emissão individual obrigatória; "
+                    f"as demais vendas PF sem pedido podem usar {_join_pt(simplificadas)}, "
+                    f"SEM somar/duplicar o que já teve nota individual.{transito_mista}"
+                )
+            else:
+                alertas.append(
+                    "Atenção (carteira mista PF + PJ 2027+, anti-duplicidade): operações PJ e "
+                    "vendas PF em que o cliente pediu nota exigem emissão individual obrigatória; "
+                    "sem opções simplificadas ativas, demais vendas PF também seguem nota "
+                    f"individual, SEM duplicar emissões.{transito_mista}"
+                )
+        else:
+            if params.nf_regras.permite_nf_consolidada_mensal_pf:
+                alertas.append(
+                    "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual "
+                    "obrigatória; para as vendas PF sem pedido, recomenda-se fechar por nota "
+                    "consolidada mensal junto ao extrato para separar claramente PJ x PF no "
+                    f"próprio mês e evitar duplicidade.{transito_mista}"
+                )
+            elif params.nf_regras.permite_dasn_como_nf_pf:
+                alertas.append(
+                    "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual "
+                    "obrigatória; sem nota consolidada mensal disponível, use a DASN-SIMEI para "
+                    "as vendas PF sem pedido (sem duplicar o que já teve nota individual)."
+                    f"{transito_mista}"
+                )
+            else:
+                alertas.append(
+                    "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual "
+                    "obrigatória; sem opções simplificadas ativas, as vendas PF também exigem "
+                    f"nota individual por operação (sem duplicar emissões).{transito_mista}"
+                )
     if params.nf_regras.obriga_nf_pf and inp.tipo_cliente in {"pessoa_fisica", "misto_pf_pj"}:
+        pendencias_manuais: list[str] = []
+        if params.nf_regras.permite_dasn_como_nf_pf:
+            pendencias_manuais.append("usar a DASN-SIMEI como DF-e")
+        if params.nf_regras.permite_nf_consolidada_mensal_pf:
+            pendencias_manuais.append("emitir a nota fiscal consolidada mensal")
+        if pendencias_manuais:
+            escopo_ressalva = f"o passo a passo exato para {_join_pt(pendencias_manuais, 'e')} "
+        else:
+            escopo_ressalva = "o passo a passo operacional de emissão obrigatória para PF "
         alertas.append(
-            "Ressalva operacional pendente: o passo a passo exato para usar a DASN-SIMEI como DF-e "
-            "e emitir a nota fiscal consolidada mensal nos portais (Emissor Nacional NFS-e e "
-            "SEFAZs estaduais) ainda depende da publicação dos manuais e notas técnicas oficiais "
-            "da RFB, do CGSN e dos estados."
+            f"Atenção (ressalva operacional pendente): {escopo_ressalva}"
+            "nos portais (Emissor Nacional NFS-e e SEFAZs estaduais) ainda depende da publicação "
+            "dos manuais e notas técnicas oficiais da RFB, do CGSN e dos estados."
         )
         alertas.append(
             "MEI vs. Nanoempreendedor (LC nº 214/2025, Ferramenta 18): não confunda os dois "
@@ -290,10 +381,10 @@ def evaluate_preco_nfse_mei(
         )
     if inp.cliente_pj_regime_regular_ibs_cbs:
         alertas.append(
-            "Fricção B2B na Reforma Tributária (LC nº 214/2025): as notas emitidas pelo MEI não "
-            "geram crédito padrão de IBS/CBS ao comprador do Lucro Presumido/Real (salvo previsão "
-            "específica do adquirente não contribuinte/art. 169). Considere isso ao negociar "
-            "margem B2B."
+            "Fricção B2B na Reforma Tributária (LC nº 214/2025): como o MEI recolhe valor fixo no "
+            "SIMEI sem destaque de IBS/CBS, suas notas não geram crédito padrão de IBS/CBS ao "
+            "comprador no regime regular (Lucro Presumido/Real). Considere esse impacto ao "
+            "negociar margem B2B."
         )
     if inp.meses_atraso_dasn > 0:
         alertas.append(
@@ -328,18 +419,20 @@ def evaluate_preco_nfse_mei(
             ordem=1,
             canal="Emissor Nacional / SEFAZ Estadual",
             acao=(
-                f"Emitir {doc_base} sempre que vender/prestar serviço para PJ ou órgão público "
-                "(e observar as simplificações de PF em 2027)."
+                f"Emitir {doc_base} sempre que vender/prestar serviço para PJ, órgão público ou "
+                "PF que solicitar nota (e observar as simplificações de PF sem pedido em 2027+)."
             ),
-            documentos_sugeridos=["Conta gov.br ou Certificado Digital A1"],
+            documentos_sugeridos=["Conta gov.br Prata/Ouro ou Certificado Digital A1"],
             url_oficial=portal_url,
         ),
         ActionStep(
             ordem=2,
             canal="Controle Mensal (Res. CGSN nº 140/2018, art. 106)",
             acao=(
-                "Preencher até o dia 20 de cada mês o Relatório Mensal de Receitas Brutas "
-                "separando comércio/indústria de serviços e arquivar as notas por 5 anos."
+                "Preencher até o dia 20 do mês seguinte o Relatório Mensal de Receitas Brutas "
+                "(mesmo prazo do DAS; diferente do prazo da nota consolidada PF, que vence no "
+                "último dia do próprio mês da operação), separando comércio/indústria de serviços "
+                "e arquivando as notas por 5 anos."
             ),
             documentos_sugeridos=[
                 "Relatório Mensal de Receitas Brutas",
@@ -400,8 +493,18 @@ def evaluate_preco_nfse_mei(
                 resumo="Obrigações de nota fiscal para PJ/PF, nota mensal consolidada e MAED.",
             ),
             LegalCitation(
+                norma="LC nº 123/2006 (alterada pela LC nº 214/2025)",
+                dispositivo="Art. 26, § 6º, II",
+                url_oficial="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm",
+                resumo=(
+                    "Dispensa de emissão de documento fiscal para PF até 2026 e regras de 2027+."
+                ),
+            ),
+            LegalCitation(
                 norma="LC nº 214/2025",
-                dispositivo="Arts. 169, 516 e 517 (Reforma Tributária IBS/CBS)",
+                dispositivo=(
+                    "Arts. 41, 516 e 517 (e alteração do art. 26, § 6º, II da LC nº 123/2006)"
+                ),
                 url_oficial="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",
                 resumo=(
                     "Preservação do SIMEI e efeitos na tomada de crédito IBS/CBS em operações B2B."
