@@ -800,7 +800,8 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         title="Checklist Completo da Virada Normativa 2026 -> 2027",
         description=(
             "Compara tabelas 2026-10 e 2027-01 e verifica teto provisório LC 238/2026, "
-            "2 empregados, perdão federal, Nanoempreendedor, IBS/CBS e XML 2027."
+            "2 empregados, perdão federal, NF PF 2027 (CGSN 190/195/196), Nanoempreendedor, "
+            "IBS/CBS e XML 2027."
         ),
     )
     def prompt_checklist_virada_2027(
@@ -822,10 +823,21 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             "contrastar teto MEI, salário mínimo, faixa IRPF e regras provisórias LC 238/2026.\n"
             "2. Conforme o perfil, execute: `avaliar_perdao_dividas_mei` (se houver dívida DAS), "
             "`calcular_funcionario_mei` (1 -> 2 empregados em 2027), "
-            "`comparar_nanoempreendedor_mei_me` (LC 214/2025), "
+            "`simular_preco_e_nf_mei` (regra NF PF 2027 — LC 123/2006 art. 26 § 6º II e "
+            "Res. CGSN 190/195/196/2026 art. 106-C: comparar `misto_pf_pj` vs. `pessoa_fisica`, "
+            "precedência quando PF solicita nota individual, regra anti-duplicidade, prazo da "
+            "consolidada mensal no último dia do próprio mês da operação, DASN-SIMEI como DF-e "
+            "aplicável às operações de 2027+ entregues a partir de 2028 e não maio/2027, "
+            "exigência de nota em trânsito físico no comércio/cargas e ressalva honesta de "
+            "manuais/NTs operacionais pendentes da RFB/CGSN/SEFAZs), "
+            "`comparar_nanoempreendedor_mei_me` (LC 214/2025 — não confundir MEI com "
+            "Nanoempreendedor no CPF), "
             "`simular_reforma_tributaria_me` + `simular_capital_de_giro_split` (Split Payment "
             "e crédito IBS/CBS) e `auditar_resumo_xml_fiscal` (bloco <IBSCBS> e CRT=4).\n"
-            "3. Gere a agenda de prazos em `gerar_calendario_obrigacoes_ics`."
+            "3. Gere a agenda de prazos em `gerar_calendario_obrigacoes_ics`, informando "
+            "`estrategia_nf_pf_2027` (`consolidada_mensal`, `dasn_anual` ou "
+            "`individual_por_operacao`) e, quando usar `consolidada_mensal`, opcionalmente "
+            "`dia_fechamento_nf_consolidada` (1–28, padrão 26)."
         )
 
     @server.prompt(
