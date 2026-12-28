@@ -66,6 +66,31 @@ function normalizeEstrategiaNfPf(raw) {
   return ESTRATEGIA_NF_PF_SET.has(s) ? s : "nao_informada";
 }
 
+export function getFechamentoPfCategoryMeta(categoriaMei) {
+  if (categoriaMei === "caminhoneiro") {
+    return {
+      servLabel: "Serviços municipais (Emissor Nacional NFS-e)",
+      comIndLabel: "Frete / Transporte de Cargas (SEFAZ: CT-e / MDF-e / NFA-e)",
+      transitNote:
+        "Transporte intermunicipal/interestadual de cargas exige documento fiscal de trânsito na SEFAZ estadual (CT-e/MDF-e/NFA-e) — a DASN anual não substitui o documento de transporte; frete estritamente municipal (ISS) segue o Emissor Nacional NFS-e.",
+    };
+  }
+  if (categoriaMei === "transporte_passageiros") {
+    return {
+      servLabel: "Transporte de Passageiros (NFS-e municipal ou SEFAZ: CT-e OS / BP-e)",
+      comIndLabel: "Comércio / Indústria (SEFAZ estadual)",
+      transitNote:
+        "Transporte municipal de passageiros (ISS) usa o Emissor Nacional NFS-e; trajetos intermunicipais/interestaduais (ICMS) seguem documento estadual da SEFAZ (CT-e OS, BP-e ou NFA-e conforme a UF).",
+    };
+  }
+  return {
+    servLabel: "Serviços (Emissor Nacional NFS-e)",
+    comIndLabel: "Comércio / Indústria (SEFAZ estadual)",
+    transitNote:
+      "Remessas de comércio/indústria com trânsito físico (Correios/transportadora) exigem documento fiscal em trânsito na SEFAZ estadual (NF-e/NFA-e) — nem a consolidada mensal nem a DASN anual substituem a nota em trânsito.",
+  };
+}
+
 const FIELD_META = {
   comercio_sem_nf: {
     label: "Comércio Sem NF",
@@ -450,14 +475,16 @@ export function getHiddenNonZeroFields(state, visibleColumns) {
     }
   }
 
+  const is2027Plus = state !== null && state !== undefined && Number(state.ano) >= 2027;
   const out = [];
   for (const [field, totalCents] of hiddenTotals.entries()) {
     if (totalCents > 0n) {
       const meta = FIELD_META[field];
+      const meta27 = is2027Plus ? FIELD_META_2027[field] : null;
       out.push({
         field,
-        label: meta.shortLabel,
-        fullLabel: meta.label,
+        label: meta27?.shortLabel || meta.shortLabel,
+        fullLabel: meta27?.label || meta.label,
         totalFixed: centsToFixed(totalCents),
       });
     }
@@ -1006,6 +1033,12 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
     meses: fechamentoMeses,
   };
 
+  const pfMeta = getFechamentoPfCategoryMeta(normalized.categoria_mei);
+  const showTransitAlert =
+    fechamentoComIndC > 0n ||
+    ["comercio", "misto", "caminhoneiro", "transporte_passageiros"].includes(
+      normalized.categoria_mei,
+    );
   if (fechamentoPfVigente && totalSemNfCents > 0n) {
     if (normalized.estrategia_nf_pf_2027 === "individual_por_operacao") {
       alertas.push(
@@ -1017,8 +1050,11 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
       );
     } else if (normalized.estrategia_nf_pf_2027 === "dasn_anual") {
       alertas.push(
-        "Estratégia DASN anual PF (Res. CGSN 195/2026): as vendas PF de 2027+ serão declaradas como DF-e na DASN entregue a partir de 2028 (a DASN de maio/2027 refere-se ao ano-base 2026). Para comércio/carga com trânsito físico, a nota fiscal em trânsito segue obrigatória na SEFAZ.",
+        "Estratégia DASN anual PF (Res. CGSN 195/2026): as vendas PF de 2027+ serão declaradas como DF-e na DASN entregue a partir de 2028 (a DASN de maio/2027 refere-se ao ano-base 2026).",
       );
+    }
+    if (showTransitAlert) {
+      alertas.push(`Atenção trânsito físico (SEFAZ): ${pfMeta.transitNote}`);
     }
     alertas.push(
       "Ressalva operacional pendente: manuais e notas técnicas operacionais da DASN-SIMEI como DF-e e da nota consolidada mensal dependem de publicação oficial da RFB, do CGSN e das SEFAZs estaduais.",
@@ -1482,19 +1518,28 @@ export function buildLivroCaixaXlsx(summary, state, viewOptions = {}) {
     const f27 = summary.fechamento_nf_pf_2027;
     const estLabel =
       ESTRATEGIA_NF_PF_LABELS[f27.estrategia_nf_pf_2027] || f27.estrategia_nf_pf_2027;
+    const catMeta27 = getFechamentoPfCategoryMeta(normalized.categoria_mei);
     sheet2Rows.push(
       [{ v: "Fechamento NF PF 2027 (Base s/ NF Indiv.)", type: "s", style: 2 }, { v: "Valor / Regra", type: "s", style: 2 }],
       [{ v: "Estratégia PF 2027+ selecionada", type: "s" }, { v: estLabel, type: "s" }],
-      [{ v: "Serviços Base PF s/ NF indiv. (Emissor Nacional NFS-e)", type: "s" }, { v: Number(f27.total_servicos_base_pf), type: "n", style: 3 }],
-      [{ v: "Comércio/Indústria Base PF s/ NF indiv. (SEFAZ estadual)", type: "s" }, { v: Number(f27.total_comercio_industria_base_pf), type: "n", style: 3 }],
+      [{ v: `${catMeta27.servLabel} — Base PF s/ NF indiv.`, type: "s" }, { v: Number(f27.total_servicos_base_pf), type: "n", style: 3 }],
+      [{ v: `${catMeta27.comIndLabel} — Base PF s/ NF indiv.`, type: "s" }, { v: Number(f27.total_comercio_industria_base_pf), type: "n", style: 3 }],
       [{ v: "Total Base PF s/ NF indiv.", type: "s", style: 6 }, { v: Number(f27.total_base_pf), type: "n", style: 4 }],
       [
         {
-          v: "Anti-duplicidade: NAO mova apos emitir a consolidada; prazo legal: ultimo dia do proprio mes da operacao (ano-base 2027 entregue em 2028+ se DASN).",
+          v: "Anti-duplicidade: NÃO mova após emitir a consolidada; prazo legal: último dia do próprio mês da operação (ano-base 2027 entregue em 2028+ se DASN).",
           type: "s",
         },
       ],
     );
+    if (
+      Number(f27.total_comercio_industria_base_pf) > 0 ||
+      ["comercio", "misto", "caminhoneiro", "transporte_passageiros"].includes(
+        normalized.categoria_mei,
+      )
+    ) {
+      sheet2Rows.push([{ v: `Trânsito físico: ${catMeta27.transitNote}`, type: "s" }]);
+    }
   }
 
   const colWidths1 = [18, ...cols.map(() => 18), 18, 18, 18];
