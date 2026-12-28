@@ -4,7 +4,9 @@
 
 import { createQrSvgElement } from "./qrcode.js";
 import {
+  buildIcsCalendar,
   collectPanelParameters as collectPanelParametersCore,
+  escapeIcsText,
   extractResultLines,
   renderShareQrInto as renderShareQrIntoCore,
   triggerIcsDownload as triggerIcsDownloadCore,
@@ -14,14 +16,6 @@ import {
   buildSafeCardPayload,
   downloadResultCardPng,
 } from "./vendor/ecobr/share-card.js";
-
-function escapeIcsText(text) {
-  return String(text ?? "")
-    .replace(/\\/g, "\\\\")
-    .replace(/\n/g, "\\n")
-    .replace(/,/g, "\\,")
-    .replace(/;/g, "\\;");
-}
 
 function addOneDayIso(isoDate) {
   const [y, m, d] = isoDate.split("-").map(Number);
@@ -99,28 +93,20 @@ export function buildAnnualMeiIcs(year = 2027) {
     });
   }
 
-  const events = rows.map((row, idx) =>
-    [
-      "BEGIN:VEVENT",
-      `UID:mei-br-anual-${y}-${idx + 1}@vstiago.github.io`,
-      "DTSTAMP:20261207T120000Z",
-      `DTSTART;VALUE=DATE:${compactIso(row.date)}`,
-      `DTEND;VALUE=DATE:${addOneDayIso(row.date)}`,
-      `SUMMARY:${escapeIcsText(row.summary)}`,
-      `DESCRIPTION:${escapeIcsText(row.desc)}`,
-      "END:VEVENT",
-    ].join("\r\n"),
-  );
+  const events = rows.map((row, idx) => ({
+    uid: `mei-br-anual-${y}-${idx + 1}@vstiago.github.io`,
+    dateCompact: compactIso(row.date),
+    dateEndCompact: addOneDayIso(row.date),
+    summary: row.summary,
+    description: row.desc,
+  }));
 
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//mei-br//Calendario Anual MEI//PT-BR",
-    "CALSCALE:GREGORIAN",
-    ...events,
-    "END:VCALENDAR",
-    "",
-  ].join("\r\n");
+  return buildIcsCalendar({
+    prodId: "-//mei-br//Calendario Anual MEI//PT-BR",
+    calName: `mei-br Calendário Anual ${y}`,
+    events,
+    dtStamp: "20261207T120000Z",
+  });
 }
 
 export function triggerIcsDownload(filename, icsContent) {
