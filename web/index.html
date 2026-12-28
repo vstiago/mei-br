@@ -1434,6 +1434,15 @@
                   <option value="caminhoneiro">MEI Caminhoneiro (teto especial)</option>
                 </select>
               </div>
+              <div class="field">
+                <label for="lc-estrategia-nf-pf">Estratégia NF Pessoa Física 2027+</label>
+                <select id="lc-estrategia-nf-pf">
+                  <option value="nao_informada" selected>Não informada</option>
+                  <option value="consolidada_mensal">Nota consolidada mensal (CGSN 196)</option>
+                  <option value="dasn_anual">DASN-SIMEI anual (ano-base 2027+ — CGSN 195)</option>
+                  <option value="individual_por_operacao">Nota individual por operação</option>
+                </select>
+              </div>
             </div>
 
             <div class="ledger-view-bar">
@@ -1446,6 +1455,7 @@
                 <span>Mostrar todas as 8 colunas do Anexo X</span>
               </label>
             </div>
+            <div id="lc-simplified-2027-warning" style="margin-top:0.4rem;" hidden></div>
 
             <div class="ledger-toolbar">
               <button type="button" id="btn-lc-export-xlsx" class="btn btn-primary btn-sm">Baixar Excel / Sheets (.xlsx)</button>
@@ -1487,10 +1497,13 @@
                     <option value="substituir_meses">Substituir meses importados</option>
                   </select>
                 </div>
-                <label class="check-row" style="margin:0;">
-                  <input id="lc-bank-nf-mode" type="checkbox" checked />
-                  <span>Lançar receitas importadas em &ldquo;Com NF&rdquo;</span>
-                </label>
+                <div class="field">
+                  <label for="lc-bank-default-indet-nf">Padrão para créditos &ldquo;Revisar PJ/PF&rdquo;</label>
+                  <select id="lc-bank-default-indet-nf">
+                    <option value="com_nf_individual" selected>Com NF indiv. (PJ + PF c/ pedido)</option>
+                    <option value="pf_sem_nf_individual">PF s/ NF indiv. (Consolidada / DASN)</option>
+                  </select>
+                </div>
               </div>
               <div id="lc-bank-summary" class="metrics-grid" style="margin-bottom:0.55rem;"></div>
               <div style="max-height:240px;overflow:auto;">
@@ -1501,6 +1514,7 @@
                       <th>Direção</th>
                       <th>Valor</th>
                       <th>Categoria no Livro-Caixa</th>
+                      <th>Perfil / Destino NF</th>
                       <th>Critério automático (sem descrição pessoal)</th>
                     </tr>
                   </thead>

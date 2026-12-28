@@ -202,10 +202,18 @@ export function readToolInput(toolId, hooks = {}) {
     }
     const anoEl = document.getElementById("lc-ano");
     const catEl = document.getElementById("lc-categoria");
+    const estEl = document.getElementById("lc-estrategia-nf-pf");
     return {
-      ...(appState.livroCaixaState || { ano: 2027, categoria_mei: "servicos", meses: [] }),
+      ...(appState.livroCaixaState || {
+        ano: 2027,
+        categoria_mei: "servicos",
+        estrategia_nf_pf_2027: "nao_informada",
+        meses: [],
+      }),
       ano: Number(anoEl?.value || appState.livroCaixaState?.ano || 2027),
       categoria_mei: catEl?.value || appState.livroCaixaState?.categoria_mei || "servicos",
+      estrategia_nf_pf_2027:
+        estEl?.value || appState.livroCaixaState?.estrategia_nf_pf_2027 || "nao_informada",
     };
   }
   if (toolId === "guia-mei") {

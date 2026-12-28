@@ -58,6 +58,150 @@ const EXPENSES_RE =
   /\b(energia|enel|cemig|copel|light|celesc|agua|sabesp|sanepar|internet|vivo|claro|tim|oi|aluguel|condominio|contad\w*|contabilidade|das|pgmei|simples|inss|fgts|software|saas|tarifa\w*|iof|frete|correios|uber|combustivel|posto|ipva|seguro|telefone|hospedagem|dominio)\b/;
 const BALANCE_ROW_RE =
   /\b(saldo anterior|saldo atual|saldo do dia|saldo bloqueado|saldo final|s\s*a\s*l\s*d\s*o)\b/;
+const CORP_INST_RE =
+  /\b(ltda|eireli|s\/a|epp|prefeitura|municipio|condominio|associacao|fundacao|secretaria|governo|tribunal)\b|\bs\.a\.(?=$|[\s,);:\-])/;
+const CORP_ME_SUFFIX_RE = /(?:-\s*|\s+)(?:me|mei)(?=\s*(?:$|[,.;:/()\-]|cnpj|cpf|\d))/;
+const ACQUIRER_MARKETPLACE_RE =
+  /\b(mercado ?livre|mercado ?pago|shopee|amazon|ifood|rappi|cielo|stone|rede|pagseguro|pagbank|getnet|sumup|infinitepay|maquininha\w*|pagar\.?me|asaas|hotmart|kiwify|eduzz|picpay|stripe|ton)\b/;
+const DIRECT_PUBLIC_OR_ASSOC_RE =
+  /\b(prefeitura|municipio|condominio|associacao|fundacao|secretaria|governo|tribunal)\b/;
+
+/**
+ * Valida exatamente 11 dígitos de CPF pelos dois dígitos verificadores mod-11.
+ * Rejeita sequências repetidas (ex.: 00000000000), telefones e NSUs inválidos.
+ * @param {string} digits
+ * @returns {boolean}
+ */
+export function isValidCpfDigits(digits) {
+  const s = String(digits ?? "");
+  if (!/^\d{11}$/.test(s) || /^(\d)\1{10}$/.test(s)) return false;
+  let sum1 = 0;
+  for (let i = 0; i < 9; i += 1) sum1 += Number(s[i]) * (10 - i);
+  let dv1 = (sum1 * 10) % 11;
+  if (dv1 === 10) dv1 = 0;
+  if (dv1 !== Number(s[9])) return false;
+  let sum2 = 0;
+  for (let i = 0; i < 10; i += 1) sum2 += Number(s[i]) * (11 - i);
+  let dv2 = (sum2 * 10) % 11;
+  if (dv2 === 10) dv2 = 0;
+  return dv2 === Number(s[10]);
+}
+
+/**
+ * Valida exatamente 14 dígitos de CNPJ pelos dois dígitos verificadores mod-11.
+ * Rejeita sequências repetidas (ex.: 11111111111111).
+ * @param {string} digits
+ * @returns {boolean}
+ */
+export function isValidCnpjDigits(digits) {
+  const s = String(digits ?? "");
+  if (!/^\d{14}$/.test(s) || /^(\d)\1{13}$/.test(s)) return false;
+  const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let sum1 = 0;
+  for (let i = 0; i < 12; i += 1) sum1 += Number(s[i]) * w1[i];
+  const r1 = sum1 % 11;
+  const dv1 = r1 < 2 ? 0 : 11 - r1;
+  if (dv1 !== Number(s[12])) return false;
+  const w2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let sum2 = 0;
+  for (let i = 0; i < 13; i += 1) sum2 += Number(s[i]) * w2[i];
+  const r2 = sum2 % 11;
+  const dv2 = r2 < 2 ? 0 : 11 - r2;
+  return dv2 === Number(s[13]);
+}
+
+function scanTextForValidDocProfile(text) {
+  const s = String(text ?? "");
+  if (!s) return null;
+  const cnpjFmt = s.match(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g) || [];
+  for (const tok of cnpjFmt) {
+    if (isValidCnpjDigits(tok.replace(/\D/g, ""))) return "pj";
+  }
+  const cnpjRaw = s.match(/(?<!\d)\d{14}(?!\d)/g) || [];
+  for (const tok of cnpjRaw) {
+    if (isValidCnpjDigits(tok)) return "pj";
+  }
+  const cpfFmt = s.match(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g) || [];
+  for (const tok of cpfFmt) {
+    if (isValidCpfDigits(tok.replace(/\D/g, ""))) return "pf";
+  }
+  const cpfRaw = s.match(/(?<!\d)\d{11}(?!\d)/g) || [];
+  for (const tok of cpfRaw) {
+    if (isValidCpfDigits(tok)) return "pf";
+  }
+  return null;
+}
+
+/**
+ * Classificação efêmera em memória (Zero-PII): retorna apenas "pf" | "pj" | "indeterminado"
+ * e descarta imediatamente qualquer documento ou texto bruto.
+ * @param {string} ephemeralHint
+ * @param {string | readonly string[]} [ephemeralDocs]
+ * @returns {"pf" | "pj" | "indeterminado"}
+ */
+export function inferCounterpartyProfileEphemeral(ephemeralHint, ephemeralDocs = "") {
+  const hintStr = String(ephemeralHint ?? "");
+  const norm = normalizeTextLocal(hintStr);
+  // Adquirentes/marketplaces intermedeiam vendas PF e PJ: mesmo com CNPJ válido do
+  // intermediador, o comprador final é desconhecido e deve ir para revisão manual.
+  if (norm && ACQUIRER_MARKETPLACE_RE.test(norm) && !DIRECT_PUBLIC_OR_ASSOC_RE.test(norm)) {
+    return "indeterminado";
+  }
+
+  const docList = Array.isArray(ephemeralDocs) ? ephemeralDocs : [ephemeralDocs];
+  let sawCpfInDocs = false;
+  for (const docItem of docList) {
+    const res = scanTextForValidDocProfile(docItem);
+    if (res === "pj") return "pj";
+    if (res === "pf") sawCpfInDocs = true;
+  }
+  if (sawCpfInDocs) return "pf";
+
+  const hintDoc = scanTextForValidDocProfile(hintStr);
+  if (hintDoc) return hintDoc;
+
+  if (!norm) return "indeterminado";
+  if (CORP_INST_RE.test(norm) || CORP_ME_SUFFIX_RE.test(norm)) {
+    return "pj";
+  }
+  return "indeterminado";
+}
+
+function resolveDefaultIndeterminadoNf(options) {
+  if (
+    options?.defaultIndeterminadoNf === "pf_sem_nf_individual" ||
+    options?.defaultIndeterminadoNf === "com_nf_individual"
+  ) {
+    return options.defaultIndeterminadoNf;
+  }
+  return options?.useComNf === false ? "pf_sem_nf_individual" : "com_nf_individual";
+}
+
+function resolveCreditRouting(categoria, perfilCliente, baseConfianca, defaultIndeterminadoNf) {
+  const isRevenue = categoria === "receita_servicos" || categoria === "receita_comercio";
+  if (!isRevenue) {
+    return { perfil_cliente: null, destino_nf: null, confianca: baseConfianca };
+  }
+  if (perfilCliente === "pj") {
+    return {
+      perfil_cliente: "pj",
+      destino_nf: "com_nf_individual",
+      confianca: baseConfianca,
+    };
+  }
+  if (perfilCliente === "pf") {
+    return {
+      perfil_cliente: "pf",
+      destino_nf: "pf_sem_nf_individual",
+      confianca: baseConfianca,
+    };
+  }
+  return {
+    perfil_cliente: "indeterminado",
+    destino_nf: defaultIndeterminadoNf,
+    confianca: "revisar",
+  };
+}
 
 function normalizeTextLocal(text) {
   return String(text ?? "")
@@ -226,6 +370,11 @@ function finalizeBatchResult(items, meta) {
   let totalReceitasC = 0n;
   let totalComprasC = 0n;
   let totalDespesasC = 0n;
+  let totalComNfIndivC = 0n;
+  let totalPfSemNfIndivC = 0n;
+  let qtdPj = 0;
+  let qtdPf = 0;
+  let qtdIndeterminado = 0;
   let ignoradosCount = 0;
   const anosSet = new Set();
   const mesesSet = new Set();
@@ -237,6 +386,11 @@ function finalizeBatchResult(items, meta) {
     if (it.categoria === "ignorar") ignoradosCount += 1;
     else if (it.categoria === "receita_servicos" || it.categoria === "receita_comercio") {
       totalReceitasC += valC;
+      if (it.perfil_cliente === "pj") qtdPj += 1;
+      else if (it.perfil_cliente === "pf") qtdPf += 1;
+      else qtdIndeterminado += 1;
+      if (it.destino_nf === "pf_sem_nf_individual") totalPfSemNfIndivC += valC;
+      else totalComNfIndivC += valC;
     } else if (it.categoria === "compras_mercadorias") {
       totalComprasC += valC;
     } else if (it.categoria === "despesas_comprovadas") {
@@ -253,8 +407,13 @@ function finalizeBatchResult(items, meta) {
     itens_ignorados: ignoradosCount,
     linhas_saldo_descartadas: meta.linhas_saldo_descartadas || 0,
     total_receitas_brl: centsToFixed(totalReceitasC),
+    total_com_nf_individual_brl: centsToFixed(totalComNfIndivC),
+    total_pf_sem_nf_individual_brl: centsToFixed(totalPfSemNfIndivC),
     total_compras_brl: centsToFixed(totalComprasC),
     total_despesas_brl: centsToFixed(totalDespesasC),
+    qtd_pj: qtdPj,
+    qtd_pf: qtdPf,
+    qtd_indeterminado: qtdIndeterminado,
     anos_encontrados: [...anosSet].sort((a, b) => a - b),
     meses_encontrados: [...mesesSet].sort((a, b) => a - b),
     pii_descartados_resumo: meta.pii_descartados_resumo,
@@ -270,6 +429,7 @@ function finalizeBatchResult(items, meta) {
 
 export function parseOfxZeroPii(rawText, options = {}) {
   const defaultRevCat = options.defaultRevenueCategory || "receita_servicos";
+  const defaultIndeterminadoNf = resolveDefaultIndeterminadoNf(options);
   const text = String(rawText ?? "");
   if (text.length > MAX_BANK_FILE_CHARS) {
     throw new Error(
@@ -314,6 +474,13 @@ export function parseOfxZeroPii(rawText, options = {}) {
     inlinePiiDescartados += countPiiMatches(combinedHint);
 
     const cls = classifyBankMovement(signedC, combinedHint, defaultRevCat);
+    const perfilRaw = inferCounterpartyProfileEphemeral(combinedHint, "");
+    const routing = resolveCreditRouting(
+      cls.categoria,
+      perfilRaw,
+      cls.confianca,
+      defaultIndeterminadoNf,
+    );
     const absC = signedC < 0n ? -signedC : signedC;
     idx += 1;
     items.push({
@@ -324,8 +491,10 @@ export function parseOfxZeroPii(rawText, options = {}) {
       valor: centsToFixed(absC),
       valor_cents: Number(absC),
       categoria: cls.categoria,
+      perfil_cliente: routing.perfil_cliente,
+      destino_nf: routing.destino_nf,
       motivo_anonimo: cls.motivo_anonimo,
-      confianca: cls.confianca,
+      confianca: routing.confianca,
     });
   }
 
@@ -403,6 +572,7 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
     );
   }
   const defaultRevCat = options.defaultRevenueCategory || "receita_servicos";
+  const defaultIndeterminadoNf = resolveDefaultIndeterminadoNf(options);
   const rows = parseDelimitedText(text);
   if (rows.length === 0) {
     throw new Error("Arquivo CSV vazio ou sem linhas válidas.");
@@ -430,13 +600,22 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
   const colTipo = findColIdx(headerNorm, ["tipo transacao", "tipo", "natureza", "d c", "dc"]);
 
   const descCols = [];
+  const docCols = [];
   let piiColsCount = 0;
   headerNorm.forEach((h, i) => {
-    if (
-      h.includes("identificador") ||
+    const isDocCol =
       h.includes("documento") ||
       h.includes("cpf") ||
       h.includes("cnpj") ||
+      h === "doc" ||
+      h === "cpf/cnpj";
+    if (isDocCol) {
+      docCols.push(i);
+      piiColsCount += 1;
+      return;
+    }
+    if (
+      h.includes("identificador") ||
       h.includes("conta") ||
       h.includes("agencia") ||
       h.includes("ag.") ||
@@ -515,8 +694,16 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
     }
 
     const tipoHint = colTipo >= 0 ? String(row[colTipo] || "") : "";
-    inlinePiiDescartados += countPiiMatches(`${rawDesc} ${tipoHint}`);
+    const docValues = docCols.map((ci) => String(row[ci] ?? "").trim()).filter(Boolean);
+    inlinePiiDescartados += countPiiMatches(`${rawDesc} ${tipoHint} ${docValues.join(" ")}`);
     const cls = classifyBankMovement(signedC, `${tipoHint} ${rawDesc}`, defaultRevCat);
+    const perfilRaw = inferCounterpartyProfileEphemeral(`${tipoHint} ${rawDesc}`, docValues);
+    const routing = resolveCreditRouting(
+      cls.categoria,
+      perfilRaw,
+      cls.confianca,
+      defaultIndeterminadoNf,
+    );
     const absC = signedC < 0n ? -signedC : signedC;
     idx += 1;
     items.push({
@@ -527,8 +714,10 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
       valor: centsToFixed(absC),
       valor_cents: Number(absC),
       categoria: cls.categoria,
+      perfil_cliente: routing.perfil_cliente,
+      destino_nf: routing.destino_nf,
       motivo_anonimo: cls.motivo_anonimo,
-      confianca: cls.confianca,
+      confianca: routing.confianca,
     });
   }
 
@@ -565,15 +754,26 @@ export function parseBankStatementZeroPii(rawText, options = {}) {
 export function summarizeBankBatch(items) {
   let recServC = 0n;
   let recComC = 0n;
+  let totalComNfIndivC = 0n;
+  let totalPfSemNfIndivC = 0n;
+  let qtdPj = 0;
+  let qtdPf = 0;
+  let qtdIndeterminado = 0;
   let comprasC = 0n;
   let despesasC = 0n;
   let ignorados = 0;
 
   for (const it of items || []) {
     const valC = BigInt(it.valor_cents ?? toCents(it.valor || "0"));
-    if (it.categoria === "receita_servicos") recServC += valC;
-    else if (it.categoria === "receita_comercio") recComC += valC;
-    else if (it.categoria === "compras_mercadorias") comprasC += valC;
+    if (it.categoria === "receita_servicos" || it.categoria === "receita_comercio") {
+      if (it.categoria === "receita_servicos") recServC += valC;
+      else recComC += valC;
+      if (it.perfil_cliente === "pj") qtdPj += 1;
+      else if (it.perfil_cliente === "pf") qtdPf += 1;
+      else qtdIndeterminado += 1;
+      if (it.destino_nf === "pf_sem_nf_individual") totalPfSemNfIndivC += valC;
+      else totalComNfIndivC += valC;
+    } else if (it.categoria === "compras_mercadorias") comprasC += valC;
     else if (it.categoria === "despesas_comprovadas") despesasC += valC;
     else ignorados += 1;
   }
@@ -582,6 +782,11 @@ export function summarizeBankBatch(items) {
     total_receitas_brl: centsToFixed(recServC + recComC),
     receita_servicos_brl: centsToFixed(recServC),
     receita_comercio_brl: centsToFixed(recComC),
+    total_com_nf_individual_brl: centsToFixed(totalComNfIndivC),
+    total_pf_sem_nf_individual_brl: centsToFixed(totalPfSemNfIndivC),
+    qtd_pj: qtdPj,
+    qtd_pf: qtdPf,
+    qtd_indeterminado: qtdIndeterminado,
     total_compras_brl: centsToFixed(comprasC),
     total_despesas_brl: centsToFixed(despesasC),
     itens_validos: (items || []).length - ignorados,
@@ -598,9 +803,15 @@ export function applyBankBatchToLivroCaixa(currentState, items, options = {}) {
   base.ano = targetYear;
 
   const mergeMode = options.mergeMode === "substituir_meses" ? "substituir_meses" : "somar";
-  const useComNf = options.useComNf !== false;
-  const servField = useComNf ? "servicos_com_nf" : "servicos_sem_nf";
-  const comField = useComNf ? "comercio_com_nf" : "comercio_sem_nf";
+  const fallbackComNf = options.useComNf !== false;
+  const allBatchFields = [
+    "servicos_com_nf",
+    "servicos_sem_nf",
+    "comercio_com_nf",
+    "comercio_sem_nf",
+    "compras_mercadorias",
+    "despesas_comprovadas",
+  ];
 
   const deltasByMonth = new Map();
   let appliedCount = 0;
@@ -621,24 +832,37 @@ export function applyBankBatchToLivroCaixa(currentState, items, options = {}) {
 
     if (!deltasByMonth.has(mes)) {
       deltasByMonth.set(mes, {
-        [servField]: 0n,
-        [comField]: 0n,
+        servicos_com_nf: 0n,
+        servicos_sem_nf: 0n,
+        comercio_com_nf: 0n,
+        comercio_sem_nf: 0n,
         compras_mercadorias: 0n,
         despesas_comprovadas: 0n,
       });
     }
     const bucket = deltasByMonth.get(mes);
-    if (item.categoria === "receita_servicos") bucket[servField] += valC;
-    else if (item.categoria === "receita_comercio") bucket[comField] += valC;
-    else if (item.categoria === "compras_mercadorias") bucket.compras_mercadorias += valC;
-    else if (item.categoria === "despesas_comprovadas") bucket.despesas_comprovadas += valC;
+    const itemUseComNf =
+      item.destino_nf === "com_nf_individual"
+        ? true
+        : item.destino_nf === "pf_sem_nf_individual"
+          ? false
+          : fallbackComNf;
+    if (item.categoria === "receita_servicos") {
+      bucket[itemUseComNf ? "servicos_com_nf" : "servicos_sem_nf"] += valC;
+    } else if (item.categoria === "receita_comercio") {
+      bucket[itemUseComNf ? "comercio_com_nf" : "comercio_sem_nf"] += valC;
+    } else if (item.categoria === "compras_mercadorias") {
+      bucket.compras_mercadorias += valC;
+    } else if (item.categoria === "despesas_comprovadas") {
+      bucket.despesas_comprovadas += valC;
+    }
     appliedCount += 1;
   }
 
   for (const row of base.meses) {
     const bucket = deltasByMonth.get(row.mes);
     if (!bucket) continue;
-    for (const field of [servField, comField, "compras_mercadorias", "despesas_comprovadas"]) {
+    for (const field of allBatchFields) {
       const prevC = mergeMode === "substituir_meses" ? 0n : toCents(row[field] || "0");
       row[field] = centsToFixed(prevC + bucket[field]);
     }
