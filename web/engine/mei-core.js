@@ -651,6 +651,65 @@ export function evaluateFuncionarioMei(input, paramsPayload, referenceDate = nul
 // ---------------------------------------------------------------------------
 // Ferramenta 5: Formação de Preço, Margem & Nota Fiscal
 // ---------------------------------------------------------------------------
+function buildOpcoesPf2027(tipoOp, nfRegras) {
+  const opcoes = [];
+  if (tipoOp === "servicos_iss") {
+    opcoes.push(
+      `Opção ${opcoes.length + 1} (serviços ISS): emitir NFS-e individual no Emissor Nacional gratuito (gov.br Prata/Ouro) com cadastro de serviço favorito e revisão de cNBS/cTribNac/opSimpNac=2.`,
+    );
+    if (nfRegras.permite_dasn_como_nf_pf) {
+      opcoes.push(
+        `Opção ${opcoes.length + 1} (serviços ISS): utilizar a própria DASN-SIMEI anual como documento fiscal nas vendas a PF sem CNPJ (art. 106-C, Res. CGSN nº 195/2026).`,
+      );
+    }
+    if (nfRegras.permite_nf_consolidada_mensal_pf) {
+      opcoes.push(
+        `Opção ${opcoes.length + 1} (serviços ISS): emitir NFS-e consolidada mensal no Emissor Nacional até o último dia do mês sem identificar cada comprador PF (art. 106-C, parágrafo único, Res. CGSN nº 196/2026).`,
+      );
+    }
+  } else if (tipoOp === "comercio_industria_icms") {
+    opcoes.push(
+      `Opção ${opcoes.length + 1} (comércio/indústria ICMS): emitir NF-e / NFC-e / NFA-e individual na SEFAZ estadual para cada venda PF (obrigatório quando houver trânsito físico de mercadoria).`,
+    );
+    if (nfRegras.permite_dasn_como_nf_pf) {
+      opcoes.push(
+        `Opção ${opcoes.length + 1} (comércio/indústria ICMS): utilizar a própria DASN-SIMEI anual como documento fiscal apenas nas vendas presenciais sem trânsito físico de mercadoria exigido pela SEFAZ (art. 106-C, Res. CGSN nº 195/2026).`,
+      );
+    }
+    if (nfRegras.permite_nf_consolidada_mensal_pf) {
+      opcoes.push(
+        `Opção ${opcoes.length + 1} (comércio/indústria ICMS): emitir NF-e / NFA-e consolidada mensal via SEFAZ estadual até o último dia do mês sem identificar cada comprador PF, exceto remessas que exijam nota em trânsito (art. 106-C, parágrafo único, Res. CGSN nº 196/2026).`,
+      );
+    }
+  } else {
+    opcoes.push(
+      `Opção ${opcoes.length + 1} (transporte intermunicipal de cargas): emitir CT-e / MDF-e / NFA-e estadual individual para cada frete contratado por PF.`,
+    );
+    if (nfRegras.permite_dasn_como_nf_pf) {
+      opcoes.push(
+        `Opção ${opcoes.length + 1} (transporte intermunicipal de cargas): utilizar a própria DASN-SIMEI anual como documento fiscal nas operações PF em que a SEFAZ não exigir documento fiscal em trânsito (art. 106-C, Res. CGSN nº 195/2026).`,
+      );
+    }
+    if (nfRegras.permite_nf_consolidada_mensal_pf) {
+      opcoes.push(
+        `Opção ${opcoes.length + 1} (transporte intermunicipal de cargas): emitir documento fiscal consolidado mensal na SEFAZ estadual até o último dia do mês sem identificar cada contratante PF, respeitando exigências estaduais de CT-e/MDF-e em trânsito (art. 106-C, parágrafo único, Res. CGSN nº 196/2026).`,
+      );
+    }
+  }
+  return opcoes;
+}
+
+function recommendPfStrategy2027(volumeVendasPf, nfRegras, isMisto) {
+  if (isMisto || volumeVendasPf === "recorrente_alto") {
+    if (nfRegras.permite_nf_consolidada_mensal_pf) return "consolidada_mensal";
+    if (nfRegras.permite_dasn_como_nf_pf) return "dasn_anual";
+    return "individual_por_operacao";
+  }
+  if (nfRegras.permite_dasn_como_nf_pf) return "dasn_anual";
+  if (nfRegras.permite_nf_consolidada_mensal_pf) return "consolidada_mensal";
+  return "individual_por_operacao";
+}
+
 export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null) {
   const params = selectParams(paramsPayload, referenceDate);
   const categoria = input?.categoria_mei ?? "servicos";
@@ -658,6 +717,7 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
   const tipoCliente = input?.tipo_cliente ?? "pessoa_juridica";
   const pfSolicitou = Boolean(input?.cliente_pf_solicitou_nf ?? false);
   const pjRegimeRegular = Boolean(input?.cliente_pj_regime_regular_ibs_cbs ?? false);
+  const volumeVendasPf = input?.volume_vendas_pf ?? "nao_informado";
   const custoDiretoCents = normalizeNonNegCents(input?.custo_direto_unitario, "50.00");
   const cfOutrosCents = normalizeNonNegCents(input?.custo_fixo_mensal_outros, "200.00");
   const volume = clampInt(input?.volume_mensal_estimado, 30, 1, 1000000);
@@ -715,24 +775,42 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
 
   let emissaoObr;
   let modalidadeNf;
-  const opcoesPf2027 = [];
+  let estrategiaPfRecomendada;
+  let opcoesPf2027 = [];
   if (tipoCliente === "pessoa_juridica" || tipoCliente === "orgao_publico") {
     emissaoObr = true;
     modalidadeNf = "obrigatoria_individual";
-  } else if (params.nf_regras.obriga_nf_pf) {
+    estrategiaPfRecomendada = "nao_aplicavel";
+  } else if (tipoCliente === "misto_pf_pj") {
     emissaoObr = true;
-    modalidadeNf = "obrigatoria_com_opcoes_simplificadas_2027";
-    opcoesPf2027.push(
-      "Opção 1: emitir nota fiscal individual normalmente para cada operação PF.",
-      "Opção 2: utilizar a própria DASN-SIMEI anual como documento fiscal nas vendas a PF sem CNPJ (art. 106-C, Res. CGSN nº 195/2026).",
-      "Opção 3: emitir nota fiscal consolidada mensal até o último dia do mês sem identificar cada comprador PF (art. 106-C, parágrafo único, Res. CGSN nº 196/2026).",
-    );
+    if (params.nf_regras.obriga_nf_pf) {
+      modalidadeNf = "mista_pj_individual_e_pf_simplificada_2027";
+      opcoesPf2027 = buildOpcoesPf2027(tipoOp, params.nf_regras);
+      if (pfSolicitou) {
+        estrategiaPfRecomendada = "individual_por_operacao";
+      } else {
+        estrategiaPfRecomendada = recommendPfStrategy2027(volumeVendasPf, params.nf_regras, true);
+      }
+    } else {
+      modalidadeNf = "mista_pj_individual_e_pf_dispensada_2026";
+      estrategiaPfRecomendada = pfSolicitou ? "individual_por_operacao" : "nao_aplicavel";
+    }
   } else if (pfSolicitou) {
     emissaoObr = true;
     modalidadeNf = "obrigatoria_por_solicitacao";
+    estrategiaPfRecomendada = "individual_por_operacao";
+    if (params.nf_regras.obriga_nf_pf) {
+      opcoesPf2027 = buildOpcoesPf2027(tipoOp, params.nf_regras);
+    }
+  } else if (params.nf_regras.obriga_nf_pf) {
+    emissaoObr = true;
+    modalidadeNf = "obrigatoria_com_opcoes_simplificadas_2027";
+    estrategiaPfRecomendada = recommendPfStrategy2027(volumeVendasPf, params.nf_regras, false);
+    opcoesPf2027 = buildOpcoesPf2027(tipoOp, params.nf_regras);
   } else {
     emissaoObr = false;
     modalidadeNf = "dispensada_pf_2026";
+    estrategiaPfRecomendada = "nao_aplicavel";
   }
 
   let multaCheiaCents = 0n;
@@ -761,9 +839,38 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
       `Receita anual projetada (${formatBrlFromCents(receitaAnualCents)}) supera o teto da categoria MEI (${formatBrlFromCents(tetoMeiCents)}). Avalie transição planejada para ME antes de escalar o volume.`,
     );
   }
-  if (modalidadeNf === "obrigatoria_com_opcoes_simplificadas_2027") {
+  if (tipoCliente === "pessoa_fisica" && params.nf_regras.obriga_nf_pf && pfSolicitou) {
+    alertas.push(
+      "Anti-duplicidade (PF com nota solicitada em 2027+): a operação em que o cliente PF pediu nota exige emissão individual obrigatória. NÃO some essa venda na nota fiscal consolidada mensal nem na apuração simplificada de PF sem nota, para evitar receita em duplicidade.",
+    );
+  } else if (modalidadeNf === "obrigatoria_com_opcoes_simplificadas_2027") {
     alertas.push(
       "Regra 2027 para Pessoa Física (Res. CGSN nº 190/195/196/2026, arts. 106 e 106-C): passa a ser exigido documento fiscal em todas as operações, porém o MEI pode optar por nota individual, nota mensal consolidada sem CPF do comprador ou uso da DASN-SIMEI.",
+    );
+  } else if (modalidadeNf === "mista_pj_individual_e_pf_dispensada_2026") {
+    alertas.push(
+      "Carteira mista PF + PJ (regra 2026): as vendas para Pessoa Jurídica (e PF que solicitar nota) exigem emissão individual obrigatória; as demais vendas para PF permanecem dispensadas de nota em 2026, mas devem ser somadas no Relatório Mensal de Receitas Brutas.",
+    );
+  } else if (modalidadeNf === "mista_pj_individual_e_pf_simplificada_2027") {
+    if (pfSolicitou) {
+      alertas.push(
+        "Carteira mista PF + PJ (2027+, anti-duplicidade): operações PJ e vendas PF em que o cliente pediu nota exigem emissão individual obrigatória; as demais vendas PF sem pedido podem usar nota consolidada mensal ou DASN-SIMEI, SEM somar/duplicar o que já teve nota individual.",
+      );
+    } else {
+      alertas.push(
+        "Carteira mista PF + PJ (2027+): operações PJ exigem nota individual obrigatória; para as vendas PF sem pedido, recomenda-se fechar por nota consolidada mensal (quando disponível) junto ao extrato para separar claramente PJ × PF no próprio mês e evitar duplicidade.",
+      );
+    }
+  }
+  if (
+    params.nf_regras.obriga_nf_pf &&
+    (tipoCliente === "pessoa_fisica" || tipoCliente === "misto_pf_pj")
+  ) {
+    alertas.push(
+      "Ressalva operacional pendente: o passo a passo exato para usar a DASN-SIMEI como DF-e e emitir a nota fiscal consolidada mensal nos portais (Emissor Nacional NFS-e e SEFAZs estaduais) ainda depende da publicação dos manuais e notas técnicas oficiais da RFB, do CGSN e dos estados.",
+    );
+    alertas.push(
+      "MEI vs. Nanoempreendedor (LC nº 214/2025, Ferramenta 18): não confunda os dois enquadramentos — o Nanoempreendedor atua no CPF (sem CNPJ), fica dispensado de DF-e de IBS/CBS e segue sujeito às regras de IRPF/INSS de pessoa física.",
     );
   }
   if (pjRegimeRegular) {
@@ -781,7 +888,16 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
       "Layout NFS-e Padrão Nacional (NT 009, 07/12/2026): falhas de emissão ocorrem " +
         "quando ERP/portal municipal envia cNBS, cTribNac ou opSimpNac divergentes " +
         "(MEI = 2). Até 31/12/2026 notas sem IBS/CBS não são rejeitadas; operação plena " +
-        "do Simples inicia em 01/01/2027.",
+        "do Simples inicia em 01/01/2027. No Emissor Nacional gratuito (gov.br Prata/Ouro), " +
+        "cadastre um serviço favorito para agilizar emissões.",
+    );
+  } else if (tipoOp === "comercio_industria_icms") {
+    alertas.push(
+      "Trânsito físico de mercadoria (ICMS/SEFAZ): remessas enviadas via Correios ou transportadora seguem a exigência estadual de documento fiscal acompanhando o transporte (NF-e / NFA-e); nesses casos a DASN-SIMEI anual não substitui a nota fiscal em trânsito.",
+    );
+  } else {
+    alertas.push(
+      "Transporte intermunicipal/interestadual de cargas (SEFAZ): verifique na SEFAZ estadual a obrigatoriedade de CT-e, MDF-e ou NFA-e em trânsito antes da viagem — a DASN-SIMEI anual não substitui documentos exigidos na fiscalização rodoviária.",
     );
   }
 
@@ -835,6 +951,7 @@ export function evaluatePrecoNfseMei(input, paramsPayload, referenceDate = null)
     estoura_teto_mei: estouraTeto,
     emissao_nf_obrigatoria: emissaoObr,
     modalidade_nf: modalidadeNf,
+    estrategia_pf_recomendada: estrategiaPfRecomendada,
     documento_fiscal_indicado: docBase,
     portal_emissao_url: portalUrl,
     opcoes_pf_2027: opcoesPf2027,
