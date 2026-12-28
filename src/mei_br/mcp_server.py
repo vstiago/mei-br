@@ -268,7 +268,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         entrada: PrecoNfseInput,
         data_referencia: str | None = None,
     ) -> dict[str, Any]:
-        """Calcula preço mínimo sugerido, equilíbrio, roteador NF-e/NFS-e 2026-2027 e MAED."""
+        """Calcula preço mínimo sugerido, equilíbrio, roteador NF-e/NFS-e 2026-2027 (PF/PJ/misto) e MAED."""
         try:
             ref_date = _parse_reference_date(data_referencia)
             return run_preco_nfse_mei(entrada, reference_date=ref_date).model_dump(mode="json")

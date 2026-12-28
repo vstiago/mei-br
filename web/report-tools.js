@@ -572,6 +572,15 @@ const MEI_ENUM_LABELS = Object.freeze({
   me_simples_unificado: "Simples Nacional Unificado",
   me_simples_hibrido: "Simples Nacional Híbrido",
   lucro_real: "Lucro Real",
+  obrigatoria_individual: "Obrigatória individual",
+  obrigatoria_por_solicitacao: "Obrigatória por solicitação PF",
+  dispensada_pf_2026: "Dispensada PF (2026)",
+  obrigatoria_com_opcoes_simplificadas_2027: "Obrigatória c/ opções simplificadas PF (2027+)",
+  mista_pj_individual_e_pf_dispensada_2026: "Mista (PJ individual + PF dispensada 2026)",
+  mista_pj_individual_e_pf_simplificada_2027: "Mista (PJ individual + PF simplificada 2027+)",
+  individual_por_operacao: "Individual por operação",
+  consolidada_mensal: "Consolidada mensal (CGSN 196)",
+  dasn_anual: "DASN-SIMEI anual (CGSN 195)",
 });
 
 function humanizeMeiValue(raw) {
@@ -624,6 +633,9 @@ function extractProtocolHighlights(toolId, res) {
   } else if (toolId === "preco-nfse") {
     rows.push(`Preço sugerido: ${fmtBrl(res.preco_venda_sugerido)}`);
     rows.push(`Modalidade NF: ${humanizeMeiValue(res.modalidade_nf)}`);
+    if (res.estrategia_pf_recomendada && res.estrategia_pf_recomendada !== "nao_aplicavel") {
+      rows.push(`Estratégia PF recomendada: ${humanizeMeiValue(res.estrategia_pf_recomendada)}`);
+    }
     if (res.margem_liquida_unitaria) rows.push(`Margem líquida unitária: ${fmtBrl(res.margem_liquida_unitaria)}`);
   } else if (toolId === "compras-publicas") {
     rows.push(`Rota recomendada: ${humanizeMeiValue(res.rota_recomendada)}`);

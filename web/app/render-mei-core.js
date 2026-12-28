@@ -183,7 +183,28 @@ export function renderFuncionarioResults(res) {
   `;
 }
 
+const MODALIDADE_NF_LABELS = {
+  obrigatoria_individual: "Obrigatória individual (PJ / órgão público)",
+  obrigatoria_por_solicitacao: "Obrigatória por solicitação do cliente PF (individual)",
+  dispensada_pf_2026: "Dispensada para PF (regra 2026)",
+  obrigatoria_com_opcoes_simplificadas_2027: "Obrigatória com opções simplificadas (PF 2027+)",
+  mista_pj_individual_e_pf_dispensada_2026: "Mista: PJ individual + PF dispensada (2026)",
+  mista_pj_individual_e_pf_simplificada_2027: "Mista: PJ individual + PF simplificada (2027+)",
+};
+
+const ESTRATEGIA_PF_LABELS = {
+  nao_aplicavel: "Não aplicável",
+  individual_por_operacao: "Nota individual por operação",
+  consolidada_mensal: "Nota consolidada mensal (CGSN 196)",
+  dasn_anual: "DASN-SIMEI anual como DF-e (CGSN 195)",
+};
+
 export function renderPrecoNfseResults(res) {
+  const modalidadeLabel = MODALIDADE_NF_LABELS[res.modalidade_nf] || res.modalidade_nf;
+  const estrategiaLabel =
+    ESTRATEGIA_PF_LABELS[res.estrategia_pf_recomendada] || res.estrategia_pf_recomendada;
+  const showEstrategia =
+    res.estrategia_pf_recomendada && res.estrategia_pf_recomendada !== "nao_aplicavel";
   const pfList = res.opcoes_pf_2027.length
     ? `<div class="alert-box blue"><strong>Opções simplificadas para Pessoa Física (CGSN 195/196):</strong><ul>${res.opcoes_pf_2027
         .map((o) => `<li>${esc(o)}</li>`)
@@ -200,6 +221,7 @@ export function renderPrecoNfseResults(res) {
       <div class="metric-box"><span class="metric-label">DAS mensal MEI</span><span class="metric-val">${money(res.das_mensal)}</span></div>
       <div class="metric-box"><span class="metric-label">NF obrigatória?</span><span class="metric-val">${res.emissao_nf_obrigatoria ? "Sim" : "Dispensada (PF 2026)"}</span></div>
     </div>
+    <p style="font-size:0.86rem;"><strong>Modalidade NF:</strong> ${esc(modalidadeLabel)}${showEstrategia ? ` | <strong>Estratégia PF recomendada:</strong> ${esc(estrategiaLabel)}` : ""}</p>
     <p style="font-size:0.86rem;"><strong>Documento indicado:</strong> ${esc(res.documento_fiscal_indicado)}${safeHttpsUrl(res.portal_emissao_url) ? ` — <a href="${esc(safeHttpsUrl(res.portal_emissao_url))}" target="_blank" rel="noopener">Abrir portal ↗</a>` : ""}</p>
     ${pfList}
     ${

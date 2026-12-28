@@ -132,15 +132,33 @@ export async function registerWebMcpTools(paramsPayload, catalog) {
     },
     {
       name: "simular_preco_e_nf_mei",
-      description: "Calcula preço mínimo sugerido, equilíbrio, roteador NF-e/NFS-e 2026-2027 e multa MAED.",
+      description:
+        "Calcula preço mínimo sugerido, equilíbrio, roteador NF-e/NFS-e 2026-2027 (PF/PJ/misto), recomendação PF e multa MAED.",
       inputSchema: {
         type: "object",
         properties: {
           categoria_mei: { type: "string" },
-          tipo_operacao: { type: "string" },
-          tipo_cliente: { type: "string" },
+          tipo_operacao: {
+            type: "string",
+            enum: ["servicos_iss", "comercio_industria_icms", "transporte_intermunicipal_cargas"],
+          },
+          tipo_cliente: {
+            type: "string",
+            enum: ["pessoa_fisica", "pessoa_juridica", "orgao_publico", "misto_pf_pj"],
+          },
+          cliente_pf_solicitou_nf: { type: "boolean" },
+          cliente_pj_regime_regular_ibs_cbs: { type: "boolean" },
+          volume_vendas_pf: {
+            type: "string",
+            enum: ["nao_informado", "baixo_esporadico", "recorrente_alto"],
+          },
           custo_direto_unitario: { type: "number" },
-          volume_mensal_estimado: { type: "integer" },
+          custo_fixo_mensal_outros: { type: "number" },
+          volume_mensal_estimado: { type: "integer", minimum: 1, maximum: 1000000 },
+          taxa_meio_pagamento_pct: { type: "number", minimum: 0, maximum: 90 },
+          taxa_marketplace_pct: { type: "number", minimum: 0, maximum: 90 },
+          margem_lucro_desejada_pct: { type: "number", minimum: 0, maximum: 90 },
+          meses_atraso_dasn: { type: "integer", minimum: 0, maximum: 60 },
           data_referencia: { type: "string" },
         },
         additionalProperties: false,
