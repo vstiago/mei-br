@@ -161,3 +161,16 @@ def test_preco_nfse_rejects_invalid_enum_and_extra_fields() -> None:
         PrecoNfseInput.model_validate(
             {"tipo_cliente": "misto_pf_pj", "cpf_comprador": "12345678900"}
         )
+
+
+def test_calendario_rejects_invalid_estrategia_and_dia_fechamento() -> None:
+    with pytest.raises(ValidationError):
+        CalendarioObrigacoesInput.model_validate({"estrategia_nf_pf_2027": "invalida"})
+    with pytest.raises(ValidationError):
+        CalendarioObrigacoesInput.model_validate({"dia_fechamento_nf_consolidada": 0})
+    with pytest.raises(ValidationError):
+        CalendarioObrigacoesInput.model_validate({"dia_fechamento_nf_consolidada": 29})
+    with pytest.raises(ValidationError, match="zero-PII"):
+        CalendarioObrigacoesInput.model_validate(
+            {"estrategia_nf_pf_2027": "consolidada_mensal", "cnpj": "12345678000195"}
+        )

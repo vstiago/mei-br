@@ -1476,6 +1476,65 @@ PARITY_CASES: list[dict[str, Any]] = [
             "incluir_alerta_vespera": False,
         },
     },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2027,
+            "atividade_servicos_iss": True,
+            "estrategia_nf_pf_2027": "consolidada_mensal",
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2027,
+            "atividade_comercio_icms": True,
+            "atividade_servicos_iss": True,
+            "estrategia_nf_pf_2027": "consolidada_mensal",
+            "dia_fechamento_nf_consolidada": 28,
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2027,
+            "atividade_comercio_icms": True,
+            "estrategia_nf_pf_2027": "dasn_anual",
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2028-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2028,
+            "estrategia_nf_pf_2027": "dasn_anual",
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "mei_geral",
+            "ano_calendario": 2027,
+            "estrategia_nf_pf_2027": "individual_por_operacao",
+        },
+    },
+    {
+        "tool": "calendario-obrigacoes",
+        "date": "2027-01-15",
+        "input": {
+            "porte_perfil": "me_simples",
+            "ano_calendario": 2027,
+            "estrategia_nf_pf_2027": "consolidada_mensal",
+        },
+    },
     # Tool 24: Capital de Giro & Split Payment LC 214/2025 (6 cases across 2026/2027/2028)
     {
         "tool": "capital-de-giro-split",
