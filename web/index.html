@@ -2147,6 +2147,20 @@
                 <label for="cal-antecedencia">Antecedência do alarme .ics (dias antes)</label>
                 <input id="cal-antecedencia" type="number" min="0" max="30" value="3" />
               </div>
+              <div class="field">
+                <label for="cal-estrategia-nf-pf">Estratégia NF Pessoa Física 2027+ (MEI)</label>
+                <select id="cal-estrategia-nf-pf">
+                  <option value="nao_informada" selected>Não informada (calendário padrão)</option>
+                  <option value="consolidada_mensal">Consolidada mensal (12 lembretes — CGSN 196)</option>
+                  <option value="dasn_anual">DASN-SIMEI anual (ano-base 2027+ — CGSN 195)</option>
+                  <option value="individual_por_operacao">Individual por operação</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cal-dia-nf-consolidada">Dia alvo da consolidada mensal (1–28, padrão 26)</label>
+                <input id="cal-dia-nf-consolidada" type="number" step="1" min="1" max="28" placeholder="26" />
+                <small style="color:var(--ink-muted);">Apenas MEI em 2027+. Dia 1–28 é o alvo interno; prazo legal é o último dia do próprio mês da operação.</small>
+              </div>
               <label class="check-row">
                 <input id="cal-vespera" type="checkbox" checked />
                 <span>Incluir lembrete adicional na véspera (-1 dia)</span>
@@ -2181,7 +2195,7 @@
               </label>
             </div>
             <div class="ledger-toolbar" style="margin-top:0.65rem;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-annual-ics">Baixar Agenda Anual MEI 2027 (.ics)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-annual-ics">Baixar Agenda Básica MEI 2027 (.ics)</button>
               <button type="button" class="btn btn-sm" data-preset="calendario-mei-2027-perdao">Exemplo: MEI Serviços 2027 + Perdão LC 238</button>
               <button type="button" class="btn btn-sm" data-preset="calendario-me-2027-completo">Exemplo: ME Completo (Empr. + Comércio + IBS/CBS + Governo)</button>
             </div>

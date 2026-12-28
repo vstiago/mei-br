@@ -1004,3 +1004,29 @@ def test_cli_preco_nfse_misto_pf_pj_and_volume_vendas_pf() -> None:
     assert res_alias.exit_code == 0, res_alias.output
     payload_alias = json.loads(res_alias.output)
     assert payload_alias["estrategia_pf_recomendada"] == "dasn_anual"
+
+
+def test_cli_calendario_nf_pf_2027() -> None:
+    runner = CliRunner()
+    res = runner.invoke(
+        cli_main,
+        [
+            "calendario",
+            "--porte",
+            "mei_geral",
+            "--ano",
+            "2027",
+            "--estrategia-nf-pf",
+            "consolidada_mensal",
+            "--dia-fechamento-nf-consolidada",
+            "28",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    payload = json.loads(res.output)
+    assert payload["total_eventos_mensais"] == 24
+    codes = [e["codigo"] for e in payload["eventos"]]
+    assert sum(1 for c in codes if c.startswith("nf-consolidada-pf-2027-")) == 12

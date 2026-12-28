@@ -672,6 +672,11 @@ export async function registerWebMcpTools(paramsPayload, catalog) {
           possui_perdao_lc238: { type: "boolean" },
           dias_antecedencia_alerta: { type: "integer", minimum: 0, maximum: 30 },
           incluir_alerta_vespera: { type: "boolean" },
+          estrategia_nf_pf_2027: {
+            type: "string",
+            enum: ["nao_informada", "dasn_anual", "consolidada_mensal", "individual_por_operacao"],
+          },
+          dia_fechamento_nf_consolidada: { type: ["integer", "null"], minimum: 1, maximum: 28 },
           data_referencia: { type: "string" },
         },
         additionalProperties: false,

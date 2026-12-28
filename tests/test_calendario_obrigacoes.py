@@ -130,3 +130,184 @@ def test_rfc5545_ics_estrutura_e_checklists_det_nfse() -> None:
 
     assert len(res.checklist_det) == 4
     assert len(res.checklist_nfse_nacional) == 4
+
+
+def test_consolidada_mensal_2027_default_26_e_custom_28_rfc5545() -> None:
+    res_def = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2027,
+            atividade_servicos_iss=True,
+            estrategia_nf_pf_2027="consolidada_mensal",
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert res_def.total_eventos_mensais == 24
+    by_code = {ev.codigo: ev for ev in res_def.eventos}
+    cons_codes = sorted(c for c in by_code if c.startswith("nf-consolidada-pf-2027-"))
+    assert len(cons_codes) == 12
+    assert by_code["nf-consolidada-pf-2027-01"].competencia == "2027-01"
+    assert by_code["nf-consolidada-pf-2027-02"].data_limite == date(2027, 2, 26)
+    assert by_code["nf-consolidada-pf-2027-06"].data_limite == date(2027, 6, 25)
+    assert by_code["nf-consolidada-pf-2027-01"].categoria == "reforma_nfse"
+    assert by_code["nf-consolidada-pf-2027-01"].criticidade == "alta"
+    assert "ultimo dia do proprio mes da operacao" in by_code["nf-consolidada-pf-2027-01"].descricao
+    assert "NAO incluir/duplicar vendas PJ" in by_code["nf-consolidada-pf-2027-01"].descricao
+    assert "\r\n" in res_def.ics_conteudo
+    uids = [line for line in res_def.ics_conteudo.split("\r\n") if line.startswith("UID:")]
+    assert len(uids) == len(set(uids)) == res_def.total_eventos
+
+    res_28 = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2027,
+            atividade_comercio_icms=True,
+            atividade_servicos_iss=True,
+            estrategia_nf_pf_2027="consolidada_mensal",
+            dia_fechamento_nf_consolidada=28,
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    by_28 = {ev.codigo: ev for ev in res_28.eventos}
+    # 2027-02-28 is Sunday -> rolls back to Fri 2027-02-26
+    assert by_28["nf-consolidada-pf-2027-02"].data_limite == date(2027, 2, 26)
+    # 2027-03-28 is Sunday -> rolls back to Fri 2027-03-26
+    assert by_28["nf-consolidada-pf-2027-03"].data_limite == date(2027, 3, 26)
+    assert "transito fisico" in by_28["nf-consolidada-pf-2027-01"].descricao
+    assert any("LC no 123/2006 art. 26 par. 6 II" in c.norma for c in res_28.fundamento_legal)
+
+
+def test_consolidada_nao_aplica_em_2026_ou_me_simples() -> None:
+    res_2026 = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2026,
+            estrategia_nf_pf_2027="consolidada_mensal",
+        ),
+        reference_date=date(2026, 10, 25),
+    )
+    assert res_2026.total_eventos_mensais == 12
+    assert not any(ev.codigo.startswith("nf-consolidada-pf-") for ev in res_2026.eventos)
+
+    res_me = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="me_simples",
+            ano_calendario=2027,
+            estrategia_nf_pf_2027="consolidada_mensal",
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert res_me.total_eventos_mensais == 12
+    assert not any(ev.codigo.startswith("nf-consolidada-pf-") for ev in res_me.eventos)
+
+
+def test_dasn_anual_2027_vs_2028_e_individual_por_operacao() -> None:
+    res_2027 = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2027,
+            atividade_comercio_icms=True,
+            estrategia_nf_pf_2027="dasn_anual",
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert res_2027.total_eventos_mensais == 12
+    by_27 = {ev.codigo: ev for ev in res_2027.eventos}
+    # comp_y == 2026 (2026-12) must NOT carry 2027+ PF DF-e suffix; 2027-01 onwards must!
+    assert "PF s/ NF individual" not in by_27["das-mei-2027-01"].descricao
+    assert "PF s/ NF individual" in by_27["das-mei-2027-02"].descricao
+    assert "transito fisico" in by_27["das-mei-2027-02"].descricao
+    assert "CGSN 195/2026" not in by_27["dasn-simei-2027"].descricao
+    assert any("maio/2027 refere-se ao ano-base 2026" in a for a in res_2027.alertas)
+
+    res_2028 = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2028,
+            estrategia_nf_pf_2027="dasn_anual",
+        ),
+        reference_date=date(2028, 1, 15),
+    )
+    by_28 = {ev.codigo: ev for ev in res_2028.eventos}
+    assert "CGSN 195/2026" in by_28["dasn-simei-2028"].descricao
+    assert "ano-base 2027" in by_28["dasn-simei-2028"].descricao
+    assert "106-c" in by_28["dasn-simei-2028"].base_legal.lower()
+    assert "195/2026" in by_28["dasn-simei-2028"].base_legal
+
+    res_ind = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2027,
+            estrategia_nf_pf_2027="individual_por_operacao",
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert res_ind.total_eventos_mensais == 12
+    by_ind = {ev.codigo: ev for ev in res_ind.eventos}
+    assert "sem consolidacao mensal" in by_ind["nfse-padrao-nacional-check-2027"].descricao
+    assert any("INDIVIDUAL POR OPERACAO" in a for a in res_ind.alertas)
+
+    assert len(res_2027.checklist_nfse_nacional) == 4
+    chk_by_code = {it.codigo: it for it in res_2027.checklist_nfse_nacional}
+    assert "opSimpNac=2 (MEI)" in chk_by_code["nfse-credenciamento"].acao_pratica
+    assert "NT 009" in chk_by_code["nfse-credenciamento"].acao_pratica
+    assert "ano-base 2027 entregue em 2028+" in chk_by_code["nfse-regra-pf-2027"].prazo_referencia
+    assert "solicitar nota individual" in chk_by_code["nfse-regra-pf-2027"].acao_pratica
+    assert "transito fisico" in chk_by_code["nfse-comercio-nfe-nfce"].acao_pratica
+
+
+def test_review_edge_cases_dia1_bissexto_opsimpnac_caminhoneiro_36_mensais() -> None:
+    # 2028-01-01 is Saturday -> rolls FORWARD to Mon 2028-01-03 (never 2027-12-31)
+    # 2028-02-26 is Saturday (leap year) -> rolls back to Fri 2028-02-25
+    res_dia1 = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2028,
+            estrategia_nf_pf_2027="consolidada_mensal",
+            dia_fechamento_nf_consolidada=1,
+        ),
+        reference_date=date(2028, 1, 15),
+    )
+    by_dia1 = {ev.codigo: ev for ev in res_dia1.eventos}
+    assert by_dia1["nf-consolidada-pf-2028-01"].data_limite == date(2028, 1, 3)
+
+    res_biss = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_geral",
+            ano_calendario=2028,
+            estrategia_nf_pf_2027="consolidada_mensal",
+        ),
+        reference_date=date(2028, 1, 15),
+    )
+    by_biss = {ev.codigo: ev for ev in res_biss.eventos}
+    assert by_biss["nf-consolidada-pf-2028-02"].data_limite == date(2028, 2, 25)
+
+    res_me = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="me_simples",
+            ano_calendario=2027,
+            atividade_servicos_iss=True,
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    me_chk = {it.codigo: it for it in res_me.checklist_nfse_nacional}
+    assert "opSimpNac=3 (ME/EPP Simples Nacional)" in me_chk["nfse-credenciamento"].acao_pratica
+    assert "opSimpNac=2" not in me_chk["nfse-credenciamento"].acao_pratica
+
+    res_cam = run_calendario_obrigacoes(
+        CalendarioObrigacoesInput(
+            porte_perfil="mei_caminhoneiro",
+            ano_calendario=2027,
+            possui_empregado=True,
+            atividade_comercio_icms=True,
+            atividade_servicos_iss=False,
+            estrategia_nf_pf_2027="consolidada_mensal",
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert res_cam.total_eventos_mensais == 36
+    by_cam = {ev.codigo: ev for ev in res_cam.eventos}
+    assert (
+        by_cam["nf-consolidada-pf-2027-01"].url_oficial
+        == "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor"
+    )

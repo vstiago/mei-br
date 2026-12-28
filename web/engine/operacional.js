@@ -893,8 +893,41 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
   const possuiPerdao = Boolean(inp.possui_perdao_lc238 ?? false);
   const diasAntec = clampInt(inp.dias_antecedencia_alerta, 3, 0, 30);
   const incluirVespera = inp.incluir_alerta_vespera !== undefined ? Boolean(inp.incluir_alerta_vespera) : true;
+  const estrategiaRaw = inp.estrategia_nf_pf_2027 ?? "nao_informada";
+  if (
+    !["nao_informada", "dasn_anual", "consolidada_mensal", "individual_por_operacao"].includes(
+      estrategiaRaw,
+    )
+  ) {
+    throw new Error(`Estrategia NF PF 2027 invalida: '${estrategiaRaw}'`);
+  }
+  const diaConsRaw = inp.dia_fechamento_nf_consolidada;
+  let diaConsParsed = null;
+  if (diaConsRaw !== undefined && diaConsRaw !== null && String(diaConsRaw).trim() !== "") {
+    const num = typeof diaConsRaw === "number" ? diaConsRaw : Number(String(diaConsRaw).trim());
+    if (!Number.isFinite(num) || !Number.isInteger(num) || num < 1 || num > 28) {
+      throw new Error("dia_fechamento_nf_consolidada deve ser um inteiro entre 1 e 28.");
+    }
+    diaConsParsed = num;
+  }
 
   const isMei = porte === "mei_geral" || porte === "mei_caminhoneiro";
+  const nfPfAtivo = isMei && ano >= 2027;
+  const estrategiaPf = nfPfAtivo ? estrategiaRaw : "nao_informada";
+  const diaNfCons = diaConsParsed ?? 26;
+  let dasnRelSuffix = "";
+  if (estrategiaPf === "dasn_anual") {
+    if (comercio) {
+      dasnRelSuffix =
+        " Separar no Relatorio Mensal vendas PJ / PF c/ NF individual x PF s/ NF " +
+        "individual. Comercio/carga com transito fisico exige nota fiscal em transito " +
+        "(ressalva: manuais/NTs operacionais pendentes).";
+    } else {
+      dasnRelSuffix =
+        " Separar no Relatorio Mensal vendas PJ / PF c/ NF individual x PF s/ NF " +
+        "individual (ressalva: manuais/NTs operacionais da DASN como DF-e ainda pendentes).";
+    }
+  }
   let dasMeiC = 0n;
   if (isMei) {
     const smC = toCents(params.salario_minimo.valor);
@@ -924,6 +957,7 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     const compMPad = String(compM).padStart(2, "0");
     const mPad = String(m).padStart(2, "0");
     const compStr = `${compY}-${compMPad}`;
+    const dasnRelAplica = compY >= 2027 ? dasnRelSuffix : "";
     const isPerdaoMonth =
       isMei && possuiPerdao && compY === 2027 && compM >= 1 && compM <= params.perdao_lc238.meses_adimplencia_obrigatoria;
 
@@ -937,7 +971,8 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         criticidade: "critica",
         descricao:
           `Pagamento IMPRESCINDIVEL em dia (${dasStr} estimado) no PGMEI oficial ` +
-          "e atualizacao do Relatorio Mensal Anexo X ate dia 20 do mes seguinte.",
+          "e atualizacao do Relatorio Mensal Anexo X ate dia 20 do mes seguinte." +
+          dasnRelAplica,
         multa_atraso_resumo:
           "PERDA INTEGRAL DO PERDAO LC 238/2026 + multa 0,33%/dia (max. 20%) + Selic",
         base_legal: "LC no 238/2026 art. 5 par. 4; Portaria Conjunta RFB/PGFN no 740/2026",
@@ -953,7 +988,8 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         criticidade: "alta",
         descricao:
           `Emitir guia oficial no PGMEI (${dasStr} estimado; sem taxas extras) e ` +
-          "preencher Relatorio Mensal de Receitas Brutas (Anexo X).",
+          "preencher Relatorio Mensal de Receitas Brutas (Anexo X)." +
+          dasnRelAplica,
         multa_atraso_resumo: "Multa de 0,33%/dia (teto 20%) + Selic e risco de exclusao do SIMEI",
         base_legal: "Res. CGSN no 140/2018 arts. 40 e 106 par. 1",
         url_oficial: CAL_URL_PGMEI,
@@ -994,6 +1030,17 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
   });
 
   if (isMei) {
+    let dasnDesc =
+      "Declarar gratuitamente o faturamento bruto total (comercio e servicos) " +
+      "em gov.br/mei e informar se houve empregado no ano anterior.";
+    let dasnBaseLegal = "Res. CGSN no 140/2018 arts. 107 e 109 (MAED)";
+    if (estrategiaPf === "dasn_anual" && ano >= 2028) {
+      dasnDesc +=
+        ` Estrategia DASN anual PF (Res. CGSN 195/2026): cobre vendas PF sem CNPJ ` +
+        `do ano-base ${ano - 1} sem duplicar notas individuais ja emitidas ` +
+        "(ressalva: manuais/NTs operacionais pendentes).";
+      dasnBaseLegal = "Res. CGSN no 140/2018 arts. 106-C (Res. CGSN 195/2026), 107 e 109 (MAED)";
+    }
     eventos.push({
       codigo: `dasn-simei-${ano}`,
       data_limite: formatUtcIsoDate(ano, 5, 31),
@@ -1001,13 +1048,11 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       titulo: `Entrega da DASN-SIMEI anual (ano-calendario ${ano - 1})`,
       categoria: "declaracao",
       criticidade: "critica",
-      descricao:
-        "Declarar gratuitamente o faturamento bruto total (comercio e servicos) " +
-        "em gov.br/mei e informar se houve empregado no ano anterior.",
+      descricao: dasnDesc,
       multa_atraso_resumo:
         `MAED 2%/mes (teto 20%), minimo ${maedMinStr} ` +
         `(${maedEspStr} se entrega espontanea) + inaptidao do CNPJ`,
-      base_legal: "Res. CGSN no 140/2018 arts. 107 e 109 (MAED)",
+      base_legal: dasnBaseLegal,
       url_oficial: CAL_URL_DASN,
     });
   } else {
@@ -1092,10 +1137,27 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     const tituloNfse = pfVigente
       ? `Revisao NFS-e Padrao Nacional & Regra NF Pessoa Fisica (${ano})`
       : `Adequacao Emissor Nacional NFS-e (${ano} -> pre-2027)`;
-    const descNfse = pfVigente
+    let descNfse = pfVigente
       ? "Conferir cadastro gov.br no Emissor Nacional NFS-e, codigos NBS/tributacao " +
         "IBS/CBS e politica para vendas a Pessoa Fisica (CGSN 190/195/196)."
       : "Testar cadastro no Emissor Nacional NFS-e e preparar rotinas antes de 2027.";
+    if (estrategiaPf === "consolidada_mensal") {
+      descNfse +=
+        " Estrategia consolidada mensal PF: conferir fechamento ate ultimo dia do " +
+        "proprio mes da operacao (anti-duplicidade com notas individuais PJ/PF).";
+    } else if (estrategiaPf === "dasn_anual") {
+      descNfse +=
+        " Estrategia DASN anual PF (Res. CGSN 195/2026): manter separacao PJ/PF c/ NF " +
+        "indiv. vs. PF s/ NF indiv. no Relatorio Mensal (ano-base 2027 entregue em " +
+        "2028+; ressalva: manuais/NTs pendentes).";
+      if (comercio) {
+        descNfse += " Comercio/carga com transito fisico segue exigencia SEFAZ de nota em transito.";
+      }
+    } else if (estrategiaPf === "individual_por_operacao") {
+      descNfse +=
+        " Estrategia individual por operacao: emitir nota individual para todas as " +
+        "vendas PJ e PF, sem consolidacao mensal.";
+    }
     eventos.push({
       codigo: `nfse-padrao-nacional-check-${ano}`,
       data_limite: nextBusinessDayWeekendOnlyUtc(ano, 1, 15),
@@ -1108,6 +1170,55 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       base_legal: "Res. CGSN no 140/2018 arts. 106 e 106-C (CGSN 190/195/196/2026)",
       url_oficial: CAL_URL_NFSE,
     });
+  }
+
+  // D2. 12 lembretes mensais da NF Consolidada Mensal PF (art. 106-C par. unico, CGSN 196/2026)
+  if (estrategiaPf === "consolidada_mensal") {
+    let canalConsNota;
+    if (servicos && comercio) {
+      canalConsNota =
+        "Separar Servicos (Emissor Nacional NFS-e) de Comercio/Industria " +
+        "(SEFAZ estadual; remessas com transito fisico exigem NF-e/NFA-e mesmo sem pedido PF).";
+    } else if (comercio) {
+      canalConsNota =
+        "Emitir via SEFAZ estadual para vendas presenciais elegiveis " +
+        "(remessas com transito fisico exigem NF-e/NFA-e mesmo sem pedido PF).";
+    } else {
+      canalConsNota =
+        "Emitir via Emissor Nacional NFS-e (gov.br Prata/Ouro) para servicos " +
+        "prestados a PF sem pedido.";
+    }
+    const urlCons = servicos ? CAL_URL_NFSE : CAL_URL_PORTAL_MEI;
+    for (let m = 1; m <= 12; m += 1) {
+      const mPad = String(m).padStart(2, "0");
+      let dtCons = prevBusinessDayWeekendOnlyUtc(ano, m, diaNfCons);
+      if (dtCons.slice(0, 7) !== `${ano}-${mPad}`) {
+        dtCons = nextBusinessDayWeekendOnlyUtc(ano, m, diaNfCons);
+      }
+      eventos.push({
+        codigo: `nf-consolidada-pf-${ano}-${mPad}`,
+        data_limite: dtCons,
+        competencia: `${ano}-${mPad}`,
+        titulo: `Emissao NF Consolidada Mensal PF (${mPad}/${ano}) — Prazo: ultimo dia do mes`,
+        categoria: "reforma_nfse",
+        criticidade: "alta",
+        descricao:
+          `Prazo legal: ultimo dia do proprio mes da operacao (${mPad}/${ano}) ` +
+          "— art. 106-C, par. unico, Res. CGSN no 196/2026 (nao prorroga para o " +
+          "mes seguinte; nao confundir com dia 20 do DAS/Relatorio Mensal). " +
+          "NAO incluir/duplicar vendas PJ nem PF com nota individual. " +
+          `${canalConsNota} ` +
+          "Ressalva: manuais/NTs operacionais de emissao consolidada ainda pendentes.",
+        multa_atraso_resumo:
+          "Risco de autuacao por descumprimento de obrigacao acessoria fiscal 2027+ " +
+          "(LC 123 art. 26 par. 6 II)",
+        base_legal:
+          "LC 123/2006 art. 26 par. 6 II (LC 214/2025); " +
+          "Res. CGSN 140/2018 art. 106-C par. unico (CGSN 196/2026)",
+        url_oficial: urlCons,
+      });
+      mensaisCount += 1;
+    }
   }
 
   // E. Janelas semestrais IBS/CBS
@@ -1380,7 +1491,9 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       obrigatorio_para_perfil: servicos || isMei,
       prazo_referencia: "Continuo (obrigatorio nacionalmente para prestadores MEI/ME)",
       acao_pratica:
-        "Acessar nfse.gov.br/EmissorNacional com Gov.br ou certificado, configurar servico favorito e serie padrao (zero taxa).",
+        "Acessar nfse.gov.br/EmissorNacional com Gov.br Prata/Ouro ou certificado, " +
+        `cadastrar servico favorito, serie padrao (zero taxa) e revisar ${isMei ? "opSimpNac=2 (MEI)" : "opSimpNac=3 (ME/EPP Simples Nacional)"}, ` +
+        "cTribNac e cNBS (NT 009).",
       risco_ou_multa: "Impossibilidade de faturar tomadores PJ ou orgaos publicos",
       url_oficial: CAL_URL_NFSE,
     },
@@ -1388,10 +1501,16 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       codigo: "nfse-regra-pf-2027",
       titulo: "Regra de emissao para Pessoa Fisica (Res. CGSN 190/195/196)",
       obrigatorio_para_perfil: isMei,
-      prazo_referencia: "Obrigatorio a partir de 2027 (aceita nota consolidada/DASN PF)",
+      prazo_referencia:
+        "Consolidada: ultimo dia do proprio mes da operacao | " +
+        "DASN: ano-base 2027 entregue em 2028+",
       acao_pratica:
-        "Para clientes PF a partir de 2027, emitir NFS-e por operacao, nota " +
-        "consolidada mensal ou utilizar a DASN-SIMEI conforme regra da atividade.",
+        "A partir de 2027, PF sem pedido aceita nota individual, consolidada mensal " +
+        "(ate ultimo dia do proprio mes; NAO incluir PJ nem PF c/ nota indiv.) ou " +
+        "DASN-SIMEI anual (operacoes 2027+, entregues em 2028+). " +
+        "Se o cliente PF solicitar nota individual, ela e obrigatoria (no Livro-Caixa, " +
+        "nao mover 'PF s/ NF indiv.' para 'com NF indiv.'). " +
+        "Ressalva: manuais/NTs oficiais pendentes.",
       risco_ou_multa: "Autuacao por falta de documento fiscal em fiscalizacao 2027+",
       url_oficial: CAL_URL_NFSE,
     },
@@ -1412,8 +1531,9 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       obrigatorio_para_perfil: comercio,
       prazo_referencia: "Por operacao para PJ, interestadual ou quando exigido pela UF",
       acao_pratica:
-        "Validar credenciamento na SEFAZ estadual (NF-e / NFC-e / NFA-e) e uso " +
-        "correto de CSOSN 102/500 para nao destacar ICMS indevido.",
+        "Validar credenciamento na SEFAZ estadual (NF-e / NFC-e / NFA-e), exigencia " +
+        "de documento fiscal em transito fisico (Correios/transportadora) e CSOSN " +
+        "102/500 sem destaque indevido de ICMS.",
       risco_ou_multa: "Apreensao de mercadoria em transito e perda de enquadramento",
       url_oficial: isMei ? CAL_URL_PORTAL_MEI : CAL_URL_SIMPLES,
     },
@@ -1476,6 +1596,36 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       "FIM DO REGIME DE CAIXA (Res. CGSN 196/2026, art. 144-C): ME/EPP optantes em 2026 " +
         "devem reconhecer recebiveis pendentes no fechamento de dez/2026; a partir de 2027 " +
         "vigora apenas o Regime de Competencia no Simples Nacional.",
+    );
+  }
+  if (estrategiaPf === "consolidada_mensal") {
+    alertas.push(
+      `ESTRATEGIA NF CONSOLIDADA MENSAL PF (${ano}): 12 lembretes gerados ` +
+        `(fechamento alvo dia ${diaNfCons}, antecipado se fds). Prazo legal e o ultimo ` +
+        "dia do proprio mes da operacao (CGSN 196/2026) — diferente do dia 20 do " +
+        "DAS/Relatorio Mensal. Anti-duplicidade: NAO incluir vendas PJ nem PF com nota " +
+        "individual.",
+    );
+  } else if (estrategiaPf === "dasn_anual") {
+    if (ano === 2027) {
+      alertas.push(
+        "ESTRATEGIA DASN ANUAL PF (ANO-BASE 2026 vs. 2027): a DASN-SIMEI entregue em " +
+          "maio/2027 refere-se ao ano-base 2026 (quando PF ainda era dispensada). As " +
+          "vendas PF de 2027 so entram como DF-e na DASN entregue em 2028; mantenha " +
+          "separacao PJ/PF no Relatorio Mensal.",
+      );
+    } else {
+      alertas.push(
+        `ESTRATEGIA DASN ANUAL PF (${ano}): a DASN-SIMEI entregue ate 31/05/${ano} ` +
+          `abrange o ano-base ${ano - 1} (operacoes PF sem nota individual; ` +
+          "anti-duplicidade com notas PJ/PF ja emitidas). Ressalva: manuais/NTs " +
+          "operacionais pendentes.",
+      );
+    }
+  } else if (estrategiaPf === "individual_por_operacao") {
+    alertas.push(
+      `ESTRATEGIA NF INDIVIDUAL POR OPERACAO (${ano}): todas as vendas PJ e PF exigem ` +
+        "emissao individual por operacao, sem consolidacao mensal.",
     );
   }
   if (params.meta.provisional) {
@@ -1551,7 +1701,9 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         "eletronicas da Inspecao do Trabalho, com ciencia presumida em 15 dias corridos.",
     },
     {
-      norma: "Res. CGSN no 190/195/196/2026; LC no 238/2026; Lei no 14.438/2022",
+      norma:
+        "LC no 123/2006 art. 26 par. 6 II (LC 214/2025); " +
+        "Res. CGSN no 190/195/196/2026; LC no 238/2026; Lei no 14.438/2022",
       dispositivo: "Janelas IBS/CBS mar/set, NFS-e PF 2027, Perdao LC 238 e FGTS dia 20",
       url_oficial: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/lcp238.htm",
       resumo:

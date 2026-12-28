@@ -22,6 +22,7 @@ from mei_br.models import (
     CategoriaMei,
     DestinacaoImportacao,
     EnquadramentoRaioX,
+    EstrategiaNfPf2027,
     FaseReformaExportacao,
     FaseReformaImportacao,
     FaseReformaTributaria,
@@ -218,6 +219,12 @@ PORTE_CALENDARIO_OPTIONS: tuple[PorteCalendario, ...] = (
     "mei_geral",
     "mei_caminhoneiro",
     "me_simples",
+)
+ESTRATEGIA_NF_PF_OPTIONS: tuple[EstrategiaNfPf2027, ...] = (
+    "nao_informada",
+    "dasn_anual",
+    "consolidada_mensal",
+    "individual_por_operacao",
 )
 REGIME_SPLIT_OPTIONS: tuple[RegimeSplitPayment, ...] = (
     "mei_das_fixo",
