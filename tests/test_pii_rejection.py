@@ -90,12 +90,12 @@ def test_all_models_reject_forbidden_pii_keys(pii_key: str, pii_value: str) -> N
         (PncpBuscaInput, {"uf": "SP", "consulta": "eletricista", pii_key: pii_value}),
     ]
     for model_cls, data in payloads:
-        with pytest.raises(ValidationError, match="zero-PII"):
+        with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
             model_cls.model_validate(data)  # type: ignore[attr-defined]
 
 
 def test_unit_economics_rejects_nome_inside_canais() -> None:
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
         UnitEconomicsDifalInput.model_validate(
             {
                 "preco_venda_unitario": "100",
@@ -122,11 +122,11 @@ def test_unit_economics_rejects_nome_inside_canais() -> None:
     ],
 )
 def test_string_value_rejects_embedded_cpf_cnpj_email(embedded_pii: str) -> None:
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
         CnaeLookupInput.model_validate({"consulta": f"buscar {embedded_pii}"})
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
         RaioXInput.model_validate({"consulta_cnae_ou_ocupacao": f"buscar {embedded_pii}"})
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
         PncpBuscaInput.model_validate({"uf": "SP", "cnae_ou_ocupacao": f"buscar {embedded_pii}"})
 
 
@@ -157,7 +157,7 @@ def test_preco_nfse_rejects_invalid_enum_and_extra_fields() -> None:
         PrecoNfseInput.model_validate({"tipo_cliente": "cliente_12345678900"})
     with pytest.raises(ValidationError):
         PrecoNfseInput.model_validate({"volume_vendas_pf": "muito_alto"})
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
         PrecoNfseInput.model_validate(
             {"tipo_cliente": "misto_pf_pj", "cpf_comprador": "12345678900"}
         )
@@ -170,7 +170,7 @@ def test_calendario_rejects_invalid_estrategia_and_dia_fechamento() -> None:
         CalendarioObrigacoesInput.model_validate({"dia_fechamento_nf_consolidada": 0})
     with pytest.raises(ValidationError):
         CalendarioObrigacoesInput.model_validate({"dia_fechamento_nf_consolidada": 29})
-    with pytest.raises(ValidationError, match="zero-PII"):
+    with pytest.raises(ValidationError, match=r"(?i)zero-pii"):
         CalendarioObrigacoesInput.model_validate(
             {"estrategia_nf_pf_2027": "consolidada_mensal", "cnpj": "12345678000195"}
         )

@@ -11,9 +11,6 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel, ValidationError
-
 try:
     import uvicorn
     from starlette.applications import Starlette
@@ -29,6 +26,9 @@ except ImportError as exc:
     raise ImportError(
         "Servidor HTTP requer o extra opcional 'http'. Instale com: pip install 'mei-br[http]'"
     ) from exc
+
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import BaseModel, ValidationError
 
 from mei_br import __version__
 from mei_br.engine import (
