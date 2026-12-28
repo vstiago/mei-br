@@ -26,7 +26,14 @@ TipoOperacaoNf = Literal[
     "comercio_industria_icms",
     "transporte_intermunicipal_cargas",
 ]
-TipoClienteNf = Literal["pessoa_fisica", "pessoa_juridica", "orgao_publico"]
+TipoClienteNf = Literal["pessoa_fisica", "pessoa_juridica", "orgao_publico", "misto_pf_pj"]
+VolumeVendasPf = Literal["nao_informado", "baixo_esporadico", "recorrente_alto"]
+EstrategiaPfRecomendada = Literal[
+    "nao_aplicavel",
+    "individual_por_operacao",
+    "consolidada_mensal",
+    "dasn_anual",
+]
 ObjetoLicitacao = Literal[
     "bens_comuns",
     "servicos_comuns",
@@ -295,6 +302,7 @@ class PrecoNfseInput(StrictZeroPIIModel):
     tipo_cliente: TipoClienteNf = "pessoa_juridica"
     cliente_pf_solicitou_nf: bool = False
     cliente_pj_regime_regular_ibs_cbs: bool = False
+    volume_vendas_pf: VolumeVendasPf = "nao_informado"
     custo_direto_unitario: Decimal = Field(default=Decimal("50.00"), ge=ZERO)
     custo_fixo_mensal_outros: Decimal = Field(default=Decimal("200.00"), ge=ZERO)
     volume_mensal_estimado: int = Field(default=30, ge=1, le=1000000)
@@ -332,7 +340,10 @@ class PrecoNfseResult(BaseModel):
         "obrigatoria_por_solicitacao",
         "dispensada_pf_2026",
         "obrigatoria_com_opcoes_simplificadas_2027",
+        "mista_pj_individual_e_pf_dispensada_2026",
+        "mista_pj_individual_e_pf_simplificada_2027",
     ]
+    estrategia_pf_recomendada: EstrategiaPfRecomendada
     documento_fiscal_indicado: str
     portal_emissao_url: str
     opcoes_pf_2027: list[str]

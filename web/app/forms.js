@@ -66,6 +66,7 @@ export function readToolInput(toolId, hooks = {}) {
       meses_atraso_dasn: Number(document.getElementById("preco-atraso-dasn").value || 0),
       cliente_pf_solicitou_nf: document.getElementById("preco-pf-pediu").checked,
       cliente_pj_regime_regular_ibs_cbs: document.getElementById("preco-ibs-cbs").checked,
+      volume_vendas_pf: document.getElementById("preco-volume-pf").value || "nao_informado",
     };
   }
   if (toolId === "compras-publicas") {
@@ -650,6 +651,7 @@ export function applyToolState(toolId, refDate, formState, callbacks = {}) {
     setVal("preco-atraso-dasn", formState.meses_atraso_dasn);
     setChk("preco-pf-pediu", formState.cliente_pf_solicitou_nf);
     setChk("preco-ibs-cbs", formState.cliente_pj_regime_regular_ibs_cbs);
+    setVal("preco-volume-pf", formState.volume_vendas_pf ?? "nao_informado");
   } else if (toolId === "compras-publicas") {
     setVal("gov-porte", formState.porte_empresa);
     setVal("gov-objeto", formState.objeto);

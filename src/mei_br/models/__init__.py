@@ -7,6 +7,7 @@ from mei_br.models._base import (
     AnexoSimplesTodos,
     AtividadeSimplesVsPresumido,
     CategoriaMei,
+    EstrategiaNfPf2027,
     FaseReformaTributaria,
     TipoMeiPrevidencia,
     UfBrasil,
@@ -50,6 +51,7 @@ from mei_br.models.core_mei import (
     CronogramaAdimplenciaItem,
     DesenquadramentoInput,
     DesenquadramentoResult,
+    EstrategiaPfRecomendada,
     FuncionarioMeiInput,
     FuncionarioMeiResult,
     ModalidadeLicitacao,
@@ -62,6 +64,7 @@ from mei_br.models.core_mei import (
     SituacaoCnpjMei,
     TipoClienteNf,
     TipoOperacaoNf,
+    VolumeVendasPf,
 )
 from mei_br.models.operacional import (
     AtividadeExportacaoProdutos,
@@ -236,6 +239,8 @@ __all__ = [
     "DiagnosticoXmlItem",
     "EnquadramentoNanoMeiMe",
     "EnquadramentoRaioX",
+    "EstrategiaNfPf2027",
+    "EstrategiaPfRecomendada",
     "ExportacaoProdutosInput",
     "ExportacaoProdutosResult",
     "ExportacaoServicosInput",
@@ -353,5 +358,6 @@ __all__ = [
     "ValidadorXmlResult",
     "ViaTransporteExportacao",
     "ViaTransporteImportacao",
+    "VolumeVendasPf",
     "_normalize_optional_code",
 ]

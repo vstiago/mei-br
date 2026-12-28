@@ -962,3 +962,45 @@ def test_http_app_module_lazy_app_init() -> None:
         text=True,
     )
     assert proc.returncode == 0
+
+
+def test_cli_preco_nfse_misto_pf_pj_and_volume_vendas_pf() -> None:
+    runner = CliRunner()
+    res = runner.invoke(
+        cli_main,
+        [
+            "preco-nfse",
+            "--tipo-cliente",
+            "misto_pf_pj",
+            "--volume-vendas-pf",
+            "recorrente_alto",
+            "--operacao",
+            "comercio_industria_icms",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    payload = json.loads(res.output)
+    assert payload["emissao_nf_obrigatoria"] is True
+    assert payload["modalidade_nf"] == "mista_pj_individual_e_pf_simplificada_2027"
+    assert payload["estrategia_pf_recomendada"] == "consolidada_mensal"
+    assert any("trânsito físico" in a.lower() for a in payload["alertas"])
+
+    res_alias = runner.invoke(
+        cli_main,
+        [
+            "preco-nfse",
+            "--cliente",
+            "pessoa_fisica",
+            "--volume-vendas-pf",
+            "baixo_esporadico",
+            "--date",
+            "2027-01-15",
+            "--json",
+        ],
+    )
+    assert res_alias.exit_code == 0, res_alias.output
+    payload_alias = json.loads(res_alias.output)
+    assert payload_alias["estrategia_pf_recomendada"] == "dasn_anual"

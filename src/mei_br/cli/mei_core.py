@@ -14,6 +14,7 @@ from mei_br.cli._common import (
     SITUACAO_MEI_OPTIONS,
     TIPO_CLIENTE_NF_OPTIONS,
     TIPO_OPERACAO_NF_OPTIONS,
+    VOLUME_VENDAS_PF_OPTIONS,
     parse_choice,
     parse_date,
     parse_decimal,
@@ -194,7 +195,16 @@ def funcionario(
     help="servicos_iss | comercio_industria_icms | transporte_intermunicipal_cargas",
 )
 @click.option(
-    "--cliente", default="pessoa_juridica", help="pessoa_fisica | pessoa_juridica | orgao_publico"
+    "--cliente",
+    "--tipo-cliente",
+    "cliente",
+    default="pessoa_juridica",
+    help="pessoa_fisica | pessoa_juridica | orgao_publico | misto_pf_pj",
+)
+@click.option(
+    "--volume-vendas-pf",
+    default="nao_informado",
+    help="nao_informado | baixo_esporadico | recorrente_alto",
 )
 @click.option("--custo-direto", default="50.00", help="Custo direto por unidade (R$).")
 @click.option("--volume", default=30, type=int, help="Volume mensal estimado.")
@@ -204,6 +214,7 @@ def preco_nfse(
     categoria: str,
     operacao: str,
     cliente: str,
+    volume_vendas_pf: str,
     custo_direto: str,
     volume: int,
     ref_date_str: str | None,
@@ -212,11 +223,13 @@ def preco_nfse(
     parsed_cat = parse_choice(categoria, CATEGORIA_MEI_OPTIONS, "Categoria MEI")
     parsed_op = parse_choice(operacao, TIPO_OPERACAO_NF_OPTIONS, "Operação NF")
     parsed_cliente = parse_choice(cliente, TIPO_CLIENTE_NF_OPTIONS, "Tipo cliente")
+    parsed_volume_pf = parse_choice(volume_vendas_pf, VOLUME_VENDAS_PF_OPTIONS, "Volume vendas PF")
     res = run_preco_nfse_mei(
         PrecoNfseInput(
             categoria_mei=parsed_cat,
             tipo_operacao=parsed_op,
             tipo_cliente=parsed_cliente,
+            volume_vendas_pf=parsed_volume_pf,
             custo_direto_unitario=parse_decimal(custo_direto, "custo_direto"),
             volume_mensal_estimado=volume,
         ),
@@ -225,9 +238,14 @@ def preco_nfse(
     if as_json:
         print_json(res.model_dump(mode="json"))
         return
+    estrategia_suffix = (
+        f" | Estratégia PF: {res.estrategia_pf_recomendada}"
+        if res.estrategia_pf_recomendada != "nao_aplicavel"
+        else ""
+    )
     click.echo(
         f"Preço sugerido: {format_brl(res.preco_venda_sugerido)} | "
-        f"NF obrigatória: {res.emissao_nf_obrigatoria} ({res.modalidade_nf})"
+        f"NF obrigatória: {res.emissao_nf_obrigatoria} ({res.modalidade_nf}){estrategia_suffix}"
     )
 
 

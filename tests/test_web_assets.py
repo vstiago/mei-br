@@ -3160,3 +3160,94 @@ console.log(JSON.stringify({ ok: true }));
         check=True,
     )
     assert json.loads(proc.stdout)["ok"] is True
+
+
+def test_preco_nfse_2027_webmcp_and_ui_alignment() -> None:
+    from mei_br.models import PrecoNfseInput
+
+    index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'value="misto_pf_pj"' in index_html
+    assert 'id="preco-volume-pf"' in index_html
+    assert 'value="baixo_esporadico"' in index_html
+    assert 'value="recorrente_alto"' in index_html
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para validação de schema WebMCP.")
+
+    expected_fields = sorted([*PrecoNfseInput.model_fields.keys(), "data_referencia"])
+    script = f"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {{ registerWebMcpTools }} from "./webmcp.js";
+import {{ evaluatePrecoNfseMei }} from "./engine.js";
+import {{ renderPrecoNfseResults }} from "./app/render-mei-core.js";
+import {{ PRESETS }} from "./app/presets.js";
+
+const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
+const registered = [];
+Object.defineProperty(globalThis, "navigator", {{
+  value: {{
+    modelContext: {{
+      registerTool(tool) {{
+        registered.push(tool);
+      }},
+    }},
+  }},
+  configurable: true,
+}});
+await registerWebMcpTools(paramsPayload, null);
+const tool = registered.find((t) => t.name === "simular_preco_e_nf_mei");
+assert.ok(tool);
+assert.equal(tool.inputSchema.additionalProperties, false);
+assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), {json.dumps(expected_fields)});
+assert.ok(tool.inputSchema.properties.tipo_cliente.enum.includes("misto_pf_pj"));
+assert.equal(tool.inputSchema.properties.custo_direto_unitario.minimum, 0);
+assert.equal(tool.inputSchema.properties.custo_fixo_mensal_outros.minimum, 0);
+assert.deepEqual(tool.inputSchema.properties.volume_vendas_pf.enum, [
+  "nao_informado",
+  "baixo_esporadico",
+  "recorrente_alto",
+]);
+
+assert.equal(PRESETS["venda-pf-2027"][2].cliente_pf_solicitou_nf, false);
+assert.equal(PRESETS["venda-pf-2027"][2].volume_vendas_pf, "baixo_esporadico");
+
+const resMisto = evaluatePrecoNfseMei(
+  {{
+    tipo_cliente: "misto_pf_pj",
+    tipo_operacao: "comercio_industria_icms",
+    volume_vendas_pf: "recorrente_alto",
+  }},
+  paramsPayload,
+  "2027-01-15",
+);
+const html = renderPrecoNfseResults(resMisto);
+assert.ok(html.includes("Mista: PJ individual + PF simplificada (2027+)"));
+assert.ok(html.includes("Nota consolidada mensal (CGSN 196)"));
+assert.ok(html.includes("PF s/ NF indiv."));
+assert.ok(html.includes("alert-box amber"));
+
+const resSol = evaluatePrecoNfseMei(
+  {{
+    tipo_cliente: "pessoa_fisica",
+    tipo_operacao: "servicos_iss",
+    cliente_pf_solicitou_nf: true,
+  }},
+  paramsPayload,
+  "2027-01-15",
+);
+const htmlSol = renderPrecoNfseResults(resSol);
+assert.ok(
+  htmlSol.includes("Demais vendas PF em que o cliente NÃO pediu nota individual"),
+);
+console.log(JSON.stringify({{ ok: true }}));
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert json.loads(proc.stdout)["ok"] is True

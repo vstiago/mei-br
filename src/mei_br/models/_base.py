@@ -18,6 +18,12 @@ AnexoSimplesMe = Literal["anexo_1", "anexo_2", "anexo_3", "anexo_5"]
 AnexoSimplesTodos = Literal["anexo_1", "anexo_2", "anexo_3", "anexo_4", "anexo_5"]
 TipoMeiPrevidencia = Literal["mei_geral", "mei_caminhoneiro"]
 FaseReformaTributaria = Literal["vigente_2027_2028", "pleno_2033"]
+EstrategiaNfPf2027 = Literal[
+    "nao_informada",
+    "dasn_anual",
+    "consolidada_mensal",
+    "individual_por_operacao",
+]
 
 AtividadeSimplesVsPresumido = Literal[
     "comercio",

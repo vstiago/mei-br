@@ -69,7 +69,12 @@ export function renderAlertsAndFooter(res) {
       const cls =
         a.includes("CRÍTICO") || a.includes("GOLPE") || a.includes("ARMADILHA") || a.includes("DESENQUADRAMENTO")
           ? "red"
-          : a.includes("provisór") || a.includes("18-B") || a.includes("Atenção")
+          : a.includes("provisór") ||
+              a.includes("18-B") ||
+              a.includes("Atenção") ||
+              a.includes("anti-duplicidade") ||
+              a.includes("trânsito físico") ||
+              a.includes("manuais")
             ? "amber"
             : "blue";
       return `<div class="alert-box ${cls}">${esc(a)}</div>`;

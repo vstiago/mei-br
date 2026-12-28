@@ -150,3 +150,14 @@ def test_extra_forbid_rejects_unknown_fields() -> None:
 def test_cnae_format_is_not_falsely_flagged_as_pii(safe_text: str) -> None:
     model = CnaeLookupInput.model_validate({"consulta": safe_text})
     assert model.consulta == safe_text
+
+
+def test_preco_nfse_rejects_invalid_enum_and_extra_fields() -> None:
+    with pytest.raises(ValidationError):
+        PrecoNfseInput.model_validate({"tipo_cliente": "cliente_12345678900"})
+    with pytest.raises(ValidationError):
+        PrecoNfseInput.model_validate({"volume_vendas_pf": "muito_alto"})
+    with pytest.raises(ValidationError, match="zero-PII"):
+        PrecoNfseInput.model_validate(
+            {"tipo_cliente": "misto_pf_pj", "cpf_comprador": "12345678900"}
+        )

@@ -58,6 +58,7 @@ from mei_br.models import (
     UfBrasil,
     ViaTransporteExportacao,
     ViaTransporteImportacao,
+    VolumeVendasPf,
 )
 
 PorteComprasPublicas = Literal["mei", "mei_caminhoneiro", "me", "epp"]
@@ -100,6 +101,12 @@ TIPO_CLIENTE_NF_OPTIONS: tuple[TipoClienteNf, ...] = (
     "pessoa_fisica",
     "pessoa_juridica",
     "orgao_publico",
+    "misto_pf_pj",
+)
+VOLUME_VENDAS_PF_OPTIONS: tuple[VolumeVendasPf, ...] = (
+    "nao_informado",
+    "baixo_esporadico",
+    "recorrente_alto",
 )
 PORTE_COMPRAS_OPTIONS: tuple[PorteComprasPublicas, ...] = (
     "mei",

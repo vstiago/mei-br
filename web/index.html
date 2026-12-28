@@ -783,8 +783,8 @@
                 <label for="preco-op">Natureza da nota/operação</label>
                 <select id="preco-op">
                   <option value="servicos_iss" selected>Serviços (NFS-e Nacional)</option>
-                  <option value="comercio_industria_icms">Comércio/Indústria (NF-e / NFA-e)</option>
-                  <option value="transporte_intermunicipal_cargas">Transporte Intermunicipal Cargas (CT-e)</option>
+                  <option value="comercio_industria_icms">Comércio/Indústria (NF-e / NFC-e / NFA-e)</option>
+                  <option value="transporte_intermunicipal_cargas">Transporte Intermunicipal/Interestadual — CT-e / MDF-e / NFA-e</option>
                 </select>
               </div>
               <div class="field">
@@ -793,6 +793,15 @@
                   <option value="pessoa_juridica" selected>Pessoa Jurídica (CNPJ)</option>
                   <option value="orgao_publico">Órgão Público</option>
                   <option value="pessoa_fisica">Pessoa Física (CPF)</option>
+                  <option value="misto_pf_pj">Misto (PF e PJ)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="preco-volume-pf">Volume de vendas para PF (orienta 2027)</label>
+                <select id="preco-volume-pf">
+                  <option value="nao_informado" selected>Não informado</option>
+                  <option value="baixo_esporadico">Baixo / esporádico</option>
+                  <option value="recorrente_alto">Recorrente / alto</option>
                 </select>
               </div>
               <div class="field">
@@ -825,7 +834,7 @@
               </div>
               <label class="check-row">
                 <input id="preco-pf-pediu" type="checkbox" />
-                <span>Cliente Pessoa Física solicitou a nota fiscal</span>
+                <span>Cliente Pessoa Física solicitou a nota fiscal <small style="color:var(--ink-muted);">(também vale para parte PF no modo Misto)</small></span>
               </label>
               <label class="check-row">
                 <input id="preco-ibs-cbs" type="checkbox" />

@@ -305,9 +305,13 @@ TOOL_SPECS: tuple[ToolPageSpec, ...] = (
         faqs=(
             (
                 "O MEI precisa emitir nota fiscal para Pessoa Física?",
-                "Pela regra geral da LC 123 e CGSN 140, a emissão para Pessoa Física não é "
-                "obrigatória salvo se exigida pelo consumidor ou legislação estadual/municipal, "
-                "mas a venda para outra empresa (PJ) exige nota fiscal sempre.",
+                "Até 2026, a emissão para Pessoa Física (PF) é dispensada pela regra geral, salvo "
+                "quando solicitada pelo cliente ou exigida por lei estadual/municipal (ex.: "
+                "mercadoria em trânsito). A partir de 01/01/2027 (Res. CGSN nº 190, 195 e "
+                "196/2026, art. 106-C), passa a valer a obrigatoriedade para PF com opções "
+                "simplificadas (nota individual, consolidada mensal ou DASN-SIMEI anual). Para "
+                "PJ, órgão público e PF que solicitar nota, a nota individual é sempre "
+                "obrigatória.",
             ),
             (
                 "Como não ter prejuízo nas taxas de maquininha ou plataforma?",
