@@ -13,6 +13,7 @@ import {
 } from "./core.js";
 import { nextBusinessDayWeekendOnlyUtc } from "./mei-core.js";
 import { selectSimplesBracketIndexed } from "./me-estrategia.js";
+import { buildIcsCalendar } from "../vendor/ecobr/report-core.js";
 export { DEFAULT_CANAIS_VENDA } from "./core.js";
 
 const CANAL_DEFAULT_NAMES = {
@@ -816,14 +817,6 @@ function addOneDayCompactUtc(isoDate) {
   return `${yy}${mm}${dd}`;
 }
 
-function escapeIcsTextEngine(text) {
-  return String(text ?? "")
-    .replace(/\\/g, "\\\\")
-    .replace(/\n/g, "\\n")
-    .replace(/,/g, "\\,")
-    .replace(/;/g, "\\;");
-}
-
 function buildCalendarioIcsContent(porteLabel, ano, eventos, diasAntecedencia, incluirVespera) {
   const alarmDays = [];
   if (diasAntecedencia > 0) {
@@ -833,47 +826,34 @@ function buildCalendarioIcsContent(porteLabel, ano, eventos, diasAntecedencia, i
     alarmDays.push(1);
   }
 
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//mei-br//Calendario Fiscal e Trabalhista Zero-PII//PT-BR",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    `X-WR-CALNAME:${escapeIcsTextEngine(`mei-br ${porteLabel} ${ano} (Zero-PII)`)}`,
-  ];
-
-  for (const ev of eventos) {
-    const startCompact = ev.data_limite.replace(/-/g, "");
-    const endCompact = addOneDayCompactUtc(ev.data_limite);
+  const events = eventos.map((ev) => {
     const descFull =
       `${ev.descricao} | Competencia: ${ev.competencia} | ` +
       `Multa/Risco: ${ev.multa_atraso_resumo} | Base legal: ${ev.base_legal} | ` +
       `Canal oficial: ${ev.url_oficial}`;
-    lines.push(
-      "BEGIN:VEVENT",
-      `UID:mei-br-${ev.codigo}@vstiago.github.io`,
-      `DTSTAMP:${CAL_DTSTAMP_FIXO}`,
-      `DTSTART;VALUE=DATE:${startCompact}`,
-      `DTEND;VALUE=DATE:${endCompact}`,
-      `SUMMARY:${escapeIcsTextEngine(ev.titulo)}`,
-      `DESCRIPTION:${escapeIcsTextEngine(descFull)}`,
-      `CATEGORIES:${ev.categoria.toUpperCase()}`,
-      `URL:${ev.url_oficial}`,
-    );
-    for (const d of alarmDays) {
-      lines.push(
-        "BEGIN:VALARM",
-        `TRIGGER:-P${d}D`,
-        "ACTION:DISPLAY",
-        `DESCRIPTION:${escapeIcsTextEngine(ev.titulo)}`,
-        "END:VALARM",
-      );
-    }
-    lines.push("END:VEVENT");
-  }
+    return {
+      uid: `mei-br-${ev.codigo}@vstiago.github.io`,
+      dateCompact: ev.data_limite.replace(/-/g, ""),
+      dateEndCompact: addOneDayCompactUtc(ev.data_limite),
+      summary: ev.titulo,
+      description: descFull,
+      categories: ev.categoria.toUpperCase(),
+      extraLines: [`URL:${ev.url_oficial}`],
+      alarms: alarmDays.map((d) => ({
+        trigger: `-P${d}D`,
+        action: "DISPLAY",
+        description: ev.titulo,
+      })),
+    };
+  });
 
-  lines.push("END:VCALENDAR", "");
-  return lines.join("\r\n");
+  return buildIcsCalendar({
+    prodId: "-//mei-br//Calendario Fiscal e Trabalhista Zero-PII//PT-BR",
+    includeMethod: true,
+    calName: `mei-br ${porteLabel} ${ano} (Zero-PII)`,
+    events,
+    dtStamp: CAL_DTSTAMP_FIXO,
+  });
 }
 
 export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceDate = null) {

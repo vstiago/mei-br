@@ -36,7 +36,7 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match pyproject.toml version $PY_VERSION"
             exit 1
           fi
-          uv run python scripts/check_versions.py
+          uv run ecobr-kit check-versions --init-file src/mei_br/__init__.py --expected-mcp-name io.github.vstiago/mei-br --readme README.md --require-mcp-name-in-readme --sw-js web/sw.js --sw-cache-prefix mei-br-
 
       - name: Ruff lint & format check
         run: |
