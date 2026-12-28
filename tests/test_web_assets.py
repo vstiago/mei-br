@@ -3609,6 +3609,89 @@ const legacyApplied = applyBankBatchToLivroCaixa(
 );
 assert.equal(legacyApplied.state.meses[4].servicos_sem_nf, "500.00");
 
+// 9) Adquirentes/marketplaces com CNPJ valido continuam "indeterminado"
+assert.equal(isValidCnpjDigits("16501555000157"), true);
+assert.equal(isValidCnpjDigits("10573521000191"), true);
+assert.equal(
+  inferCounterpartyProfileEphemeral(
+    "STONE PAGAMENTOS S.A. 16.501.555/0001-57",
+    "16.501.555/0001-57",
+  ),
+  "indeterminado",
+);
+assert.equal(
+  inferCounterpartyProfileEphemeral("TED MERCADO PAGO 10.573.521/0001-91", "10573521000191"),
+  "indeterminado",
+);
+assert.equal(
+  inferCounterpartyProfileEphemeral("ASAAS GESTAO FINANCEIRA LTDA", "11.222.333/0001-81"),
+  "indeterminado",
+);
+assert.equal(
+  inferCounterpartyProfileEphemeral("PAGAR.ME PAGAMENTOS S.A.", "11.222.333/0001-81"),
+  "indeterminado",
+);
+
+// 10) CSV com DUAS colunas em docCols (Documento=NSU + CPF/CNPJ=CPF valido)
+const csvTwoDocs = [
+  "Data;Descrição;Documento;CPF/CNPJ;Valor",
+  "10/03/2027;Pix cliente;000123;529.982.247-25;350,00",
+].join("\\n");
+const twoDocsParsed = parseBankStatementZeroPii(csvTwoDocs);
+assert.equal(twoDocsParsed.qtd_pf, 1);
+assert.equal(twoDocsParsed.itens[0].perfil_cliente, "pf");
+assert.equal(containsPiiInInput(twoDocsParsed), null);
+assert.ok(!JSON.stringify(twoDocsParsed).includes("000123"));
+assert.ok(!JSON.stringify(twoDocsParsed).includes("529.982.247-25"));
+
+// 11) caminhoneiro e transporte_passageiros no card e xlsx + alerta transito fisico
+const camSt = createExampleLivroCaixaState(2027, "caminhoneiro", "consolidada_mensal");
+const camSum = computeLivroCaixaSummary(camSt, params, "2027-01-15");
+assert.ok(camSum.alertas.some((a) => a.includes("CT-e/MDF-e/NFA-e")));
+const camHtml = renderLivroCaixaResults(camSum);
+assert.ok(camHtml.includes("Frete / Transporte de Cargas (SEFAZ: CT-e / MDF-e / NFA-e)"));
+const camXlsx = buildLivroCaixaXlsx(camSum, camSt);
+fs.writeFileSync({json.dumps(str(xlsx_2027))}, camXlsx);
+
+const tpSt = createExampleLivroCaixaState(2027, "transporte_passageiros", "nao_informada");
+const tpSum = computeLivroCaixaSummary(tpSt, params, "2027-01-15");
+assert.ok(tpSum.alertas.some((a) => a.includes("CT-e OS")));
+const tpHtml = renderLivroCaixaResults(tpSum);
+assert.ok(
+  tpHtml.includes("Transporte de Passageiros (NFS-e municipal ou SEFAZ: CT-e OS / BP-e)"),
+);
+assert.ok(tpHtml.includes("Na Nota Consolidada Mensal (CGSN 196)"));
+
+// 12) industria_sem_nf > 0 soma em total_comercio_industria_base_pf + silencio em 2026
+const indSt = createDefaultLivroCaixaState(2027, "misto", "nao_informada");
+indSt.meses[0].industria_sem_nf = "750.00";
+const indSum = computeLivroCaixaSummary(indSt, params, "2027-01-15");
+assert.equal(indSum.fechamento_nf_pf_2027.total_comercio_industria_base_pf, "750.00");
+assert.ok(indSum.alertas.some((a) => a.includes("trânsito físico")));
+assert.ok(renderLivroCaixaResults(indSum).includes("Indústria PF s/ NF / c/ NF indiv."));
+assert.ok(!sum26.alertas.some((a) => a.includes("Ressalva operacional pendente")));
+
+// 13) substituir_meses zera sem_nf quando lote do mes traz apenas com_nf
+const prevMixed = createDefaultLivroCaixaState(2027, "servicos");
+prevMixed.meses[2].servicos_sem_nf = "800.00";
+prevMixed.meses[2].servicos_com_nf = "100.00";
+const replaced = applyBankBatchToLivroCaixa(
+  prevMixed,
+  [
+    {{
+      id: 1,
+      ano: 2027,
+      mes: 3,
+      categoria: "receita_servicos",
+      destino_nf: "com_nf_individual",
+      valor_cents: 25000,
+    }},
+  ],
+  {{ mergeMode: "substituir_meses", targetYear: 2027 }},
+);
+assert.equal(replaced.state.meses[2].servicos_com_nf, "250.00");
+assert.equal(replaced.state.meses[2].servicos_sem_nf, "0.00");
+
 console.log(JSON.stringify({{ ok: true }}));
 """
     proc = subprocess.run(
@@ -3620,10 +3703,19 @@ console.log(JSON.stringify({{ ok: true }}));
     )
     assert json.loads(proc.stdout)["ok"] is True
 
-    # Inspect XLSX sheet2 rows 1-13 intact + row 15+ block in 2027 and absent in 2026
+    assert "destino_nf_manual" in lc_ui_js
+    assert 'item.perfil_cliente = "indeterminado"' in lc_ui_js
+    assert "Exibindo os primeiros 120 lançamentos" in lc_ui_js
+    assert 'curState.categoria_mei === "caminhoneiro"' in lc_ui_js
+    assert "com_nf" in lc_ui_js and "sem_nf" in lc_ui_js
+
+    # Inspect XLSX sheet2 rows 1-14 intact + row 15+ caminhoneiro block in 2027 and absent in 2026
     ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     with zipfile.ZipFile(xlsx_2027, "r") as zf:
         root = ET.fromstring(zf.read("xl/worksheets/sheet2.xml"))
+        all_refs = {c.attrib["r"] for c in root.findall(f".//{ns}c")}
+        for ref in ("B3", "B4", "B6", "B8", "B10", "B12", "B13"):
+            assert ref in all_refs, f"Missing cell {ref} in sheet2.xml"
         formulas_by_ref = {
             c.attrib["r"]: (c.find(f"{ns}f").text if c.find(f"{ns}f") is not None else "")  # type: ignore[union-attr]
             for c in root.findall(f".//{ns}c")
@@ -3634,8 +3726,11 @@ console.log(JSON.stringify({{ ok: true }}));
         assert formulas_by_ref["B9"] == "IF(B5>0,B8/B5,0)"
         assert formulas_by_ref["B11"] == "B5-B8-B10"
         sheet2_xml = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        assert 'r="14"' in sheet2_xml
         assert 'r="15"' in sheet2_xml
         assert "Fechamento NF PF 2027" in sheet2_xml
+        assert "Frete / Transporte de Cargas" in sheet2_xml
+        assert "NÃO mova após emitir a consolidada" in sheet2_xml
 
     with zipfile.ZipFile(xlsx_2026, "r") as zf:
         sheet2_xml_26 = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
