@@ -62,7 +62,7 @@ const CORP_INST_RE =
   /\b(ltda|eireli|s\/a|epp|prefeitura|municipio|condominio|associacao|fundacao|secretaria|governo|tribunal)\b|\bs\.a\.(?=$|[\s,);:\-])/;
 const CORP_ME_SUFFIX_RE = /(?:-\s*|\s+)(?:me|mei)(?=\s*(?:$|[,.;:/()\-]|cnpj|cpf|\d))/;
 const ACQUIRER_MARKETPLACE_RE =
-  /\b(mercado ?livre|mercado ?pago|shopee|amazon|ifood|rappi|cielo|stone|rede|pagseguro|pagbank|getnet|sumup|infinitepay|maquininha\w*)\b/;
+  /\b(mercado ?livre|mercado ?pago|shopee|amazon|ifood|rappi|cielo|stone|rede|pagseguro|pagbank|getnet|sumup|infinitepay|maquininha\w*|pagar\.?me|asaas|hotmart|kiwify|eduzz|picpay|stripe|ton)\b/;
 const DIRECT_PUBLIC_OR_ASSOC_RE =
   /\b(prefeitura|municipio|condominio|associacao|fundacao|secretaria|governo|tribunal)\b/;
 
@@ -110,42 +110,57 @@ export function isValidCnpjDigits(digits) {
   return dv2 === Number(s[13]);
 }
 
+function scanTextForValidDocProfile(text) {
+  const s = String(text ?? "");
+  if (!s) return null;
+  const cnpjFmt = s.match(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g) || [];
+  for (const tok of cnpjFmt) {
+    if (isValidCnpjDigits(tok.replace(/\D/g, ""))) return "pj";
+  }
+  const cnpjRaw = s.match(/(?<!\d)\d{14}(?!\d)/g) || [];
+  for (const tok of cnpjRaw) {
+    if (isValidCnpjDigits(tok)) return "pj";
+  }
+  const cpfFmt = s.match(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g) || [];
+  for (const tok of cpfFmt) {
+    if (isValidCpfDigits(tok.replace(/\D/g, ""))) return "pf";
+  }
+  const cpfRaw = s.match(/(?<!\d)\d{11}(?!\d)/g) || [];
+  for (const tok of cpfRaw) {
+    if (isValidCpfDigits(tok)) return "pf";
+  }
+  return null;
+}
+
 /**
  * Classificação efêmera em memória (Zero-PII): retorna apenas "pf" | "pj" | "indeterminado"
  * e descarta imediatamente qualquer documento ou texto bruto.
  * @param {string} ephemeralHint
- * @param {string} [ephemeralDoc]
+ * @param {string | readonly string[]} [ephemeralDocs]
  * @returns {"pf" | "pj" | "indeterminado"}
  */
-export function inferCounterpartyProfileEphemeral(ephemeralHint, ephemeralDoc = "") {
-  const docDigits = String(ephemeralDoc ?? "").replace(/\D/g, "");
-  if (isValidCnpjDigits(docDigits)) return "pj";
-  if (isValidCpfDigits(docDigits)) return "pf";
-
+export function inferCounterpartyProfileEphemeral(ephemeralHint, ephemeralDocs = "") {
   const hintStr = String(ephemeralHint ?? "");
-  const cnpjFmt = hintStr.match(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g) || [];
-  for (const tok of cnpjFmt) {
-    if (isValidCnpjDigits(tok.replace(/\D/g, ""))) return "pj";
-  }
-  const cnpjRaw = hintStr.match(/(?<!\d)\d{14}(?!\d)/g) || [];
-  for (const tok of cnpjRaw) {
-    if (isValidCnpjDigits(tok)) return "pj";
-  }
-
-  const cpfFmt = hintStr.match(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g) || [];
-  for (const tok of cpfFmt) {
-    if (isValidCpfDigits(tok.replace(/\D/g, ""))) return "pf";
-  }
-  const cpfRaw = hintStr.match(/(?<!\d)\d{11}(?!\d)/g) || [];
-  for (const tok of cpfRaw) {
-    if (isValidCpfDigits(tok)) return "pf";
-  }
-
   const norm = normalizeTextLocal(hintStr);
-  if (!norm) return "indeterminado";
-  if (ACQUIRER_MARKETPLACE_RE.test(norm) && !DIRECT_PUBLIC_OR_ASSOC_RE.test(norm)) {
+  // Adquirentes/marketplaces intermedeiam vendas PF e PJ: mesmo com CNPJ válido do
+  // intermediador, o comprador final é desconhecido e deve ir para revisão manual.
+  if (norm && ACQUIRER_MARKETPLACE_RE.test(norm) && !DIRECT_PUBLIC_OR_ASSOC_RE.test(norm)) {
     return "indeterminado";
   }
+
+  const docList = Array.isArray(ephemeralDocs) ? ephemeralDocs : [ephemeralDocs];
+  let sawCpfInDocs = false;
+  for (const docItem of docList) {
+    const res = scanTextForValidDocProfile(docItem);
+    if (res === "pj") return "pj";
+    if (res === "pf") sawCpfInDocs = true;
+  }
+  if (sawCpfInDocs) return "pf";
+
+  const hintDoc = scanTextForValidDocProfile(hintStr);
+  if (hintDoc) return hintDoc;
+
+  if (!norm) return "indeterminado";
   if (CORP_INST_RE.test(norm) || CORP_ME_SUFFIX_RE.test(norm)) {
     return "pj";
   }
@@ -679,10 +694,10 @@ export function parseBankCsvZeroPii(rawText, options = {}) {
     }
 
     const tipoHint = colTipo >= 0 ? String(row[colTipo] || "") : "";
-    const ephemeralDoc = docCols.map((ci) => row[ci] || "").join(" ").trim();
-    inlinePiiDescartados += countPiiMatches(`${rawDesc} ${tipoHint} ${ephemeralDoc}`);
+    const docValues = docCols.map((ci) => String(row[ci] ?? "").trim()).filter(Boolean);
+    inlinePiiDescartados += countPiiMatches(`${rawDesc} ${tipoHint} ${docValues.join(" ")}`);
     const cls = classifyBankMovement(signedC, `${tipoHint} ${rawDesc}`, defaultRevCat);
-    const perfilRaw = inferCounterpartyProfileEphemeral(`${tipoHint} ${rawDesc}`, ephemeralDoc);
+    const perfilRaw = inferCounterpartyProfileEphemeral(`${tipoHint} ${rawDesc}`, docValues);
     const routing = resolveCreditRouting(
       cls.categoria,
       perfilRaw,
