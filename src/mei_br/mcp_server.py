@@ -837,7 +837,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             "3. Gere a agenda de prazos em `gerar_calendario_obrigacoes_ics`, informando "
             "`estrategia_nf_pf_2027` (`consolidada_mensal`, `dasn_anual` ou "
             "`individual_por_operacao`) e, quando usar `consolidada_mensal`, opcionalmente "
-            "`dia_fechamento_nf_consolidada` (1–28, padrão 26)."
+            "`dia_fechamento_nf_consolidada` (1-28, padrão 26)."
         )
 
     @server.prompt(
