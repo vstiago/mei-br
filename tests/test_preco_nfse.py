@@ -180,6 +180,9 @@ def test_preco_nfse_respeita_flags_nf_regras() -> None:
     )
     assert res_no_dasn.estrategia_pf_recomendada == "consolidada_mensal"
     assert len(res_no_dasn.opcoes_pf_2027) == 2
+    assert not any(
+        "dasn-simei" in a.lower() for a in res_no_dasn.alertas if "regra 2027" in a.lower()
+    )
 
     no_cons = base_params.model_copy(
         update={
@@ -194,6 +197,10 @@ def test_preco_nfse_respeita_flags_nf_regras() -> None:
     )
     assert res_no_cons.estrategia_pf_recomendada == "dasn_anual"
     assert len(res_no_cons.opcoes_pf_2027) == 2
+    assert any("sem nota consolidada mensal disponível" in a.lower() for a in res_no_cons.alertas)
+    assert not any(
+        "emitir a nota fiscal consolidada mensal" in a.lower() for a in res_no_cons.alertas
+    )
 
     only_ind = base_params.model_copy(
         update={
@@ -211,3 +218,52 @@ def test_preco_nfse_respeita_flags_nf_regras() -> None:
     )
     assert res_only_ind.estrategia_pf_recomendada == "individual_por_operacao"
     assert len(res_only_ind.opcoes_pf_2027) == 1
+    assert any("apenas via nota individual" in a.lower() for a in res_only_ind.alertas)
+    assert not any("dasn-simei como df-e" in a.lower() for a in res_only_ind.alertas)
+    assert not any("consolidada mensal" in a.lower() for a in res_only_ind.alertas)
+
+    res_only_ind_sol = evaluate_preco_nfse_mei(
+        PrecoNfseInput(
+            tipo_cliente="pessoa_fisica",
+            cliente_pf_solicitou_nf=True,
+        ),
+        only_ind,
+    )
+    assert not any("não some essa venda" in a.lower() for a in res_only_ind_sol.alertas)
+
+
+def test_preco_nfse_prazos_ano_base_b2b_e_base_legal() -> None:
+    res = run_preco_nfse_mei(
+        PrecoNfseInput(
+            tipo_cliente="misto_pf_pj",
+            tipo_operacao="comercio_industria_icms",
+            cliente_pf_solicitou_nf=True,
+            cliente_pj_regime_regular_ibs_cbs=True,
+        ),
+        reference_date=date(2027, 2, 1),
+    )
+    assert any("maio/2027" in o and "entregue em 2028" in o for o in res.opcoes_pf_2027)
+    assert any(
+        "último dia do próprio mês da operação" in o
+        and "NÃO incluir vendas PJ nem PF com nota individual" in o
+        for o in res.opcoes_pf_2027
+    )
+    assert any(
+        "mesmo sem pedido pf" in a.lower() and "trânsito físico" in a.lower() for a in res.alertas
+    )
+    assert any("sem destaque de ibs/cbs" in a.lower() for a in res.alertas)
+    assert not any("art. 169" in a.lower() for a in res.alertas)
+
+    passo1 = next(p for p in res.passos_praticos if p.ordem == 1)
+    passo2 = next(p for p in res.passos_praticos if p.ordem == 2)
+    assert "gov.br Prata/Ouro" in passo1.documentos_sugeridos[0]
+    assert "PF que solicitar nota" in passo1.acao
+    assert "dia 20 do mês seguinte" in passo2.acao
+    assert "último dia do próprio mês da operação" in passo2.acao
+
+    normas = {c.norma: c.dispositivo for c in res.fundamento_legal}
+    assert "LC nº 123/2006 (alterada pela LC nº 214/2025)" in normas
+    assert normas["LC nº 123/2006 (alterada pela LC nº 214/2025)"] == "Art. 26, § 6º, II"
+    assert "LC nº 214/2025" in normas
+    assert "Arts. 41, 516 e 517" in normas["LC nº 214/2025"]
+    assert "169" not in normas["LC nº 214/2025"]

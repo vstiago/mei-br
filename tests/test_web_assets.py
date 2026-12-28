@@ -3182,6 +3182,7 @@ import fs from "node:fs";
 import {{ registerWebMcpTools }} from "./webmcp.js";
 import {{ evaluatePrecoNfseMei }} from "./engine.js";
 import {{ renderPrecoNfseResults }} from "./app/render-mei-core.js";
+import {{ PRESETS }} from "./app/presets.js";
 
 const paramsPayload = JSON.parse(fs.readFileSync("./data/params.json", "utf8"));
 const registered = [];
@@ -3201,11 +3202,16 @@ assert.ok(tool);
 assert.equal(tool.inputSchema.additionalProperties, false);
 assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), {json.dumps(expected_fields)});
 assert.ok(tool.inputSchema.properties.tipo_cliente.enum.includes("misto_pf_pj"));
+assert.equal(tool.inputSchema.properties.custo_direto_unitario.minimum, 0);
+assert.equal(tool.inputSchema.properties.custo_fixo_mensal_outros.minimum, 0);
 assert.deepEqual(tool.inputSchema.properties.volume_vendas_pf.enum, [
   "nao_informado",
   "baixo_esporadico",
   "recorrente_alto",
 ]);
+
+assert.equal(PRESETS["venda-pf-2027"][2].cliente_pf_solicitou_nf, false);
+assert.equal(PRESETS["venda-pf-2027"][2].volume_vendas_pf, "baixo_esporadico");
 
 const resMisto = evaluatePrecoNfseMei(
   {{
@@ -3219,6 +3225,22 @@ const resMisto = evaluatePrecoNfseMei(
 const html = renderPrecoNfseResults(resMisto);
 assert.ok(html.includes("Mista: PJ individual + PF simplificada (2027+)"));
 assert.ok(html.includes("Nota consolidada mensal (CGSN 196)"));
+assert.ok(html.includes("PF s/ NF indiv."));
+assert.ok(html.includes("alert-box amber"));
+
+const resSol = evaluatePrecoNfseMei(
+  {{
+    tipo_cliente: "pessoa_fisica",
+    tipo_operacao: "servicos_iss",
+    cliente_pf_solicitou_nf: true,
+  }},
+  paramsPayload,
+  "2027-01-15",
+);
+const htmlSol = renderPrecoNfseResults(resSol);
+assert.ok(
+  htmlSol.includes("Demais vendas PF em que o cliente NÃO pediu nota individual"),
+);
 console.log(JSON.stringify({{ ok: true }}));
 """
     proc = subprocess.run(

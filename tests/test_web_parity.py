@@ -365,6 +365,37 @@ PARITY_CASES: list[dict[str, Any]] = [
             "cliente_pf_solicitou_nf": True,
         },
     },
+    {
+        "tool": "preco-nfse",
+        "date": "2027-07-01",
+        "input": {
+            "categoria_mei": "comercio_industria",
+            "tipo_operacao": "comercio_industria_icms",
+            "tipo_cliente": "misto_pf_pj",
+            "cliente_pf_solicitou_nf": True,
+            "cliente_pj_regime_regular_ibs_cbs": True,
+        },
+    },
+    {
+        "tool": "preco-nfse",
+        "date": "2026-12-01",
+        "input": {
+            "categoria_mei": "comercio_e_servicos",
+            "tipo_operacao": "servicos_iss",
+            "tipo_cliente": "misto_pf_pj",
+            "cliente_pf_solicitou_nf": True,
+        },
+    },
+    {
+        "tool": "preco-nfse",
+        "date": "2027-08-01",
+        "input": {
+            "categoria_mei": "caminhoneiro_icms",
+            "tipo_operacao": "transporte_intermunicipal_cargas",
+            "tipo_cliente": "pessoa_fisica",
+            "volume_vendas_pf": "baixo_esporadico",
+        },
+    },
     # Tool 6: Compras Públicas (4 cases)
     {
         "tool": "compras-publicas",
