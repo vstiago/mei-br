@@ -611,7 +611,7 @@ def rescisao(
 @click.option(
     "--dia-fechamento-nf-consolidada",
     default=None,
-    type=int,
+    type=click.IntRange(1, 28),
     help="Dia alvo de fechamento mensal da NF consolidada PF (1-28, padrão 26).",
 )
 @click.option("--date", "ref_date_str", default=None, help="Data de referência (YYYY-MM-DD).")

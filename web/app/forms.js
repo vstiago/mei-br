@@ -342,6 +342,7 @@ export function readToolInput(toolId, hooks = {}) {
   }
   if (toolId === "calendario-obrigacoes") {
     const calDiaRaw = document.getElementById("cal-dia-nf-consolidada")?.value.trim() ?? "";
+    const calDiaNum = calDiaRaw !== "" ? Number(calDiaRaw) : null;
     return {
       porte_perfil: document.getElementById("cal-porte").value,
       ano_calendario: Number(document.getElementById("cal-ano").value || 2027),
@@ -355,7 +356,8 @@ export function readToolInput(toolId, hooks = {}) {
       dias_antecedencia_alerta: Number(document.getElementById("cal-antecedencia").value || 0),
       incluir_alerta_vespera: Boolean(document.getElementById("cal-vespera").checked),
       estrategia_nf_pf_2027: document.getElementById("cal-estrategia-nf-pf")?.value || "nao_informada",
-      dia_fechamento_nf_consolidada: calDiaRaw !== "" ? Number(calDiaRaw) : null,
+      dia_fechamento_nf_consolidada:
+        calDiaRaw === "" ? null : Number.isFinite(calDiaNum) ? calDiaNum : calDiaRaw,
     };
   }
   if (toolId === "capital-de-giro-split") {

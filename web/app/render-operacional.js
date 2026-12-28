@@ -628,8 +628,11 @@ export function renderCalendarioObrigacoesResults(res, estrategiaOverride = null
     dasn_anual: "PF 2027+: DASN-SIMEI anual (CGSN 195)",
     individual_por_operacao: "PF 2027+: Individual por operação",
   };
-  let estrategiaKey = estrategiaOverride || "";
-  if (!estrategiaKey || estrategiaKey === "nao_informada") {
+  const nfPfAtivo =
+    (res.porte_perfil === "mei_geral" || res.porte_perfil === "mei_caminhoneiro") &&
+    Number(res.ano_calendario) >= 2027;
+  let estrategiaKey = nfPfAtivo ? estrategiaOverride || "" : "";
+  if (nfPfAtivo && (!estrategiaKey || estrategiaKey === "nao_informada")) {
     if ((res.eventos ?? []).some((e) => String(e.codigo || "").startsWith("nf-consolidada-pf-"))) {
       estrategiaKey = "consolidada_mensal";
     } else if ((res.alertas ?? []).some((a) => String(a).includes("ESTRATEGIA DASN ANUAL PF"))) {
@@ -641,7 +644,7 @@ export function renderCalendarioObrigacoesResults(res, estrategiaOverride = null
     }
   }
   const estrategiaBadge =
-    estrategiaKey && estrategiaLabelMap[estrategiaKey]
+    nfPfAtivo && estrategiaKey && estrategiaLabelMap[estrategiaKey]
       ? `<span class="badge badge-blue">${esc(estrategiaLabelMap[estrategiaKey])}</span>`
       : "";
   const porteLabelMap = {
