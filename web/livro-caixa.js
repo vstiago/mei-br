@@ -45,6 +45,27 @@ export const CATEGORIA_LABELS = {
   caminhoneiro: "MEI Caminhoneiro (teto especial)",
 };
 
+export const ESTRATEGIA_NF_PF_OPTIONS = [
+  "nao_informada",
+  "dasn_anual",
+  "consolidada_mensal",
+  "individual_por_operacao",
+];
+
+const ESTRATEGIA_NF_PF_SET = new Set(ESTRATEGIA_NF_PF_OPTIONS);
+
+export const ESTRATEGIA_NF_PF_LABELS = {
+  nao_informada: "Não informada",
+  dasn_anual: "DASN-SIMEI anual (CGSN 195 — ano-base 2027+)",
+  consolidada_mensal: "Nota consolidada mensal (CGSN 196)",
+  individual_por_operacao: "Nota individual por operação",
+};
+
+function normalizeEstrategiaNfPf(raw) {
+  const s = String(raw ?? "").trim();
+  return ESTRATEGIA_NF_PF_SET.has(s) ? s : "nao_informada";
+}
+
 const FIELD_META = {
   comercio_sem_nf: {
     label: "Comércio Sem NF",
@@ -170,15 +191,49 @@ function emptyMonthRow(mes) {
   };
 }
 
-function makeFieldColumn(field, custom = {}) {
+const FIELD_META_2027 = {
+  comercio_sem_nf: {
+    label: "Comércio PF s/ NF indiv. (Consolidada/DASN)",
+    shortLabel: "Com. PF s/ NF",
+    csvHeader: "Revenda PF s/ NF indiv.",
+  },
+  comercio_com_nf: {
+    label: "Comércio Com NF indiv. (PJ + PF c/ pedido)",
+    shortLabel: "Com. c/ NF indiv.",
+    csvHeader: "Revenda Com NF indiv.",
+  },
+  industria_sem_nf: {
+    label: "Indústria PF s/ NF indiv. (Consolidada/DASN)",
+    shortLabel: "Ind. PF s/ NF",
+    csvHeader: "Industria PF s/ NF indiv.",
+  },
+  industria_com_nf: {
+    label: "Indústria Com NF indiv. (PJ + PF c/ pedido)",
+    shortLabel: "Ind. c/ NF indiv.",
+    csvHeader: "Industria Com NF indiv.",
+  },
+  servicos_sem_nf: {
+    label: "Serviços PF s/ NF indiv. (Consolidada/DASN)",
+    shortLabel: "Serv. PF s/ NF",
+    csvHeader: "Servicos PF s/ NF indiv.",
+  },
+  servicos_com_nf: {
+    label: "Serviços Com NF indiv. (PJ + PF c/ pedido)",
+    shortLabel: "Serv. c/ NF indiv.",
+    csvHeader: "Servicos Com NF indiv.",
+  },
+};
+
+function makeFieldColumn(field, custom = {}, is2027Plus = false) {
   const meta = FIELD_META[field];
+  const meta27 = is2027Plus ? FIELD_META_2027[field] : null;
   return {
     id: custom.id || field,
     fields: [field],
     primaryField: field,
-    label: custom.label || meta.label,
-    shortLabel: custom.shortLabel || meta.shortLabel,
-    csvHeader: custom.csvHeader || meta.csvHeader,
+    label: custom.label || meta27?.label || meta.label,
+    shortLabel: custom.shortLabel || meta27?.shortLabel || meta.shortLabel,
+    csvHeader: custom.csvHeader || meta27?.csvHeader || meta.csvHeader,
     role: meta.role,
   };
 }
@@ -188,6 +243,8 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
   const showAll = Boolean(options.showAll);
   const simplified = Boolean(options.simplified);
   const includeNonZeroHidden = Boolean(options.includeNonZeroHidden);
+  const is2027Plus = state !== null && state !== undefined && Number(state.ano) >= 2027;
+  const colOf = (field, custom = {}) => makeFieldColumn(field, custom, is2027Plus);
 
   let cols;
   if (showAll) {
@@ -224,7 +281,7 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
         makeFieldColumn("despesas_comprovadas"),
       ];
     } else {
-      cols = LIVRO_CAIXA_FIELDS.map((f) => makeFieldColumn(f));
+      cols = LIVRO_CAIXA_FIELDS.map((f) => colOf(f));
     }
   } else if (cat === "servicos") {
     cols = simplified
@@ -238,12 +295,12 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
             csvHeader: "Receita Servicos",
             role: "revenue",
           },
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("despesas_comprovadas"),
         ]
       : [
-          makeFieldColumn("servicos_sem_nf"),
-          makeFieldColumn("servicos_com_nf"),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("servicos_sem_nf"),
+          colOf("servicos_com_nf"),
+          colOf("despesas_comprovadas"),
         ];
   } else if (cat === "comercio") {
     cols = simplified
@@ -257,14 +314,14 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
             csvHeader: "Receita Comercio",
             role: "revenue",
           },
-          makeFieldColumn("compras_mercadorias"),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("compras_mercadorias"),
+          colOf("despesas_comprovadas"),
         ]
       : [
-          makeFieldColumn("comercio_sem_nf"),
-          makeFieldColumn("comercio_com_nf"),
-          makeFieldColumn("compras_mercadorias"),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("comercio_sem_nf"),
+          colOf("comercio_com_nf"),
+          colOf("compras_mercadorias"),
+          colOf("despesas_comprovadas"),
         ];
   } else if (cat === "transporte_passageiros") {
     cols = simplified
@@ -278,20 +335,24 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
             csvHeader: "Receita Transporte",
             role: "revenue",
           },
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("despesas_comprovadas"),
         ]
       : [
-          makeFieldColumn("servicos_sem_nf", {
-            shortLabel: "Transp. s/ NF",
-            label: "Transporte Sem NF",
-            csvHeader: "Transporte Sem NF",
+          colOf("servicos_sem_nf", {
+            shortLabel: is2027Plus ? "Transp. PF s/ NF" : "Transp. s/ NF",
+            label: is2027Plus
+              ? "Transporte PF s/ NF indiv. (Consolidada/DASN)"
+              : "Transporte Sem NF",
+            csvHeader: is2027Plus ? "Transporte PF s/ NF indiv." : "Transporte Sem NF",
           }),
-          makeFieldColumn("servicos_com_nf", {
-            shortLabel: "Transp. c/ NF",
-            label: "Transporte Com NF",
-            csvHeader: "Transporte Com NF",
+          colOf("servicos_com_nf", {
+            shortLabel: is2027Plus ? "Transp. c/ NF indiv." : "Transp. c/ NF",
+            label: is2027Plus
+              ? "Transporte Com NF indiv. (PJ + PF c/ pedido)"
+              : "Transporte Com NF",
+            csvHeader: is2027Plus ? "Transporte Com NF indiv." : "Transporte Com NF",
           }),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("despesas_comprovadas"),
         ];
   } else if (cat === "caminhoneiro") {
     cols = simplified
@@ -305,20 +366,22 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
             csvHeader: "Receita Frete",
             role: "revenue",
           },
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("despesas_comprovadas"),
         ]
       : [
-          makeFieldColumn("comercio_sem_nf", {
-            shortLabel: "Frete s/ NF",
-            label: "Frete Sem CT-e/NF",
-            csvHeader: "Frete Sem NF",
+          colOf("comercio_sem_nf", {
+            shortLabel: is2027Plus ? "Frete PF s/ NF" : "Frete s/ NF",
+            label: is2027Plus ? "Frete PF s/ NF indiv. (Consolidada/DASN)" : "Frete Sem CT-e/NF",
+            csvHeader: is2027Plus ? "Frete PF s/ NF indiv." : "Frete Sem NF",
           }),
-          makeFieldColumn("comercio_com_nf", {
-            shortLabel: "Frete c/ CT-e/NF",
-            label: "Frete Com CT-e/NF",
-            csvHeader: "Frete Com CTe/NF",
+          colOf("comercio_com_nf", {
+            shortLabel: is2027Plus ? "Frete c/ CT-e/NF indiv." : "Frete c/ CT-e/NF",
+            label: is2027Plus
+              ? "Frete Com CT-e/NF indiv. (PJ + PF c/ pedido)"
+              : "Frete Com CT-e/NF",
+            csvHeader: is2027Plus ? "Frete Com CTe/NF indiv." : "Frete Com CTe/NF",
           }),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("despesas_comprovadas"),
         ];
   } else {
     // misto
@@ -342,23 +405,23 @@ export function getActiveLivroCaixaColumns(categoriaMei = "servicos", state = nu
             csvHeader: "Receita Servicos",
             role: "revenue",
           },
-          makeFieldColumn("compras_mercadorias"),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("compras_mercadorias"),
+          colOf("despesas_comprovadas"),
         ]
       : [
-          makeFieldColumn("comercio_sem_nf"),
-          makeFieldColumn("comercio_com_nf"),
-          makeFieldColumn("servicos_sem_nf"),
-          makeFieldColumn("servicos_com_nf"),
-          makeFieldColumn("compras_mercadorias"),
-          makeFieldColumn("despesas_comprovadas"),
+          colOf("comercio_sem_nf"),
+          colOf("comercio_com_nf"),
+          colOf("servicos_sem_nf"),
+          colOf("servicos_com_nf"),
+          colOf("compras_mercadorias"),
+          colOf("despesas_comprovadas"),
         ];
   }
 
   if (includeNonZeroHidden && state && Array.isArray(state.meses)) {
     const hiddenItems = getHiddenNonZeroFields(state, cols);
     if (hiddenItems.length > 0) {
-      const extraCols = hiddenItems.map((h) => makeFieldColumn(h.field));
+      const extraCols = hiddenItems.map((h) => colOf(h.field));
       const merged = [...cols, ...extraCols];
       const rev = merged.filter((c) => c.role === "revenue");
       const pur = merged.filter((c) => c.role === "purchases");
@@ -435,19 +498,29 @@ export function setColumnCellValue(row, col, rawValue) {
   return row;
 }
 
-export function createDefaultLivroCaixaState(ano = 2027, categoriaMei = "servicos") {
+export function createDefaultLivroCaixaState(
+  ano = 2027,
+  categoriaMei = "servicos",
+  estrategiaNfPf2027 = "nao_informada",
+) {
   const safeYear = Math.min(2035, Math.max(2020, Math.trunc(Number(ano) || 2027)));
   return {
     schema: LIVRO_CAIXA_SCHEMA,
     ano: safeYear,
     categoria_mei: CATEGORIA_LABELS[categoriaMei] ? categoriaMei : "servicos",
+    estrategia_nf_pf_2027: normalizeEstrategiaNfPf(estrategiaNfPf2027),
     meses: MESES_LABELS.map((_, idx) => emptyMonthRow(idx + 1)),
   };
 }
 
-export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto") {
+export function createExampleLivroCaixaState(
+  ano = 2027,
+  categoriaMei = "misto",
+  estrategiaNfPf2027 = "nao_informada",
+) {
   const safeYear = Math.min(2035, Math.max(2020, Math.trunc(Number(ano) || 2027)));
   const cat = CATEGORIA_LABELS[categoriaMei] ? categoriaMei : "misto";
+  const estrategia = normalizeEstrategiaNfPf(estrategiaNfPf2027);
 
   const servicosComNf = [
     "3400.00",
@@ -539,6 +612,7 @@ export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto")
       schema: LIVRO_CAIXA_SCHEMA,
       ano: safeYear,
       categoria_mei: cat,
+      estrategia_nf_pf_2027: estrategia,
       meses: MESES_LABELS.map((_, idx) => ({
         ...emptyMonthRow(idx + 1),
         servicos_sem_nf: servicosSemNf[idx],
@@ -595,6 +669,7 @@ export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto")
       schema: LIVRO_CAIXA_SCHEMA,
       ano: safeYear,
       categoria_mei: cat,
+      estrategia_nf_pf_2027: estrategia,
       meses: MESES_LABELS.map((_, idx) => ({
         ...emptyMonthRow(idx + 1),
         comercio_sem_nf: comVendasSemNf[idx],
@@ -652,6 +727,7 @@ export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto")
       schema: LIVRO_CAIXA_SCHEMA,
       ano: safeYear,
       categoria_mei: cat,
+      estrategia_nf_pf_2027: estrategia,
       meses: MESES_LABELS.map((_, idx) => ({
         ...emptyMonthRow(idx + 1),
         comercio_sem_nf: freteSemNf[idx],
@@ -666,6 +742,7 @@ export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto")
     schema: LIVRO_CAIXA_SCHEMA,
     ano: safeYear,
     categoria_mei: cat,
+    estrategia_nf_pf_2027: estrategia,
     meses: MESES_LABELS.map((_, idx) => ({
       mes: idx + 1,
       comercio_sem_nf: comercioSemNf[idx],
@@ -681,7 +758,11 @@ export function createExampleLivroCaixaState(ano = 2027, categoriaMei = "misto")
 }
 
 export function normalizeLivroCaixaState(input) {
-  const base = createDefaultLivroCaixaState(input?.ano, input?.categoria_mei);
+  const base = createDefaultLivroCaixaState(
+    input?.ano,
+    input?.categoria_mei,
+    input?.estrategia_nf_pf_2027,
+  );
   const incoming = Array.isArray(input?.meses) ? input.meses : [];
   const byMes = new Map();
   for (let i = 0; i < incoming.length && i < 12; i++) {
@@ -719,11 +800,15 @@ export function compactLivroCaixaForShare(state) {
       compactMonths[String(row.mes)] = vals;
     }
   }
-  return {
+  const out = {
     ano: normalized.ano,
     categoria_mei: normalized.categoria_mei,
     m: compactMonths,
   };
+  if (normalized.estrategia_nf_pf_2027 !== "nao_informada") {
+    out.e = normalized.estrategia_nf_pf_2027;
+  }
+  return out;
 }
 
 export function expandLivroCaixaFromShare(payload) {
@@ -736,6 +821,7 @@ export function expandLivroCaixaFromShare(payload) {
   const base = createDefaultLivroCaixaState(
     payload.ano ?? payload.y,
     payload.categoria_mei ?? payload.c,
+    payload.estrategia_nf_pf_2027 ?? payload.e,
   );
   const compactMap = payload.m && typeof payload.m === "object" ? payload.m : {};
   for (const row of base.meses) {
@@ -898,6 +984,46 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
       `Atenção IRPF no CPF: Sem escrituração contábil formal, cerca de ${formatBrlFromCents(parcelaTributavelCents)} do lucro líquido excede a presunção isenta e pode ser tributável no IRPF. Confira na calculadora MEI no IRPF.`,
     );
   }
+  const fechamentoMeses = mesesResumo.map((m) => {
+    const servPfC = normalizeMoneyInput(m.servicos_sem_nf);
+    const comIndPfC = normalizeMoneyInput(m.comercio_sem_nf) + normalizeMoneyInput(m.industria_sem_nf);
+    return {
+      mes: m.mes,
+      label: m.label,
+      servicos_base_pf: centsToFixed(servPfC),
+      comercio_industria_base_pf: centsToFixed(comIndPfC),
+      total_base_pf: centsToFixed(servPfC + comIndPfC),
+    };
+  });
+  const fechamentoPfVigente = normalized.ano >= 2027;
+  const fechamentoComIndC = totalComSemNfCents + totalIndSemNfCents;
+  const fechamentoNfPf2027 = {
+    vigente: fechamentoPfVigente,
+    estrategia_nf_pf_2027: normalized.estrategia_nf_pf_2027,
+    total_servicos_base_pf: centsToFixed(totalServSemNfCents),
+    total_comercio_industria_base_pf: centsToFixed(fechamentoComIndC),
+    total_base_pf: centsToFixed(totalSemNfCents),
+    meses: fechamentoMeses,
+  };
+
+  if (fechamentoPfVigente && totalSemNfCents > 0n) {
+    if (normalized.estrategia_nf_pf_2027 === "individual_por_operacao") {
+      alertas.push(
+        `Atenção NF PF 2027 (individual por operação): há ${formatBrlFromCents(totalSemNfCents)} em "PF s/ NF indiv." pendente de emissão individual.`,
+      );
+    } else if (normalized.estrategia_nf_pf_2027 === "consolidada_mensal") {
+      alertas.push(
+        `Atenção NF Consolidada Mensal PF 2027 (anti-duplicidade, Res. CGSN 196/2026): emita até o último dia do próprio mês da operação (não dia 20). Após emitir a consolidada, NÃO mova o valor de "PF s/ NF indiv." para "Com NF indiv." nem misture PJ ou PF que pediu nota.`,
+      );
+    } else if (normalized.estrategia_nf_pf_2027 === "dasn_anual") {
+      alertas.push(
+        "Estratégia DASN anual PF (Res. CGSN 195/2026): as vendas PF de 2027+ serão declaradas como DF-e na DASN entregue a partir de 2028 (a DASN de maio/2027 refere-se ao ano-base 2026). Para comércio/carga com trânsito físico, a nota fiscal em trânsito segue obrigatória na SEFAZ.",
+      );
+    }
+    alertas.push(
+      "Ressalva operacional pendente: manuais e notas técnicas operacionais da DASN-SIMEI como DF-e e da nota consolidada mensal dependem de publicação oficial da RFB, do CGSN e das SEFAZs estaduais.",
+    );
+  }
   alertas.push(
     "Privacidade ativa: nenhum dado sai deste navegador. Ao imprimir ou exportar, preencha CNPJ, Razão Social e assinatura apenas no documento físico.",
   );
@@ -906,6 +1032,7 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
     versao_tabela: params.meta.version,
     ano: normalized.ano,
     categoria_mei: normalized.categoria_mei,
+    estrategia_nf_pf_2027: normalized.estrategia_nf_pf_2027,
     meses: mesesResumo,
     meses_com_movimento: mesesComMovimento,
     mes_cruzou_100: mesCruzou100,
@@ -937,6 +1064,7 @@ export function computeLivroCaixaSummary(state, paramsPayload, referenceDate = n
     percentual_compras_sobre_receita_pct:
       pctComprasCents === null ? null : centsToFixed(pctComprasCents),
     alerta_regra_80_compras: alertaRegra80,
+    fechamento_nf_pf_2027: fechamentoNfPf2027,
     alertas,
     aviso_legal: AVISO_LEGAL_MEI,
   };
@@ -1349,8 +1477,28 @@ export function buildLivroCaixaXlsx(summary, state, viewOptions = {}) {
     ],
   ];
 
+  // Linhas 1–13 da aba "Espelho DASN-SIMEI" permanecem intactas; bloco informativo 2027+ inicia na linha 15.
+  if (summary.fechamento_nf_pf_2027?.vigente) {
+    const f27 = summary.fechamento_nf_pf_2027;
+    const estLabel =
+      ESTRATEGIA_NF_PF_LABELS[f27.estrategia_nf_pf_2027] || f27.estrategia_nf_pf_2027;
+    sheet2Rows.push(
+      [{ v: "Fechamento NF PF 2027 (Base s/ NF Indiv.)", type: "s", style: 2 }, { v: "Valor / Regra", type: "s", style: 2 }],
+      [{ v: "Estratégia PF 2027+ selecionada", type: "s" }, { v: estLabel, type: "s" }],
+      [{ v: "Serviços Base PF s/ NF indiv. (Emissor Nacional NFS-e)", type: "s" }, { v: Number(f27.total_servicos_base_pf), type: "n", style: 3 }],
+      [{ v: "Comércio/Indústria Base PF s/ NF indiv. (SEFAZ estadual)", type: "s" }, { v: Number(f27.total_comercio_industria_base_pf), type: "n", style: 3 }],
+      [{ v: "Total Base PF s/ NF indiv.", type: "s", style: 6 }, { v: Number(f27.total_base_pf), type: "n", style: 4 }],
+      [
+        {
+          v: "Anti-duplicidade: NAO mova apos emitir a consolidada; prazo legal: ultimo dia do proprio mes da operacao (ano-base 2027 entregue em 2028+ se DASN).",
+          type: "s",
+        },
+      ],
+    );
+  }
+
   const colWidths1 = [18, ...cols.map(() => 18), 18, 18, 18];
-  const colWidths2 = [52, 22];
+  const colWidths2 = [56, 30];
 
   return buildXlsxBytes([
     { name: sheet1Name, colWidths: colWidths1, freezeRow: 4, rows: sheet1Rows },
@@ -1516,7 +1664,7 @@ function mapHeaderToField(headerText, categoriaMei) {
     return "IGNORE";
   }
 
-  const hasSem = /\b(sem nf|s nf|sem nota|s nota)\b/.test(tok);
+  const hasSem = /\b(sem nf|s nf|sem nota|s nota|pf s nf|pf sem nf|s nf indiv|sem nf indiv)\b/.test(tok);
 
   if (/\b(industria|ind)\b/.test(tok)) {
     if (hasSem) return "industria_sem_nf";
@@ -1530,7 +1678,7 @@ function mapHeaderToField(headerText, categoriaMei) {
     if (hasSem) return "comercio_sem_nf";
     return "comercio_com_nf";
   }
-  if (/\b(comercio|revenda)\b/.test(tok) || /^com\s+(s|c|sem|com)\b/.test(tok)) {
+  if (/\b(comercio|revenda)\b/.test(tok) || /^com\s+(s|c|sem|com|pf)\b/.test(tok)) {
     if (hasSem) return "comercio_sem_nf";
     return "comercio_com_nf";
   }
@@ -1661,7 +1809,11 @@ export function parseLivroCaixaTableRows(rows, fallbackState = null, visibleColu
     colMap = fallbackColMap;
   }
 
-  const nextState = createDefaultLivroCaixaState(detectedAno, detectedCat);
+  const nextState = createDefaultLivroCaixaState(
+    detectedAno,
+    detectedCat,
+    fallbackState?.estrategia_nf_pf_2027,
+  );
   let importedMonths = 0;
 
   if (headerRowIdx >= 0 && colMap) {
