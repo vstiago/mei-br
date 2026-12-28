@@ -11,7 +11,7 @@ import pytest
 
 from mei_br.core.zero_pii import detect_pii_in_string
 from mei_br.engine import run_raio_x
-from mei_br.models import RaioXInput, RaioXResult
+from mei_br.models import PrecoNfseInput, RaioXInput, RaioXResult
 from mei_br.params import load_anexo_xi_catalog, load_params
 from mei_br.rules.raio_x import (
     _build_context,
@@ -205,3 +205,161 @@ def test_raio_x_modulos_isolados_diretos() -> None:
     fr_res = _run_modulo_fator_r(ctx_me)
     assert fr_res is not None
     assert any(e.codigo == "ECON_FATOR_R_ANEXO_III" for e in ctx_me.economias)
+
+
+def test_raio_x_nf_pf_2027_alerta_deeplink_e_guardrails() -> None:
+    # 1) MEI 2027+, pct_vendas_b2b == 0 -> alerta + passo preco-nfse pessoa_fisica
+    res_pf = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="servicos_anexo_3",
+            faturamento_12m=Decimal("60000.00"),
+            pct_vendas_b2b=Decimal("0.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert any("NF Pessoa Física 2027+" in a and "106-C" in a for a in res_pf.alertas)
+    assert any("manuais e notas técnicas operacionais" in a for a in res_pf.alertas)
+    assert len(res_pf.passos_praticos) <= 10
+    pf_steps = [s for s in res_pf.passos_praticos if "Roteador Preço & NF" in s.canal]
+    assert len(pf_steps) == 1
+    assert pf_steps[0].url_oficial is not None
+    frag = pf_steps[0].url_oficial.split("#s=", 1)[1]
+    decoded = _decode_fragment(f"#s={frag}")
+    assert decoded["t"] == "preco-nfse"
+    assert decoded["f"] == {
+        "categoria_mei": "servicos",
+        "tipo_operacao": "servicos_iss",
+        "tipo_cliente": "pessoa_fisica",
+    }
+
+    # 2) Invariante: score, riscos e contagem de modulos identicos com b2b=0 vs b2b=100
+    res_b2b = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="servicos_anexo_3",
+            faturamento_12m=Decimal("60000.00"),
+            pct_vendas_b2b=Decimal("100.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert res_pf.score_saude_fiscal == res_b2b.score_saude_fiscal
+    assert res_pf.todos_riscos == res_b2b.todos_riscos
+    assert res_pf.total_riscos_identificados == res_b2b.total_riscos_identificados
+    assert res_pf.total_modulos_executados == res_b2b.total_modulos_executados
+    assert not any("NF Pessoa Física 2027+" in a for a in res_b2b.alertas)
+    assert not any("Roteador Preço & NF" in s.canal for s in res_b2b.passos_praticos)
+
+    # 3) MEI 2027+, 0 < pct_vendas_b2b < 100, comercio -> misto_pf_pj + comercio_industria_icms
+    res_misto = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="comercio",
+            faturamento_12m=Decimal("60000.00"),
+            pct_vendas_b2b=Decimal("50.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert any("trânsito físico" in a for a in res_misto.alertas)
+    misto_step = next(s for s in res_misto.passos_praticos if "Roteador Preço & NF" in s.canal)
+    assert misto_step.url_oficial is not None
+    decoded_m = _decode_fragment("#s=" + misto_step.url_oficial.split("#s=", 1)[1])
+    assert decoded_m["f"] == {
+        "categoria_mei": "comercio_industria",
+        "tipo_operacao": "comercio_industria_icms",
+        "tipo_cliente": "misto_pf_pj",
+    }
+
+    # 4) Caminhoneiro -> caminhoneiro_icms + transporte_intermunicipal_cargas
+    res_cam = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_caminhoneiro",
+            atividade_principal="transporte_cargas",
+            faturamento_12m=Decimal("120000.00"),
+            pct_vendas_b2b=Decimal("40.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert any("CT-e/MDF-e/NFA-e" in a for a in res_cam.alertas)
+    cam_step = next(s for s in res_cam.passos_praticos if "Roteador Preço & NF" in s.canal)
+    assert cam_step.url_oficial is not None
+    decoded_c = _decode_fragment("#s=" + cam_step.url_oficial.split("#s=", 1)[1])
+    assert decoded_c["f"] == {
+        "categoria_mei": "caminhoneiro_icms",
+        "tipo_operacao": "transporte_intermunicipal_cargas",
+        "tipo_cliente": "misto_pf_pj",
+    }
+    assert decoded_c["d"] == res_cam.data_referencia_utilizada
+    PrecoNfseInput.model_validate(decoded_c["f"])
+
+    # 4b) Caminhoneiro + transporte_passageiros -> caminhoneiro_iss + servicos_iss
+    res_cam_pass = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_caminhoneiro",
+            atividade_principal="transporte_passageiros",
+            faturamento_12m=Decimal("120000.00"),
+            pct_vendas_b2b=Decimal("20.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert any("CT-e OS" in a for a in res_cam_pass.alertas)
+    cp_step = next(s for s in res_cam_pass.passos_praticos if "Roteador Preço & NF" in s.canal)
+    assert cp_step.url_oficial is not None
+    decoded_cp = _decode_fragment("#s=" + cp_step.url_oficial.split("#s=", 1)[1])
+    assert decoded_cp["d"] == res_cam_pass.data_referencia_utilizada
+    assert decoded_cp["f"] == {
+        "categoria_mei": "caminhoneiro_iss",
+        "tipo_operacao": "servicos_iss",
+        "tipo_cliente": "misto_pf_pj",
+    }
+    PrecoNfseInput.model_validate(decoded_cp["f"])
+
+    # 4c) 2028 + industria + saturacao do teto de 10 passos + ordem sequencial
+    res_2028 = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="industria",
+            consulta_cnae_ou_ocupacao="programador",
+            faturamento_12m=Decimal("135000.00"),
+            compras_mercadorias_ano=Decimal("115000.00"),
+            quantidade_empregados=3,
+            folha_empregados_mensal=Decimal("5100.00"),
+            valor_divida_das_atraso=Decimal("6000.00"),
+            recebe_bolsa_familia=True,
+            pct_vendas_b2b=Decimal("0.00"),
+        ),
+        reference_date=date(2028, 1, 15),
+    )
+    assert any("Correios/transportadora" in a for a in res_2028.alertas)
+    assert len(res_2028.passos_praticos) == 10
+    assert [s.ordem for s in res_2028.passos_praticos] == list(
+        range(1, len(res_2028.passos_praticos) + 1)
+    )
+    assert [s.ordem for s in res_pf.passos_praticos] == list(
+        range(1, len(res_pf.passos_praticos) + 1)
+    )
+
+    # 5) Guardrails: 2026 e me_simples NAO disparam
+    res_2026 = run_raio_x(
+        RaioXInput(
+            enquadramento="mei_geral",
+            atividade_principal="comercio",
+            faturamento_12m=Decimal("60000.00"),
+            pct_vendas_b2b=Decimal("0.00"),
+        ),
+        reference_date=date(2026, 10, 25),
+    )
+    assert not any("NF Pessoa Física 2027+" in a for a in res_2026.alertas)
+    assert not any("Roteador Preço & NF" in s.canal for s in res_2026.passos_praticos)
+
+    res_me = run_raio_x(
+        RaioXInput(
+            enquadramento="me_simples",
+            atividade_principal="servicos_anexo_3",
+            faturamento_12m=Decimal("240000.00"),
+            pct_vendas_b2b=Decimal("0.00"),
+        ),
+        reference_date=date(2027, 1, 15),
+    )
+    assert not any("NF Pessoa Física 2027+" in a for a in res_me.alertas)
+    assert not any("Roteador Preço & NF" in s.canal for s in res_me.passos_praticos)
