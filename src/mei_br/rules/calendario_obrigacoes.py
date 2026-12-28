@@ -160,6 +160,7 @@ def evaluate_calendario_obrigacoes(
         comp_m = 12 if m == 1 else m - 1
         comp_y = ano - 1 if m == 1 else ano
         comp_str = f"{comp_y}-{comp_m:02d}"
+        dasn_rel_aplica = dasn_rel_suffix if comp_y >= 2027 else ""
         is_perdao_month = (
             is_mei
             and inp.possui_perdao_lc238
@@ -181,7 +182,7 @@ def evaluate_calendario_obrigacoes(
                     descricao=(
                         f"Pagamento IMPRESCINDIVEL em dia ({das_str} estimado) no PGMEI oficial "
                         "e atualizacao do Relatorio Mensal Anexo X ate dia 20 do mes seguinte."
-                        f"{dasn_rel_suffix}"
+                        f"{dasn_rel_aplica}"
                     ),
                     multa_atraso_resumo=(
                         "PERDA INTEGRAL DO PERDAO LC 238/2026 + multa 0,33%/dia (max. 20%) + Selic"
@@ -204,7 +205,7 @@ def evaluate_calendario_obrigacoes(
                     descricao=(
                         f"Emitir guia oficial no PGMEI ({das_str} estimado; sem taxas extras) e "
                         "preencher Relatorio Mensal de Receitas Brutas (Anexo X)."
-                        f"{dasn_rel_suffix}"
+                        f"{dasn_rel_aplica}"
                     ),
                     multa_atraso_resumo=(
                         "Multa de 0,33%/dia (teto 20%) + Selic e risco de exclusao do SIMEI"
@@ -261,11 +262,15 @@ def evaluate_calendario_obrigacoes(
             "Declarar gratuitamente o faturamento bruto total (comercio e servicos) "
             "em gov.br/mei e informar se houve empregado no ano anterior."
         )
+        dasn_base_legal = "Res. CGSN no 140/2018 arts. 107 e 109 (MAED)"
         if estrategia_pf == "dasn_anual" and ano >= 2028:
             dasn_desc += (
                 f" Estrategia DASN anual PF (Res. CGSN 195/2026): cobre vendas PF sem CNPJ "
                 f"do ano-base {ano - 1} sem duplicar notas individuais ja emitidas "
                 "(ressalva: manuais/NTs operacionais pendentes)."
+            )
+            dasn_base_legal = (
+                "Res. CGSN no 140/2018 arts. 106-C (Res. CGSN 195/2026), 107 e 109 (MAED)"
             )
         eventos.append(
             ObrigacaoCalendarioItem(
@@ -280,7 +285,7 @@ def evaluate_calendario_obrigacoes(
                     f"MAED 2%/mes (teto 20%), minimo {maed_min_str} "
                     f"({maed_esp_str} se entrega espontanea) + inaptidao do CNPJ"
                 ),
-                base_legal="Res. CGSN no 140/2018 arts. 107 e 109 (MAED)",
+                base_legal=dasn_base_legal,
                 url_oficial=URL_DASN,
             )
         )
@@ -456,6 +461,8 @@ def evaluate_calendario_obrigacoes(
         url_cons = URL_NFSE if inp.atividade_servicos_iss else URL_PORTAL_MEI
         for m in range(1, 13):
             dt_cons = prev_business_day_weekend_only(date(ano, m, dia_nf_cons))
+            if dt_cons.month != m:
+                dt_cons = next_business_day_weekend_only(date(ano, m, dia_nf_cons))
             eventos.append(
                 ObrigacaoCalendarioItem(
                     codigo=f"nf-consolidada-pf-{ano}-{m:02d}",
@@ -783,6 +790,7 @@ def evaluate_calendario_obrigacoes(
         ),
     ]
 
+    op_simp_label = "opSimpNac=2 (MEI)" if is_mei else "opSimpNac=3 (ME/EPP Simples Nacional)"
     checklist_nfse = [
         ChecklistObrigacaoItem(
             codigo="nfse-credenciamento",
@@ -791,7 +799,7 @@ def evaluate_calendario_obrigacoes(
             prazo_referencia="Continuo (obrigatorio nacionalmente para prestadores MEI/ME)",
             acao_pratica=(
                 "Acessar nfse.gov.br/EmissorNacional com Gov.br Prata/Ouro ou certificado, "
-                "cadastrar servico favorito, serie padrao (zero taxa) e revisar opSimpNac=2, "
+                f"cadastrar servico favorito, serie padrao (zero taxa) e revisar {op_simp_label}, "
                 "cTribNac e cNBS (NT 009)."
             ),
             risco_ou_multa="Impossibilidade de faturar tomadores PJ ou orgaos publicos",
@@ -809,6 +817,8 @@ def evaluate_calendario_obrigacoes(
                 "A partir de 2027, PF sem pedido aceita nota individual, consolidada mensal "
                 "(ate ultimo dia do proprio mes; NAO incluir PJ nem PF c/ nota indiv.) ou "
                 "DASN-SIMEI anual (operacoes 2027+, entregues em 2028+). "
+                "Se o cliente PF solicitar nota individual, ela e obrigatoria (no Livro-Caixa, "
+                "nao mover 'PF s/ NF indiv.' para 'com NF indiv.'). "
                 "Ressalva: manuais/NTs oficiais pendentes."
             ),
             risco_ou_multa="Autuacao por falta de documento fiscal em fiscalizacao 2027+",

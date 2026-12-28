@@ -902,10 +902,14 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     throw new Error(`Estrategia NF PF 2027 invalida: '${estrategiaRaw}'`);
   }
   const diaConsRaw = inp.dia_fechamento_nf_consolidada;
-  const diaConsParsed =
-    diaConsRaw !== undefined && diaConsRaw !== null && diaConsRaw !== ""
-      ? clampInt(diaConsRaw, 26, 1, 28)
-      : null;
+  let diaConsParsed = null;
+  if (diaConsRaw !== undefined && diaConsRaw !== null && String(diaConsRaw).trim() !== "") {
+    const num = typeof diaConsRaw === "number" ? diaConsRaw : Number(String(diaConsRaw).trim());
+    if (!Number.isFinite(num) || !Number.isInteger(num) || num < 1 || num > 28) {
+      throw new Error("dia_fechamento_nf_consolidada deve ser um inteiro entre 1 e 28.");
+    }
+    diaConsParsed = num;
+  }
 
   const isMei = porte === "mei_geral" || porte === "mei_caminhoneiro";
   const nfPfAtivo = isMei && ano >= 2027;
@@ -953,6 +957,7 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     const compMPad = String(compM).padStart(2, "0");
     const mPad = String(m).padStart(2, "0");
     const compStr = `${compY}-${compMPad}`;
+    const dasnRelAplica = compY >= 2027 ? dasnRelSuffix : "";
     const isPerdaoMonth =
       isMei && possuiPerdao && compY === 2027 && compM >= 1 && compM <= params.perdao_lc238.meses_adimplencia_obrigatoria;
 
@@ -967,7 +972,7 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         descricao:
           `Pagamento IMPRESCINDIVEL em dia (${dasStr} estimado) no PGMEI oficial ` +
           "e atualizacao do Relatorio Mensal Anexo X ate dia 20 do mes seguinte." +
-          dasnRelSuffix,
+          dasnRelAplica,
         multa_atraso_resumo:
           "PERDA INTEGRAL DO PERDAO LC 238/2026 + multa 0,33%/dia (max. 20%) + Selic",
         base_legal: "LC no 238/2026 art. 5 par. 4; Portaria Conjunta RFB/PGFN no 740/2026",
@@ -984,7 +989,7 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         descricao:
           `Emitir guia oficial no PGMEI (${dasStr} estimado; sem taxas extras) e ` +
           "preencher Relatorio Mensal de Receitas Brutas (Anexo X)." +
-          dasnRelSuffix,
+          dasnRelAplica,
         multa_atraso_resumo: "Multa de 0,33%/dia (teto 20%) + Selic e risco de exclusao do SIMEI",
         base_legal: "Res. CGSN no 140/2018 arts. 40 e 106 par. 1",
         url_oficial: CAL_URL_PGMEI,
@@ -1028,11 +1033,13 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     let dasnDesc =
       "Declarar gratuitamente o faturamento bruto total (comercio e servicos) " +
       "em gov.br/mei e informar se houve empregado no ano anterior.";
+    let dasnBaseLegal = "Res. CGSN no 140/2018 arts. 107 e 109 (MAED)";
     if (estrategiaPf === "dasn_anual" && ano >= 2028) {
       dasnDesc +=
         ` Estrategia DASN anual PF (Res. CGSN 195/2026): cobre vendas PF sem CNPJ ` +
         `do ano-base ${ano - 1} sem duplicar notas individuais ja emitidas ` +
         "(ressalva: manuais/NTs operacionais pendentes).";
+      dasnBaseLegal = "Res. CGSN no 140/2018 arts. 106-C (Res. CGSN 195/2026), 107 e 109 (MAED)";
     }
     eventos.push({
       codigo: `dasn-simei-${ano}`,
@@ -1045,7 +1052,7 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       multa_atraso_resumo:
         `MAED 2%/mes (teto 20%), minimo ${maedMinStr} ` +
         `(${maedEspStr} se entrega espontanea) + inaptidao do CNPJ`,
-      base_legal: "Res. CGSN no 140/2018 arts. 107 e 109 (MAED)",
+      base_legal: dasnBaseLegal,
       url_oficial: CAL_URL_DASN,
     });
   } else {
@@ -1184,7 +1191,10 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
     const urlCons = servicos ? CAL_URL_NFSE : CAL_URL_PORTAL_MEI;
     for (let m = 1; m <= 12; m += 1) {
       const mPad = String(m).padStart(2, "0");
-      const dtCons = prevBusinessDayWeekendOnlyUtc(ano, m, diaNfCons);
+      let dtCons = prevBusinessDayWeekendOnlyUtc(ano, m, diaNfCons);
+      if (dtCons.slice(0, 7) !== `${ano}-${mPad}`) {
+        dtCons = nextBusinessDayWeekendOnlyUtc(ano, m, diaNfCons);
+      }
       eventos.push({
         codigo: `nf-consolidada-pf-${ano}-${mPad}`,
         data_limite: dtCons,
@@ -1482,7 +1492,7 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
       prazo_referencia: "Continuo (obrigatorio nacionalmente para prestadores MEI/ME)",
       acao_pratica:
         "Acessar nfse.gov.br/EmissorNacional com Gov.br Prata/Ouro ou certificado, " +
-        "cadastrar servico favorito, serie padrao (zero taxa) e revisar opSimpNac=2, " +
+        `cadastrar servico favorito, serie padrao (zero taxa) e revisar ${isMei ? "opSimpNac=2 (MEI)" : "opSimpNac=3 (ME/EPP Simples Nacional)"}, ` +
         "cTribNac e cNBS (NT 009).",
       risco_ou_multa: "Impossibilidade de faturar tomadores PJ ou orgaos publicos",
       url_oficial: CAL_URL_NFSE,
@@ -1498,6 +1508,8 @@ export function evaluateCalendarioObrigacoes(rawInput, paramsPayload, referenceD
         "A partir de 2027, PF sem pedido aceita nota individual, consolidada mensal " +
         "(ate ultimo dia do proprio mes; NAO incluir PJ nem PF c/ nota indiv.) ou " +
         "DASN-SIMEI anual (operacoes 2027+, entregues em 2028+). " +
+        "Se o cliente PF solicitar nota individual, ela e obrigatoria (no Livro-Caixa, " +
+        "nao mover 'PF s/ NF indiv.' para 'com NF indiv.'). " +
         "Ressalva: manuais/NTs oficiais pendentes.",
       risco_ou_multa: "Autuacao por falta de documento fiscal em fiscalizacao 2027+",
       url_oficial: CAL_URL_NFSE,
