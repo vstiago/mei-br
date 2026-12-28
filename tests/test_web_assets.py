@@ -3261,6 +3261,7 @@ def test_calendario_nf_pf_2027_webmcp_and_ui_alignment() -> None:
     assert 'id="cal-dia-nf-consolidada"' in index_html
     assert 'value="consolidada_mensal"' in index_html
     assert 'value="dasn_anual"' in index_html
+    assert 'value="individual_por_operacao"' in index_html
 
     node = shutil.which("node")
     if node is None:
@@ -3291,6 +3292,10 @@ const tool = registered.find((t) => t.name === "gerar_calendario_obrigacoes_ics"
 assert.ok(tool);
 assert.equal(tool.inputSchema.additionalProperties, false);
 assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), {json.dumps(expected_fields)});
+assert.deepEqual(tool.inputSchema.properties.dia_fechamento_nf_consolidada.type, [
+  "integer",
+  "null",
+]);
 assert.equal(tool.inputSchema.properties.dia_fechamento_nf_consolidada.minimum, 1);
 assert.equal(tool.inputSchema.properties.dia_fechamento_nf_consolidada.maximum, 28);
 assert.deepEqual(tool.inputSchema.properties.estrategia_nf_pf_2027.enum, [
@@ -3299,6 +3304,21 @@ assert.deepEqual(tool.inputSchema.properties.estrategia_nf_pf_2027.enum, [
   "consolidada_mensal",
   "individual_por_operacao",
 ]);
+
+for (const badDia of [0, 29, 15.5, "abc"]) {{
+  assert.throws(() =>
+    evaluateCalendarioObrigacoes(
+      {{
+        porte_perfil: "mei_geral",
+        ano_calendario: 2027,
+        estrategia_nf_pf_2027: "consolidada_mensal",
+        dia_fechamento_nf_consolidada: badDia,
+      }},
+      paramsPayload,
+      "2027-01-15",
+    ),
+  );
+}}
 
 const resCons = evaluateCalendarioObrigacoes(
   {{
@@ -3312,6 +3332,30 @@ const resCons = evaluateCalendarioObrigacoes(
 );
 const html = renderCalendarioObrigacoesResults(resCons, "consolidada_mensal");
 assert.ok(html.includes("PF 2027+: Consolidada mensal (CGSN 196)"));
+
+const resMe = evaluateCalendarioObrigacoes(
+  {{
+    porte_perfil: "me_simples",
+    ano_calendario: 2027,
+    estrategia_nf_pf_2027: "consolidada_mensal",
+  }},
+  paramsPayload,
+  "2027-01-15",
+);
+const htmlMe = renderCalendarioObrigacoesResults(resMe, "consolidada_mensal");
+assert.ok(!htmlMe.includes("PF 2027+"));
+
+const res2026 = evaluateCalendarioObrigacoes(
+  {{
+    porte_perfil: "mei_geral",
+    ano_calendario: 2026,
+    estrategia_nf_pf_2027: "consolidada_mensal",
+  }},
+  paramsPayload,
+  "2026-10-25",
+);
+const html2026 = renderCalendarioObrigacoesResults(res2026, "consolidada_mensal");
+assert.ok(!html2026.includes("PF 2027+"));
 console.log(JSON.stringify({{ ok: true }}));
 """
     proc = subprocess.run(
