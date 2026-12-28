@@ -1927,6 +1927,56 @@ PARITY_CASES: list[dict[str, Any]] = [
             "socio_outra_empresa_ou_servidor_federal": False,
         },
     },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "servicos_anexo_3",
+            "faturamento_12m": "60000.00",
+            "pct_vendas_b2b": "0.00",
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "comercio",
+            "faturamento_12m": "60000.00",
+            "pct_vendas_b2b": "50.00",
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "servicos_anexo_3",
+            "faturamento_12m": "60000.00",
+            "pct_vendas_b2b": "100.00",
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2027-01-15",
+        "input": {
+            "enquadramento": "mei_caminhoneiro",
+            "atividade_principal": "transporte_cargas",
+            "faturamento_12m": "120000.00",
+            "pct_vendas_b2b": "40.00",
+        },
+    },
+    {
+        "tool": "raio-x",
+        "date": "2026-10-25",
+        "input": {
+            "enquadramento": "mei_geral",
+            "atividade_principal": "comercio",
+            "faturamento_12m": "60000.00",
+            "pct_vendas_b2b": "0.00",
+        },
+    },
 ]
 
 

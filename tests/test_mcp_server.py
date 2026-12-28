@@ -153,7 +153,14 @@ def test_mcp_prompts_execution_and_zero_pii_guard() -> None:
             {"enquadramento": "mei_geral", "possui_empregados": "sim"},
         )
         assert isinstance(p3, GetPromptResult)
-        assert "mei-br://params/2027-01" in str(p3.messages[0].content)
+        p3_text = str(p3.messages[0].content)
+        assert "mei-br://params/2027-01" in p3_text
+        assert "simular_preco_e_nf_mei" in p3_text
+        assert "estrategia_nf_pf_2027" in p3_text
+        assert "dia_fechamento_nf_consolidada" in p3_text
+        assert "misto_pf_pj" in p3_text
+        assert "manuais/NTs operacionais pendentes" in p3_text
+        assert "2028" in p3_text
 
         p4 = await server.get_prompt(
             "avaliar-edital-pncp",
