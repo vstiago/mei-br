@@ -1563,6 +1563,50 @@ def _build_metadata_collections(
                 url_oficial=f"https://vstiago.github.io/mei-br/{e.deep_link_fragment}",
             )
         )
+    nf_pf_2027_ativo = (
+        ctx.is_mei
+        and (ctx.params.nf_regras.obriga_nf_pf or ctx.ano_cal >= 2027)
+        and ctx.inp.pct_vendas_b2b < CEM
+    )
+    if nf_pf_2027_ativo and len(passos_praticos) < 10:
+        if ctx.inp.enquadramento == "mei_caminhoneiro":
+            cat_preco = "caminhoneiro_icms"
+        elif ctx.inp.atividade_principal in ("comercio", "industria", "transporte_cargas"):
+            cat_preco = "comercio_industria"
+        else:
+            cat_preco = "servicos"
+        if ctx.inp.atividade_principal in ("comercio", "industria"):
+            tipo_op_preco = "comercio_industria_icms"
+        elif ctx.inp.atividade_principal == "transporte_cargas":
+            tipo_op_preco = "transporte_intermunicipal_cargas"
+        else:
+            tipo_op_preco = "servicos_iss"
+        tipo_cliente_preco = "misto_pf_pj" if ctx.inp.pct_vendas_b2b > ZERO else "pessoa_fisica"
+        preco_frag = _encode_share_fragment(
+            "preco-nfse",
+            ctx.ref_date_iso,
+            {
+                "categoria_mei": cat_preco,
+                "tipo_operacao": tipo_op_preco,
+                "tipo_cliente": tipo_cliente_preco,
+            },
+        )
+        passos_praticos.append(
+            ActionStep(
+                ordem=len(passos_praticos) + 1,
+                canal="Roteador Preço & NF (Ferramenta 5)",
+                acao=(
+                    "Revisar regra NF PF 2027 (CGSN 190/195/196, art. 106-C), separar PF x PJ no "
+                    "Livro-Caixa (sem duplicar notas individuais) e configurar lembretes mensais "
+                    "no Calendário .ics caso opte pela nota consolidada mensal."
+                ),
+                documentos_sugeridos=[
+                    "LC nº 123/2006 art. 26 § 6º II; Res. CGSN 190/195/196",
+                    "Extratos bancários e Livro-Caixa 2027 (zero-PII)",
+                ],
+                url_oficial=f"https://vstiago.github.io/mei-br/{preco_frag}",
+            )
+        )
     for st in ctx.sub_steps:
         if len(passos_praticos) >= 10:
             break
@@ -1617,6 +1661,32 @@ def _build_alertas(
         alertas.append(
             "No MEI regular o DAS é fixo, portanto a segregação PGDAS-D passa a gerar "
             "economia direta apenas em caso de migração ou desenquadramento para ME."
+        )
+    if (
+        ctx.is_mei
+        and (ctx.params.nf_regras.obriga_nf_pf or ctx.ano_cal >= 2027)
+        and ctx.inp.pct_vendas_b2b < CEM
+    ):
+        if ctx.inp.atividade_principal in ("comercio", "industria"):
+            transito_suffix = (
+                " No comércio/indústria, remessas com trânsito físico exigem NF-e/NFA-e na "
+                "SEFAZ mesmo sem pedido PF."
+            )
+        elif ctx.inp.atividade_principal == "transporte_cargas":
+            transito_suffix = (
+                " No transporte intermunicipal/interestadual de cargas, verifique "
+                "CT-e/MDF-e/NFA-e em trânsito na SEFAZ."
+            )
+        else:
+            transito_suffix = ""
+        alertas.append(
+            "NF Pessoa Física 2027+ (LC nº 123/2006 art. 26 § 6º II, alterada pela LC nº 214/2025; "
+            "Res. CGSN nº 190/195/196/2026, art. 106-C): separe PF x PJ no Livro-Caixa — nota "
+            "individual é obrigatória para PJ e para PF que solicitar (sem duplicar na "
+            "consolidada). Prazo da consolidada mensal: último dia do próprio mês da operação "
+            "(não dia 20); DASN-SIMEI como DF-e aplica-se às operações de 2027+ entregues a "
+            f"partir de 2028 (não maio/2027).{transito_suffix} Ressalva: manuais e notas "
+            "técnicas operacionais da RFB, do CGSN e das SEFAZs ainda estão pendentes."
         )
     return alertas
 

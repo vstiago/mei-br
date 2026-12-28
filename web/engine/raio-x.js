@@ -1317,6 +1317,49 @@ export function evaluateRaioX(
       url_oficial: `https://vstiago.github.io/mei-br/${e.deep_link_fragment}`,
     });
   }
+  const nfPf2027Ativo =
+    isMei && (Boolean(params.nf_regras?.obriga_nf_pf) || anoCal >= 2027) && pctB2bC < 10000n;
+  if (nfPf2027Ativo && passosPraticos.length < 10) {
+    let catPreco;
+    if (enquadramento === "mei_caminhoneiro") {
+      catPreco = "caminhoneiro_icms";
+    } else if (
+      atividade === "comercio" ||
+      atividade === "industria" ||
+      atividade === "transporte_cargas"
+    ) {
+      catPreco = "comercio_industria";
+    } else {
+      catPreco = "servicos";
+    }
+    let tipoOpPreco;
+    if (atividade === "comercio" || atividade === "industria") {
+      tipoOpPreco = "comercio_industria_icms";
+    } else if (atividade === "transporte_cargas") {
+      tipoOpPreco = "transporte_intermunicipal_cargas";
+    } else {
+      tipoOpPreco = "servicos_iss";
+    }
+    const tipoClientePreco = pctB2bC > 0n ? "misto_pf_pj" : "pessoa_fisica";
+    const precoFrag = encodeShareFragmentLocal("preco-nfse", refDateIso, {
+      categoria_mei: catPreco,
+      tipo_operacao: tipoOpPreco,
+      tipo_cliente: tipoClientePreco,
+    });
+    passosPraticos.push({
+      ordem: passosPraticos.length + 1,
+      canal: "Roteador Preço & NF (Ferramenta 5)",
+      acao:
+        "Revisar regra NF PF 2027 (CGSN 190/195/196, art. 106-C), separar PF x PJ no " +
+        "Livro-Caixa (sem duplicar notas individuais) e configurar lembretes mensais " +
+        "no Calendário .ics caso opte pela nota consolidada mensal.",
+      documentos_sugeridos: [
+        "LC nº 123/2006 art. 26 § 6º II; Res. CGSN 190/195/196",
+        "Extratos bancários e Livro-Caixa 2027 (zero-PII)",
+      ],
+      url_oficial: `https://vstiago.github.io/mei-br/${precoFrag}`,
+    });
+  }
   for (const st of subSteps) {
     if (passosPraticos.length >= 10) break;
     if (!seenAcoes.has(st.acao)) {
@@ -1358,6 +1401,27 @@ export function evaluateRaioX(
     alertas.push(
       "No MEI regular o DAS é fixo, portanto a segregação PGDAS-D passa a gerar " +
         "economia direta apenas em caso de migração ou desenquadramento para ME.",
+    );
+  }
+  if (nfPf2027Ativo) {
+    let transitoSuffix = "";
+    if (atividade === "comercio" || atividade === "industria") {
+      transitoSuffix =
+        " No comércio/indústria, remessas com trânsito físico exigem NF-e/NFA-e na " +
+        "SEFAZ mesmo sem pedido PF.";
+    } else if (atividade === "transporte_cargas") {
+      transitoSuffix =
+        " No transporte intermunicipal/interestadual de cargas, verifique " +
+        "CT-e/MDF-e/NFA-e em trânsito na SEFAZ.";
+    }
+    alertas.push(
+      "NF Pessoa Física 2027+ (LC nº 123/2006 art. 26 § 6º II, alterada pela LC nº 214/2025; " +
+        "Res. CGSN nº 190/195/196/2026, art. 106-C): separe PF x PJ no Livro-Caixa — nota " +
+        "individual é obrigatória para PJ e para PF que solicitar (sem duplicar na " +
+        "consolidada). Prazo da consolidada mensal: último dia do próprio mês da operação " +
+        "(não dia 20); DASN-SIMEI como DF-e aplica-se às operações de 2027+ entregues a " +
+        `partir de 2028 (não maio/2027).${transitoSuffix} Ressalva: manuais e notas ` +
+        "técnicas operacionais da RFB, do CGSN e das SEFAZs ainda estão pendentes.",
     );
   }
 
