@@ -11,7 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from mei_br.core.citations import ActionStep, LegalCitation, StatutoryDeadline
 from mei_br.core.money import ZERO
 from mei_br.core.zero_pii import StrictZeroPIIModel
-from mei_br.models._base import FaseReformaTributaria, TipoMeiPrevidencia, UfBrasil
+from mei_br.models._base import (
+    EstrategiaNfPf2027,
+    FaseReformaTributaria,
+    TipoMeiPrevidencia,
+    UfBrasil,
+)
 
 # ---------------------------------------------------------------------------
 # Tool 9: Previdência do MEI, Carências & GPS 1910
@@ -578,6 +583,8 @@ class CalendarioObrigacoesInput(StrictZeroPIIModel):
     possui_perdao_lc238: bool = False
     dias_antecedencia_alerta: int = Field(default=3, ge=0, le=30)
     incluir_alerta_vespera: bool = True
+    estrategia_nf_pf_2027: EstrategiaNfPf2027 = "nao_informada"
+    dia_fechamento_nf_consolidada: int | None = Field(default=None, ge=1, le=28)
 
 
 class ObrigacaoCalendarioItem(BaseModel):

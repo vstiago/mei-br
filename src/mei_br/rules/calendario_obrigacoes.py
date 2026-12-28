@@ -137,6 +137,22 @@ def evaluate_calendario_obrigacoes(
 
     eventos: list[ObrigacaoCalendarioItem] = []
     mensais_count = 0
+    nf_pf_ativo = is_mei and ano >= 2027
+    estrategia_pf = inp.estrategia_nf_pf_2027 if nf_pf_ativo else "nao_informada"
+    dia_nf_cons = inp.dia_fechamento_nf_consolidada or 26
+    dasn_rel_suffix = ""
+    if estrategia_pf == "dasn_anual":
+        if inp.atividade_comercio_icms:
+            dasn_rel_suffix = (
+                " Separar no Relatorio Mensal vendas PJ / PF c/ NF individual x PF s/ NF "
+                "individual. Comercio/carga com transito fisico exige nota fiscal em transito "
+                "(ressalva: manuais/NTs operacionais pendentes)."
+            )
+        else:
+            dasn_rel_suffix = (
+                " Separar no Relatorio Mensal vendas PJ / PF c/ NF individual x PF s/ NF "
+                "individual (ressalva: manuais/NTs operacionais da DASN como DF-e ainda pendentes)."
+            )
 
     # A. 12 vencimentos mensais (DAS-MEI ou PGDAS-D/DAS ME)
     for m in range(1, 13):
@@ -165,6 +181,7 @@ def evaluate_calendario_obrigacoes(
                     descricao=(
                         f"Pagamento IMPRESCINDIVEL em dia ({das_str} estimado) no PGMEI oficial "
                         "e atualizacao do Relatorio Mensal Anexo X ate dia 20 do mes seguinte."
+                        f"{dasn_rel_suffix}"
                     ),
                     multa_atraso_resumo=(
                         "PERDA INTEGRAL DO PERDAO LC 238/2026 + multa 0,33%/dia (max. 20%) + Selic"
@@ -187,6 +204,7 @@ def evaluate_calendario_obrigacoes(
                     descricao=(
                         f"Emitir guia oficial no PGMEI ({das_str} estimado; sem taxas extras) e "
                         "preencher Relatorio Mensal de Receitas Brutas (Anexo X)."
+                        f"{dasn_rel_suffix}"
                     ),
                     multa_atraso_resumo=(
                         "Multa de 0,33%/dia (teto 20%) + Selic e risco de exclusao do SIMEI"
@@ -239,6 +257,16 @@ def evaluate_calendario_obrigacoes(
     )
 
     if is_mei:
+        dasn_desc = (
+            "Declarar gratuitamente o faturamento bruto total (comercio e servicos) "
+            "em gov.br/mei e informar se houve empregado no ano anterior."
+        )
+        if estrategia_pf == "dasn_anual" and ano >= 2028:
+            dasn_desc += (
+                f" Estrategia DASN anual PF (Res. CGSN 195/2026): cobre vendas PF sem CNPJ "
+                f"do ano-base {ano - 1} sem duplicar notas individuais ja emitidas "
+                "(ressalva: manuais/NTs operacionais pendentes)."
+            )
         eventos.append(
             ObrigacaoCalendarioItem(
                 codigo=f"dasn-simei-{ano}",
@@ -247,10 +275,7 @@ def evaluate_calendario_obrigacoes(
                 titulo=f"Entrega da DASN-SIMEI anual (ano-calendario {ano - 1})",
                 categoria="declaracao",
                 criticidade="critica",
-                descricao=(
-                    "Declarar gratuitamente o faturamento bruto total (comercio e servicos) "
-                    "em gov.br/mei e informar se houve empregado no ano anterior."
-                ),
+                descricao=dasn_desc,
                 multa_atraso_resumo=(
                     f"MAED 2%/mes (teto 20%), minimo {maed_min_str} "
                     f"({maed_esp_str} se entrega espontanea) + inaptidao do CNPJ"
@@ -373,6 +398,26 @@ def evaluate_calendario_obrigacoes(
             if pf_vigente
             else "Testar cadastro no Emissor Nacional NFS-e e preparar rotinas antes de 2027."
         )
+        if estrategia_pf == "consolidada_mensal":
+            desc_nfse += (
+                " Estrategia consolidada mensal PF: conferir fechamento ate ultimo dia do "
+                "proprio mes da operacao (anti-duplicidade com notas individuais PJ/PF)."
+            )
+        elif estrategia_pf == "dasn_anual":
+            desc_nfse += (
+                " Estrategia DASN anual PF (Res. CGSN 195/2026): manter separacao PJ/PF c/ NF "
+                "indiv. vs. PF s/ NF indiv. no Relatorio Mensal (ano-base 2027 entregue em "
+                "2028+; ressalva: manuais/NTs pendentes)."
+            )
+            if inp.atividade_comercio_icms:
+                desc_nfse += (
+                    " Comercio/carga com transito fisico segue exigencia SEFAZ de nota em transito."
+                )
+        elif estrategia_pf == "individual_por_operacao":
+            desc_nfse += (
+                " Estrategia individual por operacao: emitir nota individual para todas as "
+                "vendas PJ e PF, sem consolidacao mensal."
+            )
         eventos.append(
             ObrigacaoCalendarioItem(
                 codigo=f"nfse-padrao-nacional-check-{ano}",
@@ -389,6 +434,59 @@ def evaluate_calendario_obrigacoes(
                 url_oficial=URL_NFSE,
             )
         )
+
+    # D2. 12 lembretes mensais da NF Consolidada Mensal PF (art. 106-C par. unico, CGSN 196/2026)
+    if estrategia_pf == "consolidada_mensal":
+        if inp.atividade_servicos_iss and inp.atividade_comercio_icms:
+            canal_cons_nota = (
+                "Separar Servicos (Emissor Nacional NFS-e) de Comercio/Industria "
+                "(SEFAZ estadual; remessas com transito fisico exigem NF-e/NFA-e mesmo sem "
+                "pedido PF)."
+            )
+        elif inp.atividade_comercio_icms:
+            canal_cons_nota = (
+                "Emitir via SEFAZ estadual para vendas presenciais elegiveis "
+                "(remessas com transito fisico exigem NF-e/NFA-e mesmo sem pedido PF)."
+            )
+        else:
+            canal_cons_nota = (
+                "Emitir via Emissor Nacional NFS-e (gov.br Prata/Ouro) para servicos "
+                "prestados a PF sem pedido."
+            )
+        url_cons = URL_NFSE if inp.atividade_servicos_iss else URL_PORTAL_MEI
+        for m in range(1, 13):
+            dt_cons = prev_business_day_weekend_only(date(ano, m, dia_nf_cons))
+            eventos.append(
+                ObrigacaoCalendarioItem(
+                    codigo=f"nf-consolidada-pf-{ano}-{m:02d}",
+                    data_limite=dt_cons,
+                    competencia=f"{ano}-{m:02d}",
+                    titulo=(
+                        f"Emissao NF Consolidada Mensal PF ({m:02d}/{ano}) "
+                        "— Prazo: ultimo dia do mes"
+                    ),
+                    categoria="reforma_nfse",
+                    criticidade="alta",
+                    descricao=(
+                        f"Prazo legal: ultimo dia do proprio mes da operacao ({m:02d}/{ano}) "
+                        "— art. 106-C, par. unico, Res. CGSN no 196/2026 (nao prorroga para o "
+                        "mes seguinte; nao confundir com dia 20 do DAS/Relatorio Mensal). "
+                        "NAO incluir/duplicar vendas PJ nem PF com nota individual. "
+                        f"{canal_cons_nota} "
+                        "Ressalva: manuais/NTs operacionais de emissao consolidada ainda pendentes."
+                    ),
+                    multa_atraso_resumo=(
+                        "Risco de autuacao por descumprimento de obrigacao acessoria fiscal 2027+ "
+                        "(LC 123 art. 26 par. 6 II)"
+                    ),
+                    base_legal=(
+                        "LC 123/2006 art. 26 par. 6 II (LC 214/2025); "
+                        "Res. CGSN 140/2018 art. 106-C par. unico (CGSN 196/2026)"
+                    ),
+                    url_oficial=url_cons,
+                )
+            )
+            mensais_count += 1
 
     # E. Janelas semestrais IBS/CBS (optante hibrido)
     if inp.optante_hibrido_ibs_cbs:
@@ -692,8 +790,9 @@ def evaluate_calendario_obrigacoes(
             obrigatorio_para_perfil=inp.atividade_servicos_iss or is_mei,
             prazo_referencia="Continuo (obrigatorio nacionalmente para prestadores MEI/ME)",
             acao_pratica=(
-                "Acessar nfse.gov.br/EmissorNacional com Gov.br ou certificado, configurar "
-                "servico favorito e serie padrao (zero taxa)."
+                "Acessar nfse.gov.br/EmissorNacional com Gov.br Prata/Ouro ou certificado, "
+                "cadastrar servico favorito, serie padrao (zero taxa) e revisar opSimpNac=2, "
+                "cTribNac e cNBS (NT 009)."
             ),
             risco_ou_multa="Impossibilidade de faturar tomadores PJ ou orgaos publicos",
             url_oficial=URL_NFSE,
@@ -702,10 +801,15 @@ def evaluate_calendario_obrigacoes(
             codigo="nfse-regra-pf-2027",
             titulo="Regra de emissao para Pessoa Fisica (Res. CGSN 190/195/196)",
             obrigatorio_para_perfil=is_mei,
-            prazo_referencia="Obrigatorio a partir de 2027 (aceita nota consolidada/DASN PF)",
+            prazo_referencia=(
+                "Consolidada: ultimo dia do proprio mes da operacao | "
+                "DASN: ano-base 2027 entregue em 2028+"
+            ),
             acao_pratica=(
-                "Para clientes PF a partir de 2027, emitir NFS-e por operacao, nota "
-                "consolidada mensal ou utilizar a DASN-SIMEI conforme regra da atividade."
+                "A partir de 2027, PF sem pedido aceita nota individual, consolidada mensal "
+                "(ate ultimo dia do proprio mes; NAO incluir PJ nem PF c/ nota indiv.) ou "
+                "DASN-SIMEI anual (operacoes 2027+, entregues em 2028+). "
+                "Ressalva: manuais/NTs oficiais pendentes."
             ),
             risco_ou_multa="Autuacao por falta de documento fiscal em fiscalizacao 2027+",
             url_oficial=URL_NFSE,
@@ -728,8 +832,9 @@ def evaluate_calendario_obrigacoes(
             obrigatorio_para_perfil=inp.atividade_comercio_icms,
             prazo_referencia="Por operacao para PJ, interestadual ou quando exigido pela UF",
             acao_pratica=(
-                "Validar credenciamento na SEFAZ estadual (NF-e / NFC-e / NFA-e) e uso "
-                "correto de CSOSN 102/500 para nao destacar ICMS indevido."
+                "Validar credenciamento na SEFAZ estadual (NF-e / NFC-e / NFA-e), exigencia "
+                "de documento fiscal em transito fisico (Correios/transportadora) e CSOSN "
+                "102/500 sem destaque indevido de ICMS."
             ),
             risco_ou_multa="Apreensao de mercadoria em transito e perda de enquadramento",
             url_oficial=URL_PORTAL_MEI if is_mei else URL_SIMPLES,
@@ -790,6 +895,34 @@ def evaluate_calendario_obrigacoes(
             "FIM DO REGIME DE CAIXA (Res. CGSN 196/2026, art. 144-C): ME/EPP optantes em 2026 "
             "devem reconhecer recebiveis pendentes no fechamento de dez/2026; a partir de 2027 "
             "vigora apenas o Regime de Competencia no Simples Nacional."
+        )
+    if estrategia_pf == "consolidada_mensal":
+        alertas.append(
+            f"ESTRATEGIA NF CONSOLIDADA MENSAL PF ({ano}): 12 lembretes gerados "
+            f"(fechamento alvo dia {dia_nf_cons}, antecipado se fds). Prazo legal e o ultimo "
+            "dia do proprio mes da operacao (CGSN 196/2026) — diferente do dia 20 do "
+            "DAS/Relatorio Mensal. Anti-duplicidade: NAO incluir vendas PJ nem PF com nota "
+            "individual."
+        )
+    elif estrategia_pf == "dasn_anual":
+        if ano == 2027:
+            alertas.append(
+                "ESTRATEGIA DASN ANUAL PF (ANO-BASE 2026 vs. 2027): a DASN-SIMEI entregue em "
+                "maio/2027 refere-se ao ano-base 2026 (quando PF ainda era dispensada). As "
+                "vendas PF de 2027 so entram como DF-e na DASN entregue em 2028; mantenha "
+                "separacao PJ/PF no Relatorio Mensal."
+            )
+        else:
+            alertas.append(
+                f"ESTRATEGIA DASN ANUAL PF ({ano}): a DASN-SIMEI entregue ate 31/05/{ano} "
+                f"abrange o ano-base {ano - 1} (operacoes PF sem nota individual; "
+                "anti-duplicidade com notas PJ/PF ja emitidas). Ressalva: manuais/NTs "
+                "operacionais pendentes."
+            )
+    elif estrategia_pf == "individual_por_operacao":
+        alertas.append(
+            f"ESTRATEGIA NF INDIVIDUAL POR OPERACAO ({ano}): todas as vendas PJ e PF exigem "
+            "emissao individual por operacao, sem consolidacao mensal."
         )
     if params.meta.provisional:
         alertas.append(
@@ -869,7 +1002,10 @@ def evaluate_calendario_obrigacoes(
             ),
         ),
         LegalCitation(
-            norma="Res. CGSN no 190/195/196/2026; LC no 238/2026; Lei no 14.438/2022",
+            norma=(
+                "LC no 123/2006 art. 26 par. 6 II (LC 214/2025); "
+                "Res. CGSN no 190/195/196/2026; LC no 238/2026; Lei no 14.438/2022"
+            ),
             dispositivo="Janelas IBS/CBS mar/set, NFS-e PF 2027, Perdao LC 238 e FGTS dia 20",
             url_oficial="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/lcp238.htm",
             resumo=(
