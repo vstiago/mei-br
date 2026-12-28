@@ -6,7 +6,6 @@ import { createQrSvgElement } from "./qrcode.js";
 import {
   buildIcsCalendar,
   collectPanelParameters as collectPanelParametersCore,
-  escapeIcsText,
   extractResultLines,
   renderShareQrInto as renderShareQrIntoCore,
   triggerIcsDownload as triggerIcsDownloadCore,
@@ -17,9 +16,23 @@ import {
   downloadResultCardPng,
 } from "./vendor/ecobr/share-card.js";
 
+function parseIsoDate(isoDate) {
+  const match = String(isoDate ?? "")
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  return {
+    y: Number(match[1]),
+    m: Number(match[2]),
+    d: Number(match[3]),
+    compact: `${match[1]}${match[2]}${match[3]}`,
+  };
+}
+
 function addOneDayIso(isoDate) {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  const parsed = parseIsoDate(isoDate);
+  if (!parsed) return "";
+  const dt = new Date(Date.UTC(parsed.y, parsed.m - 1, parsed.d + 1));
   const yy = dt.getUTCFullYear();
   const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(dt.getUTCDate()).padStart(2, "0");
@@ -27,42 +40,32 @@ function addOneDayIso(isoDate) {
 }
 
 function compactIso(isoDate) {
-  return String(isoDate).replace(/-/g, "");
+  const parsed = parseIsoDate(isoDate);
+  return parsed ? parsed.compact : String(isoDate ?? "").replace(/\D/g, "");
 }
 
 export function buildPerdao2027Ics(cronograma) {
   const events = (cronograma ?? []).map((item, idx) => {
-    const startCompact = compactIso(item.data_vencimento);
-    const endCompact = addOneDayIso(item.data_vencimento);
     const summary = `Pagar em dia DAS-MEI ${item.competencia} (Manter Perdão LC 238/2026)`;
     const description =
       "Pagar em dia no PGMEI/App MEI (gov.br/mei). Pelo art. 5º § 4º da LC 238/2026 e art. 10 da Portaria RFB/PGFN 740/2026, o atraso em qualquer dos 6 meses (01-06/2027) cancela a remissão das dívidas federais.";
-    return [
-      "BEGIN:VEVENT",
-      `UID:mei-br-perdao-2027-${idx + 1}@vstiago.github.io`,
-      `DTSTAMP:20261207T120000Z`,
-      `DTSTART;VALUE=DATE:${startCompact}`,
-      `DTEND;VALUE=DATE:${endCompact}`,
-      `SUMMARY:${escapeIcsText(summary)}`,
-      `DESCRIPTION:${escapeIcsText(description)}`,
-      "BEGIN:VALARM",
-      "TRIGGER:-P3D",
-      "ACTION:DISPLAY",
-      `DESCRIPTION:${escapeIcsText(summary)}`,
-      "END:VALARM",
-      "END:VEVENT",
-    ].join("\r\n");
+    return {
+      uid: `mei-br-perdao-2027-${idx + 1}@vstiago.github.io`,
+      dateCompact: compactIso(item.data_vencimento),
+      dateEndCompact: addOneDayIso(item.data_vencimento) || undefined,
+      summary,
+      description,
+      alarms: [{ trigger: "-P3D", action: "DISPLAY", description: summary }],
+    };
   });
 
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//mei-br//Calendario MEI Zero-PII//PT-BR",
-    "CALSCALE:GREGORIAN",
-    ...events,
-    "END:VCALENDAR",
-    "",
-  ].join("\r\n");
+  return buildIcsCalendar({
+    prodId: "-//mei-br//Calendario MEI Zero-PII//PT-BR",
+    includeMethod: false,
+    calName: null,
+    events,
+    dtStamp: "20261207T120000Z",
+  });
 }
 
 export function buildAnnualMeiIcs(year = 2027) {
