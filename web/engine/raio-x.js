@@ -1317,12 +1317,14 @@ export function evaluateRaioX(
       url_oficial: `https://vstiago.github.io/mei-br/${e.deep_link_fragment}`,
     });
   }
-  const nfPf2027Ativo =
-    isMei && (Boolean(params.nf_regras?.obriga_nf_pf) || anoCal >= 2027) && pctB2bC < 10000n;
+  const nfPf2027Ativo = isMei && Boolean(params.nf_regras?.obriga_nf_pf) && pctB2bC < 10000n;
   if (nfPf2027Ativo && passosPraticos.length < 10) {
     let catPreco;
     if (enquadramento === "mei_caminhoneiro") {
-      catPreco = "caminhoneiro_icms";
+      catPreco =
+        atividade === "comercio" || atividade === "industria" || atividade === "transporte_cargas"
+          ? "caminhoneiro_icms"
+          : "caminhoneiro_iss";
     } else if (
       atividade === "comercio" ||
       atividade === "industria" ||
@@ -1346,13 +1348,15 @@ export function evaluateRaioX(
       tipo_operacao: tipoOpPreco,
       tipo_cliente: tipoClientePreco,
     });
+    const acaoPf =
+      "Revisar regra NF PF 2027 (CGSN 190/195/196, art. 106-C), separar PF x PJ no " +
+      "Livro-Caixa (sem duplicar notas individuais) e configurar lembretes mensais " +
+      "no Calendário .ics caso opte pela nota consolidada mensal.";
+    seenAcoes.add(acaoPf);
     passosPraticos.push({
       ordem: passosPraticos.length + 1,
       canal: "Roteador Preço & NF (Ferramenta 5)",
-      acao:
-        "Revisar regra NF PF 2027 (CGSN 190/195/196, art. 106-C), separar PF x PJ no " +
-        "Livro-Caixa (sem duplicar notas individuais) e configurar lembretes mensais " +
-        "no Calendário .ics caso opte pela nota consolidada mensal.",
+      acao: acaoPf,
       documentos_sugeridos: [
         "LC nº 123/2006 art. 26 § 6º II; Res. CGSN 190/195/196",
         "Extratos bancários e Livro-Caixa 2027 (zero-PII)",
@@ -1407,21 +1411,26 @@ export function evaluateRaioX(
     let transitoSuffix = "";
     if (atividade === "comercio" || atividade === "industria") {
       transitoSuffix =
-        " No comércio/indústria, remessas com trânsito físico exigem NF-e/NFA-e na " +
-        "SEFAZ mesmo sem pedido PF.";
+        " No comércio/indústria, remessas com trânsito físico (Correios/transportadora) " +
+        "exigem NF-e/NFA-e na SEFAZ mesmo sem pedido PF.";
     } else if (atividade === "transporte_cargas") {
       transitoSuffix =
         " No transporte intermunicipal/interestadual de cargas, verifique " +
         "CT-e/MDF-e/NFA-e em trânsito na SEFAZ.";
+    } else if (atividade === "transporte_passageiros") {
+      transitoSuffix =
+        " No transporte de passageiros, trajetos municipais (ISS) usam o Emissor Nacional " +
+        "NFS-e e trajetos intermunicipais/interestaduais (ICMS) seguem documento estadual " +
+        "da SEFAZ (CT-e OS, BP-e ou NFA-e conforme a UF).";
     }
     alertas.push(
       "NF Pessoa Física 2027+ (LC nº 123/2006 art. 26 § 6º II, alterada pela LC nº 214/2025; " +
-        "Res. CGSN nº 190/195/196/2026, art. 106-C): separe PF x PJ no Livro-Caixa — nota " +
-        "individual é obrigatória para PJ e para PF que solicitar (sem duplicar na " +
-        "consolidada). Prazo da consolidada mensal: último dia do próprio mês da operação " +
-        "(não dia 20); DASN-SIMEI como DF-e aplica-se às operações de 2027+ entregues a " +
-        `partir de 2028 (não maio/2027).${transitoSuffix} Ressalva: manuais e notas ` +
-        "técnicas operacionais da RFB, do CGSN e das SEFAZs ainda estão pendentes.",
+        "Res. CGSN nº 140/2018 arts. 106 e 106-C (redação Res. CGSN nº 190/195/196/2026)): " +
+        "separe PF x PJ no Livro-Caixa — nota individual é obrigatória para PJ e para PF que " +
+        "solicitar (sem duplicar na consolidada). Prazo da consolidada mensal: último dia do " +
+        "próprio mês da operação (não dia 20); DASN-SIMEI como DF-e aplica-se às operações de " +
+        `2027+ entregues a partir de 2028 (não maio/2027).${transitoSuffix} Ressalva: manuais ` +
+        "e notas técnicas operacionais da RFB, do CGSN e das SEFAZs ainda estão pendentes.",
     );
   }
 
