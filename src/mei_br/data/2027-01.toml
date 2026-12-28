@@ -2,9 +2,9 @@
 version = "2027-01"
 effective_from = "2027-01-01"
 provisional = true
-description = "Scaffold normativo de 2027 (provisório): teto MEI de R$ 110 mil e até 2 empregados (LC 238/2026 + Res. CGSN 198/2026, condicionado ao art. 3º LRF na LOA 2027), SM provisório R$ 1.743,00 (MPO 18/12/2026), CBS efetiva 10,4% + IBS 0,1% (Res. Senado 61/2026), Tabelas Simples 2027-2028 e NF obrigatória PF (CGSN 190/195/196), e novos tetos de compras públicas (LC 238 art. 8º com base 2026 aguardando Portaria MGI)."
+description = "Scaffold normativo de 2027 (provisório): teto MEI de R$ 110 mil e até 2 empregados (LC 238/2026 + Res. CGSN 198/2026, condicionado ao art. 3º LRF na LOA 2027), SM definitivo R$ 1.743,00 (Decreto nº 13.219, de 23/12/2026), CBS efetiva 10,4% + IBS 0,1% (Res. Senado 61/2026), Tabelas Simples 2027-2028 e NF obrigatória PF (CGSN 190/195/196), e novos tetos de compras públicas (LC 238 art. 8º com base 2026 aguardando Portaria MGI)."
 legal_sources = [
-  "TODO(2027-decreto-sm): Decreto presidencial do Salário Mínimo 2027 (MPO/Agência Brasil 18/12/2026: R$ 1.743,00 — aguarda publicação no DOU)",
+  "Decreto nº 13.219, de 23/12/2026 (DOU 23/12/2026 - Edição extra): Salário Mínimo 2027 definitivo em R$ 1.743,00/mês",
   "LC nº 238/2026 (arts. 1º, 2º, 3º, 5º, 6º, 8º) e Resolução CGSN nº 198/2026 (teto R$ 110 mil e 2 empregados; condicionado à LOA 2027 art. 3º)",
   "Portaria Conjunta RFB/PGFN nº 740/2026 (baixa automática do perdão em 01/01/2027 + 6 meses em dia 01/2027–06/2027)",
   "Resoluções CGSN nº 190/2026, nº 195/2026 e nº 196/2026 (DOU 24/11/2026: NF/DASN-SIMEI/nota consolidada PF, Tabelas Simples 2027-2028, fim do Regime de Caixa e segregação PGDAS-D)",
@@ -14,7 +14,7 @@ legal_sources = [
 
 [salario_minimo]
 valor = "1743.00"
-legal_basis = "Provisório (MPO/Agência Brasil 18/12/2026: R$ 1.743,00 — aguarda Decreto no DOU)"
+legal_basis = "Decreto nº 13.219, de 23/12/2026 (DOU 23/12/2026 - Edição extra): R$ 1.743,00/mês a partir de 01/01/2027"
 
 [mei]
 limite_anual_geral = "110000.00"
