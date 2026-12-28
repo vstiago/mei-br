@@ -783,8 +783,8 @@
                 <label for="preco-op">Natureza da nota/operação</label>
                 <select id="preco-op">
                   <option value="servicos_iss" selected>Serviços (NFS-e Nacional)</option>
-                  <option value="comercio_industria_icms">Comércio/Indústria (NF-e / NFA-e)</option>
-                  <option value="transporte_intermunicipal_cargas">Transporte Intermunicipal Cargas (CT-e)</option>
+                  <option value="comercio_industria_icms">Comércio/Indústria (NF-e / NFC-e / NFA-e)</option>
+                  <option value="transporte_intermunicipal_cargas">Transporte Intermunicipal/Interestadual — CT-e / MDF-e / NFA-e</option>
                 </select>
               </div>
               <div class="field">
@@ -834,7 +834,7 @@
               </div>
               <label class="check-row">
                 <input id="preco-pf-pediu" type="checkbox" />
-                <span>Cliente Pessoa Física solicitou a nota fiscal</span>
+                <span>Cliente Pessoa Física solicitou a nota fiscal <small style="color:var(--ink-muted);">(também vale para parte PF no modo Misto)</small></span>
               </label>
               <label class="check-row">
                 <input id="preco-ibs-cbs" type="checkbox" />

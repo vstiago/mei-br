@@ -20,7 +20,7 @@ export const PRESETS = {
   "venda-pf-2027": [
     "preco-nfse",
     "2027-01-15",
-    { categoria_mei: "servicos", tipo_operacao: "servicos_iss", tipo_cliente: "pessoa_fisica", custo_direto_unitario: "45", volume_mensal_estimado: 40 },
+    { categoria_mei: "servicos", tipo_operacao: "servicos_iss", tipo_cliente: "pessoa_fisica", cliente_pf_solicitou_nf: false, volume_vendas_pf: "baixo_esporadico", custo_direto_unitario: "45", volume_mensal_estimado: 40 },
   ],
   "edital-30k-2027": [
     "compras-publicas",

@@ -205,8 +205,15 @@ export function renderPrecoNfseResults(res) {
     ESTRATEGIA_PF_LABELS[res.estrategia_pf_recomendada] || res.estrategia_pf_recomendada;
   const showEstrategia =
     res.estrategia_pf_recomendada && res.estrategia_pf_recomendada !== "nao_aplicavel";
+  const isPfSolicitada2027 =
+    res.modalidade_nf === "obrigatoria_por_solicitacao" ||
+    (res.modalidade_nf === "mista_pj_individual_e_pf_simplificada_2027" &&
+      res.estrategia_pf_recomendada === "individual_por_operacao");
+  const pfTitle = isPfSolicitada2027
+    ? "Demais vendas PF em que o cliente NÃO pediu nota individual (não substitui a nota solicitada):"
+    : "Opções simplificadas para Pessoa Física (CGSN 195/196):";
   const pfList = res.opcoes_pf_2027.length
-    ? `<div class="alert-box blue"><strong>Opções simplificadas para Pessoa Física (CGSN 195/196):</strong><ul>${res.opcoes_pf_2027
+    ? `<div class="alert-box blue"><strong>${esc(pfTitle)}</strong><ul>${res.opcoes_pf_2027
         .map((o) => `<li>${esc(o)}</li>`)
         .join("")}</ul></div>`
     : "";
@@ -234,11 +241,12 @@ export function renderPrecoNfseResults(res) {
       <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:0.4rem;">Preencha após imprimir (CNPJ / Nome / Mês mantidos apenas no papel):</div>
       <table class="data-table">
         <tbody>
-          <tr><td>Revenda / Comércio com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
-          <tr><td>Indústria com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
-          <tr><td>Serviços com NF: ______________</td><td>Sem NF (PF): ______________</td></tr>
+          <tr><td>Revenda / Comércio (com NF indiv.): ______________</td><td>PF s/ NF indiv.: ______________</td></tr>
+          <tr><td>Indústria (com NF indiv.): ______________</td><td>PF s/ NF indiv.: ______________</td></tr>
+          <tr><td>Serviços (com NF indiv.): ______________</td><td>PF s/ NF indiv.: ______________</td></tr>
         </tbody>
       </table>
+      <p style="font-size:0.78rem;color:var(--ink-muted);margin:0.35rem 0 0;">Anti-duplicidade: após emitir a nota consolidada mensal das vendas PF, NÃO mova nem some novamente esse valor na coluna &ldquo;com NF indiv.&rdquo;.</p>
       <button type="button" id="btn-preco-open-lc" class="btn btn-sm no-print" style="margin-top:0.5rem;">Abrir Livro-Caixa Interativo de 12 Meses →</button>
     </div>
     ${renderAlertsAndFooter(res)}
