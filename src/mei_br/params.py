@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import tomllib
 from datetime import date
 from decimal import Decimal
 from functools import lru_cache
 from importlib.resources import files
 from typing import Literal
 
+from ecobr_core.params import is_competencia_toml, load_toml_versions, select_params_for_date
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -385,16 +385,12 @@ class AnexoXICatalog(BaseModel):
 @lru_cache(maxsize=1)
 def load_all_parameter_versions() -> tuple[StatutoryParams, ...]:
     """Carrega e ordena todas as tabelas TOML por `effective_from`."""
-    data_pkg = files("mei_br.data")
-    loaded: list[StatutoryParams] = []
-    for entry in sorted(data_pkg.iterdir(), key=lambda p: p.name):
-        if entry.name.endswith(".toml"):
-            raw = tomllib.loads(entry.read_text(encoding="utf-8"))
-            loaded.append(StatutoryParams.model_validate(raw))
-    loaded.sort(key=lambda item: item.meta.effective_from)
-    if not loaded:
-        raise RuntimeError("Nenhuma tabela TOML encontrada em `mei_br.data`.")
-    return tuple(loaded)
+    return load_toml_versions(
+        "mei_br.data",
+        StatutoryParams,
+        get_effective_from=lambda item: item.meta.effective_from,
+        filename_filter=is_competencia_toml,
+    )
 
 
 def list_parameter_versions() -> list[MetaParams]:
@@ -404,13 +400,15 @@ def list_parameter_versions() -> list[MetaParams]:
 
 def load_params(reference_date: date | None = None) -> StatutoryParams:
     """Seleciona a tabela normativa vigente na data de referência (ou mais recente aplicável)."""
-    ref = reference_date if reference_date is not None else date.today()
     versions = load_all_parameter_versions()
-    selected = versions[0]
-    for candidate in versions:
-        if candidate.meta.effective_from <= ref:
-            selected = candidate
-    return selected
+    ref = reference_date if reference_date is not None else date.today()
+    if ref < versions[0].meta.effective_from:
+        return versions[0]
+    return select_params_for_date(
+        versions,
+        ref,
+        get_effective_from=lambda item: item.meta.effective_from,
+    )
 
 
 class NcmComexItem(BaseModel):

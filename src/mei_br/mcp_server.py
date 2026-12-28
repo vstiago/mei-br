@@ -7,6 +7,7 @@ import logging
 from datetime import date
 from typing import Any
 
+from ecobr_core.mcp import READ_ONLY_ANNOTATIONS, run_stdio_server
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
@@ -88,13 +89,6 @@ from mei_br.params import (
 )
 
 logger = logging.getLogger(__name__)
-
-READ_ONLY_ANNOTATIONS = ToolAnnotations(
-    read_only_hint=True,
-    destructive_hint=False,
-    idempotent_hint=True,
-    open_world_hint=False,
-)
 
 READ_ONLY_EXTERNAL_ANNOTATIONS = ToolAnnotations(
     read_only_hint=True,
@@ -888,9 +882,8 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
 
 def run_stdio() -> None:
     """Inicia o servidor MCP sobre transporte `stdio`."""
-    logging.basicConfig(level=logging.WARNING)
     server = create_mcp_server()
-    server.run(transport="stdio")
+    run_stdio_server(server, log_level=logging.WARNING)
 
 
 def run_stdio_cli() -> None:
