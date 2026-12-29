@@ -174,3 +174,16 @@ def test_calendario_rejects_invalid_estrategia_and_dia_fechamento() -> None:
         CalendarioObrigacoesInput.model_validate(
             {"estrategia_nf_pf_2027": "consolidada_mensal", "cnpj": "12345678000195"}
         )
+
+
+def test_allowed_business_keys_still_reject_embedded_pii() -> None:
+    from ecobr_core.zero_pii import scan_payload_zero_pii
+
+    from mei_br.core.zero_pii import _MEI_ALLOWED_BUSINESS_KEYS, MEI_ZERO_PII_POLICY
+
+    assert len(_MEI_ALLOWED_BUSINESS_KEYS) == 5
+    for key in sorted(_MEI_ALLOWED_BUSINESS_KEYS):
+        for pii in ("123.456.789-01", "12.345.678/0001-95"):
+            with pytest.raises(ValueError, match=r"(?i)zero-pii") as exc_info:
+                scan_payload_zero_pii({key: f"valor {pii}"}, policy=MEI_ZERO_PII_POLICY)
+            assert pii not in str(exc_info.value)

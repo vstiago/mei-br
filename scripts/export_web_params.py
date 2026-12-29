@@ -35,7 +35,7 @@ def render_params_json() -> str:
 
 
 def render_anexo_xi_json() -> str:
-    """Serializa o catálogo Anexo XI em JSON determinístico para o app estático."""
+    """Serializa o catálogo Anexo XI para checagem de paridade em ``test_web_assets.py``."""
     catalog = load_anexo_xi_catalog()
     return dump_canonical_json(
         catalog.model_dump(mode="json"), indent=2, sort_keys=False, ensure_ascii=False
@@ -51,7 +51,7 @@ def render_ncm_comex_json() -> str:
 
 
 def render_cnae_sectors_json() -> str:
-    """Serializa grupos setoriais CNAE do pacote para `web/data/cnae_sectors.json`."""
+    """Serializa grupos setoriais CNAE (usado por ``render_cnae_sectors_js`` e testes)."""
     raw = resources.files("mei_br.data").joinpath("cnae_sectors.json").read_text(encoding="utf-8")
     data = json.loads(raw)
     return dump_canonical_json(data, indent=2, sort_keys=False, ensure_ascii=False)

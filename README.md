@@ -113,7 +113,7 @@ uv run mei-br calendario --porte mei_geral --ano 2027 --perdao-lc238 --date 2027
 uv run mei-br capital-giro --regime me_simples_hibrido --fase pleno_2033 --faturamento 40000 --json
 uv run mei-br validar-xml --tipo nfe --regime me_simples_unificado --crt 1 --cfop 5405 --csosn 102 --ncm 22021000 --valor 5000 --json
 uv run mei-br-mcp
-uv run mei-br-http
+uv run --extra http mei-br-http        # ou: uvx --from "mei-br[http]" mei-br-http
 ```
 
 ### Servidor HTTP / Web UI (`mei-br-http`)

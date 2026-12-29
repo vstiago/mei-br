@@ -31,8 +31,17 @@ def test_load_params_by_reference_date() -> None:
     assert p26.compras_publicas.limite_exclusivo_mei_art48_iv == Decimal("0.00")
     assert p26.irpf.presuncao_servicos == Decimal("0.32")
     assert p26.irpf.reducao_mensal_isencao_limite == Decimal("5000.00")
+    assert p26.irpf.reducao_mensal_isencao_max == Decimal("312.89")
+    assert p26.irpf.reducao_mensal_transicao_limite == Decimal("7350.00")
+    assert p26.irpf.reducao_mensal_transicao_constante == Decimal("978.62")
+    assert p26.irpf.reducao_mensal_transicao_fator == Decimal("0.133145")
+    assert p26.irpf.reducao_anual_isencao_limite == Decimal("60000.00")
+    assert p26.irpf.reducao_anual_isencao_max == Decimal("2694.15")
     assert p26.irpf.reducao_anual_transicao_limite == Decimal("88200.00")
+    assert p26.irpf.reducao_anual_transicao_constante == Decimal("8429.73")
+    assert p26.irpf.reducao_anual_transicao_fator == Decimal("0.095575")
     assert p26.irpf.limite_obrigatoriedade_tributaveis == Decimal("35584.00")
+    assert p26.irpf.limite_obrigatoriedade_isentos == Decimal("200000.00")
     assert p26.inss.teto_mensal == Decimal("8475.55")
     assert p26.inss.gps_codigo_complementacao == "1910"
     assert p26.inss.carencia_salario_maternidade_meses == 1

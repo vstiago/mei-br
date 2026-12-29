@@ -1040,12 +1040,13 @@ def test_http_data_fallback_routes_without_web_data(tmp_path: Path) -> None:
     app = create_http_app(serve_web=True, web_dir=empty_web_dir)
     with TestClient(app) as client:
         for route_path, expected_key in (
-            ("/data/anexo_xi.json", "permitidas"),
-            ("/data/cnae_sectors.json", "sectors"),
+            ("/data/anexo_xi.json", "ocupacoes"),
+            ("/data/cnae_sectors.json", "groups"),
         ):
             resp = client.get(route_path)
             assert resp.status_code == 200, route_path
             assert resp.headers["content-type"].startswith("application/json")
             data = resp.json()
             assert isinstance(data, dict)
-            assert expected_key in data or len(data) > 0
+            assert expected_key in data
+            assert len(data[expected_key]) > 0

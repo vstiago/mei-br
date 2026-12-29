@@ -3735,3 +3735,36 @@ console.log(JSON.stringify({{ ok: true }}));
     with zipfile.ZipFile(xlsx_2026, "r") as zf:
         sheet2_xml_26 = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
         assert "Fechamento NF PF 2027" not in sheet2_xml_26
+
+
+def test_report_tools_ics_malformed_date_and_crlf() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js não disponível para testes de módulos web.")
+
+    script = """
+import assert from "node:assert/strict";
+import { buildPerdao2027Ics } from "./report-tools.js";
+
+const ics = buildPerdao2027Ics([
+  { competencia: "2027-01\\r\\nX-EVIL:1", data_vencimento: "2027-02-22" },
+  { competencia: "2027-02", data_vencimento: "data-invalida-9999" },
+  { competencia: "2027-03", data_vencimento: "2027-03-20\\r\\nINJECT:2" },
+]);
+assert.ok(ics.includes("DTSTART;VALUE=DATE:20270222\\r\\n"));
+assert.ok(ics.includes("DTEND;VALUE=DATE:20270223\\r\\n"));
+assert.ok(!ics.includes("9999"));
+assert.ok(!ics.includes("INJECT:2"));
+assert.ok(!ics.includes("\\r\\nX-EVIL:1"));
+assert.ok(!ics.includes("mei-br-perdao-2027-2@vstiago.github.io"));
+assert.ok(!ics.includes("mei-br-perdao-2027-3@vstiago.github.io"));
+console.log("OK");
+"""
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        cwd=str(WEB_DIR),
+        check=True,
+    )
+    assert proc.stdout.strip() == "OK"
