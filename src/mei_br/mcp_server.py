@@ -7,7 +7,7 @@ import logging
 from datetime import date
 from typing import Any
 
-from ecobr_core.mcp import READ_ONLY_ANNOTATIONS, run_stdio_server
+from ecobr_core.mcp import READ_ONLY_ANNOTATIONS, run_stdio_server, to_safe_tool_error
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
@@ -21,7 +21,7 @@ from mei_br.core.pncp_client import (
     search_pncp_notices,
     validate_uf,
 )
-from mei_br.core.zero_pii import detect_pii_in_string
+from mei_br.core.zero_pii import MEI_ZERO_PII_POLICY, detect_pii_in_string
 from mei_br.engine import (
     run_calendario_obrigacoes,
     run_capital_giro_split,
@@ -175,6 +175,10 @@ def _ensure_zero_pii_arg(name: str, value: str) -> None:
         raise ToolError(f"Parâmetro '{name}' rejeitado pela política zero-PII: {reason}")
 
 
+def _to_tool_error(exc: Exception) -> ToolError:
+    return to_safe_tool_error(exc, policy=MEI_ZERO_PII_POLICY)
+
+
 def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
     """Constrói e registra 28 ferramentas, 4 prompts guiados e 5 resources no `MCPServer` v2."""
     server = MCPServer(
@@ -205,7 +209,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_cnae_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Desenquadramento, 80% de Compras e MEI vs ME",
@@ -222,7 +226,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Avaliar Perdão de Dívidas MEI (LC 238/2026) e Boletos",
@@ -237,7 +241,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_perdao_dividas_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Calcular Custo Real de 1 ou 2 Funcionários no MEI",
@@ -252,7 +256,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_funcionario_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Formação de Preço, Nota Fiscal e Multa MAED",
@@ -267,7 +271,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_preco_nfse_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Avaliar Enquadramento para Vender ao Governo (MEI/ME)",
@@ -284,7 +288,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Lucro Isento vs. Tributável do MEI no IRPF (Lei 15.270)",
@@ -299,7 +303,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_irpf_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Otimizar Fator R (>= 28%) e Pró-Labore na ME (Anexo V -> Anexo III)",
@@ -314,7 +318,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_fator_r_me(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Avaliar Previdência do MEI, Carências & Complementação GPS 1910",
@@ -329,7 +333,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_previdencia_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Reforma Tributária ME: Simples Unificado vs. Híbrido (IBS/CBS)",
@@ -346,7 +350,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Exportação de Serviços MEI/ME (USD/EUR/GBP & IOF 0%)",
@@ -361,7 +365,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_exportacao_servicos(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Diagnosticar Conflitos do MEI (CLT, Seguro-Desemprego, Bolsa Família & Cargos)",
@@ -376,7 +380,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_conflitos_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Crédito Oficial MEI/ME (ProCred 360 vs. Pronampe vs. Capital de Giro)",
@@ -391,7 +395,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_credito_oficial_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Guia Oficial .gov.br Anti-Golpe (Abrir, Alterar, Migrar MEI->ME ou Baixar)",
@@ -406,7 +410,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_guia_operacao_mei(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Segregação PGDAS-D (Monofásicos, ICMS-ST & ISS Retido)",
@@ -421,7 +425,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_segregacao_pgdas(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Comparar Simples Nacional (incluindo Anexo IV) vs. Lucro Presumido",
@@ -438,7 +442,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Comparar Nanoempreendedor (LC 214/2025) vs. MEI vs. ME (Virada 2027)",
@@ -455,7 +459,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Planejador de Retirada de Sócios ME (Pró-Labore x Lucros x Trava 50k) & EI/SLU/LTDA",
@@ -470,7 +474,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_retirada_socios_me(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Parcelamento de Dívidas MEI/ME (PGFN vs. Ordinário 60x) & Risco de Exclusão",
@@ -487,7 +491,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Unit Economics por Canal (iFood, ML, Shopee, Maquininha) + DIFAL ICMS",
@@ -504,7 +508,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Rescisão TRCT, Férias, 13º e Custo de Equipe MEI vs. ME",
@@ -519,7 +523,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_rescisao_equipe(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Calendário Fiscal e Trabalhista Personalizado (.ics), DET e NFS-e",
@@ -536,7 +540,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
                 mode="json"
             )
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Capital de Giro (Ciclo Financeiro) & Split Payment (LC 214/2025)",
@@ -551,7 +555,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_capital_giro_split(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Auditoria Zero-PII de Resumo XML (NF-e / NFC-e / NFS-e 2027)",
@@ -566,7 +570,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_validador_xml(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Raio-X Completo MEI/ME: Diagnóstico Unificado (Top 3 Riscos + Economias)",
@@ -581,7 +585,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_raio_x(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Importação de Produtos (RTS/DUIMP, NCM & 5 Regimes)",
@@ -596,7 +600,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_importacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Simular Exportação de Produtos (Exporta Fácil / DU-E & 5 Regimes)",
@@ -611,7 +615,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
             ref_date = _parse_reference_date(data_referencia)
             return run_exportacao_produtos(entrada, reference_date=ref_date).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.tool(
         title="Buscar Editais Abertos no PNCP (Zero-PII, Somente-Leitura)",
@@ -622,7 +626,7 @@ def create_mcp_server(*, pncp_fetcher: PncpFetcher | None = None) -> MCPServer:
         try:
             return search_pncp_notices(entrada, fetcher=pncp_fetcher).model_dump(mode="json")
         except (ValueError, ValidationError) as exc:
-            raise ToolError(str(exc)) from exc
+            raise _to_tool_error(exc) from exc
 
     @server.resource(
         "mei-br://params/{version}",
