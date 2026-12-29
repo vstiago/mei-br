@@ -565,7 +565,7 @@
           "LC nº 238/2026 (arts. 1º, 2º, 3º, 5º, 6º, 8º) e Resolução CGSN nº 198/2026 (teto R$ 110 mil e 2 empregados; condicionado à LOA 2027 art. 3º)",
           "Portaria Conjunta RFB/PGFN nº 740/2026 (baixa automática do perdão em 01/01/2027 + 6 meses em dia 01/2027–06/2027)",
           "Resoluções CGSN nº 190/2026, nº 195/2026 e nº 196/2026 (DOU 24/11/2026: NF/DASN-SIMEI/nota consolidada PF, Tabelas Simples 2027-2028, fim do Regime de Caixa e segregação PGDAS-D)",
-          "Resolução do Senado Federal nº 61/2026 (DOU 11/12/2026: CBS referência 10,5% -> efetiva 10,4% + IBS 0,1%) e Nota Conjunta MF/AGU/CG-IBS (19/12/2026, proposta STF 01/03/2027 pendente)",
+          "Resolução do Senado Federal nº 61/2026 (DOU 11/12/2026: CBS referência 10,5% -> efetiva 10,4% + IBS 0,1%), Comunicado Conjunto RFB/CGIBS (24/12/2026) e ADIs 8.053/8.071 (21/12/2026, início efetivo em 01/03/2027; referendo STF pendente)",
           "TODO(2027-portaria-mgi): Atualização anual IPCA-E dos valores da Lei nº 14.133/2021 (mantidos valores Decreto nº 12.807/2025 até publicação MGI)"
         ]
       },
@@ -958,7 +958,7 @@
         "ibs_aliquota_plena_2033": "0.177",
         "janela_opcao_1_semestre": "Setembro do ano anterior (efeitos a partir de janeiro)",
         "janela_opcao_2_semestre": "1º a 31 de março (efeitos a partir de julho)",
-        "legal_basis": "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. Senado Federal nº 61/2026 (DOU 11/12/2026: CBS 10,5% − 0,1 p.p. = 10,4% + IBS 0,1%); Res. CGSN nº 190/2026 e nº 196/2026; Nota Conjunta MF/AGU/CG-IBS (19/12/2026, proposta STF 01/03/2027 pendente)"
+        "legal_basis": "EC nº 132/2023; LC nº 214/2025 (arts. 41 § 3º, 343-347, 516-519); Res. Senado Federal nº 61/2026 (DOU 11/12/2026: CBS 10,5% − 0,1 p.p. = 10,4% + IBS 0,1%); Res. CGSN nº 190/2026 e nº 196/2026; Comunicado Conjunto RFB/CGIBS (24/12/2026) e ADIs 8.053/8.071 (início efetivo 01/03/2027, referendo STF pendente; jan–fev/2027 destaque teste)"
       },
       "assistencia": {
         "bolsa_familia_limite_per_capita": "218.00",
