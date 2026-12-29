@@ -1030,3 +1030,22 @@ def test_cli_calendario_nf_pf_2027() -> None:
     assert payload["total_eventos_mensais"] == 24
     codes = [e["codigo"] for e in payload["eventos"]]
     assert sum(1 for c in codes if c.startswith("nf-consolidada-pf-2027-")) == 12
+
+
+def test_http_data_fallback_routes_without_web_data(tmp_path: Path) -> None:
+    empty_web_dir = tmp_path / "web_without_data"
+    empty_web_dir.mkdir()
+    (empty_web_dir / "index.html").write_text("<html><body>ok</body></html>", encoding="utf-8")
+
+    app = create_http_app(serve_web=True, web_dir=empty_web_dir)
+    with TestClient(app) as client:
+        for route_path, expected_key in (
+            ("/data/anexo_xi.json", "permitidas"),
+            ("/data/cnae_sectors.json", "sectors"),
+        ):
+            resp = client.get(route_path)
+            assert resp.status_code == 200, route_path
+            assert resp.headers["content-type"].startswith("application/json")
+            data = resp.json()
+            assert isinstance(data, dict)
+            assert expected_key in data or len(data) > 0

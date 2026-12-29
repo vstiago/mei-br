@@ -8,6 +8,7 @@ import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import date
+from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -358,6 +359,14 @@ def create_http_app(
     async def _docs_endpoint(_request: Request) -> Response:
         return HTMLResponse(docs_html)
 
+    def _make_package_json_endpoint(filename: str) -> Callable[[Request], Any]:
+        payload_bytes = resources.files("mei_br.data").joinpath(filename).read_bytes()
+
+        async def _endpoint(_request: Request) -> Response:
+            return Response(content=payload_bytes, media_type="application/json; charset=utf-8")
+
+        return _endpoint
+
     async def _discovery_endpoint(_request: Request) -> Response:
         return JSONResponse(
             {
@@ -540,6 +549,16 @@ def create_http_app(
             "/api/v1/exportacao-produtos",
             endpoint=_make_tool_endpoint(ExportacaoProdutosInput, run_exportacao_produtos),
             methods=["POST"],
+        ),
+        Route(
+            "/data/anexo_xi.json",
+            endpoint=_make_package_json_endpoint("anexo_xi.json"),
+            methods=["GET"],
+        ),
+        Route(
+            "/data/cnae_sectors.json",
+            endpoint=_make_package_json_endpoint("cnae_sectors.json"),
+            methods=["GET"],
         ),
     ]
     routes.extend(mcp_http_app.routes)

@@ -14,3 +14,5 @@ htmlcov/
 .DS_Store
 web/data/pncp/
 web/pncp-mei.xml
+web/data/anexo_xi.json
+web/data/cnae_sectors.json
