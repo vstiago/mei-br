@@ -127,3 +127,34 @@ def test_ncm_comex_catalog_counts() -> None:
     assert len({item.categoria for item in cat.itens}) == 11
     assert any(item.ncm == "85171300" for item in cat.itens)
     assert any(item.ncm == "49019900" and item.imune_livros for item in cat.itens)
+
+
+def test_normativa_and_icms_uf_parity_with_ecobr_core() -> None:
+    from ecobr_core.normativa import load_federal_normativa, load_icms_uf
+
+    p26 = load_params(date(2026, 11, 15))
+    c26 = load_federal_normativa("2026-10")
+    assert p26.salario_minimo.valor == c26.salario_minimo.valor
+    assert p26.inss.teto_mensal == c26.inss.teto
+    assert p26.inss.teto_baixa_renda_auxilio_reclusao == c26.inss.teto_baixa_renda_auxilio_reclusao
+    assert p26.irpf.deducao_mensal_dependente == c26.irpf.deducao_mensal_dependente
+    assert p26.irpf.desconto_simplificado_mensal == c26.irpf.desconto_simplificado_mensal
+    assert p26.irpf.reducao_mensal_isencao_limite == c26.irpf.reducao_mensal_isencao_limite
+    assert p26.irpf.reducao_anual_transicao_limite == c26.irpf.reducao_anual_transicao_limite
+    assert [(f.limite, f.aliquota, f.deducao) for f in p26.irpf.faixas_mensais] == [
+        (f.limite, f.aliquota, f.deducao) for f in c26.irpf.faixas_mensais
+    ]
+    assert [(f.limite, f.aliquota, f.deducao) for f in p26.irpf.faixas_anuais] == [
+        (f.limite, f.aliquota, f.deducao) for f in c26.irpf.faixas_anuais
+    ]
+
+    p27 = load_params(date(2027, 3, 1))
+    c27 = load_federal_normativa("2027-01")
+    assert p27.salario_minimo.valor == c27.salario_minimo.valor
+
+    core_icms = load_icms_uf().ufs
+    assert set(p26.difal_icms.aliquotas_internas_uf.keys()) == set(core_icms.keys())
+    for uf, entry in core_icms.items():
+        assert p26.difal_icms.aliquotas_internas_uf[uf] == entry.aliquota_modal_decimal, uf
+        local_fecp = p26.difal_icms.fecp_padrao_uf.get(uf, Decimal("0.0"))
+        assert local_fecp == entry.fecp_decimal, uf

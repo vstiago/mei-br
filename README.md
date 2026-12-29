@@ -118,7 +118,7 @@ uv run mei-br-http
 
 ### Servidor HTTP / Web UI (`mei-br-http`)
 
-O pacote inclui por padrão `starlette` e `uvicorn` (dependências transitivas já exigidas pelo `mcp`) para subir a API REST zero-PII, o endpoint MCP Streamable HTTP (`/mcp`) e os estáticos da Web UI via `mei-br-http` ou `uvicorn mei_br.http_app:app` sem extras adicionais:
+Para subir a API REST zero-PII, o endpoint MCP Streamable HTTP (`/mcp`) e os estáticos da Web UI via `mei-br-http` ou `uvicorn mei_br.http_app:app`, instale com o extra opcional `pip install "mei-br[http]"` (`starlette` e `uvicorn`):
 
 - `HOST` / `PORT` (padrão `127.0.0.1:8080`): endereço e porta de bind do servidor.
 - `MEI_BR_WEB_DIR`: caminho absoluto opcional para servir uma cópia customizada da pasta `web/`. Quando omitido em instalações via `pip`/`uvx` sem a pasta local `web/`, o servidor serve apenas API REST, `/docs` e `/mcp` normalmente.

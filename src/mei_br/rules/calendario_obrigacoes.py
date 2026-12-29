@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import calendar
 from datetime import date, timedelta
+
+from ecobr_core.ics import IcsAlarm, IcsEvent, build_ics_calendar, escape_ics_text
 
 from mei_br.core.citations import AVISO_LEGAL_MEI, ActionStep, LegalCitation, StatutoryDeadline
 from mei_br.core.money import (
@@ -12,6 +13,9 @@ from mei_br.core.money import (
     next_business_day_weekend_only,
     prev_business_day_weekend_only,
     quantize_brl,
+)
+from mei_br.core.money import (
+    last_business_day_of_month as _last_business_day_of_month,
 )
 from mei_br.models import (
     CalendarioObrigacoesInput,
@@ -37,13 +41,8 @@ URL_CONTRATA = "https://www.gov.br/compras/pt-br/contratamaisbrasil"
 URL_PORTAL_MEI = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor"
 
 
-def _last_business_day_of_month(year: int, month: int) -> date:
-    last_day = calendar.monthrange(year, month)[1]
-    return prev_business_day_weekend_only(date(year, month, last_day))
-
-
 def _escape_ics_text(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;")
+    return escape_ics_text(text, escape_newlines=True)
 
 
 def _build_ics_content(
@@ -59,15 +58,7 @@ def _build_ics_content(
     if incluir_vespera and 1 not in alarm_days:
         alarm_days.append(1)
 
-    lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//mei-br//Calendario Fiscal e Trabalhista Zero-PII//PT-BR",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        f"X-WR-CALNAME:{_escape_ics_text(f'mei-br {porte_label} {ano} (Zero-PII)')}",
-    ]
-
+    ics_events: list[IcsEvent] = []
     for ev in eventos:
         start_compact = ev.data_limite.strftime("%Y%m%d")
         end_compact = (ev.data_limite + timedelta(days=1)).strftime("%Y%m%d")
@@ -76,34 +67,28 @@ def _build_ics_content(
             f"Multa/Risco: {ev.multa_atraso_resumo} | Base legal: {ev.base_legal} | "
             f"Canal oficial: {ev.url_oficial}"
         )
-        lines.extend(
-            [
-                "BEGIN:VEVENT",
-                f"UID:mei-br-{ev.codigo}@vstiago.github.io",
-                f"DTSTAMP:{DTSTAMP_FIXO}",
-                f"DTSTART;VALUE=DATE:{start_compact}",
-                f"DTEND;VALUE=DATE:{end_compact}",
-                f"SUMMARY:{_escape_ics_text(ev.titulo)}",
-                f"DESCRIPTION:{_escape_ics_text(desc_full)}",
-                f"CATEGORIES:{ev.categoria.upper()}",
-                f"URL:{ev.url_oficial}",
-            ]
-        )
-        for d in alarm_days:
-            lines.extend(
-                [
-                    "BEGIN:VALARM",
-                    f"TRIGGER:-P{d}D",
-                    "ACTION:DISPLAY",
-                    f"DESCRIPTION:{_escape_ics_text(ev.titulo)}",
-                    "END:VALARM",
-                ]
+        ics_events.append(
+            IcsEvent(
+                uid=f"mei-br-{ev.codigo}@vstiago.github.io",
+                date_compact=start_compact,
+                date_end_compact=end_compact,
+                summary=ev.titulo,
+                description=desc_full,
+                categories=ev.categoria.upper(),
+                extra_lines=(f"URL:{ev.url_oficial}",),
+                alarms=tuple(
+                    IcsAlarm(trigger=f"-P{d}D", description=ev.titulo) for d in alarm_days
+                ),
             )
-        lines.append("END:VEVENT")
+        )
 
-    lines.append("END:VCALENDAR")
-    lines.append("")
-    return "\r\n".join(lines)
+    return build_ics_calendar(
+        prod_id="-//mei-br//Calendario Fiscal e Trabalhista Zero-PII//PT-BR",
+        cal_name=f"mei-br {porte_label} {ano} (Zero-PII)",
+        include_method=True,
+        dt_stamp=DTSTAMP_FIXO,
+        events=ics_events,
+    )
 
 
 def evaluate_calendario_obrigacoes(

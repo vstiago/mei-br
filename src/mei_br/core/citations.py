@@ -1,11 +1,13 @@
-"""Modelos estruturados de citações legais, prazos estatutários, etapas práticas e aviso legal."""
+"""Modelos de citações legais delegados a ``ecobr_core.citations`` e aviso legal MEI."""
 
 from __future__ import annotations
 
-from datetime import date
-from typing import Literal
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from ecobr_core.citations import ActionStep
+from ecobr_core.citations import LegalCitation as _CoreLegalCitation
+from ecobr_core.citations import StatutoryDeadline as _CoreStatutoryDeadline
+from pydantic import SerializerFunctionWrapHandler, model_serializer
 
 AVISO_LEGAL_MEI = (
     "Resultado informativo baseado exclusivamente na legislação federal vigente aplicável ao MEI "
@@ -19,59 +21,26 @@ AVISO_LEGAL_MEI = (
 )
 
 
-class LegalCitation(BaseModel):
-    """Citação normativa estruturada a fonte oficial primária."""
+class LegalCitation(_CoreLegalCitation):
+    """``ecobr_core.citations.LegalCitation`` omitindo ``provisional: False`` no JSON legado."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    norma: str = Field(min_length=1, description="Identificação oficial da norma ou lei.")
-    dispositivo: str = Field(
-        min_length=1,
-        description="Artigo, parágrafo, inciso ou anexo específico.",
-    )
-    url_oficial: str | None = Field(
-        default=None,
-        description=(
-            "URL oficial (Planalto, Receita Federal, PGFN, Portal do Empreendedor ou PNCP)."
-        ),
-    )
-    resumo: str | None = Field(
-        default=None,
-        description="Síntese objetiva do comando normativo aplicável.",
-    )
+    @model_serializer(mode="wrap")
+    def _serialize_legacy(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if not self.provisional:
+            data.pop("provisional", None)
+        return data
 
 
-class StatutoryDeadline(BaseModel):
-    """Prazo legal ou regulatório determinístico."""
+class StatutoryDeadline(_CoreStatutoryDeadline):
+    """``ecobr_core.citations.StatutoryDeadline`` omitindo ``provisional: False`` no JSON."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    descricao: str = Field(min_length=1, description="Descrição do prazo aplicável.")
-    prazo_quantidade: int = Field(ge=0, description="Quantidade numérica na unidade legal.")
-    unidade: Literal["dias_corridos", "dias_uteis", "meses", "anos"]
-    data_limite: date | None = Field(
-        default=None,
-        description="Data-limite calculada quando aplicável.",
-    )
-    base_legal: str = Field(min_length=1, description="Base legal ou regulatória do prazo.")
-
-
-class ActionStep(BaseModel):
-    """Passo prático e acionável em canal oficial."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    ordem: int = Field(ge=1, description="Ordem sequencial recomendada da etapa.")
-    canal: str = Field(min_length=1, description="Canal oficial recomendado.")
-    acao: str = Field(min_length=1, description="Ação objetiva a realizar nessa etapa.")
-    documentos_sugeridos: list[str] = Field(
-        default_factory=list,
-        description="Documentos ou comprovantes habitualmente solicitados.",
-    )
-    url_oficial: str | None = Field(
-        default=None,
-        description="Link oficial do canal de atendimento.",
-    )
+    @model_serializer(mode="wrap")
+    def _serialize_legacy(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if not self.provisional:
+            data.pop("provisional", None)
+        return data
 
 
 __all__ = [
