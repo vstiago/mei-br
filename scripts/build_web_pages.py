@@ -17,6 +17,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from typing import Literal  # noqa: E402
 
+from ecobr_kit.site_builder import DataStageMapping, stage_data_files  # noqa: E402
 from ecobr_kit.web_builder import (  # noqa: E402
     SitemapEntry,
     check_balanced_tags,
@@ -1850,9 +1851,25 @@ def build_site(output_dir: Path) -> None:
     generate_og_images(output_dir / "og", build_og_specs())
 
 
+STAGED_WEB_DATA_FILES: tuple[str, ...] = ("anexo_xi.json", "cnae_sectors.json")
+
+
+def stage_web_data(*, check: bool = False) -> list[Path]:
+    """Copia (ou valida) os 2 JSONs canônicos de ``src/mei_br/data/`` para ``web/data/``."""
+    src_dir = ROOT_DIR / "src" / "mei_br" / "data"
+    dest_dir = WEB_DIR / "data"
+    mappings = [DataStageMapping(src_dir / name, dest_dir / name) for name in STAGED_WEB_DATA_FILES]
+    return stage_data_files(mappings, check=check)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Gera páginas estáticas por ferramenta, OG cards e verifica sitemap."
+    )
+    parser.add_argument(
+        "--stage-data-only",
+        action="store_true",
+        help="Apenas copia anexo_xi.json e cnae_sectors.json de src/mei_br/data/ para web/data/.",
     )
     parser.add_argument("--update-sitemap", action="store_true", help="Grava web/sitemap.xml.")
     parser.add_argument("--check-sitemap", action="store_true", help="Verifica web/sitemap.xml.")
@@ -1860,6 +1877,11 @@ def main() -> int:
         "--output-dir", type=Path, default=None, help="Diretório de saída estática."
     )
     args = parser.parse_args()
+
+    if args.stage_data_only:
+        staged = stage_web_data()
+        print(f"OK: {len(staged)} arquivo(s) staged em web/data/.")
+        return 0
 
     expected_sitemap = render_sitemap_xml()
     sitemap_path = WEB_DIR / "sitemap.xml"
@@ -1882,6 +1904,7 @@ def main() -> int:
         print(f"OK: web/sitemap.xml válido ({len(TOOL_SPECS)} rotas).")
 
     if args.output_dir is not None:
+        stage_web_data()
         build_site(args.output_dir)
         print(
             f"OK: bundle estático gerado em {args.output_dir} com {len(TOOL_SPECS)} subrotas "
