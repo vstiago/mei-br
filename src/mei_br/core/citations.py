@@ -25,9 +25,9 @@ class LegalCitation(_CoreLegalCitation):
     """``ecobr_core.citations.LegalCitation`` omitindo ``provisional: False`` no JSON legado."""
 
     @model_serializer(mode="wrap")
-    def _serialize_legacy(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data: dict[str, Any] = handler(self)
-        if not self.provisional:
+    def _serialize_legacy(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data: Any = handler(self)
+        if isinstance(data, dict) and not self.provisional:
             data.pop("provisional", None)
         return data
 
@@ -36,9 +36,9 @@ class StatutoryDeadline(_CoreStatutoryDeadline):
     """``ecobr_core.citations.StatutoryDeadline`` omitindo ``provisional: False`` no JSON."""
 
     @model_serializer(mode="wrap")
-    def _serialize_legacy(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data: dict[str, Any] = handler(self)
-        if not self.provisional:
+    def _serialize_legacy(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data: Any = handler(self)
+        if isinstance(data, dict) and not self.provisional:
             data.pop("provisional", None)
         return data
 

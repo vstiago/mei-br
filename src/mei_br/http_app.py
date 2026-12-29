@@ -28,10 +28,12 @@ except ImportError as exc:
         "Servidor HTTP requer o extra opcional 'http'. Instale com: pip install 'mei-br[http]'"
     ) from exc
 
+from ecobr_core.mcp import format_validation_error
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, ValidationError
 
 from mei_br import __version__
+from mei_br.core.zero_pii import MEI_ZERO_PII_POLICY
 from mei_br.engine import (
     run_calendario_obrigacoes,
     run_capital_giro_split,
@@ -238,18 +240,6 @@ async def _read_json_body(request: Request, max_bytes: int = MAX_JSON_BODY_BYTES
         raise ValueError(f"JSON inválido: {exc}") from exc
 
 
-def _sanitize_validation_errors(exc: ValidationError) -> list[dict[str, Any]]:
-    """Remove valores de entrada (`input`) para jamais refletir PII rejeitado na resposta HTTP."""
-    return [
-        {
-            "loc": [part if isinstance(part, int) else str(part) for part in err["loc"]],
-            "msg": str(err["msg"]),
-            "type": str(err["type"]),
-        }
-        for err in exc.errors()
-    ]
-
-
 def _make_tool_endpoint[InputT: BaseModel, OutputT: BaseModel](
     input_cls: type[InputT],
     runner: Callable[[InputT, date | None], OutputT],
@@ -265,7 +255,10 @@ def _make_tool_endpoint[InputT: BaseModel, OutputT: BaseModel](
             return JSONResponse({"error": "payload_too_large", "detail": str(exc)}, status_code=413)
         except ValidationError as exc:
             return JSONResponse(
-                {"error": "validation_error", "detail": _sanitize_validation_errors(exc)},
+                {
+                    "error": "validation_error",
+                    "detail": format_validation_error(exc, policy=MEI_ZERO_PII_POLICY),
+                },
                 status_code=422,
             )
         except (ValueError, ArithmeticError) as exc:

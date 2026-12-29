@@ -5,6 +5,7 @@
 import { createQrSvgElement } from "./qrcode.js";
 import {
   buildIcsCalendar,
+  cleanText,
   collectPanelParameters as collectPanelParametersCore,
   extractResultLines,
   renderShareQrInto as renderShareQrIntoCore,
@@ -41,7 +42,7 @@ function addOneDayIso(isoDate) {
 
 function compactIso(isoDate) {
   const parsed = parseIsoDate(isoDate);
-  return parsed ? parsed.compact : String(isoDate ?? "").replace(/\D/g, "");
+  return parsed ? parsed.compact : "";
 }
 
 export function buildPerdao2027Ics(cronograma) {
@@ -114,12 +115,6 @@ export function buildAnnualMeiIcs(year = 2027) {
 
 export function triggerIcsDownload(filename, icsContent) {
   return triggerIcsDownloadCore(filename, icsContent);
-}
-
-function cleanText(text) {
-  return String(text ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**
