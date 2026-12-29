@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import shutil
-import subprocess
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pytest
+from ecobr_kit.parity import NodeParityRunner
 
 from mei_br.core.xml_sanitizer import (
     SAMPLE_XML_NFE_ME_BITRIBUTACAO,
@@ -2467,15 +2466,9 @@ const outputs = cases.map((c) => {
 process.stdout.write(JSON.stringify(outputs));
 """
 
-    proc = subprocess.run(
-        [node, "--input-type=module", "-e", node_script],
-        input=json.dumps(all_cases),
-        capture_output=True,
-        text=True,
-        cwd=str(WEB_DIR),
-        check=True,
+    js_results: list[dict[str, Any]] = NodeParityRunner(WEB_DIR, min_node_major=22).run_esm(
+        node_script, all_cases
     )
-    js_results: list[dict[str, Any]] = json.loads(proc.stdout)
     assert len(js_results) == len(all_cases)
 
     for idx, (case, js_res) in enumerate(zip(all_cases, js_results, strict=True)):
@@ -2508,15 +2501,9 @@ assert.throws(
 );
 process.stdout.write(JSON.stringify(results));
 """
-    proc = subprocess.run(
-        [node, "--input-type=module", "-e", node_script],
-        input=json.dumps(samples),
-        capture_output=True,
-        text=True,
-        cwd=str(WEB_DIR),
-        check=True,
+    js_envelopes: list[dict[str, Any]] = NodeParityRunner(WEB_DIR, min_node_major=22).run_esm(
+        node_script, samples
     )
-    js_envelopes: list[dict[str, Any]] = json.loads(proc.stdout)
     assert len(js_envelopes) == len(samples)
 
     for idx, (xml_raw, js_env) in enumerate(zip(samples, js_envelopes, strict=True)):

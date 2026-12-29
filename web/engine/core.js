@@ -4,6 +4,8 @@
  * Espelha campo a campo e centavo a centavo o motor Python (`Decimal` + `ROUND_HALF_UP`).
  */
 
+import { normalizeText, selectParamsByDate } from "../vendor/ecobr/text-params.js";
+
 /** @typedef {string | number | bigint | null | undefined} DecimalInput */
 /** @typedef {{ sign: bigint, intVal: bigint, scale: number }} DecimalParts */
 /** @typedef {{ version: string, effective_from: string, provisional?: boolean }} MeiParamMeta */
@@ -290,19 +292,10 @@ export function resolveRefIso(referenceDate) {
  */
 export function selectParams(paramsPayload, referenceDate = null) {
   const refIso = resolveRefIso(referenceDate);
-  const versions = [...(paramsPayload?.versions ?? [])].sort((a, b) =>
-    a.meta.effective_from < b.meta.effective_from ? -1 : a.meta.effective_from > b.meta.effective_from ? 1 : 0,
-  );
-  if (versions.length === 0) {
+  if (!Array.isArray(paramsPayload?.versions) || paramsPayload.versions.length === 0) {
     throw new Error("Nenhuma versão de parâmetros carregada.");
   }
-  let selected = versions[0];
-  for (const cand of versions) {
-    if (cand.meta.effective_from <= refIso) {
-      selected = cand;
-    }
-  }
-  return selected;
+  return selectParamsByDate(paramsPayload, refIso);
 }
 
 /**
@@ -310,10 +303,7 @@ export function selectParams(paramsPayload, referenceDate = null) {
  * @returns {string}
  */
 export function normalizeSearchText(text) {
-  return String(text ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+  return normalizeText(text)
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
